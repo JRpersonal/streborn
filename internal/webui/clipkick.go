@@ -29,6 +29,8 @@ type clipKick struct {
 	waiting, person bool
 	// wokenEndedAt is when the last clip that woke the speaker let go of it.
 	wokenEndedAt time.Time
+	// clipAt is when the running clip, or the last one, was first seen playing.
+	clipAt time.Time
 }
 
 // holdGroupKickForClip starts the wait for a clip that found the speaker in
@@ -46,6 +48,7 @@ func (s *Server) holdGroupKickForClip(prev nowPlayingSnapshot) (release func()) 
 	k.mu.Lock()
 	k.active++
 	k.woken += woken
+	k.clipAt = time.Time{}
 	k.mu.Unlock()
 	return func() {
 		k.mu.Lock()
@@ -105,11 +108,23 @@ func (s *Server) wokenForClip() bool {
 }
 
 // WokenForClipSince reports whether, at any moment after t, a clip had the
-// speaker that took it out of standby. For the first press rescue in cmd/agent.
+// speaker that took it out of standby, and the start at t was not a person's
+// key (the evidence of keyTookWokenClip). For the first press rescue in
+// cmd/agent.
 func (s *Server) WokenForClipSince(t time.Time) bool {
+	k := &s.clipKick
+	k.mu.Lock()
+	held, clipAt := k.woken > 0 || k.wokenEndedAt.After(t), k.clipAt
+	k.mu.Unlock()
+	pressed := !clipAt.IsZero() && !t.Before(clipAt) && s.keyPlayedSince(clipAt) && s.lastKeyActivity().After(clipAt)
+	return held && !pressed
+}
+
+// noteClipPlaying records when the clip was first seen playing.
+func (s *Server) noteClipPlaying(at time.Time) {
 	s.clipKick.mu.Lock()
 	defer s.clipKick.mu.Unlock()
-	return s.clipKick.woken > 0 || s.clipKick.wokenEndedAt.After(t)
+	s.clipKick.clipAt = at
 }
 
 // defaultGroupOvertaken is the last look before a /setZone nobody asked for by

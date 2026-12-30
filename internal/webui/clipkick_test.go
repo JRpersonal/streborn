@@ -73,7 +73,11 @@ func newPermanentPair(t *testing.T, leader nowPlayingSnapshot) *permanentPair {
 			p.edge()
 			return rec.Result(), nil
 		})}},
-		boxNowReadFn:        p.read,
+		boxNowReadFn: func(ctx context.Context) (*boxapi.NowPlaying, error) {
+			np, err := p.read(ctx)
+			time.Sleep(60 * time.Millisecond) // the answer is on its way
+			return np, err
+		},
 		nativeStopFn:        func(ctx context.Context) bool { ok := p.stopKey(ctx); p.edge(); return ok },
 		nativeResumeFn:      p.playKey,
 		selectFn:            p.selectItem,
@@ -494,6 +498,61 @@ func TestAGapBetweenTwoPlaysKeepsTheRound(t *testing.T) {
 					t.Errorf("formed %d time(s), member %s, want %d", formed, member, tc.want)
 				}
 			})
+		})
+	}
+}
+
+// The Portable test of 2026-12-30: a key during the clip on a woken speaker.
+// The station comes, 0.3 s later the speaker is back on the stopped clip, and a
+// second after that on the station again; the key activity comes 0.2 s after the
+// preset frame. The clip's reads hit every part of that, and the press may come
+// while the clip ends and the speaker is about to go off. Going off in the
+// middle ends the start, as it did there.
+func TestAKeyDuringTheClipOutlastsTheTeardownFlap(t *testing.T) {
+	t.Parallel()
+	pressAt := []time.Duration{}
+	for d := 6 * time.Second; d < 15*time.Second; d += 47 * time.Millisecond {
+		pressAt = append(pressAt, d)
+	}
+	for _, d := range pressAt {
+		synctest.Test(t, func(t *testing.T) {
+			p := newPermanentPair(t, nowPlayingSnapshot{Source: "STANDBY"})
+			activity := time.Now().Add(-time.Hour)
+			var amu sync.Mutex
+			p.s.userActivityFn = func() time.Time { amu.Lock(); defer amu.Unlock(); return activity }
+			pressed := false
+			var rescueStandsDown bool
+			p.run(func() {
+				p.announce()
+				time.Sleep(d)
+				wasOff := p.now(t.Context()).Source == "STANDBY"
+				at := time.Now()
+				next := func(after time.Duration, np nowPlayingSnapshot) bool {
+					time.Sleep(time.Until(at.Add(after)))
+					if !wasOff && p.now(t.Context()).Source == "STANDBY" {
+						return false
+					}
+					p.set(np)
+					return true
+				}
+				on := station(nativeStationLocation())
+				p.set(on)
+				p.s.NoteKeyPress(1)
+				p.s.NoteUserPlay()
+				time.Sleep(198 * time.Millisecond)
+				amu.Lock()
+				activity = time.Now()
+				amu.Unlock()
+				pressed = next(294*time.Millisecond, nowPlayingSnapshot{Source: "UPNP", Location: announceAudioURL, PlayStatus: "STOP_STATE"}) &&
+					next(1340*time.Millisecond, on)
+				rescueStandsDown = p.s.WokenForClipSince(at)
+			})
+			if src, _, _ := p.result(); !pressed || src != nativeRadioSource {
+				t.Errorf("key %v after the announcement: the speaker ended on %s, want the station", d, src)
+			}
+			if rescueStandsDown {
+				t.Errorf("key %v after the announcement: the first press rescue takes it for nobody's", d)
+			}
 		})
 	}
 }

@@ -479,6 +479,7 @@ func (s *Server) waitAnnounceDone(ctx context.Context, estDur float64) (left str
 		np := s.snapshotNowPlaying(ctx)
 		if strings.Contains(np.Location, "/announce/audio") && np.PlayStatus == "PLAY_STATE" {
 			seen, clipAt = true, time.Now()
+			s.noteClipPlaying(clipAt)
 			break
 		}
 		time.Sleep(times.poll)
@@ -596,16 +597,32 @@ func (s *Server) newerPlayDuringAnnounce(run announceRun, woken bool) string {
 // keyTookWokenClip tells a key pressed during the clip on a woken speaker from
 // the firmware's own start of its last station, which sends the same preset
 // frame: that one comes with the wake, before the clip plays, and no key
-// activity goes with it. The speaker must have left the clip for the key.
+// activity goes with it.
+//
+// Where the speaker is after the press proves nothing. A Portable went from the
+// clip to the station and 0.3 s later back to the stopped clip for a second,
+// and the read that ended the clip fell into that second. Only a firmware that
+// never reports activity is asked whether it left the clip. The activity frame
+// comes up to 0.2 s after the preset frame, so it gets one more look.
 func (s *Server) keyTookWokenClip(run announceRun) bool {
-	if run.left == "" || run.clipAt.IsZero() || !s.keyPlayedSince(run.clipAt) {
+	if run.clipAt.IsZero() || !s.keyPlayedSince(run.clipAt) {
 		return false
 	}
-	if s.userActivityFn == nil {
-		return true
+	if s.lastKeyActivity().IsZero() {
+		return run.left != ""
 	}
-	at := s.userActivityFn() // zero on a firmware that never reports activity
-	return at.IsZero() || at.After(run.clipAt)
+	if !s.lastKeyActivity().After(run.clipAt) {
+		time.Sleep(s.announceTimes().poll)
+	}
+	return s.lastKeyActivity().After(run.clipAt)
+}
+
+// lastKeyActivity is when the speaker last reported a key, zero for never.
+func (s *Server) lastKeyActivity() time.Time {
+	if s.userActivityFn == nil {
+		return time.Time{}
+	}
+	return s.userActivityFn()
 }
 
 // restoreAfterAnnounceWith is restoreAfterAnnounce that also puts the carried
@@ -636,10 +653,13 @@ func (s *Server) restoreAfterAnnounceWith(ctx context.Context, run announceRun, 
 	if newer == "" { // it can also have come while the clip was let go
 		newer = s.newerPlayDuringAnnounce(run, wasStandby)
 	}
-	if newer != "" {
+	leave := func() {
 		s.notePersonTookClip()
 		s.logger.Info("announce: something newer plays now, leaving the speaker to it",
 			"reason", newer, "source", prev.Source)
+	}
+	if newer != "" {
+		leave()
 		return
 	}
 	if off || s.switchedOffNow(ctx) {
@@ -648,6 +668,12 @@ func (s *Server) restoreAfterAnnounceWith(ctx context.Context, run announceRun, 
 		return
 	}
 	if wasStandby {
+		// Once more, right before the toggle: it would end what a key pressed
+		// at the end of the clip is starting.
+		if newer = s.newerPlayDuringAnnounce(run, true); newer != "" {
+			leave()
+			return
+		}
 		if err := s.announcePowerToggle(ctx); err != nil {
 			s.logger.Warn("announce: standby restore failed", "err", err)
 		}
