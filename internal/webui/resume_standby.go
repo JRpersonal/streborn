@@ -104,6 +104,12 @@ func (s *Server) ResumeLastPlay() {
 		s.logger.Info("wake resume: power-on resume disabled for this box, not resuming")
 		return
 	}
+	// The last station would start after the clip, on a speaker that is back in
+	// standby by then.
+	if s.wokenForClip() {
+		s.logger.Info("wake resume: STR woke this speaker for an announcement or the game, not resuming")
+		return
+	}
 	// Crash-loop guard (#381): when the last attempts all ended in a reboot
 	// before playback stabilised, the persisted stream itself is the prime
 	// suspect for crashing the box. Stand down BEFORE the wake call below so a
@@ -355,7 +361,7 @@ func (s *Server) RecoverAfterReconnect() {
 	if s.ResumeAfterUpdate() {
 		return
 	}
-	if s.renderer == nil {
+	if s.renderer == nil || s.wokenForClip() {
 		return
 	}
 	if !s.resumeOnPowerOnEnabled() {
@@ -1785,6 +1791,10 @@ func (s *Server) RunDeferredResume() {
 	// the speaker was switched on: its start level applies once it plays,
 	// also when it resumes its station by itself and nothing below runs
 	s.applyStartVolumeAfterPowerOn()
+	if s.wokenForClip() {
+		s.logger.Debug("deferred resume: STR woke this speaker for a clip, keeping the resume for the user's own wake")
+		return
+	}
 	s.deferredMu.Lock()
 	d := s.deferred
 	s.deferred = nil
