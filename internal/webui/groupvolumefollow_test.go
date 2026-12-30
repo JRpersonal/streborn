@@ -292,6 +292,66 @@ func TestOwnWriteDuringAGestureIsLeftOut(t *testing.T) {
 	})
 }
 
+// blockReads holds every member read until the returned function is called, so
+// a test can act while a gesture is still looking its members up.
+func blockReads(s *Server) (release func()) {
+	gate := make(chan struct{})
+	read := s.readMemberVolumeFn
+	s.readMemberVolumeFn = func(ctx context.Context, host string) (boxapi.Volume, error) {
+		<-gate
+		return read(ctx, host)
+	}
+	return func() { close(gate) }
+}
+
+// One key press on the main speaker, and its slider pulled down in the app
+// while the members are still being read: the members made the slider's move
+// the other way round and went to full volume (#2929).
+func TestSliderDownWhileTheMembersAreReadDoesNotRaiseThem(t *testing.T) {
+	t.Parallel()
+	s, fl := followServer(t, followGroup(true, false))
+	fl.levels[followKitchen], fl.levels[followBath] = 60, 50
+	release := blockReads(s)
+	s.NoteBoxVolumeLevel(60)
+	s.NoteBoxVolumeLevel(61) // the key
+	time.Sleep(30 * time.Millisecond)
+	s.noteOwnVolumeWrite(20) // the app's slider for the main speaker
+	s.NoteBoxVolumeLevel(20)
+	release()
+	followWait(t, "both members one step up", func() bool {
+		return lastOf(fl.wrote(followKitchen)) == 61 && lastOf(fl.wrote(followBath)) == 51
+	})
+	followQuiet()
+	if k, b := fl.wrote(followKitchen), fl.wrote(followBath); len(k) != 1 || len(b) != 1 {
+		t.Fatalf("one key press is one step, got kitchen %v bathroom %v", k, b)
+	}
+}
+
+// The same while the step waits for its key in the trace, and with a step
+// somebody else made while the members are read.
+func TestSliderDownWhileAStepWaitsForItsKeyDoesNotRaiseTheMembers(t *testing.T) {
+	t.Parallel()
+	s, fl := followServer(t, followGroup(true, false))
+	s.SetVolumeKeyTraceHealthyFn(func() bool { return true })
+	at := time.Now().Add(-time.Minute)
+	s.NoteBoxVolumeKey("VOLUME_UP", false, true, at)
+	s.NoteBoxVolumeKey("VOLUME_UP", true, true, at)
+	s.NoteBoxVolumeLevel(60)
+	s.NoteBoxVolumeLevel(61)
+	s.noteOwnVolumeWrite(20)
+	s.NoteBoxVolumeLevel(20)
+	release := blockReads(s)
+	s.NoteBoxVolumeKey("VOLUME_UP", false, true, time.Now())
+	s.NoteBoxVolumeKey("VOLUME_UP", true, true, time.Now())
+	time.Sleep(160 * time.Millisecond) // the key no longer explains a frame
+	s.NoteBoxVolumeLevel(5)            // a program on the Bose port
+	time.Sleep(120 * time.Millisecond) // no key comes for it
+	release()
+	followWait(t, "both members one step up", func() bool {
+		return lastOf(fl.wrote(followKitchen)) == 11 && lastOf(fl.wrote(followBath)) == 31
+	})
+}
+
 // A mark is used up by the frame that reports it, so a key press back to the
 // same level a moment later counts.
 func TestOwnWriteMarkIsUsedOnce(t *testing.T) {

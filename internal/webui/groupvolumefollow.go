@@ -479,12 +479,16 @@ func (s *Server) noteGroupFollowLevel(level int, held bool) (own bool) {
 	skip := func(reason string, quiet bool) {
 		// A change that is not passed on still moved the main speaker, so the
 		// offset of a running gesture is measured from the new level: the
-		// members must not make that move at the next key press.
+		// members must not make that move at the next key press. Anchor and
+		// level move together: with the anchor alone, a slider pulled down
+		// while the members were still being read raised them by that much.
 		if g := f.gesture; g != nil {
 			g.anchor += level - prev
+			g.level += level - prev
 		}
 		if p := f.pending; p != nil {
 			p.prev += level - prev
+			p.level += level - prev
 		}
 		info := s.skipLogDueLocked(reason, now) && !quiet
 		f.skipped++
@@ -557,6 +561,7 @@ func (s *Server) dropPendingStep(p *groupFollowPending) {
 	f.pending = nil
 	if g := f.gesture; g != nil {
 		g.anchor += p.level - p.prev
+		g.level += p.level - p.prev
 	}
 	f.skipped++
 	f.lastSkip = "no volume key press on this speaker or its remote goes with it"
