@@ -10,9 +10,9 @@ package webui
 // the middle of it.
 //
 // The rule is the group slider's (#401, followTarget): every member moves by
-// the number of steps the main speaker moved. The gesture, the members' levels
-// and the writers are those of the main speaker's volume keys
-// (groupvolumefollow.go). What differs:
+// the number of steps the main speaker moved. The gesture and its writers are
+// those of the main speaker's volume keys (groupvolumefollow.go), one gesture
+// for both, so a member has one writer. What differs:
 //
 //   - The steps are told (SpotifyVolumeStep) and not read from the speaker's
 //     frames, because the engine knows the level each one started from.
@@ -33,115 +33,75 @@ import (
 	"github.com/JRpersonal/streborn/internal/zones"
 )
 
-// spotifyZoneReads is how often this speaker's zone is asked for before a step
-// is given up. The steps that arrive meanwhile are not lost: the gesture
-// carries the newest level.
-const spotifyZoneReads = 3
+// noFollowersFor is how long the answer "nobody follows this speaker" holds. A
+// drag is many steps, and each would ask the speaker again.
+const noFollowersFor = 5 * time.Second
+
+// VolumeHeld reports whether STR holds this speaker at 0 or at a level of its
+// own for a wake. A distance measured from there is not one a person made.
+func (s *Server) VolumeHeld() bool {
+	return s.newPlayLevel.held() || s.groupWake.holding()
+}
 
 // SpotifyVolumeStep moves the members of the group this speaker leads after
-// the Spotify app moved this speaker from one level to another. It never
-// blocks. It returns the number of members it moves, -1 while they are still
-// being looked up.
+// the Spotify app moved this speaker from one level to another. from is
+// negative when that level is not known: then only 0 is passed on, because the
+// silence of a group needs no distance. It never blocks. It returns the number
+// of members it moves, -1 while they are still being looked up.
 func (s *Server) SpotifyVolumeStep(from, to int) int {
-	if !s.hasStoredGroup() {
+	if !s.hasStoredGroup() || (from < 0 && to != 0) {
 		return 0
 	}
-	// STR holds this speaker at 0 or at a level of its own while it wakes. The
-	// distance from there is not one the person made.
-	held := s.newPlayLevel.held() || s.groupWake.holding()
 	now := time.Now()
 	f := &s.groupFollow
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	g := f.spotify
-	if g == nil || g.expired(now) {
-		g = &groupFollowGesture{anchor: from, from: from, level: from, spotify: true,
-			how: "the Spotify app's volume", resume: f.resumeFromSilence(from)}
-		f.spotify = g
+	g := f.gesture
+	if g == nil && now.Sub(f.noFollowersAt) < noFollowersFor &&
+		!s.groupWake.lastZoneChange().After(f.noFollowersAt) {
+		return 0
 	}
-	if held {
-		from = to
+	if g != nil && from >= 0 && from != g.level {
+		// The main speaker was moved by other means since the last step. That
+		// is not the Spotify app's to pass on.
+		g.level, g.ended = from, true
 	}
-	// The main speaker was moved by other means since the last step (its keys,
-	// a slider in STR). Those are not the Spotify app's to pass on.
-	g.anchor += from - g.level
-	g.level, g.lastAt = to, now
-	switch {
-	case g.ready:
-		s.applyGestureLocked(g)
-		return len(g.members)
-	case !g.loading:
-		g.loading = true
-		go s.spotifyFollowLoad(g)
+	step := to - from
+	if from < 0 {
+		step = 0
 	}
-	return -1
+	start := s.acceptStepLocked(step, to, true, "the Spotify app's volume", now)
+	g = f.gesture
+	if from < 0 {
+		// Silence without a known distance: from here on everybody counts
+		// from 0, like the main speaker.
+		g.flat = true
+		g.appSteps, g.keySteps = 0, 0
+		for _, m := range g.members {
+			m.base, m.start, m.mainAt, m.sentOff, m.triedOff = 0, 0, 0, 0, 0
+		}
+	}
+	if start != nil {
+		go s.groupFollowLoad(start)
+	}
+	if !g.ready {
+		return -1
+	}
+	return len(g.members)
 }
 
-// resumeFromSilence returns the distance each member had to the main speaker
-// when the Spotify app turned the group to 0, for a gesture that starts there.
-// Caller holds f.mu.
-func (f *groupFollowState) resumeFromSilence(from int) map[netip.Addr]int {
-	g := f.spotify
-	if from != 0 || g == nil || g.level != 0 || g.equal {
+// resumeFromSilence returns the level each member of the gesture before would
+// have with the main speaker at 0, not clamped, for a gesture that starts
+// there after the Spotify app had turned the group to 0.
+func resumeFromSilence(old *groupFollowGesture, from int) map[netip.Addr]int {
+	if from != 0 || old == nil || !old.silent || old.equal {
 		return nil
 	}
-	out := make(map[netip.Addr]int, len(g.members))
-	for _, m := range g.members {
-		out[m.addr] = m.base - g.anchor
+	out := make(map[netip.Addr]int, len(old.members))
+	for _, m := range old.members {
+		out[m.addr] = m.base + old.off(m)
 	}
 	return out
-}
-
-// spotifyFollowLoad begins a gesture of the Spotify app's slider: it finds the
-// members that follow this speaker right now and reads their levels.
-func (s *Server) spotifyFollowLoad(g *groupFollowGesture) {
-	t := s.groupFollowTimes()
-	time.Sleep(t.debounce)
-	f := &s.groupFollow
-	var (
-		live   []followLiveMember
-		stereo bool
-		err    error
-	)
-	for i := 0; i < spotifyZoneReads; i++ {
-		if i > 0 {
-			time.Sleep(t.zoneRetry)
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		live, stereo, err = s.liveFollowers(ctx)
-		cancel()
-		if err == nil {
-			break
-		}
-	}
-	if err != nil {
-		f.mu.Lock()
-		if f.spotify == g {
-			f.spotify = nil
-		}
-		from, to := g.from, g.level
-		f.mu.Unlock()
-		s.logger.Warn("group volume: the speaker did not say who follows it, the members keep their level",
-			"origin", followPeerSpotify, "from", from, "to", to, "err", err)
-		return
-	}
-	var members []*groupFollowMember
-	if len(live) > 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), t.memberBudget)
-		members = s.readFollowBases(ctx, g, live)
-		cancel()
-	}
-	f.mu.Lock()
-	g.members, g.equal = members, stereo
-	g.loading, g.ready = false, true
-	from, to := g.from, g.level
-	s.applyGestureLocked(g)
-	f.mu.Unlock()
-	if len(live) == 0 {
-		return // no speaker follows right now
-	}
-	s.logger.Info("group volume: the Spotify app moves the group",
-		"from", from, "to", to, "members", len(members), "following", len(live), "stereoPair", stereo)
 }
 
 // liveFollowers returns the speakers that follow this one RIGHT NOW. The

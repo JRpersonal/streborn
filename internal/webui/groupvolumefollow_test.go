@@ -102,6 +102,7 @@ func followServer(t *testing.T, z zones.Zone) (*Server, *followFleet) {
 			keyBefore:    150 * time.Millisecond,
 			keyWait:      80 * time.Millisecond,
 			memberBudget: 2 * time.Second,
+			lagRetry:     30 * time.Millisecond,
 		},
 	}
 	s.rejoinSelfDeviceIDFn = func(context.Context) string {
@@ -318,13 +319,11 @@ func TestSliderDownWhileTheMembersAreReadDoesNotRaiseThem(t *testing.T) {
 	s.noteOwnVolumeWrite(20) // the app's slider for the main speaker
 	s.NoteBoxVolumeLevel(20)
 	release()
-	followWait(t, "both members one step up", func() bool {
-		return lastOf(fl.wrote(followKitchen)) == 61 && lastOf(fl.wrote(followBath)) == 51
-	})
-	followQuiet()
-	if k, b := fl.wrote(followKitchen), fl.wrote(followBath); len(k) != 1 || len(b) != 1 {
-		t.Fatalf("one key press is one step, got kitchen %v bathroom %v", k, b)
-	}
+	// The main speaker is quieter than before the key: nobody goes up.
+	fl.wantLevels(t, 60, 50)
+	// The next key press counts from there.
+	s.NoteBoxVolumeLevel(21)
+	fl.wantLevels(t, 61, 51)
 }
 
 // The same while the step waits for its key in the trace, and with a step
@@ -347,9 +346,7 @@ func TestSliderDownWhileAStepWaitsForItsKeyDoesNotRaiseTheMembers(t *testing.T) 
 	s.NoteBoxVolumeLevel(5)            // a program on the Bose port
 	time.Sleep(120 * time.Millisecond) // no key comes for it
 	release()
-	followWait(t, "both members one step up", func() bool {
-		return lastOf(fl.wrote(followKitchen)) == 11 && lastOf(fl.wrote(followBath)) == 31
-	})
+	fl.wantLevels(t, 10, 30)
 }
 
 // A mark is used up by the frame that reports it, so a key press back to the

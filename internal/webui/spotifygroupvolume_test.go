@@ -1,9 +1,12 @@
 package webui
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,23 +40,12 @@ func (fl *followFleet) wantLevels(t *testing.T, kitchen, bath int) {
 	}
 }
 
-// staleReads makes every member read look at the member again, instead of
-// trusting the read a moment ago.
-func staleReads(s *Server) {
+// endGesture lets the pause after a drag pass.
+func endGesture(s *Server) {
 	f := &s.groupFollow
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for _, m := range f.spotify.members {
-		m.readAt = time.Time{}
-	}
-}
-
-// endSpotifyGesture lets the pause after a drag pass.
-func endSpotifyGesture(s *Server) {
-	f := &s.groupFollow
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.spotify.lastAt = time.Now().Add(-2 * groupFollowGestureTTL)
+	f.gesture.lastAt = time.Now().Add(-2 * groupFollowGestureTTL)
 }
 
 // The report (#2929): every member went to the level of the main speaker. It
@@ -105,37 +97,163 @@ func TestSpotifyZeroSilencesTheGroupAndTheBalanceReturns(t *testing.T) {
 	s, fl := followServer(t, followGroup(false, false))
 	s.SpotifyVolumeStep(20, 0)
 	fl.wantLevels(t, 0, 0)
-	endSpotifyGesture(s)
+	endGesture(s)
 	s.SpotifyVolumeStep(0, 12)
 	fl.wantLevels(t, 2, 22)
 }
 
 // Somebody moves one member while the Spotify slider is being moved: the
-// member goes on from the level they chose.
+// member goes on from the level they chose. The step in which that is noticed
+// is not made upwards, because it may be older than their hand.
 func TestSpotifyDragRespectsAMemberMovedMeanwhile(t *testing.T) {
 	s, fl := followServer(t, followGroup(false, false))
 	s.SpotifyVolumeStep(20, 24)
 	fl.wantLevels(t, 14, 34)
 	fl.person(followKitchen, 3)
-	staleReads(s)
 	s.SpotifyVolumeStep(24, 26)
-	fl.wantLevels(t, 5, 36)
+	fl.wantLevels(t, 3, 36)
+	s.SpotifyVolumeStep(26, 28)
+	fl.wantLevels(t, 5, 38)
+	fl.person(followBath, 60)
+	s.SpotifyVolumeStep(28, 25)
+	fl.wantLevels(t, 2, 57)
 	// And after the pause the drag starts from what the members are at.
 	fl.person(followBath, 20)
-	endSpotifyGesture(s)
-	s.SpotifyVolumeStep(26, 27)
-	fl.wantLevels(t, 6, 21)
+	endGesture(s)
+	s.SpotifyVolumeStep(25, 26)
+	fl.wantLevels(t, 3, 21)
 }
 
-// A member's report can trail the last write. That is not a person's change.
+// Turned down by hand to a level the drag had passed a moment before: that is
+// no late report, and the next step does not undo it.
+func TestSpotifyDragDoesNotUndoATurnDownToAPassedLevel(t *testing.T) {
+	s, fl := followServer(t, followGroup(false, false))
+	s.SpotifyVolumeStep(20, 24)
+	fl.wantLevels(t, 14, 34)
+	s.SpotifyVolumeStep(24, 28)
+	fl.wantLevels(t, 18, 38)
+	fl.person(followKitchen, 14)
+	s.SpotifyVolumeStep(28, 29)
+	fl.wantLevels(t, 14, 39)
+	s.SpotifyVolumeStep(29, 30)
+	fl.wantLevels(t, 15, 40)
+}
+
+// A member's report can trail the last write. It catches up, and the member
+// loses no step.
 func TestSpotifyDragIsNotMisledByALateReport(t *testing.T) {
 	s, fl := followServer(t, followGroup(false, false))
 	s.SpotifyVolumeStep(20, 24)
 	fl.wantLevels(t, 14, 34)
-	fl.person(followKitchen, 10) // still reports the level before the write
-	staleReads(s)
+	read := s.readMemberVolumeFn
+	late := 2
+	s.readMemberVolumeFn = func(ctx context.Context, host string) (boxapi.Volume, error) {
+		v, err := read(ctx, host)
+		fl.mu.Lock()
+		defer fl.mu.Unlock()
+		if host == followKitchen && late > 0 {
+			late--
+			v.Target, v.Actual = 10, 10 // still the level before the write
+		}
+		return v, err
+	}
 	s.SpotifyVolumeStep(24, 26)
 	fl.wantLevels(t, 16, 36)
+}
+
+// One member has one writer: a key's write that is still on its way when the
+// Spotify app turns the group down does not land last.
+func TestKeyAndSpotifyDoNotWriteAMemberAgainstEachOther(t *testing.T) {
+	s, fl := followServer(t, followGroup(true, false))
+	hold := make(chan struct{})
+	fl.hold = hold
+	s.NoteBoxVolumeLevel(20)
+	s.NoteBoxVolumeLevel(24) // key
+	time.Sleep(60 * time.Millisecond)
+	fl.mu.Lock()
+	fl.hold = nil
+	fl.mu.Unlock()
+	s.NoteOwnVolumeWrite(15)
+	s.NoteBoxVolumeLevel(15)
+	s.SpotifyVolumeStep(24, 15)
+	time.Sleep(60 * time.Millisecond)
+	close(hold)
+	fl.wantLevels(t, 5, 25)
+}
+
+// A frame that reports an earlier level of a Spotify drag late is no level a
+// key press counts from.
+func TestKeyAfterALateFrameOfASpotifyDrag(t *testing.T) {
+	s, fl := followServer(t, followGroup(true, false))
+	s.NoteBoxVolumeLevel(20)
+	s.NoteOwnVolumeWrite(24)
+	s.SpotifyVolumeStep(20, 24)
+	s.NoteOwnVolumeWrite(30)
+	s.SpotifyVolumeStep(24, 30)
+	s.NoteBoxVolumeLevel(24)
+	s.NoteBoxVolumeLevel(30)
+	s.NoteBoxVolumeLevel(31) // key
+	fl.wantLevels(t, 21, 41)
+}
+
+// A speaker that joins while the members are being looked up has the main
+// speaker's level of that moment, and the steps before it are not its own.
+func TestJoinerDuringTheLookUpIsNotRaisedTwice(t *testing.T) {
+	s, fl := followServer(t, followGroup(false, false))
+	release := blockReads(s)
+	s.SpotifyVolumeStep(20, 40)
+	time.Sleep(30 * time.Millisecond)
+	s.noteMemberJoined(netip.MustParseAddr(followKitchen))
+	fl.person(followKitchen, 40)
+	release()
+	fl.wantLevels(t, 40, 50)
+
+	s, fl = followServer(t, followGroup(false, false))
+	release = blockReads(s)
+	s.SpotifyVolumeStep(20, 40)
+	time.Sleep(30 * time.Millisecond)
+	s.noteZoneChanged() // joined from somewhere else: nobody knows who is new
+	fl.person(followKitchen, 40)
+	release()
+	fl.wantLevels(t, 40, 30)
+	s.SpotifyVolumeStep(40, 41)
+	fl.wantLevels(t, 41, 31)
+}
+
+// 0 without a known level of the main speaker silences everybody. On the way
+// up there is no distance to return to, so all count from 0.
+func TestSpotifyZeroWithAnUnknownLevel(t *testing.T) {
+	s, fl := followServer(t, followGroup(false, false))
+	s.SpotifyVolumeStep(-1, 0)
+	fl.wantLevels(t, 0, 0)
+	s.SpotifyVolumeStep(0, 6)
+	fl.wantLevels(t, 6, 6)
+	s.SpotifyVolumeStep(-1, 80) // and nothing else is passed on
+	fl.wantLevels(t, 6, 6)
+}
+
+// The safety net: whatever the arithmetic says, a member does not rise by more
+// than the main speaker did, and not at all when that one fell.
+func TestAMemberNeverRisesMoreThanTheMainSpeaker(t *testing.T) {
+	s, fl := followServer(t, followGroup(false, false))
+	var buf bytes.Buffer
+	s.logger = slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	s.SpotifyVolumeStep(20, 22)
+	fl.wantLevels(t, 12, 32)
+	s.groupFollow.mu.Lock()
+	for _, m := range s.groupFollow.gesture.members {
+		m.base += 60 // a mistake somewhere
+	}
+	s.groupFollow.mu.Unlock()
+	s.SpotifyVolumeStep(22, 25)
+	fl.wantLevels(t, 15, 35)
+	s.SpotifyVolumeStep(25, 10)
+	fl.wantLevels(t, 15, 35)
+	for _, want := range []string{"held a member back", "memberStart=10", "masterFrom=20", "masterNow=25", "spotifySteps=5", "limit=15"} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("the warning lacks %q:\n%s", want, buf.String())
+		}
+	}
 }
 
 // The main speaker's own keys move it alone in a group that is not permanent.
@@ -159,7 +277,6 @@ func TestKeyGestureAfterASpotifyChangeCountsFromTheNewLevels(t *testing.T) {
 	s.SpotifyVolumeStep(21, 30)
 	s.noteGroupFollowLevel(30, false) // the speaker reports it
 	fl.wantLevels(t, 20, 40)
-	time.Sleep(groupFollowReadFresh)
 	s.noteGroupFollowLevel(31, false) // key
 	fl.wantLevels(t, 21, 41)
 }
@@ -180,7 +297,6 @@ func TestSpotifyDragAndAMembersOwnCeiling(t *testing.T) {
 	}
 	s.SpotifyVolumeStep(20, 40)
 	fl.wantLevels(t, 20, 50)
-	staleReads(s)
 	s.SpotifyVolumeStep(40, 25)
 	fl.wantLevels(t, 15, 35)
 	for _, p := range peers {
@@ -214,7 +330,6 @@ func TestSpotifyDragWithAPairAmongTheMembers(t *testing.T) {
 	s.SpotifyVolumeStep(20, 21)
 	fl.wantLevels(t, 11, 11)
 	for v := 21; v < 30; v++ {
-		staleReads(s)
 		s.SpotifyVolumeStep(v, v+1)
 		time.Sleep(3 * time.Millisecond)
 	}
@@ -226,7 +341,10 @@ func TestSpotifyDragWithAPairAmongTheMembers(t *testing.T) {
 func TestSpotifyVolumeDuringAMutedWakeDoesNotRaiseTheMembers(t *testing.T) {
 	s, fl := followServer(t, followGroup(false, false))
 	s.groupWake.begin()
-	s.SpotifyVolumeStep(0, 40)
+	if !s.VolumeHeld() {
+		t.Fatal("a muted wake holds the level")
+	}
+	s.SpotifyVolumeStep(-1, 40) // what the bridge makes of a held level
 	followQuiet()
 	s.groupWake.end()
 	fl.wantLevels(t, 10, 30)

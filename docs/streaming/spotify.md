@@ -1128,7 +1128,11 @@ from the level the member had when the drag began. A member that reached 0 or
 the slider goes up again, the other half of a stereo pair gets the main
 speaker's level, and a level somebody gives a member meanwhile is where that
 member goes on from. When the main speaker's level is not known, or STR is
-holding it for a muted wake, the members keep theirs.
+holding it for a muted wake, the members keep theirs; only 0 is always passed
+on. The volume keys and the Spotify app share one gesture, so a member has one
+writer. As a safety net a member never rises by more than the main speaker
+rose since the gesture took it, and never when that one fell. A line `held a
+member back` at WARN with all inputs says when it bit.
 
 An older go-librespot announces a new device at volume 100 % whatever
 `initial_volume` says: under `external_volume` `daemon/player.go` skips its

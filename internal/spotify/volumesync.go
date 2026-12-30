@@ -101,6 +101,14 @@ type volSync struct {
 	// would move the group's members too far.
 	mainPct   int
 	mainKnown bool
+	// mainMaybe is a level a frame reported that the Spotify app also set in
+	// the last moments. It is either that write, reported late, or somebody
+	// who turned the speaker to the very same level. mainDoubt: not settled.
+	mainMaybe int
+	mainDoubt bool
+	// heldFn says STR holds the speaker's level for a wake of its own
+	// (SetVolumeHeldFn). nil = never.
+	heldFn func() bool
 	// lastApplyAt is when the last Spotify change was written to the speaker.
 	lastApplyAt time.Time
 	// applyMu makes one Spotify change after the other reach the speaker. A
@@ -273,11 +281,12 @@ func (m *Manager) NoteBoxVolume(pct int) {
 		m.vs.boxPct, m.vs.boxKnown = pct, true
 		m.vs.toBox = pruneMarks(m.vs.toBox, now)
 		if hasMark(m.vs.toBox, pct) {
+			m.vs.mainMaybe, m.vs.mainDoubt = pct, m.vs.mainKnown && pct != m.vs.mainPct
 			m.vs.mu.Unlock()
 			m.logger.Debug("spotify: speaker volume change is the echo of a Spotify app change, not pushing it back", "pct", pct)
 			return
 		}
-		m.vs.mainPct, m.vs.mainKnown = pct, true
+		m.vs.mainPct, m.vs.mainKnown, m.vs.mainDoubt = pct, true, false
 	}
 	if !m.vs.eventsLive {
 		m.vs.mu.Unlock()
@@ -509,7 +518,7 @@ func (m *Manager) handleEngineVolumeEvent(value, maxSteps int) {
 // SetGroupVolumeStepFn installs what moves the members of a multiroom group
 // when the Spotify app moves this speaker, the group's main one: go-librespot
 // runs only here. fn is given the level the speaker had and the one it was
-// given, must not block, and returns how many members it moves (-1 while it is
+// given (from is -1 when not known, and then to is 0), must not block, and returns how many members it moves (-1 while it is
 // still finding out).
 func (m *Manager) SetGroupVolumeStepFn(fn func(from, to int) int) {
 	m.vs.mu.Lock()
@@ -517,24 +526,44 @@ func (m *Manager) SetGroupVolumeStepFn(fn func(from, to int) int) {
 	m.vs.mu.Unlock()
 }
 
+// SetVolumeHeldFn installs what says that STR holds the speaker at 0 or at a
+// level of its own for a wake.
+func (m *Manager) SetVolumeHeldFn(fn func() bool) {
+	m.vs.mu.Lock()
+	m.vs.heldFn = fn
+	m.vs.mu.Unlock()
+}
+
 // levelBeforeChange is the speaker's level a Spotify change starts from. At
 // the start of a drag the speaker is asked, so that a missed frame or a level
 // from before a restart is no base for a group; within a drag the level is
-// known. known=false when neither the speaker nor a frame has said it.
+// known, unless a frame left it in doubt or it is a 0, which can be a mute of
+// STR's own that has just ended. known=false when neither the speaker nor a
+// frame has said it, and while STR holds the level: asked before and after the
+// read, because the level and the hold have to belong together.
 func (m *Manager) levelBeforeChange(now time.Time) (pct int, known bool) {
 	m.vs.mu.Lock()
 	pct, known = m.vs.mainPct, m.vs.mainKnown
-	inDrag := known && now.Sub(m.vs.lastApplyAt) < volDragGap
+	if m.vs.mainDoubt {
+		// The higher one makes the step up the smaller one.
+		pct = max(pct, m.vs.mainMaybe)
+	}
+	inDrag := known && !m.vs.mainDoubt && pct != 0 && now.Sub(m.vs.lastApplyAt) < volDragGap
+	heldFn := m.vs.heldFn
 	m.vs.mu.Unlock()
+	held := func() bool { return heldFn != nil && heldFn() }
+	if held() {
+		return pct, false
+	}
 	if inDrag {
 		return pct, true
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), volStepRead)
 	defer cancel()
 	if v, err := m.readBoxVolume(ctx); err == nil && v >= 0 && v <= 100 {
-		return v, true
+		pct, known = v, true
 	}
-	return pct, known
+	return pct, known && !held()
 }
 
 // SetVolumeCapFn installs the speaker's volume ceiling (the agent's
@@ -583,7 +612,7 @@ func (m *Manager) applySpotifyVolume(pct int, origin string, sliderWas int, held
 	m.vs.mu.Lock()
 	m.vs.toBox = append(pruneMarks(m.vs.toBox, now), volMark{pct, now})
 	m.vs.boxPct, m.vs.boxKnown = pct, true
-	m.vs.mainPct, m.vs.mainKnown = pct, true
+	m.vs.mainPct, m.vs.mainKnown, m.vs.mainDoubt = pct, true, false
 	m.vs.lastApplyAt = now
 	step := m.vs.groupStep
 	m.vs.mu.Unlock()
@@ -611,13 +640,14 @@ func (m *Manager) applySpotifyVolume(pct int, origin string, sliderWas int, held
 	}
 	// The members move by the steps this speaker moved, its ceiling included.
 	// Without a known level there is no number of steps, and a guess could
-	// make a member loud: they keep their level.
-	members := 0
-	if step != nil && writeErr == nil && fromKnown {
-		members = step(from, pct)
-	}
+	// make a member loud: they keep their level. 0 is for everybody, whatever
+	// the speaker says or does: somebody wants it quiet.
 	if !fromKnown {
 		from = -1
+	}
+	members := 0
+	if step != nil && (pct == 0 || (writeErr == nil && fromKnown)) {
+		members = step(from, pct)
 	}
 	m.logSpotifyChange(from, pct, asked, origin, sliderWas, members, writeErr)
 }

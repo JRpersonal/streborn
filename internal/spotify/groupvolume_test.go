@@ -46,6 +46,7 @@ func TestSpotifyChangeGivesTheGroupTheMainSpeakersStep(t *testing.T) {
 	m.handleEngineVolumeEvent(16, 100)
 	m.handleEngineVolumeEvent(21, 100)
 	m.NoteBoxVolume(16) // the speaker reports the first one only now
+	m.vs.boxGet = func(context.Context) (int, error) { return 21, nil }
 	m.handleEngineVolumeEvent(22, 100)
 	m.NoteBoxVolume(30) // a key on the speaker
 	m.handleEngineVolumeEvent(31, 100)
@@ -144,4 +145,76 @@ func TestSpotifyChangeLogLine(t *testing.T) {
 			t.Errorf("the jump's line lacks %q: %s", want, lines[1])
 		}
 	}
+}
+
+// Somebody turns the speaker back to a level the Spotify app had set a moment
+// ago. The frame looks like that write reported late; the speaker settles it.
+func TestLevelTurnedBackToAPassedOneIsTheBaseOfTheNextStep(t *testing.T) {
+	for _, answers := range []bool{true, false} {
+		m, _ := newSyncTestManager(40)
+		r := &stepRec{}
+		m.SetGroupVolumeStepFn(r.step)
+		m.handleEngineVolumeEvent(35, 100)
+		m.handleEngineVolumeEvent(20, 100)
+		m.NoteBoxVolume(35)
+		m.NoteBoxVolume(20)
+		m.NoteBoxVolume(35) // the slider in STR
+		m.vs.boxGet = func(context.Context) (int, error) {
+			if !answers {
+				return 0, errors.New("no answer")
+			}
+			return 35, nil
+		}
+		m.handleEngineVolumeEvent(36, 100)
+		r.want(t, [2]int{40, 35}, [2]int{35, 20}, [2]int{35, 36})
+	}
+}
+
+// 0 always reaches the members: the main speaker may not have answered, or its
+// level may not be known.
+func TestZeroAlwaysReachesTheGroup(t *testing.T) {
+	m, _ := newSyncTestManager(12)
+	r := &stepRec{}
+	m.SetGroupVolumeStepFn(r.step)
+	m.vs.boxSet = func(context.Context, int) error { return errors.New("timed out") }
+	m.handleEngineVolumeEvent(0, 100)
+	r.want(t, [2]int{12, 0})
+
+	m, _ = newSyncTestManager(12)
+	r = &stepRec{}
+	m.SetGroupVolumeStepFn(r.step)
+	m.vs.boxGet = func(context.Context) (int, error) { return 0, errors.New("no answer") }
+	m.handleEngineVolumeEvent(0, 100)
+	r.want(t, [2]int{-1, 0})
+}
+
+// The level and whether STR holds it belong together: a hold that ends while
+// the speaker is being asked still makes its 0 no base for a step. A 0 the
+// drag remembers is asked for again, it can be such a mute.
+func TestAHeldLevelIsNoBaseForAStep(t *testing.T) {
+	m, _ := newSyncTestManager(0)
+	r := &stepRec{}
+	m.SetGroupVolumeStepFn(r.step)
+	held := true
+	m.SetVolumeHeldFn(func() bool { h := held; held = false; return h })
+	m.handleEngineVolumeEvent(40, 100)
+	r.want(t)
+
+	held = false
+	m, _ = newSyncTestManager(0)
+	r = &stepRec{}
+	m.SetGroupVolumeStepFn(r.step)
+	m.SetVolumeHeldFn(func() bool { return held })
+	m.vs.boxGet = func(context.Context) (int, error) { held = true; return 0, nil }
+	m.handleEngineVolumeEvent(40, 100) // the hold begins during the read
+	r.want(t)
+
+	held = false
+	m, _ = newSyncTestManager(9)
+	r = &stepRec{}
+	m.SetGroupVolumeStepFn(r.step)
+	m.NoteBoxVolume(0) // muted; the frame of the restored 9 is not here yet
+	m.vs.lastApplyAt = time.Now()
+	m.handleEngineVolumeEvent(20, 100)
+	r.want(t, [2]int{9, 20})
 }

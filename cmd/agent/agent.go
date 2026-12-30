@@ -1352,6 +1352,7 @@ func (a *agent) buildBoxLink() error {
 	// from the Spotify app moves the members by the same number of steps
 	// (webui spotifygroupvolume.go).
 	spotifyMgr.SetGroupVolumeStepFn(webuiSrv.SpotifyVolumeStep)
+	spotifyMgr.SetVolumeHeldFn(webuiSrv.VolumeHeld)
 	// publishBoxPresets is the ONE place a box preset list read from the
 	// speaker (a gabbo presetsUpdated frame, the boot seed read, the
 	// reconcile's own /presets read) reaches the webui cache and the

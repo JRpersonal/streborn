@@ -109,10 +109,16 @@ const (
 	// not passed on, per reason: a slider drag or a held key produces a frame
 	// per step, and the NAND log must not carry one line for each.
 	groupFollowSkipLogEvery = 3 * time.Second
-	// groupFollowReadFresh is how long a read of a member's level counts as
-	// current, and groupFollowReadBudget bounds the read before a write.
-	groupFollowReadFresh  = 300 * time.Millisecond
+	// groupFollowReadBudget bounds the read before a write.
 	groupFollowReadBudget = 2 * time.Second
+	// followLagReads is how often a member is read again when it reports a
+	// lower level the gesture passed a moment ago: about the second a report
+	// can trail a write.
+	followLagReads = 3
+	// followZoneReads is how often this speaker's zone is asked for before a
+	// step of the Spotify app is given up. The steps that arrive meanwhile are
+	// not lost, they add up in the gesture.
+	followZoneReads = 3
 	// groupFollowJump is a rise that is logged whatever the rate limit says.
 	groupFollowJump = 25
 	// What a member's agent is told about who writes (stationVolumePeerHeader).
@@ -140,6 +146,8 @@ type groupFollowTiming struct {
 	// zoneRetry is the pause before this speaker's zone is read again when
 	// the first read got no answer (spotifygroupvolume.go).
 	zoneRetry time.Duration
+	// lagRetry is the pause between those further reads of a member.
+	lagRetry time.Duration
 }
 
 var productionGroupFollowTiming = groupFollowTiming{
@@ -148,6 +156,7 @@ var productionGroupFollowTiming = groupFollowTiming{
 	keyWait:      1500 * time.Millisecond,
 	memberBudget: 10 * time.Second,
 	zoneRetry:    time.Second,
+	lagRetry:     350 * time.Millisecond,
 }
 
 func (s *Server) groupFollowTimes() groupFollowTiming {
@@ -182,60 +191,82 @@ type ownVolumeMark struct {
 type groupFollowMember struct {
 	name string
 	addr netip.Addr
-	// base is the level the member had when the gesture began.
+	// keys: this member follows the main speaker's volume keys too, not only
+	// the Spotify app (a stored member of a permanent group).
+	keys bool
+	// base is the level the gesture's steps are added to: what the member had
+	// when the gesture began. It is not clamped.
 	base int
-	// want is the level the member should have now, sent the level the last
-	// write carried. busy while a write is in flight; a newer want replaces
-	// the one waiting, so a member never has more than one request open and
-	// never receives a superseded level after a newer one.
-	want, sent int
-	busy       bool
+	// want is the level the member should have now. busy while its writer runs;
+	// a newer want replaces the one waiting, so a member never has more than
+	// one request open and never receives a superseded level after a newer one.
+	want int
+	busy bool
 	// tried is the level the last request asked for, whether or not the
 	// member took it: a member that refuses is not asked again until the
 	// wanted level changes. sent is the level the member is known to have
 	// taken (its own volume ceiling can keep it below what was asked).
-	tried int
-	// sentOff and triedOff are the main speaker's offset from the anchor that
-	// goes with sent and tried. A level somebody gave the member meanwhile is
-	// turned into a new base with it (memberTakesWrite).
-	sentOff, triedOff int
+	tried, sent int
+	// triedOff and sentOff are the steps (groupFollowGesture.off) that go with
+	// tried and sent. With them a level somebody gave the member meanwhile is
+	// turned into a new base (moveBase).
+	triedOff, sentOff int
 	// own are the levels this gesture wrote over in the last moments. A
-	// speaker's report can trail a write, so reading one of them back is not
-	// taken for a person's change.
+	// speaker's report can trail a write.
 	own []ownVolumeMark
-	// readAt is when the member's level was last read.
-	readAt time.Time
+	// start is the member's level when the gesture took it, and mainAt the
+	// main speaker's level at that moment, for the safety net (limitRise).
+	start, mainAt int
 }
 
-// groupFollowGesture is one run of steps on the main speaker.
+// groupFollowGesture is one run of steps on the main speaker, by its volume
+// keys or in the Spotify app. There is one at a time for both, so a member has
+// one writer and an older level never lands after a newer one.
 type groupFollowGesture struct {
-	// anchor is the main speaker's level the offset is measured from: its
-	// level before the first step, moved along by every change STR made
-	// itself since, so those never reach the members.
-	anchor int
-	// level is the main speaker's newest level.
-	level  int
-	from   int
-	how    string
-	lastAt time.Time
+	// from is the main speaker's level before the first step, level its newest.
+	from, level int
+	// keySteps and appSteps are the steps to pass on, summed up: from the
+	// volume keys, and from the Spotify app. A change nobody asked to pass on
+	// is in neither, so it cannot reach a member.
+	keySteps, appSteps int
+	how                string
+	startedAt, lastAt  time.Time
+	// ended: the main speaker was moved by something that is not passed on.
+	// The next step begins a new gesture as soon as the writers are done.
+	ended bool
 	// loading while the member list is being read; ready once it is there.
 	loading, ready bool
 	members        []*groupFollowMember
 	inFlight       int
-	// spotify: the steps come from the Spotify app and not from the main
-	// speaker's keys (spotifygroupvolume.go). equal: a stereo pair, whose
-	// halves play at one level. resume: the offsets the members had when the
-	// Spotify app turned the group to 0.
-	spotify, equal bool
-	resume         map[netip.Addr]int
+	// app: the Spotify app took part. lastApp: the newest step is its.
+	app, lastApp bool
+	// equal: a stereo pair, whose halves play at one level.
+	equal bool
+	// silent: the Spotify app turned the group to 0. flat: it did so while the
+	// main speaker's level was not known, so there is no distance to return to.
+	silent, flat bool
+	// resume are the levels the members return to from 0 (resumeFromSilence).
+	resume map[netip.Addr]int
 }
 
-// wanted is the level a member should have now.
-func (g *groupFollowGesture) wanted(m *groupFollowMember) int {
-	if g.equal || (g.spotify && g.level == 0) {
-		return g.level
+// off is the number of steps the member has to make.
+func (g *groupFollowGesture) off(m *groupFollowMember) int {
+	if m.keys {
+		return g.appSteps + g.keySteps
 	}
-	return followTarget(m.base, g.anchor, g.level)
+	return g.appSteps
+}
+
+// moveBase makes level the one the member's further steps are added to.
+// Whether the steps since its last write came before or after it was moved
+// there is not known. The way up is then not made and the way down is: never
+// louder.
+func (g *groupFollowGesture) moveBase(m *groupFollowMember, level, sinceOff int) {
+	at := max(sinceOff, g.off(m))
+	m.base = level - at
+	m.sent, m.tried = level, level
+	m.sentOff, m.triedOff = at, at
+	m.start, m.mainAt = level, g.level
 }
 
 // expired reports whether the gesture is over, so the next step begins a new
@@ -243,13 +274,46 @@ func (g *groupFollowGesture) wanted(m *groupFollowMember) int {
 // pause: a second set of writers for the same members could deliver an older
 // level after a newer one.
 func (g *groupFollowGesture) expired(now time.Time) bool {
-	return now.Sub(g.lastAt) > groupFollowGestureTTL && g.inFlight == 0 && !g.loading
+	return (g.ended || now.Sub(g.lastAt) > groupFollowGestureTTL) && g.inFlight == 0 && !g.loading
+}
+
+// wantedLocked is the level a member should have now. Caller holds f.mu.
+func (s *Server) wantedLocked(g *groupFollowGesture, m *groupFollowMember) int {
+	switch {
+	case g.silent:
+		return 0
+	case g.equal:
+		return g.level
+	}
+	return s.limitRise(g, m, followTarget(m.base, 0, g.off(m)))
+}
+
+// limitRise is the safety net under the arithmetic above: whatever it comes
+// to, a member never rises by more than the main speaker rose since the
+// gesture took the member, and never at all when the main speaker fell. It
+// never lowers a member. When it holds something back, that is either a
+// mistake worth knowing or a main speaker that was moved by hand in the middle
+// of the gesture; the line carries every input.
+func (s *Server) limitRise(g *groupFollowGesture, m *groupFollowMember, want int) int {
+	limit := max(m.start+max(0, g.level-m.mainAt), m.sent)
+	if want <= limit {
+		return want
+	}
+	if s.skipLogDueLocked("rise "+m.addr.String(), time.Now()) {
+		s.logger.Warn("group volume: held a member back, it would have risen by more than the main speaker",
+			"member", m.name, "ip", m.addr.String(), "wanted", want, "limit", limit,
+			"memberStart", m.start, "memberBase", m.base, "memberNow", m.sent,
+			"masterFrom", g.from, "masterAtStart", m.mainAt, "masterNow", g.level,
+			"keySteps", g.keySteps, "spotifySteps", g.appSteps, "origin", g.how)
+	}
+	return limit
 }
 
 // groupFollowPending is a step that waits for its key (key identity only).
 type groupFollowPending struct {
-	prev, level int
-	at          time.Time
+	// step is what the frames that wait add up to, from and to are for the log.
+	step, from, to int
+	at             time.Time
 }
 
 // groupFollowState is everything this file keeps. Own mutex, never taken
@@ -275,10 +339,14 @@ type groupFollowState struct {
 
 	gesture *groupFollowGesture
 	pending *groupFollowPending
-	// spotify is the running gesture of the Spotify app's slider. Apart from
-	// gesture, because the two measure the main speaker differently: this one
-	// is told each step, the other one reads it from the speaker's frames.
-	spotify *groupFollowGesture
+	// appWrites are the levels the Spotify app gave this speaker, for frames
+	// that report them late (takeAppMarkLocked). noFollowersAt is when nobody
+	// was found to follow this speaker (spotifygroupvolume.go).
+	appWrites     []ownVolumeMark
+	noFollowersAt time.Time
+	// joinedAt is when STR last gave a speaker that joined this group the main
+	// speaker's level (zonejoinvolume.go).
+	joinedAt map[netip.Addr]time.Time
 
 	skipLogged map[string]time.Time
 	// Counters for the debug section.
@@ -298,10 +366,30 @@ func (s *Server) noteOwnVolumeWrite(level int) {
 	f.mu.Unlock()
 }
 
-// NoteOwnVolumeWrite is noteOwnVolumeWrite for the agent's other writers of
-// this speaker's volume (the Spotify engine mirroring the Spotify app's
-// slider onto the speaker).
-func (s *Server) NoteOwnVolumeWrite(level int) { s.noteOwnVolumeWrite(level) }
+// NoteOwnVolumeWrite is noteOwnVolumeWrite for the Spotify engine, which
+// writes the Spotify app's volume into this speaker.
+func (s *Server) NoteOwnVolumeWrite(level int) {
+	now := time.Now()
+	f := &s.groupFollow
+	f.mu.Lock()
+	f.appWrites = append(pruneOwnVolumeMarks(f.appWrites, now), ownVolumeMark{level: level, at: now})
+	f.mu.Unlock()
+	s.noteOwnVolumeWrite(level)
+}
+
+// takeAppMarkLocked reports whether an own write was the Spotify app's, and
+// whether it was its newest one. The frames come in the order of the writes,
+// so the marks before the one found are used up with it. Caller holds f.mu.
+func (f *groupFollowState) takeAppMarkLocked(level int, now time.Time) (app, newest bool) {
+	f.appWrites = pruneOwnVolumeMarks(f.appWrites, now)
+	for i, mk := range f.appWrites {
+		if mk.level == level {
+			f.appWrites = append(f.appWrites[:0], f.appWrites[i+1:]...)
+			return true, len(f.appWrites) == 0
+		}
+	}
+	return false, false
+}
 
 func pruneOwnVolumeMarks(list []ownVolumeMark, now time.Time) []ownVolumeMark {
 	keep := list[:0]
@@ -381,7 +469,7 @@ func (s *Server) NoteBoxVolumeKey(name string, released, hasRelease bool, at tim
 	var start *groupFollowGesture
 	if p != nil {
 		// The step that was waiting for its key: it is that key's.
-		start = s.acceptStepLocked(p.prev, p.level, "the key trace named the volume key", time.Now())
+		start = s.acceptStepLocked(p.step, f.last, false, "the key trace named the volume key", time.Now())
 	}
 	f.mu.Unlock()
 	if first {
@@ -466,9 +554,19 @@ func (s *Server) noteGroupFollowLevel(level int, held bool) (own bool) {
 	t := s.groupFollowTimes()
 	f := &s.groupFollow
 	f.mu.Lock()
+	own = f.takeOwnMarkLocked(raw, now)
+	app := false
+	if own {
+		var newest bool
+		if app, newest = f.takeAppMarkLocked(raw, now); app && !newest {
+			// The Spotify app has set another level since. A key press counted
+			// from this one would be a jump for the members.
+			f.mu.Unlock()
+			return own
+		}
+	}
 	prev, known := f.last, f.lastKnown
 	f.last, f.lastKnown = level, true
-	own = f.takeOwnMarkLocked(raw, now)
 	if !known || level == prev {
 		// The first frame since the agent started has nothing to be a step
 		// from; a frame at the same level is a mute, a repeat, or a key held
@@ -477,18 +575,12 @@ func (s *Server) noteGroupFollowLevel(level int, held bool) (own bool) {
 		return own
 	}
 	skip := func(reason string, quiet bool) {
-		// A change that is not passed on still moved the main speaker, so the
-		// offset of a running gesture is measured from the new level: the
-		// members must not make that move at the next key press. Anchor and
-		// level move together: with the anchor alone, a slider pulled down
-		// while the members were still being read raised them by that much.
-		if g := f.gesture; g != nil {
-			g.anchor += level - prev
-			g.level += level - prev
-		}
-		if p := f.pending; p != nil {
-			p.prev += level - prev
-			p.level += level - prev
+		// A change that is not passed on still moved the main speaker. It is
+		// no step, so it never reaches a member, and the gesture is over: the
+		// next step starts from where everybody is then. The Spotify app's
+		// own steps arrive through SpotifyVolumeStep.
+		if g := f.gesture; g != nil && !app {
+			g.level, g.ended = level, true
 		}
 		info := s.skipLogDueLocked(reason, now) && !quiet
 		f.skipped++
@@ -518,16 +610,17 @@ func (s *Server) noteGroupFollowLevel(level int, held bool) (own bool) {
 	var start *groupFollowGesture
 	switch {
 	case f.keyEvidenceLocked(now, t.keyBefore):
-		start = s.acceptStepLocked(prev, level, "the key trace named the volume key", now)
+		start = s.acceptStepLocked(level-prev, level, false, "the key trace named the volume key", now)
 	case keyIdentity:
 		// The trace reports this speaker's volume keys and has not named one
 		// for this frame yet. Its line can trail the frame, so the step waits
 		// for it, bounded, and is dropped when no key comes: then somebody
 		// else wrote the level (a third-party program on the Bose port).
 		if p := f.pending; p != nil {
-			p.level = level
+			p.step += level - prev
+			p.to = level
 		} else {
-			p = &groupFollowPending{prev: prev, level: level, at: now}
+			p = &groupFollowPending{step: level - prev, from: prev, to: level, at: now}
 			f.pending = p
 			time.AfterFunc(t.keyWait, func() { s.dropPendingStep(p) })
 		}
@@ -541,7 +634,7 @@ func (s *Server) noteGroupFollowLevel(level int, held bool) (own bool) {
 		skip("STR woke this speaker for a group operation a moment ago", false)
 		return
 	default:
-		start = s.acceptStepLocked(prev, level, "no STR writer explains it (this speaker's key trace does not name the volume key)", now)
+		start = s.acceptStepLocked(level-prev, level, false, "no STR writer explains it (this speaker's key trace does not name the volume key)", now)
 	}
 	f.mu.Unlock()
 	if start != nil {
@@ -560,15 +653,14 @@ func (s *Server) dropPendingStep(p *groupFollowPending) {
 	}
 	f.pending = nil
 	if g := f.gesture; g != nil {
-		g.anchor += p.level - p.prev
-		g.level += p.level - p.prev
+		g.level, g.ended = f.last, true
 	}
 	f.skipped++
 	f.lastSkip = "no volume key press on this speaker or its remote goes with it"
 	f.mu.Unlock()
 	s.logger.Info("group volume: not passing this speaker's volume change on to a group",
 		"reason", "no volume key press on this speaker or its remote goes with it (somebody else wrote the level, such as a program on the Bose port)",
-		"from", p.prev, "to", p.level, "waitedMs", time.Since(p.at).Milliseconds(),
+		"from", p.from, "to", p.to, "waitedMs", time.Since(p.at).Milliseconds(),
 		"userActivityAgoMs", s.userActivityAgoMs(time.Now()))
 }
 
@@ -601,18 +693,26 @@ func (s *Server) userActivityAgoMs(now time.Time) int64 {
 	return now.Sub(at).Milliseconds()
 }
 
-// acceptStepLocked takes a person's step from prev to level into the running
-// gesture, or begins one. It returns the gesture when its member list still
-// has to be read, for the caller to start groupFollowLoad once f.mu is
-// released. Caller holds f.mu.
-func (s *Server) acceptStepLocked(prev, level int, how string, now time.Time) *groupFollowGesture {
+// acceptStepLocked takes a step that ends at level into the running gesture, or
+// begins one. app says it is the Spotify app's. It returns the gesture when its
+// member list still has to be read, for the caller to start groupFollowLoad
+// once f.mu is released. Caller holds f.mu.
+func (s *Server) acceptStepLocked(step, level int, app bool, how string, now time.Time) *groupFollowGesture {
 	f := &s.groupFollow
 	g := f.gesture
 	if g == nil || g.expired(now) {
-		g = &groupFollowGesture{anchor: prev, from: prev, resume: f.resumeFromSilence(prev)}
+		g = &groupFollowGesture{from: level - step, startedAt: now, resume: resumeFromSilence(g, level-step)}
 		f.gesture = g
 	}
-	g.level, g.lastAt, g.how = level, now, how
+	if app {
+		g.appSteps += step
+		g.app = true
+		g.silent = level == 0
+	} else {
+		g.keySteps += step
+		g.silent = g.silent && level == 0
+	}
+	g.level, g.lastAt, g.how, g.lastApp = level, now, how, app
 	if g.ready {
 		s.applyGestureLocked(g)
 		return nil
@@ -624,17 +724,12 @@ func (s *Server) acceptStepLocked(prev, level int, how string, now time.Time) *g
 	return g
 }
 
-// applyGestureLocked sets every member's wanted level from the main speaker's
-// newest one and starts a writer for each member that has none running.
-// Caller holds f.mu.
+// applyGestureLocked sets every member's wanted level from the steps so far
+// and starts a writer for each member that has none running. Caller holds f.mu.
 func (s *Server) applyGestureLocked(g *groupFollowGesture) {
 	for _, m := range g.members {
-		want := g.wanted(m)
-		if want == m.want {
-			continue
-		}
-		m.want = want
-		if !m.busy {
+		m.want = s.wantedLocked(g, m)
+		if m.want != m.tried && !m.busy {
 			m.busy = true
 			g.inFlight++
 			go s.groupFollowWrite(g, m)
@@ -644,58 +739,111 @@ func (s *Server) applyGestureLocked(g *groupFollowGesture) {
 
 // groupFollowLoad begins a gesture: after the debounce it finds the members
 // that are in the live group and reads the level each one has, which is the
-// baseline the whole gesture offsets from. Runs once per gesture and ends.
+// baseline the whole gesture counts from. Runs once per gesture and ends.
 func (s *Server) groupFollowLoad(g *groupFollowGesture) {
 	t := s.groupFollowTimes()
 	time.Sleep(t.debounce)
 	f := &s.groupFollow
-	abandon := func(reason string, warn bool) {
-		f.mu.Lock()
+	ctx, cancel := context.WithTimeout(context.Background(), t.memberBudget)
+	defer cancel()
+	live, stereo, zoneErr := s.liveFollowers(ctx)
+	for i := 1; i < followZoneReads && zoneErr != nil && s.gestureHasApp(g); i++ {
+		time.Sleep(t.zoneRetry)
+		live, stereo, zoneErr = s.liveFollowers(ctx)
+	}
+	// Who follows the volume keys is a stricter question than who follows at
+	// all (followDoc, followLiveMembers).
+	var keyed []followLiveMember
+	z, why, _ := s.followDoc()
+	if why == "" {
+		keyed, why = s.followLiveMembers(ctx, z)
+	}
+	keyAddrs := make(map[netip.Addr]bool, len(keyed))
+	for _, m := range keyed {
+		keyAddrs[m.addr] = true
+	}
+	all := keyed
+	for _, m := range live {
+		if !keyAddrs[m.addr] {
+			all = append(all, m)
+		}
+	}
+	bases := s.readFollowBases(ctx, all)
+
+	f.mu.Lock()
+	kept := bases[:0:0]
+	if len(keyed) > 0 || g.app {
+		kept = bases
+	}
+	if len(kept) == 0 {
+		// Nobody to move. The next step looks again.
 		if f.gesture == g {
 			f.gesture = nil
 		}
-		from, to := g.from, g.level
-		f.skipped++
-		f.lastSkip = reason
-		f.mu.Unlock()
-		if warn {
-			s.logger.Warn("group volume: could not pass this speaker's volume change on to the group", "reason", reason, "from", from, "to", to)
-			return
+		g.loading, g.ended = false, true
+		from, to, app := g.from, g.level, g.app
+		warn := true
+		switch {
+		case app && zoneErr != nil:
+			why = "the speaker did not say who follows it: " + zoneErr.Error()
+		case len(all) > 0 && (app || len(keyed) > 0):
+			why = "no member of the group could take it (none answered, or all are muted)"
+		default:
+			warn = false
+			if app {
+				f.noFollowersAt = time.Now()
+			}
 		}
-		s.logger.Info("group volume: not passing this speaker's volume change on to a group", "reason", reason, "from", from, "to", to)
-	}
-	z, why, _ := s.followDoc()
-	if why != "" {
-		abandon(why, false)
+		f.skipped++
+		f.lastSkip = why
+		f.mu.Unlock()
+		switch {
+		case warn:
+			s.logger.Warn("group volume: could not pass this speaker's volume change on to the group", "reason", why, "from", from, "to", to)
+		case !app:
+			s.logger.Info("group volume: not passing this speaker's volume change on to a group", "reason", why, "from", from, "to", to)
+		}
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), t.memberBudget)
-	defer cancel()
-	live, why := s.followLiveMembers(ctx, z)
-	if why != "" {
-		abandon(why, false)
-		return
+	// A speaker that joined while the members were looked up is at the level
+	// STR gave it, the main speaker's of that moment. The steps before that
+	// are not its to make, not upwards anyway (moveBase).
+	zoneMoved := s.groupWake.lastZoneChange().After(g.startedAt)
+	for _, m := range kept {
+		m.keys = keyAddrs[m.addr]
+		m.start, m.mainAt = m.base, g.from
+		back, resumed := g.resume[m.addr]
+		switch {
+		case g.flat:
+			m.base, m.start, m.mainAt = 0, 0, 0
+		case resumed && m.sent == 0:
+			// From 0 the member returns to its distance.
+			m.base, m.start = back, back
+		case zoneMoved || f.joinedAt[m.addr].After(g.startedAt):
+			g.moveBase(m, m.sent, 0)
+		}
 	}
-	kept := s.readFollowBases(ctx, g, live)
-	if len(kept) == 0 {
-		abandon("no member of the group could take it (none answered, or all are muted)", true)
-		return
-	}
-	f.mu.Lock()
-	g.members = kept
+	g.members, g.equal = kept, stereo
 	g.loading, g.ready = false, true
 	from, to, how := g.from, g.level, g.how
 	s.applyGestureLocked(g)
 	f.mu.Unlock()
-	s.logger.Info("group volume: the main speaker's volume keys move the permanent group",
-		"group", z.Name, "from", from, "to", to, "members", len(kept), "storedMembers", len(z.Slaves),
-		"why", how, "userActivityAgoMs", s.userActivityAgoMs(time.Now()))
+	s.logger.Info("group volume: a volume change of the main speaker moves the group",
+		"group", z.Name, "from", from, "to", to, "members", len(kept), "following", len(all), "storedMembers", len(z.Slaves),
+		"why", how, "stereoPair", stereo, "userActivityAgoMs", s.userActivityAgoMs(time.Now()))
+}
+
+// gestureHasApp reports whether the Spotify app takes part in the gesture.
+func (s *Server) gestureHasApp(g *groupFollowGesture) bool {
+	s.groupFollow.mu.Lock()
+	defer s.groupFollow.mu.Unlock()
+	return g.app
 }
 
 // readFollowBases reads the baseline of a gesture: what each member plays at
 // now. Read at once, a silent member costs one timeout and not one per member.
 // A member that does not answer or is muted is left out.
-func (s *Server) readFollowBases(ctx context.Context, g *groupFollowGesture, live []followLiveMember) []*groupFollowMember {
+func (s *Server) readFollowBases(ctx context.Context, live []followLiveMember) []*groupFollowMember {
 	members := make([]*groupFollowMember, len(live))
 	var wg sync.WaitGroup
 	for i, lm := range live {
@@ -714,12 +862,7 @@ func (s *Server) readFollowBases(ctx context.Context, g *groupFollowGesture, liv
 				// The target and not the actual level: a speaker on its way
 				// to a level reports steps in between as the actual one.
 				lv := v.Target
-				base := lv
-				if off, ok := g.resume[lm.addr]; ok && lv == 0 {
-					base = off // from 0 the member rises to its old distance
-				}
-				members[i] = &groupFollowMember{name: lm.name, addr: lm.addr, base: base,
-					want: lv, sent: lv, tried: lv, readAt: time.Now()}
+				members[i] = &groupFollowMember{name: lm.name, addr: lm.addr, base: lv, want: lv, sent: lv, tried: lv}
 			}
 		}(i, lm)
 	}
@@ -753,12 +896,12 @@ func (s *Server) groupFollowWrite(g *groupFollowGesture, m *groupFollowMember) {
 			continue
 		}
 		f.mu.Lock()
-		want, was, off := m.want, m.sent, g.level-g.anchor
-		masterFrom, masterTo := g.from, g.level
+		want, was, off := m.want, m.sent, g.off(m)
+		masterFrom, masterTo, fromApp := g.from, g.level, g.lastApp
 		f.mu.Unlock()
 
 		peer := followPeerKeys
-		if g.spotify {
+		if fromApp {
 			peer = followPeerSpotify
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), t.memberBudget)
@@ -778,7 +921,7 @@ func (s *Server) groupFollowWrite(g *groupFollowGesture, m *groupFollowMember) {
 		}
 		// A drag in the Spotify app writes many times; a jump is always worth
 		// its line.
-		info := !g.spotify || want-was >= groupFollowJump ||
+		info := !fromApp || want-was >= groupFollowJump ||
 			s.skipLogDueLocked("member "+m.addr.String(), now)
 		f.mu.Unlock()
 		if err != nil {
@@ -808,49 +951,62 @@ func (s *Server) groupFollowWrite(g *groupFollowGesture, m *groupFollowMember) {
 func (s *Server) memberTakesWrite(g *groupFollowGesture, m *groupFollowMember) bool {
 	f := &s.groupFollow
 	f.mu.Lock()
-	skip := g.equal || time.Since(m.readAt) < groupFollowReadFresh
+	equal := g.equal
 	f.mu.Unlock()
-	if skip {
+	if equal {
 		return true
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), groupFollowReadBudget)
-	v, err := s.readMemberVolume(ctx, m.addr.String())
-	cancel()
-	if err != nil {
-		return true
-	}
-	now := time.Now()
-	f.mu.Lock()
-	m.readAt = now
-	if v.Muted {
-		m.tried = m.want
+	for try := 0; ; try++ {
+		ctx, cancel := context.WithTimeout(context.Background(), groupFollowReadBudget)
+		v, err := s.readMemberVolume(ctx, m.addr.String())
+		cancel()
+		if err != nil {
+			return true
+		}
+		now := time.Now()
+		f.mu.Lock()
+		if v.Muted {
+			m.tried = m.want
+			f.mu.Unlock()
+			return false
+		}
+		was, moved := m.sent, false
+		switch {
+		case v.Target == m.sent:
+		case v.Target == m.tried:
+			// A write that was reported as failed has landed after all.
+			m.sent, m.sentOff = m.tried, m.triedOff
+		case v.Target == m.want:
+			// Already where it should go.
+			m.sent, m.sentOff = m.want, g.off(m)
+			m.tried, m.triedOff = m.sent, m.sentOff
+		case g.wroteLevelLocked(m, v.Target, now):
+			if v.Target < m.sent && m.want > v.Target {
+				// Or a person who turned the member down to a level the drag
+				// had passed. A report that trails catches up; a person's
+				// level stays.
+				if try < followLagReads {
+					f.mu.Unlock()
+					time.Sleep(s.groupFollowTimes().lagRetry)
+					continue
+				}
+				moved = true
+			}
+		default:
+			moved = true
+		}
+		if moved {
+			g.moveBase(m, v.Target, m.sentOff)
+			m.want = s.wantedLocked(g, m)
+		}
+		due := m.want != m.tried
 		f.mu.Unlock()
-		return false
+		if moved {
+			s.logger.Info("group volume: a member was moved on its own meanwhile, counting on from its new level",
+				"member", m.name, "ip", m.addr.String(), "expected", was, "level", v.Target)
+		}
+		return due
 	}
-	was, moved := m.sent, false
-	switch {
-	case v.Target == m.sent:
-	case v.Target == m.tried:
-		// A write that was reported as failed has landed after all.
-		m.sent, m.sentOff = m.tried, m.triedOff
-	case v.Target == m.want:
-		// Already where it should go.
-		m.sent, m.sentOff = m.want, g.level-g.anchor
-		m.tried, m.triedOff = m.sent, m.sentOff
-	case g.wroteLevelLocked(m, v.Target, now):
-	default:
-		moved = true
-		m.base = v.Target - m.sentOff
-		m.sent, m.tried, m.triedOff = v.Target, v.Target, m.sentOff
-		m.want = g.wanted(m)
-	}
-	due := m.want != m.tried
-	f.mu.Unlock()
-	if moved {
-		s.logger.Info("group volume: a member was moved on its own meanwhile, counting on from its new level",
-			"member", m.name, "ip", m.addr.String(), "expected", was, "level", v.Target)
-	}
-	return due
 }
 
 // wroteLevelLocked reports whether level is one this gesture gave the member
@@ -994,12 +1150,11 @@ func (s *Server) GroupVolumeFollowSnapshot() map[string]any {
 	if !f.keyAt.IsZero() {
 		out["lastVolumeKeyAgoSec"] = int(time.Since(f.keyAt).Seconds())
 	}
-	for key, g := range map[string]*groupFollowGesture{"lastGesture": f.gesture, "lastSpotifyGesture": f.spotify} {
-		if g != nil {
-			out[key] = map[string]any{
-				"from": g.from, "to": g.level, "members": len(g.members), "why": g.how,
-				"agoSec": int(time.Since(g.lastAt).Seconds()),
-			}
+	if g := f.gesture; g != nil {
+		out["lastGesture"] = map[string]any{
+			"from": g.from, "to": g.level, "members": len(g.members), "why": g.how,
+			"keySteps": g.keySteps, "spotifySteps": g.appSteps,
+			"agoSec": int(time.Since(g.lastAt).Seconds()),
 		}
 	}
 	return out
