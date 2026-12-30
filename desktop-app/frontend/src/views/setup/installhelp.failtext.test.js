@@ -53,6 +53,7 @@ describe('installFailureText', () => {
     const portable = installHelpHtml(code, true, { ...box, model: 'SoundTouch Portable' });
     expect(portable).toContain('AUX');
     expect(portable).toContain('Akku');
+    expect(portable).not.toContain('Zieh den Stecker');
     expect(installHelpHtml('not-reachable', true, box)).not.toContain('über Nacht');
   });
   it('every other code keeps the English message (empty here)', () => {

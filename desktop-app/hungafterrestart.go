@@ -19,12 +19,41 @@ import (
 var journalRestartCodes = []string{
 	"code=agent-not-up",
 	"code=restarting-after-unlock",
-	"code=not-back-after-restart",
+	"code=" + notBackAfterRestartCode,
+	// The install ran and the speaker answered nothing at any layer when the
+	// wait budget ran out (installwait.go).
+	"code=" + speakerNotBackCode,
 	// ClassifyOTAResult's verdict for an update whose upload was accepted and
 	// whose speaker then answered on neither the agent nor the Bose port for
 	// the whole verify window (unreachableVerdictLine).
 	"outcome: NOT CONFIRMED - box unreachable",
 }
+
+// journalStillSilent are lines that repeat an earlier finding: they show that a
+// pending restart is still pending and are no restart of their own.
+// stillNotAnsweringLine also closes the wait for a speaker in its own set-up,
+// so it cannot start a pending restart either.
+var journalStillSilent = []string{
+	"code=" + notBackAfterRestartCode,
+	stillNotAnsweringLine,
+}
+
+const (
+	notBackAfterRestartCode = "not-back-after-restart"
+	// stillNotAnsweringLine starts the late watcher's last line about a
+	// speaker that never came back (watchInstallLate).
+	stillNotAnsweringLine = "install: still not answering "
+)
+
+// restartHangMin is how old a pending restart has to be before the speaker
+// counts as hanging. The slowest chassis takes several minutes to start, and
+// some outcomes are written seconds after the restart went out.
+const restartHangMin = 10 * time.Minute
+
+// restartHangMax is how long the journal's last word about it is believed. A
+// speaker can come back while the app is not running, and an old entry must
+// not call it hung for good. Owners came back to a hung speaker after a week.
+const restartHangMax = 14 * 24 * time.Hour
 
 // journalBackMarkers are the journal lines, besides backMarkers, that only a
 // speaker that answers can produce.
@@ -32,6 +61,7 @@ var journalBackMarkers = []string{
 	"upload ok via",
 	"outcome: NOT CONFIRMED - the speaker is up and answering",
 	"outcome: NOT CONFIRMED - the speaker is running its OWN",
+	"wait: the speaker is now running its OWN out-of-box setup",
 }
 
 // journalRestartLines is how many of a speaker's journal lines are read. Every
@@ -42,25 +72,37 @@ const journalRestartLines = 60
 // host is an install or update whose restart the speaker did not come back
 // from.
 func journalRestartPending(history, host string) bool {
-	_, pending := journalRestartPendingSince(history, host)
+	_, _, pending := journalRestartPendingSince(history, host)
 	return pending
 }
 
+// journalRestartHung is journalRestartPending for a restart that is long
+// enough ago to call the speaker hung, and not so long that the entry says
+// nothing about today (restartHangMin, restartHangMax).
+func journalRestartHung(history, host string, now time.Time) bool {
+	since, last, pending := journalRestartPendingSince(history, host)
+	return pending && now.Sub(since) >= restartHangMin && now.Sub(last) <= restartHangMax
+}
+
 // journalRestartPendingSince is journalRestartPending with the time of the
-// journal line that says so, zero when the line carries none.
-func journalRestartPendingSince(history, host string) (since time.Time, pending bool) {
+// line about the last restart (since) and of the last line that found the
+// speaker still silent (last), zero when a line carries none.
+func journalRestartPendingSince(history, host string) (since, last time.Time, pending bool) {
 	for _, line := range strings.Split(history, "\n") {
 		if !lineIsAboutHost(line, host) {
 			continue
 		}
 		switch {
+		case pending && containsAny(line, journalStillSilent):
+			last = journalLineTime(line)
 		case containsAny(line, journalRestartCodes):
-			pending, since = true, journalLineTime(line)
+			since = journalLineTime(line)
+			pending, last = true, since
 		case containsAny(line, backMarkers), containsAny(line, journalBackMarkers):
 			pending = false
 		}
 	}
-	return since, pending
+	return since, last, pending
 }
 
 // journalLineTime is the timestamp recordOTA put in front of a line.
@@ -85,10 +127,10 @@ func stillOnTheNetwork(f installFacts) bool {
 	return (f.PingRan && f.PingAlive) || f.MACPrefix != "" || f.TargetAnnounced
 }
 
-// hungSinceInstallRestart is journalRestartPending for a speaker that answers
+// hungSinceInstallRestart is journalRestartHung for a speaker that answers
 // on no port and is still on the network (stillOnTheNetwork).
 func (a *App) hungSinceInstallRestart(host string) bool {
-	if !journalRestartPending(a.otaHistoryTail(host, journalRestartLines), host) || announcedAnswersFn(host) {
+	if !journalRestartHung(a.otaHistoryTail(host, journalRestartLines), host, time.Now()) || announcedAnswersFn(host) {
 		return false
 	}
 	f := installFacts{TargetAnnounced: a.announcedSilently(host)}
@@ -112,11 +154,36 @@ func (a *App) hungSinceInstallRestart(host string) bool {
 //
 // Not inside restartWindow: an install that just sent the restart writes its
 // line while the speaker still answers for a few seconds before it goes down.
+//
+// The journal knows a speaker by its address only. One that comes back at a new
+// address ends the pending restart at its old one too, which the cache still
+// holds at this point of the cycle.
 func (a *App) noteHungSpeakersBack(seen map[string]BoxInfo) {
-	for host := range seen {
-		since, pending := journalRestartPendingSince(a.otaHistoryTail(host, journalRestartLines), host)
+	for _, host := range a.addressesOf(seen) {
+		since, _, pending := journalRestartPendingSince(a.otaHistoryTail(host, journalRestartLines), host)
 		if pending && time.Since(since) >= restartWindow {
 			a.recordOTA(host, "outcome: seen again by discovery - the speaker answers again after the restart it had not come back from")
 		}
 	}
+}
+
+// addressesOf lists the addresses of the seen speakers, and the ones the cache
+// still holds for the same devices.
+func (a *App) addressesOf(seen map[string]BoxInfo) []string {
+	hosts := make([]string, 0, len(seen))
+	for host := range seen {
+		hosts = append(hosts, host)
+	}
+	a.discMu.Lock()
+	defer a.discMu.Unlock()
+	fresh := freshDeviceHosts(seen)
+	for host, e := range a.discCache {
+		if _, here := seen[host]; here {
+			continue
+		}
+		if _, moved := movedHost(e.box, fresh); moved {
+			hosts = append(hosts, host)
+		}
+	}
+	return hosts
 }

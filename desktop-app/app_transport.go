@@ -583,12 +583,14 @@ const (
 	// preflight with a known unlock restart, applyRestartedNotBack in the
 	// failure report, and applyReachedThisSession for an agent update the
 	// speaker did not come back from). Overnight and the days after that are
-	// what freed such speakers in the field, and a Portable whose charger is
-	// pulled still has its battery. The speaker answered this PC before
+	// what freed such speakers in the field. A Portable keeps its battery, which
+	// is not made to be taken out: its owner gets the forced restart and a long
+	// charge, and the disconnected battery only as what helped another owner.
+	// The speaker answered this PC before
 	// that restart, so the Wi-Fi and the firewall are not the cause; the hours
 	// without power are the advice restartingAfterUnlockAdvice gives for the
 	// same hang.
-	restartedNotBackAdvice = "ST Reborn restarted your speaker and it has not come back on the network since. Your Wi-Fi and your firewall let ST Reborn through to the speaker before that restart, so neither is the cause. Some speakers hang in the start after a restart, and a short power cut does not free them. Unplug it and leave it completely without power for several hours, at least overnight, and for a few days if one night is not enough. A SoundTouch Portable keeps running on its battery when the charger is unplugged, so its battery has to be disconnected as well. Then connect the power again and leave the speaker alone for five minutes. Do not press Install or Update before it answers again."
+	restartedNotBackAdvice = "ST Reborn restarted your speaker and it has not come back on the network since. Your Wi-Fi and your firewall let ST Reborn through to the speaker before that restart, so neither is the cause. Some speakers hang in the start after a restart, and a short power cut does not free them. Unplug it and leave it completely without power for several hours, at least overnight, and for a few days if one night is not enough. Then connect the power again and leave the speaker alone for five minutes. A SoundTouch Portable has a battery, so unplugging it is not enough: put it on its charger and hold AUX for about ten seconds until it restarts. If that does not help, leave it on the charger overnight and hold AUX once more. One owner reported that their Portable started again after its battery had been disconnected, but the battery is not made to be taken out and opening the case can damage the speaker, so leave that to somebody who repairs such devices. Do not press Install or Update before it answers again."
 
 	// speakerNotSetUpAdvice closes the message for a speaker that refused the
 	// stand-in account itself (speaker-not-set-up): reset and never set up

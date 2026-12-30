@@ -54,11 +54,20 @@ export const CHECK_STEP_KEYS = Object.freeze({
 // The Portable runs on a battery that cannot be taken out: unplugging does not
 // restart it. Its forced restart is AUX held on the charger, and that is also
 // the first thing to try where another speaker goes without power for a night.
+// A long charge comes next. That a disconnected battery helped another owner is
+// said last and as a report: opening the case can damage the speaker.
 const PORTABLE_STEPS = Object.freeze({
-  'speakerCheck.step.powerOffLong': ['speakerCheck.step.restartPortableFirst', 'speakerCheck.step.powerOffLongPortable'],
+  'speakerCheck.step.powerOffLong': ['speakerCheck.step.restartPortableFirst', 'speakerCheck.step.chargeLongPortable'],
+  'speakerCheck.step.powerBackOn': ['speakerCheck.step.portableBatteryReport'],
   'speakerCheck.step.unplugFirst': 'speakerCheck.step.restartPortableFirst',
   'speakerCheck.step.unplugLast': 'speakerCheck.step.restartPortableLast',
 });
+
+// PC_BLOCK_STEP closes the list for a speaker that announces itself while this
+// PC gets an answer from no speaker at all: a firewall or antivirus here looks
+// the same. Only then (speakercheck.go pcMayBlock); the other texts of the
+// check blame no firewall.
+const PC_BLOCK_STEP = 'settingsView.errNoRoute';
 
 const LEAD_KEYS = Object.freeze({
   'ok': 'speakerCheck.lead.ok',
@@ -118,7 +127,7 @@ const backAsStock = (res, box) => known(res) && res.verdict === 'str-silent' && 
 // drops the "STR again" steps for a speaker STR was never on.
 export function checkSteps(res, box) {
   if (!known(res) || backAsStock(res, box)) return [];
-  const steps = CHECK_STEP_KEYS[res.verdict];
+  const steps = res.pcMayBlock ? [...CHECK_STEP_KEYS[res.verdict], PC_BLOCK_STEP] : CHECK_STEP_KEYS[res.verdict];
   return isPortableSpeaker(box) ? steps.flatMap((k) => PORTABLE_STEPS[k] || k) : steps.slice();
 }
 

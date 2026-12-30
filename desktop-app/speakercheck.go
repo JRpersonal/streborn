@@ -112,6 +112,20 @@ type SpeakerCheck struct {
 	// line the diagnostic bundle carries.
 	Summary string `json:"summary"`
 	Error   string `json:"error,omitempty"`
+	// PCMayBlock adds the step about a firewall or antivirus on this PC: the
+	// speaker announces itself, but this PC gets no answer from it, nor from
+	// any other speaker.
+	PCMayBlock bool `json:"pcMayBlock,omitempty"`
+}
+
+// pcMayBlock: see SpeakerCheck.PCMayBlock. Such a speaker is listed as not
+// reachable without the install, whose failure used to carry this advice.
+func pcMayBlock(f installFacts, verdict string) bool {
+	switch verdict {
+	case checkHung, checkOffNetwork, checkNoAnswer:
+		return f.TargetAnnounced && !f.OtherSpeakerAnswered && !anyPortOpen(f)
+	}
+	return false
 }
 
 // speakerCheckReuse is how long a finished check is handed out again instead
@@ -217,6 +231,7 @@ func speakerCheckResult(f installFacts) SpeakerCheck {
 		AdviceKey:  speakerCheckAdviceKeys[v],
 		PCNetworks: pcNetworksText(f.Ifaces),
 		Summary:    summarizeSpeakerCheck(f, v),
+		PCMayBlock: pcMayBlock(f, v),
 	}
 }
 
@@ -228,8 +243,8 @@ func speakerCheckResult(f installFacts) SpeakerCheck {
 //     case in which installing STR again can be the fix.
 //  3. This PC has no network address at all: nothing about the speaker can
 //     be known, and the PC is what to fix.
-//     Then, for a speaker STR restarted for an install or update and that has
-//     not answered since: no port accepts a connection, but a ping, an ARP
+//     Then, for a speaker STR restarted for an install or update ten minutes
+//     ago or longer (journalRestartHung) and that has not answered since: no port accepts a connection, but a ping, an ARP
 //     entry or an mDNS announcement still shows it. It hangs in its start, and
 //     the ten-second restart of rule 4 does not free it.
 //  4. Something answers live at the address (ping reply, a port that refused
@@ -256,7 +271,7 @@ func classifySpeakerCheck(f installFacts) string {
 	if !life && !pcHasAddress(f) {
 		return checkPCOffline
 	}
-	if f.RestartPending && !anyPortOpen(f) && stillOnTheNetwork(f) {
+	if f.RestartHung && !anyPortOpen(f) && stillOnTheNetwork(f) {
 		return checkRestartHung
 	}
 	if life {

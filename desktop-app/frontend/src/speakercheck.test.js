@@ -125,16 +125,26 @@ describe('verdict to steps', () => {
   it('sends a speaker that hangs since an install or update without power for a night, never into another install', () => {
     const r = res('restart-hung');
     expect(checkSteps(r)).toEqual(['speakerCheck.step.powerOffLong', 'speakerCheck.step.powerBackOn']);
-    // A Portable keeps running on its battery: AUX first, and the charger alone is not enough.
+    // A Portable keeps running on its battery: AUX, a long charge, and the battery only as
+    // what helped another owner.
     expect(checkSteps(r, { model: 'SoundTouch Portable' })).toEqual([
-      'speakerCheck.step.restartPortableFirst', 'speakerCheck.step.powerOffLongPortable', 'speakerCheck.step.powerBackOn',
+      'speakerCheck.step.restartPortableFirst', 'speakerCheck.step.chargeLongPortable', 'speakerCheck.step.portableBatteryReport',
     ]);
     expect(needsAttention(r)).toBe(true);
     // Also for a Bose original STR was never seen on: the update journal knows better.
     expect(checkLeadText(r, { host: r.host, kind: 'stock', name: 'Kitchen' }, tEn)).toContain('since ST Reborn restarted it');
-    for (const [k, words] of [['powerOffLong', 'über Nacht'], ['powerOffLongPortable', 'Akku'], ['powerBackOn', 'fünf Minuten']]) {
+    for (const [k, words] of [['powerOffLong', 'über Nacht'], ['chargeLongPortable', 'über Nacht'], ['portableBatteryReport', 'nicht zum Herausnehmen'], ['powerBackOn', 'fünf Minuten']]) {
       expect(bundles.de['speakerCheck.step.' + k]).toContain(words);
     }
+  });
+
+  it('names a firewall or antivirus only when Go says no speaker answers this PC', () => {
+    for (const v of ['hung', 'off-network', 'no-answer']) {
+      expect(checkSteps(res(v, { pcMayBlock: true })), v).toEqual([...CHECK_STEP_KEYS[v], 'settingsView.errNoRoute']);
+      expect(checkSteps(res(v)), v).not.toContain('settingsView.errNoRoute');
+    }
+    for (const [code, b] of Object.entries(bundles)) expect(b['settingsView.errNoRoute'], code).toBeTruthy();
+    expect(en['settingsView.errNoRoute']).toContain('firewall or antivirus');
   });
 
   it('invites a Bose original STR was never on to its setup, without "again"', () => {

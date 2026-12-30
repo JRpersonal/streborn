@@ -621,7 +621,7 @@ func restartKnownAndNotBack(r failureReport) bool {
 	}
 	// An app that was restarted since has a fresh log; the journal still
 	// knows the install or update the speaker hung after (hungafterrestart.go).
-	return stillOnTheNetwork(r.Facts) && journalRestartPending(r.History, r.Host)
+	return stillOnTheNetwork(r.Facts) && journalRestartHung(r.History, r.Host, time.Now())
 }
 
 // hasAdvice reports whether one of the collected paragraphs is (or starts

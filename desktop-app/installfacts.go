@@ -162,10 +162,10 @@ type installFacts struct {
 	// last day while none of its ports answered (discovery_silent.go): it has
 	// power and its radio runs, whatever ping and ARP say this minute.
 	TargetAnnounced bool
-	// RestartPending is set when the update journal's last word about the
-	// speaker is an install or update whose restart it did not come back from
-	// (hungafterrestart.go).
-	RestartPending bool
+	// RestartHung is set when the update journal's last word about the speaker
+	// is an install or update whose restart it did not come back from, long
+	// enough ago that it is not simply starting (journalRestartHung).
+	RestartHung bool
 
 	// BoxSetupState comes from the SPEAKER's own /api/agent/version (#873):
 	// whether the firmware is raising its out-of-box setup now, did so within
@@ -660,7 +660,7 @@ func (a *App) gatherInstallFacts(ctx context.Context, host string) installFacts 
 		}
 	}
 	f.TargetAnnounced = a.announcedSilently(host)
-	f.RestartPending = journalRestartPending(a.otaHistoryTail(host, journalRestartLines), host)
+	f.RestartHung = journalRestartHung(a.otaHistoryTail(host, journalRestartLines), host, time.Now())
 	f.LogTail = appLogTailFor(host, reportLogTailBytes)
 	return f
 }

@@ -1,7 +1,9 @@
 // A speaker that announces itself on the network while none of its ports
 // answers (discovery_silent.go serves it as offline): shown as not answering,
 // without a set-up button, and ready by itself once a refresh of the known
-// speakers reaches it. Its check says what frees one that hangs since an
+// speakers reaches it. That Go serves it so is guarded there
+// (discovery_silent_test.go); here it is the classic install card, which used to
+// ignore the offline state. Its check says what frees one that hangs since an
 // install or update.
 //
 //   E2E_PORT=4193 npx playwright test specs/desktop-setup-silent-speaker.spec.mjs --project=desktop
@@ -24,7 +26,6 @@ const HUNG = { host: TERRACE.host, model: TERRACE.model, verdict: 'restart-hung'
 const scenario = { boxes: ['livingRoom', 'kitchen', SILENT], bindings: { CheckSpeaker: { value: HUNG } } };
 
 const card = (page, host) => page.locator(`#view-speakers .spl-item[data-host="${host}"]`);
-const radio = (page, host) => page.locator(`#w2FindList input.w2-radio[value="${host}"]`);
 const target = (page, host) => page.locator(`.setup-target-card[data-kind="stock"][data-host="${host}"]`);
 
 async function openList(page) {
@@ -45,36 +46,14 @@ const answers = (mock) => mock.set('RefreshKnownBoxes', { value: [ROSTER.livingR
 test.describe('UI 2.0', () => {
   test.use({ ui2: true, fakeClock: true, scenario });
 
-  test('is not offered for setup, and becomes ready by itself once it answers', async ({ app, mock }) => {
-    const { page } = app;
-    await settle(page, 10_000);
-    await openFind(page);
-    await expect(radio(page, TERRACE.host)).toBeDisabled();
-    await expect(page.locator(`#w2FindList .w2-row[data-host="${TERRACE.host}"]`))
-      .toContainText(en('ui2.setup.wizard.find.offlineNote', { name: 'Terrasse' }));
-    // The healthy Bose original next to it stays ready.
-    await expect(radio(page, KITCHEN.host)).toBeEnabled();
-    await openList(page);
-    await expect(card(page, KITCHEN.host).locator('.spl-act[data-act="setup"]')).toBeVisible();
-    await expect(card(page, TERRACE.host).locator('.spl-act[data-act="setup"]')).toHaveCount(0);
-    await expect(card(page, TERRACE.host).locator('.u-pill')).toHaveText('Offline');
-
-    await answers(mock);
-    await runFor(page, 61_000);
-    await expect(card(page, TERRACE.host).locator('.spl-act[data-act="setup"]')).toBeVisible();
-    await expect(card(page, TERRACE.host).locator('.u-pill')).toHaveText(await card(page, KITCHEN.host).locator('.u-pill').innerText());
-    await openFind(page);
-    await expect(radio(page, TERRACE.host)).toBeEnabled();
-  });
-
-  test('its check says it takes a night without power, and offers no install', async ({ app }) => {
+  test('its check says it takes a restart with AUX and a long charge, and offers no install', async ({ app }) => {
     const { page } = app;
     await settle(page, 10_000);
     await openList(page);
     await card(page, TERRACE.host).locator('.spl-act[data-act="check"]').click();
     const c = card(page, TERRACE.host);
     await expect(c).toContainText(en('speakerCheck.lead.restartHung', { name: 'Terrasse' }));
-    for (const k of ['restartPortableFirst', 'powerOffLongPortable', 'powerBackOn']) await expect(c).toContainText(en(`speakerCheck.step.${k}`));
+    for (const k of ['restartPortableFirst', 'chargeLongPortable', 'portableBatteryReport']) await expect(c).toContainText(en(`speakerCheck.step.${k}`));
     await expect(c.locator('.spl-act[data-act="setup"]')).toHaveCount(0);
   });
 });
@@ -125,7 +104,7 @@ if (DIR) {
           await save(page, 'find');
           await openList(page);
           await card(page, TERRACE.host).locator('.spl-act[data-act="check"]').click();
-          await expect(card(page, TERRACE.host)).toContainText('mindestens über Nacht');
+          await expect(card(page, TERRACE.host)).toContainText('über Nacht am Ladegerät');
           await card(page, TERRACE.host).evaluate((el) => el.scrollIntoView({ block: 'center' }));
           await save(page, 'check');
         });

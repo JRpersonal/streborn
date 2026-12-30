@@ -1625,6 +1625,7 @@ export namespace main {
 	    pcNetworks: string;
 	    summary: string;
 	    error?: string;
+	    pcMayBlock?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new SpeakerCheck(source);
@@ -1638,6 +1639,7 @@ export namespace main {
 	        this.pcNetworks = source["pcNetworks"];
 	        this.summary = source["summary"];
 	        this.error = source["error"];
+	        this.pcMayBlock = source["pcMayBlock"];
 	    }
 	}
 	export class SpotifyBlockedAccount {

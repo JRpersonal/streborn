@@ -6,6 +6,13 @@
 // replace them in one administrator step (AllowThroughFirewall); these helpers
 // decide what the banner and the toast say, so that can be tested without a DOM.
 
+// speakersAnswer: discovery found a speaker that counts as "found" for the
+// banner. One that only announces itself and has never answered does not
+// (offline without an age, discovery_silent.go): that is what a block looks like.
+export function speakersAnswer(boxes) {
+  return (boxes || []).some((b) => b && !(b.offline && !b.offlineSinceSec));
+}
+
 // firewallBannerView returns null when no banner belongs on screen, otherwise
 // the texts and buttons. Only a check that actually FOUND a block shows it: an
 // unreadable rule list, macOS/Linux (supported false) or a session dismissal

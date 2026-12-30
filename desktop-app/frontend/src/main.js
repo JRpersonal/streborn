@@ -8,7 +8,7 @@ import { installRangeFill } from './rangefill.js';
 import { maybeShowStableNameNotice } from './stablenamenotice.js';
 import { announceHighscores } from './arcadeshare.js';
 import { openHighscorePopup } from './arcadepopup.js';
-import { firewallBannerView, firewallUnblockToast, firewallSuspectGate } from './firewallbanner.js';
+import { firewallBannerView, firewallUnblockToast, firewallSuspectGate, speakersAnswer } from './firewallbanner.js';
 import { mountCrashNote } from './crashnote.js';
 import { OS_UPDATE_WAIT_MS, osUpdateBannerView, osUpdateShouldResolve } from './osupdatebanner.js';
 import { wingetFailureView } from './wingetupdate.js';
@@ -1754,14 +1754,14 @@ async function discoverBoxes() {
     // stopped in the middle of (update/resume.js, #2694). Once per session,
     // not awaited: the search is done, the speakers are on screen.
     if ((list || []).length && !installRunActive()) resumeInterruptedUpdates();
-    if (firewallSpeakersFound !== (list || []).length > 0) {
-      firewallSpeakersFound = (list || []).length > 0;
+    if (firewallSpeakersFound !== speakersAnswer(list)) {
+      firewallSpeakersFound = speakersAnswer(list);
       renderFirewallBanner();
     }
     noteOSUpdateSweep((list || []).length > 0);
     // An empty speaker list is what a firewall block looks like from in here.
     // Look at the firewall rules again, once per session, not on every sweep.
-    if (!(list || []).length && firewallSuspect('empty')) checkFirewallBanner(true);
+    if (!speakersAnswer(list) && firewallSuspect('empty')) checkFirewallBanner(true);
     // Recovery burst: if we had speakers and this cycle found NONE, the LAN most
     // likely re-IP'd every box at once (router restart, or a LAN<->Wi-Fi / band
     // switch). Re-sweep on a short burst so the list comes back on its own instead
