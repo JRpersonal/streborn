@@ -705,6 +705,7 @@ func (s *Server) writeGroupSlider(ctx context.Context, m zoneMemberVolume, level
 	if m.IsSelf || (s.boxHost != "" && m.IP == s.boxHost) {
 		level = s.capVolume(level)
 		s.newPlayLevel.noteClientLevel(level)
+		s.groupWake.forgetMuteLeft()
 		s.noteGroupSliderWrite(m, level)
 		return level, s.writeOwnLevel(ctx, level)
 	}

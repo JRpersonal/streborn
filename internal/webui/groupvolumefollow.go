@@ -542,6 +542,7 @@ func (s *Server) NoteBoxVolumeKey(name string, released, hasRelease bool, at tim
 	// A person's hand on the volume: a watch after a restore leaves the
 	// level alone from here (echoOf).
 	s.newPlayLevel.noteUserVolumeAction()
+	s.groupWake.forgetMuteLeft()
 	f := &s.groupFollow
 	f.mu.Lock()
 	first := !f.keysTraced

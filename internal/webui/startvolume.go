@@ -612,7 +612,7 @@ func (s *Server) ownWakeForPlay() string {
 	if s.newPlayLevel.inEpisode() {
 		return "new play"
 	}
-	if _, _, off := s.groupWake.switchedOffMuted(); s.groupWake.episodeActive() && (!off || s.wokenForClip()) {
+	if s.groupWake.episodeActive() && (!s.groupWake.switchedOffInEpisode() || s.wokenForClip()) {
 		return "group or silent wake"
 	}
 	s.ring.mu.Lock()

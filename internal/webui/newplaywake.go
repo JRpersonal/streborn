@@ -402,6 +402,7 @@ const clientVolumeLogQuiet = 5 * time.Second
 // (#2181, bundle of 2026-12-09 09:48: the app sending its slider's last level
 // again after the play).
 func (s *Server) noteClientVolumeWrite(r *http.Request, level int) {
+	s.groupWake.forgetMuteLeft()
 	by := r.RemoteAddr + " " + r.UserAgent()
 	l := &s.newPlayLevel
 	now := time.Now()
@@ -548,6 +549,10 @@ func (s *Server) NoteBoxVolumeLevel(level int) {
 	}
 	// The phone page's slider follows it (mute.go, levelHeader).
 	s.noteBoxLevel(level)
+	if level > 0 && !s.wokenForClip() {
+		// Not a clip's level: the one from before it, STR's mute, comes back.
+		s.groupWake.forgetMuteLeft()
+	}
 	ownPending := s.ownVolumeWritePending(level)
 	// Its own mutex, taken before the new-play state's and never inside it.
 	groupHeld := s.groupWake.noteLevel(level, ownPending || s.newPlayLevel.clientLevelSince(s.groupWake.heldSince()) == level)

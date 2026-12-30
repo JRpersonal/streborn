@@ -311,3 +311,84 @@ func TestAnOldHoldLeavesALaterPowerOnAlone(t *testing.T) {
 		})
 	}
 }
+
+// The mute STR left in a speaker that was switched off during the hold is
+// taken back at the next power-on, however late, and only once.
+func TestAMuteLeftBehindIsTakenBackAtTheNextPowerOn(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		between func(t *testing.T, s *Server, b *joinLevelBox)
+		want    int
+	}{
+		{"nine hours later", func(*testing.T, *Server, *joinLevelBox) {}, 4},
+		{"after a power-on too short for the look", func(_ *testing.T, _ *Server, b *joinLevelBox) {
+			b.power(true, -1)
+			b.power(false, 0)
+			time.Sleep(time.Minute)
+		}, 4},
+		{"after an announcement put the 0 back", func(_ *testing.T, s *Server, b *joinLevelBox) {
+			clip := func(n int) {
+				s.clipKick.mu.Lock()
+				s.clipKick.woken = n
+				s.clipKick.mu.Unlock()
+			}
+			clip(1)
+			b.powerOnTo("UPNP", 15)
+			time.Sleep(5 * time.Second)
+			b.set(0)
+			b.power(false, 0)
+			time.Sleep(time.Second)
+			clip(0)
+		}, 4},
+		{"a client set 0 meanwhile", func(t *testing.T, s *Server, b *joinLevelBox) { putBoxVolume(t, s, 0) }, 0},
+		{"a person turned it down to 0 on an earlier power-on", func(_ *testing.T, _ *Server, b *joinLevelBox) {
+			b.power(true, 10)
+			time.Sleep(5 * time.Second)
+			b.set(0)
+			b.power(false, 0)
+			time.Sleep(time.Minute)
+		}, 0},
+		{"a volume key after the power-on", func(_ *testing.T, s *Server, b *joinLevelBox) {
+			go func() {
+				time.Sleep(500 * time.Millisecond)
+				s.NoteBoxVolumeKey("VOLUME_DOWN", false, true, time.Now())
+			}()
+		}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s, b := newJoinLevelBox(t, "")
+				b.wakeForGroup(t)
+				b.power(false, 0)
+				time.Sleep(9 * time.Hour)
+				tc.between(t, s, b)
+				b.power(true, -1)
+				time.Sleep(10 * time.Second)
+				wantLevel(t, b, tc.want, "after the power-on")
+			})
+		})
+	}
+}
+
+// Switched off and on again before the wake returned: the look comes after it.
+func TestSwitchedOffAndOnAgainDuringTheWakeIsNotLeftMuted(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newJoinLevelBox(t, "")
+		read := s.quietWakeNowPlayingFn
+		var once sync.Once
+		s.quietWakeNowPlayingFn = func(ctx context.Context, host string) nowPlayingSnapshot {
+			s.groupWake.mu.Lock()
+			over := s.groupWake.phaseOver
+			s.groupWake.mu.Unlock()
+			if over {
+				once.Do(func() { b.power(false, 0); time.Sleep(50 * time.Millisecond); b.power(true, -1) })
+			}
+			return read(ctx, host)
+		}
+		if err := s.quietWakeFor(context.Background(), true, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(10 * time.Second)
+		wantLevel(t, b, 4, "after the wake")
+	})
+}

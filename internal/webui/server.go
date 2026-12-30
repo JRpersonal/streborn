@@ -1881,6 +1881,12 @@ func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool, since time.
 	// the release, the speaker's volume frames are STR's own business and are
 	// not taken for its level (NoteBoxVolumeLevel).
 	in := s.wakeLevelInputsNow(ctx)
+	onAgain := false // switched off and on again while the wake still ran
+	defer func() {
+		if onAgain {
+			s.unmuteAfterSwitchOff() // after end(): the wake is over
+		}
+	}()
 	s.groupWake.begin()
 	defer s.groupWake.end()
 	// The mute has to land AFTER the power-on, not before it: a level
@@ -1954,7 +1960,7 @@ func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool, since time.
 	if s.groupWake.dropIfWentOff() {
 		s.logger.Info("wake: the speaker was switched off right after the quiet wake, not holding its level")
 		if !quietWakeNeeded(s.quietWakeNowPlaying(ctx, s.boxHost)) {
-			s.unmuteAfterSwitchOff() // and on again already
+			onAgain = true
 		}
 	}
 	s.logger.Info("wake: quiet wake done", "zoneJoinFollows", joinFollows,
@@ -2243,13 +2249,13 @@ func (s *Server) restoreQuietWakeVolume(why string) {
 const offMutedLook = time.Second
 
 // unmuteAfterSwitchOff looks once at the level of a speaker that was switched
-// off while a quiet wake held it muted and is switched on again while the group
-// episode still runs. The firmware normally brings its own level, and a start
-// volume is set by its own watch (ownWakeForPlay); only a speaker that came up
-// at the mute gets its level back here. Nothing is written while the speaker
+// off while a quiet wake held it muted and is switched on again, however much
+// later. The firmware normally brings its own level, and a start volume is set
+// by its own watch (ownWakeForPlay); only a speaker that came up at the mute
+// STR left in it gets its level back here. Nothing is written while the speaker
 // sleeps: on some chassis that wakes it.
 func (s *Server) unmuteAfterSwitchOff() {
-	in, powerOn, ok := s.groupWake.switchedOffMuted()
+	in, powerOn, ok := s.groupWake.muteLeftBehind()
 	if !ok || s.boxHost == "" {
 		return
 	}
@@ -2261,9 +2267,9 @@ func (s *Server) unmuteAfterSwitchOff() {
 		ctx, cancel := quietWakeStepCtx()
 		defer cancel()
 		if quietWakeNeeded(s.quietWakeNowPlaying(ctx, s.boxHost)) {
-			return
+			return // off again: the next power-on looks
 		}
-		if v, err := s.ownVolume(ctx); err == nil && v.Actual == 0 {
+		if v, err := s.ownVolume(ctx); err == nil && v.Actual == 0 && s.groupWake.forgetMuteLeft() {
 			s.restoreWokenLevel("quiet wake", "switched off and on again", in, powerOn)
 		}
 	})
