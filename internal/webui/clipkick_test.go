@@ -580,14 +580,7 @@ func TestAnActivityOfItsOwnDoesNotProveALatePresetFrame(t *testing.T) {
 		for _, volumeKey := range []bool{false, true} {
 			synctest.Test(t, func(t *testing.T) {
 				p := newPermanentPair(t, nowPlayingSnapshot{Source: "STANDBY"})
-				var frameAt, restoredAt time.Time
-				set := p.s.announceSetVolumeFn
-				p.s.announceSetVolumeFn = func(ctx context.Context, v int) error {
-					if v == 30 {
-						restoredAt = time.Now()
-					}
-					return set(ctx, v)
-				}
+				var frameAt time.Time
 				p.run(func() {
 					p.announce()
 					time.Sleep(d)
@@ -599,7 +592,7 @@ func TestAnActivityOfItsOwnDoesNotProveALatePresetFrame(t *testing.T) {
 						p.noteActivity()
 					}
 				})
-				if !frameAt.Before(restoredAt) {
+				if !frameAt.Before(p.s.clipKick.lastVolumeWrite()) {
 					restored = true
 					return
 				}
