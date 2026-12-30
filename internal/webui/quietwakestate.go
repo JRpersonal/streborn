@@ -154,6 +154,13 @@ func (q *quietWakeState) holdingLocked() bool {
 	return q.waking > 0 || !q.until.IsZero()
 }
 
+// holding is holdingLocked for callers without the mutex.
+func (q *quietWakeState) holding() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.holdingLocked()
+}
+
 // begin marks a muting wake as running. A hold that starts from nothing
 // forgets the power-on level the previous one saw.
 func (q *quietWakeState) begin() {

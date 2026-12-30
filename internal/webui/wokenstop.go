@@ -470,7 +470,7 @@ func (s *Server) peerAgentStatus(ctx context.Context, ip string) []byte {
 		return nil
 	}
 	client := netutil.GuardedClient(4 * time.Second)
-	for _, port := range []string{"17008", "8888"} {
+	for _, port := range s.agentPorts(ip) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 			"http://"+net.JoinHostPort(ip, port)+"/api/status", nil)
 		if err != nil {
@@ -485,6 +485,7 @@ func (s *Server) peerAgentStatus(ctx context.Context, ip string) []byte {
 		if err != nil || resp.StatusCode != http.StatusOK {
 			continue
 		}
+		s.noteAgentPort(ip, port)
 		return body
 	}
 	return nil

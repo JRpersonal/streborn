@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"sync"
 	"sync/atomic"
@@ -361,8 +362,12 @@ type Server struct {
 	// restored. nil means production (see the method of the same name without
 	// the Fn suffix in zonejoinvolume.go, zones_stereo.go, zoneformwoken.go,
 	// dissolvestragglers.go, dissolvesweep.go and zones_default_group.go).
-	readMemberVolumeFn      func(ctx context.Context, host string) (boxapi.Volume, error)
-	setMemberVolumeFn       setMemberVolumeFunc
+	readMemberVolumeFn func(ctx context.Context, host string) (boxapi.Volume, error)
+	setMemberVolumeFn  setMemberVolumeFunc
+	writeFollowerFn    func(ctx context.Context, addr netip.Addr, pct int, peer string) (int, error)
+	// agentPort and peerVolumeHTTP: see agentport.go.
+	agentPort               agentPortMemory
+	peerVolumeHTTP          *http.Client
 	memberNowPlayingFn      func(ctx context.Context, host string) nowPlayingSnapshot
 	groupWakeNowPlayingFn   func(ctx context.Context, host string) nowPlayingSnapshot
 	groupWakeStopFn         func(ctx context.Context, host string) error

@@ -101,21 +101,11 @@ type Manager struct {
 	playClient       *http.Client   // /player/play: a cold playlist load can take >5s
 	box              *boxapi.Client // box REST: friendly name (device_name) + volume bridge
 
-	// groupSlaveIPsFn returns the LAN IPs of the multiroom followers this box
-	// leads (empty when standalone). A Spotify Connect volume change targets the
-	// whole group, but go-librespot runs only on the master, so the manager
-	// mirrors the volume onto each follower too. Wired by the agent from the
-	// zones store; nil = no propagation.
-	groupSlaveIPsFn func() []string
 	// keyAccounts names the accounts the speaker's Spotify keys are saved
 	// under, for the keys whose account has no login here
 	// (keyloginmissing.go). Wired by the agent from the preset store.
 	keyAccounts keyAccountsHook
-	// groupVolumeSetFn pushes one follower's volume. Defaults to the HTTP
-	// implementation (follower agent first, then the Bose port); a field so
-	// tests can count/observe fan-outs without a network.
-	groupVolumeSetFn func(ctx context.Context, ip string, pct int) error
-	credStore        string // per-account credential copies for multi-account swap
+	credStore   string // per-account credential copies for multi-account swap
 	// credMu serialises everything that writes a Spotify login to disk (the
 	// active login in state.json, the per-account copies, the refusal backup)
 	// with ForgetLogins, and holds the next engine start back while a forget
@@ -189,15 +179,11 @@ type Manager struct {
 	// restarted the very playback the user just paused (Klaus, 2026-08).
 	// Cleared as soon as the engine reports playback started.
 	lastConnectPauseAt time.Time
-	// volFanCh feeds the fan-out worker with latest-value coalescing, so the
-	// go-librespot event loop never blocks on follower HTTP calls (an offline
-	// follower costs seconds, and a slider drag emits event bursts).
-	volFanCh     chan int
-	name         string    // device name currently written to config.yml
-	configVol    int       // initial_volume currently written to config.yml
-	sink         io.Writer // current HTTP consumer, nil when none
-	lastAttachAt time.Time // when the box last attached to the Ogg stream (re-attach storm detection)
-	lastDetachAt time.Time // when the box last detached; the warm-recall gate's "streaming until a moment ago"
+	name               string    // device name currently written to config.yml
+	configVol          int       // initial_volume currently written to config.yml
+	sink               io.Writer // current HTTP consumer, nil when none
+	lastAttachAt       time.Time // when the box last attached to the Ogg stream (re-attach storm detection)
+	lastDetachAt       time.Time // when the box last detached; the warm-recall gate's "streaming until a moment ago"
 	// expectReattachUntil marks the next re-attach as deliberately caused by
 	// STR's own re-push (one-shot, see ExpectReattach), keeping it out of the
 	// storm accounting.
