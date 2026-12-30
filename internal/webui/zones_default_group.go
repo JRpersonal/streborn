@@ -21,6 +21,7 @@ package webui
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net"
 	"net/http"
@@ -198,8 +199,8 @@ func (s *Server) rejoinSelfDeviceID(ctx context.Context) string {
 // memberWakePathNoJoin). The chassis decides the agent port, so both are
 // tried; waking an already-awake box is a fast no-op on the member side.
 // Returns false only when the member's agent says it was switched off while it
-// woke (409, handleBoxWake). The other port is not asked then: it leads to the
-// same agent, and a second request would be a new wake.
+// woke (409, handleBoxWake). The other port is not asked then, nor after a
+// timeout: it leads to the same agent, and a second request would be a new wake.
 func wakeMemberAgentAt(ctx context.Context, client *http.Client, ip string, logger *slog.Logger, path string) bool {
 	start := time.Now()
 	for _, port := range []string{"17008", "8888"} {
@@ -217,6 +218,9 @@ func wakeMemberAgentAt(ctx context.Context, client *http.Client, ip string, logg
 			continue
 		}
 		resp, err := client.Do(req)
+		if ne := net.Error(nil); errors.As(err, &ne) && ne.Timeout() {
+			break // the agent may still be waking the speaker
+		}
 		if err != nil {
 			continue
 		}

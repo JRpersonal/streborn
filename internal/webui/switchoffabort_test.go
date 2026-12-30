@@ -21,7 +21,7 @@ import (
 // later "wake phase: STANDBY, sending sys power" from the form.
 
 // switchOff is a standby request the speaker took.
-func switchOff(s *Server) { s.standbyStop.beginSwitchOff(time.Now())(true) }
+func switchOff(s *Server) { s.standbyStop.noteSwitchedOff(time.Now()) }
 
 // sleepingMaster is a master in standby whose wakes are counted.
 func sleepingMaster(t *testing.T) (*Server, *int) {
@@ -117,37 +117,22 @@ func TestASleepTimerThatCouldNotSwitchOffIsNoSwitchOff(t *testing.T) {
 		since := time.Now()
 		time.Sleep(2 * time.Millisecond)
 		s.fireSleep(s.sleep.gen)
-		if got := s.switchedOffForGood(since); got != (failure == nil) {
+		if got := s.switchedOffSince(since); got != (failure == nil) {
 			t.Errorf("standby error %v: switched off = %v", failure, got)
 		}
 	}
 }
 
-// A refused request takes back only itself, not an older one the speaker took.
+// A refused request takes back only itself, not a newer one the speaker took.
 func TestARefusedStandbyKeepsAnotherOne(t *testing.T) {
 	t.Parallel()
 	s := &Server{}
 	since := time.Now().Add(-time.Second)
-	refused := s.standbyStop.beginSwitchOff(time.Now())
-	s.standbyStop.beginSwitchOff(time.Now().Add(time.Millisecond))(true)
-	refused(false)
-	if !s.switchedOffForGood(since) {
-		t.Error("the switch-off the speaker took was lost")
-	}
-}
-
-// While the answer is out, the form waits for it instead of ending.
-func TestTheFormWaitsForTheStandbyAnswer(t *testing.T) {
-	t.Parallel()
-	s := &Server{}
-	since := time.Now().Add(-time.Second)
-	answered := s.standbyStop.beginSwitchOff(time.Now())
+	undo := s.standbyStop.noteSwitchedOff(time.Now())
+	s.standbyStop.noteSwitchedOff(time.Now().Add(time.Millisecond))
+	undo()
 	if !s.switchedOffSince(since) {
-		t.Error("a request on its way must already hold back the wake")
-	}
-	time.AfterFunc(50*time.Millisecond, func() { answered(false) })
-	if s.switchedOffForGood(since) {
-		t.Error("a standby the speaker refused ended the form")
+		t.Error("the switch-off the speaker took was lost")
 	}
 }
 
@@ -175,23 +160,52 @@ func TestOwnKeyEchoWithALoginErrorDoesNotEndAForm(t *testing.T) {
 	}
 }
 
-// A toggle already on its way brings the speaker up although it was switched
-// off: it goes back to standby before the level is restored.
-func TestASpeakerThatCameUpAnywayGoesBackToStandby(t *testing.T) {
+// The toggle was already out when the user switched off: the speaker gets the
+// usual clean-up of a quiet wake, the form ends, and STR sends no standby of its
+// own, since the user may have switched it on again by a key it cannot read.
+func TestASpeakerThatCameUpAnywayIsCleanedUpAndNotSwitchedOff(t *testing.T) {
 	t.Parallel()
 	s, _ := sleepingMaster(t)
 	source := "STANDBY"
-	s.quietWakeNowPlayingFn = func(context.Context, string) nowPlayingSnapshot { return nowPlayingSnapshot{Source: source} }
+	s.quietWakeNowPlayingFn = func(context.Context, string) nowPlayingSnapshot {
+		return nowPlayingSnapshot{Source: source, PlayStatus: "PLAY_STATE"}
+	}
 	s.quietWakeWakeFn = func(context.Context, bool) error {
 		time.Sleep(2 * time.Millisecond)
 		switchOff(s)
 		source = "TUNEIN"
 		return nil
 	}
-	standbys := 0
-	s.pairStandbySendFn = func(context.Context, string) error { standbys++; source = "STANDBY"; return nil }
-	if err := s.quietWake(context.Background(), time.Now()); err != errSwitchedOff || standbys != 1 {
-		t.Fatalf("quiet wake = %v after %d standby call(s), want errSwitchedOff after 1", err, standbys)
+	stops := 0
+	s.quietWakeStopFn = func(context.Context, string) error { stops++; return nil }
+	s.pairStandbySendFn = func(context.Context, string) error { t.Error("STR switched the speaker off"); return nil }
+	run := formRun(time.Now())
+	if err := s.quietWakeFor(context.Background(), true, run.startedAt); err != nil {
+		t.Fatalf("quiet wake = %v, want its usual clean-up", err)
+	}
+	if stops == 0 {
+		t.Error("the station the firmware resumed was not stopped")
+	}
+	if s.zoneFormSwitchedOff(run, "test") == nil {
+		t.Error("the form went on")
+	}
+}
+
+// Choosing an input after the switch-off is newer intent, like a play.
+func TestChoosingAnInputForgetsTheSwitchOff(t *testing.T) {
+	t.Parallel()
+	for _, status := range []int{http.StatusOK, http.StatusInternalServerError} {
+		s, _ := newPlayTestServer(t)
+		s.queue = newPlayQueue()
+		s.sourceSelectFn = func(context.Context, string) (int, []byte, error) { return status, nil, nil }
+		since := time.Now()
+		time.Sleep(2 * time.Millisecond)
+		switchOff(s)
+		w := httptest.NewRecorder()
+		s.handleBoxSource(w, httptest.NewRequest(http.MethodPut, "/api/box/source", strings.NewReader(`{"source":"AUX","sourceAccount":"AUX"}`)))
+		if got := s.switchedOffSince(since); got != (status != http.StatusOK) {
+			t.Errorf("select answered %d (handler %d): still switched off = %v", status, w.Code, got)
+		}
 	}
 }
 
@@ -316,18 +330,18 @@ func TestOtherStopsDoNotEndAForm(t *testing.T) {
 func TestASwitchOffDuringTheWakeSendsNoSecondWake(t *testing.T) {
 	t.Parallel()
 	s, woken := sleepingMaster(t)
-	since := time.Now()
+	run := formRun(time.Now())
 	s.quietWakeWakeFn = func(context.Context, bool) error {
 		*woken++
 		time.Sleep(2 * time.Millisecond)
 		switchOff(s)
 		return nil
 	}
-	if err := s.quietWake(context.Background(), since); err != errSwitchedOff {
+	if err := s.quietWake(context.Background(), run.startedAt); err != errSwitchedOff {
 		t.Fatalf("quiet wake = %v, want errSwitchedOff", err)
 	}
-	if err := s.ensureBoxReadyErr(context.Background(), since); err != errSwitchedOff || *woken != 1 {
-		t.Fatalf("plain wake = %v after %d wakes, want errSwitchedOff and only the first wake", err, *woken)
+	if ans := s.zoneFormWakeMaster(run); ans == nil || *woken != 1 {
+		t.Fatalf("answer = %+v after %d wakes, want the form ended after the first wake", ans, *woken)
 	}
 }
 
@@ -372,15 +386,25 @@ func TestTheMainSpeakerLeavesASwitchedOffMemberOut(t *testing.T) {
 	for _, tc := range []struct {
 		status, asks int
 		join         bool
-	}{{http.StatusConflict, 1, false}, {http.StatusOK, 1, true}, {http.StatusBadGateway, 2, true}} {
+		err          error
+	}{
+		{http.StatusConflict, 1, false, nil},
+		{http.StatusOK, 1, true, nil},
+		{http.StatusBadGateway, 2, true, nil},
+		{0, 2, true, errors.New("connection refused")},
+		{0, 1, true, context.DeadlineExceeded}, // it may still be waking
+	} {
 		asks := 0
 		client := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
 			asks++
+			if tc.err != nil {
+				return nil, tc.err
+			}
 			return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(""))}, nil
 		})}
 		join := wakeMemberAgentAt(context.Background(), client, "192.0.2.2", slog.New(slog.DiscardHandler), memberWakePath)
 		if join != tc.join || asks != tc.asks {
-			t.Errorf("status %d: join = %v after %d request(s), want %v after %d", tc.status, join, asks, tc.join, tc.asks)
+			t.Errorf("status %d, error %v: join = %v after %d request(s), want %v after %d", tc.status, tc.err, join, asks, tc.join, tc.asks)
 		}
 	}
 }

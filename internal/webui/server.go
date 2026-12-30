@@ -1724,8 +1724,8 @@ func (s *Server) handleBoxWake(w http.ResponseWriter, r *http.Request) {
 	// mute first, wake, stop whatever the firmware resumed, answer. The level
 	// comes back the moment the speaker joins a zone (NoteBoxZoneState) or
 	// after a bounded wait.
-	// Switched off while the wake runs: it stays off, and the caller is told so
-	// (409) instead of getting a wake it did not have.
+	// Switched off while the wake runs: no toggle goes out after that, and the
+	// caller is told (409), so it leaves this speaker out of its group.
 	since := time.Now()
 	quiet := wakeQuietRequested(r.URL.Query())
 	var err error
@@ -1734,11 +1734,8 @@ func (s *Server) handleBoxWake(w http.ResponseWriter, r *http.Request) {
 	} else {
 		err = boxcli.WakeAndWaitAbort(ctx, s.boxHost, 8*time.Second, s.logger, func() bool { return s.switchedOffSince(since) })
 	}
-	if s.switchedOffForGood(since) {
-		if !quiet {
-			s.standDownAfterWake(since)
-		}
-		s.logger.Info("wake: the speaker was switched off while it was being woken, leaving it off", "quiet", quiet)
+	if s.switchedOffSince(since) {
+		s.logger.Info("wake: the speaker was switched off while it was being woken, not joining it to the group", "quiet", quiet)
 		http.Error(w, "wake stopped: "+errSwitchedOff.Error(), http.StatusConflict)
 		return
 	}
@@ -1844,7 +1841,7 @@ func (s *Server) quietWake(ctx context.Context, since time.Time) error {
 // (2026-11-26): 2.7 s of grace and 4.4 s of three STOPs the speaker ignored
 // while its station sat in BUFFERING_STATE, of a 9.7 s join.
 func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool, since time.Time) error {
-	if s.switchedOffForGood(since) {
+	if s.switchedOffSince(since) {
 		return errSwitchedOff
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), quietWakeBudget)
@@ -1891,17 +1888,11 @@ func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool, since time.
 	wakeCtx, wakeCancel := context.WithTimeout(ctx, quietWakeWakeBudget)
 	muteDone := s.setVolumeOnFirstLife(wakeCtx, 0)
 	err := s.quietWakeWake(wakeCtx, joinFollows, since)
-	if s.switchedOffSince(since) {
-		if s.switchedOffForGood(since) {
-			// Usually the wake stood down before its toggle. A toggle that
-			// was already out brought the speaker up instead: back to standby
-			// before the level is restored below, or its last station would
-			// play on.
-			s.standDownAfterWake(since)
-			err = errSwitchedOff
-		} else if err == nil && s.quietWakeNowPlaying(ctx, s.boxHost).Source == "STANDBY" {
-			err = errors.New("the wake stood down for a standby request the speaker then refused")
-		}
+	if err == nil && s.switchedOffSince(since) && quietWakeNeeded(s.quietWakeNowPlaying(ctx, s.boxHost)) {
+		// The wake stood down before its toggle. When the toggle was already
+		// out, the speaker is up and gets the usual clean-up below; the caller
+		// then ends its group operation.
+		err = errSwitchedOff
 	}
 	wakeCancel()
 	<-muteDone
@@ -2271,11 +2262,8 @@ func (s *Server) ensureBoxReady(ctx context.Context) { _ = s.ensureBoxReadyErr(c
 // answering. Forming a group is the case that pays for this: the wake failing
 // is the earliest honest sign that the rest of the drive will fail too. since
 // is when that group operation began: a speaker the user switched off after it
-// is not woken (errSwitchedOff). Zero for a play, which always wakes.
+// gets no wake toggle. Zero for a play, which always wakes.
 func (s *Server) ensureBoxReadyErr(ctx context.Context, since time.Time) error {
-	if s.switchedOffForGood(since) {
-		return errSwitchedOff
-	}
 	var wakeErr error
 	if s.boxHost != "" {
 		// Detach from the caller's request context: a slow wake must not be
@@ -2297,10 +2285,6 @@ func (s *Server) ensureBoxReadyErr(ctx context.Context, since time.Time) error {
 			wakeErr = err
 		}
 		cancel()
-		if s.switchedOffSince(since) && s.switchedOffForGood(since) {
-			s.standDownAfterWake(since)
-			return errSwitchedOff
-		}
 	}
 	s.refreshPairingInBackground()
 	return wakeErr

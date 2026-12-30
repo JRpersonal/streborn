@@ -165,6 +165,20 @@ describe('a speaker switched off while the group edit wakes it', () => {
     expect(out).toMatchObject({ tone: 'error', text: leftOut('Kitchen'), hosts: [B.host], ports: { [B.host]: B.port } });
   });
 
+  it('does not keep the speaker that was to leave in the same edit', async () => {
+    state.zoneLive = { AAA: { master: 'AAA', members: [{ deviceID: 'BBB', ip: B.host }] }, BBB: { master: 'AAA' }, CCC: {} };
+    refuse(C.host);
+    const report = vi.fn();
+    group.toggleGroupMember(B.host, B.port, A.host, report);
+    group.toggleGroupMember(C.host, C.port, A.host, report);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.FormZone).not.toHaveBeenCalled();
+    expect(api.DissolveZone.mock.calls).toEqual([[A.host, A.port]]);
+    const [ok, out] = report.mock.calls.map(([r]) => r);
+    expect(ok).toMatchObject({ tone: 'ok', added: [], removed: [B.host] });
+    expect(out).toMatchObject({ tone: 'error', hosts: [C.host] });
+  });
+
   it('is not asked again while its first wake is still running', async () => {
     api.WakeBox.mockImplementation(() => new Promise((_, reject) => {
       setTimeout(() => reject(new Error('status 409: wake stopped')), 6000);

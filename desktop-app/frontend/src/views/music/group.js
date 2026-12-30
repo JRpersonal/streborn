@@ -597,9 +597,20 @@ async function runGroupMemberToggle(edits, masterHost, report) {
       const leftOut = off.size
         ? t('multiroom.memberSwitchedOff', { names: next.filter(m => off.has(m.ip)).map(m => getBoxLabel(m.box)).join(', ') })
         : '';
+      const sayLeftOut = () => {
+        const out = wakeTargets.filter(m => off.has(m.ip));
+        say(leftOut, 'error', { hosts: out.map(m => m.ip), ports: Object.fromEntries(out.map(m => [m.ip, m.box.port])) });
+      };
       if (off.size) {
         next = next.filter(m => !off.has(m.ip));
         added = added.filter(tgt => !off.has(tgt.host));
+        if (!next.length && removed.length) {
+          // Nobody is left to form a group with, and somebody was to leave
+          // it: take the whole group apart.
+          await runGroupMemberToggle(members.map(m => [m.box.host, m.box.port]), masterHost, report);
+          sayLeftOut();
+          return;
+        }
         if (!next.length) {
           fail(leftOut);
           deps.refreshMusicZones(true);
@@ -690,13 +701,8 @@ async function runGroupMemberToggle(edits, masterHost, report) {
       if (leftOut) {
         // Two results for the sidebar: the rows that changed, and the speaker
         // that stayed out with the reason in its own row.
-        if (typeof report === 'function') {
-          if (moved.added.length || moved.removed.length) say('', 'ok', moved);
-          const out = wakeTargets.filter(m => off.has(m.ip));
-          say(leftOut, 'error', { hosts: out.map(m => m.ip), ports: Object.fromEntries(out.map(m => [m.ip, m.box.port])) });
-        } else {
-          showToast(leftOut);
-        }
+        if (typeof report === 'function' && (moved.added.length || moved.removed.length)) say('', 'ok', moved);
+        sayLeftOut();
       } else if (targets.length === 1) {
         say(t(wasIn ? 'group.removedToast' : 'group.addedToast', { name: getBoxLabel(target) }), 'ok', moved);
       } else {

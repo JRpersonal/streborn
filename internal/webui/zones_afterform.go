@@ -145,7 +145,7 @@ func (s *Server) resumeAfterZoneForm(rz zoneResume) {
 		return
 	}
 	switchedOff := func() bool {
-		if !s.switchedOffForGood(rz.since) {
+		if !s.switchedOffSince(rz.since) {
 			return false
 		}
 		s.logger.Info("zone: not restarting playback after forming, the speaker was switched off meanwhile")

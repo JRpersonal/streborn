@@ -415,9 +415,6 @@ func (s *Server) stereoPairWake(run *stereoPairRun) *zoneFormAnswer {
 		return ans
 	}
 	err := s.ensureBoxReadyErr(ctx, run.startedAt)
-	if ans := s.stereoPairSwitchedOff(run, "during the wake"); ans != nil {
-		return ans
-	}
 	if err != nil {
 		perr := s.speakerStaysSilent(ctx, c)
 		if perr != nil {
@@ -472,6 +469,9 @@ func (s *Server) stereoPairPersist(run *stereoPairRun) {
 func (s *Server) stereoPairAddGroup(run *stereoPairRun) *zoneFormAnswer {
 	ctx, c, master, partner, name := run.ctx, run.c, run.master, run.partner, run.name
 	members := []boxapi.ZoneMember{master, partner}
+	if ans := s.stereoPairSwitchedOff(run, "before addGroup"); ans != nil {
+		return ans
+	}
 	if err := c.AddGroup(ctx, name, master.DeviceID, members); err != nil {
 		// 5510 GROUP_ALREADY_EXISTS: a stale pair (half-dissolved, or left over
 		// from a pre-shutdown Bose-app pairing) blocks every new /addGroup until

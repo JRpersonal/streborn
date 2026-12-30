@@ -10,7 +10,6 @@ package webui
 
 import (
 	"errors"
-	"slices"
 	"time"
 )
 
@@ -18,10 +17,10 @@ import (
 // after the group operation began.
 var errSwitchedOff = errors.New("the speaker was switched off in the meantime")
 
-// beginSwitchOff records a switch-off somebody asked for by name: the app, the
-// phone page or another remote (boxStandby), or the sleep timer. It is called
-// before the speaker is asked, so a wake running at that moment sees it, and the
-// returned func says whether the speaker took it. One it refused never happened.
+// noteSwitchedOff records at t a switch-off somebody asked for by name: the app,
+// the phone page or another remote (boxStandby), or the sleep timer. Called
+// before the speaker is asked, so a wake running at that moment sees it. undo
+// takes it back when the speaker did not go to standby.
 //
 // Only such requests count. A key press cannot be read here: the firmware's
 // activity frame does not say which key it was, and STR's own keys and the
@@ -29,93 +28,40 @@ var errSwitchedOff = errors.New("the speaker was switched off in the meantime")
 // a quiet wake sends, and lastStop for a source that dropped because a group was
 // taken apart. A form that is ended by mistake is worse than one that is not
 // ended.
-func (st *standbyStopState) beginSwitchOff(t time.Time) (answered func(ok bool)) {
+func (st *standbyStopState) noteSwitchedOff(t time.Time) (undo func()) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	st.switchOffsPending = append(st.switchOffsPending, t)
-	return func(ok bool) {
+	prev := st.lastSwitchOff
+	st.lastSwitchOff = t
+	return func() {
 		st.mu.Lock()
 		defer st.mu.Unlock()
-		i := slices.Index(st.switchOffsPending, t)
-		if i < 0 {
-			return // something was started since (noteUserPlay)
-		}
-		st.switchOffsPending = slices.Delete(st.switchOffsPending, i, i+1)
-		if ok && t.After(st.lastSwitchOff) {
-			st.lastSwitchOff = t
+		if st.lastSwitchOff.Equal(t) {
+			st.lastSwitchOff = prev
 		}
 	}
 }
 
-// switchedOffAfter reports whether the user switched the speaker off strictly
-// after t and has not started anything since (noteUserPlay clears the record),
-// and whether that still waits for the speaker's answer. A zero t means the
-// caller has no start to compare with: never.
-func (st *standbyStopState) switchedOffAfter(t time.Time) (off, pending bool) {
-	if t.IsZero() {
-		return false, false
-	}
+// forgetSwitchOff drops the record: the user chose an input since.
+func (st *standbyStopState) forgetSwitchOff() {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	if st.lastSwitchOff.After(t) {
-		return true, false
-	}
-	pending = slices.ContainsFunc(st.switchOffsPending, func(p time.Time) bool { return p.After(t) })
-	return pending, pending
+	st.lastSwitchOff = time.Time{}
 }
 
-// switchedOffSince reports whether the speaker was asked to switch off after
-// since, the start of a group operation. It is what holds back a wake toggle:
-// a request still on its way counts. Both times come from time.Now in this
-// process, so they compare on the monotonic clock and a wall clock jump (no
-// battery RTC) does not matter.
+// switchedOffSince reports whether the user switched the speaker off after
+// since, the start of a group operation, and has not started anything newer. A
+// zero since means there is no start to compare with: never. Both times come
+// from time.Now in this process, so they compare on the monotonic clock and a
+// wall clock jump (no battery RTC) does not matter.
 func (s *Server) switchedOffSince(since time.Time) bool {
-	off, _ := s.standbyStop.switchedOffAfter(since)
-	return off
-}
-
-// switchOffAnswerWait bounds the wait for the speaker's answer to a standby
-// request: a little over the timeout of boxStandby.
-const switchOffAnswerWait = 7 * time.Second
-
-// switchedOffForGood is switchedOffSince for a decision that cannot be taken
-// back, like ending the form: it waits for the speaker's answer first, so a
-// standby the speaker refused does not end a form on a speaker that stays on.
-func (s *Server) switchedOffForGood(since time.Time) bool {
-	for deadline := time.Now().Add(switchOffAnswerWait); ; time.Sleep(20 * time.Millisecond) {
-		off, pending := s.standbyStop.switchedOffAfter(since)
-		if !pending || time.Now().After(deadline) {
-			return off
-		}
+	if since.IsZero() {
+		return false
 	}
-}
-
-// standDownSettle is how long a speaker gets to finish going to standby.
-const standDownSettle = time.Second
-
-// standDownAfterWake sends a speaker back to standby that a group wake brought
-// up although the user switched it off after since: the toggle was already on
-// its way when the standby came. The second read is for a speaker that is still
-// on its way down: on some chassis a standby request in standby wakes it.
-func (s *Server) standDownAfterWake(since time.Time) {
-	ctx, cancel := quietWakeStepCtx()
-	defer cancel()
-	var np nowPlayingSnapshot
-	for i := range 2 {
-		if i > 0 {
-			time.Sleep(standDownSettle)
-		}
-		np = s.quietWakeNowPlaying(ctx, s.boxHost)
-		if np.Source == "" || np.Source == "STANDBY" || !s.switchedOffSince(since) {
-			return
-		}
-	}
-	s.NoteUserStop()
-	if err := s.pairStandbySend(ctx, s.boxHost); err != nil {
-		s.logger.Warn("wake: the speaker came up although it was switched off meanwhile, and could not be put back to standby", "err", err)
-		return
-	}
-	s.logger.Info("wake: the speaker came up although it was switched off meanwhile, put it back to standby", "source", np.Source)
+	st := &s.standbyStop
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	return st.lastSwitchOff.After(since)
 }
 
 // switchedOffText is what the clients show for a form that ended this way.
@@ -126,10 +72,10 @@ const switchedOffText = "the main speaker was switched off while the group was b
 // the live one is not formed again, since that would switch the speaker on.
 // Only called once the before-picture was taken.
 func (s *Server) zoneFormSwitchedOff(run *zoneFormRun, when string) *zoneFormAnswer {
-	if !s.switchedOffForGood(run.startedAt) {
+	if !s.switchedOffSince(run.startedAt) {
 		return nil
 	}
-	s.logger.Info("zone: the main speaker was switched off while the group was being formed, ending the form and leaving it off",
+	s.logger.Info("zone: the main speaker was switched off while the group was being formed, ending the form",
 		"when", when, "master", run.master.DeviceID, "formingForMs", time.Since(run.startedAt).Milliseconds())
 	s.restorePreviousZoneDoc(run.prevStored)
 	return zoneFormOK(map[string]any{
@@ -140,10 +86,10 @@ func (s *Server) zoneFormSwitchedOff(run *zoneFormRun, when string) *zoneFormAns
 // stereoPairSwitchedOff is zoneFormSwitchedOff for a stereo pair. A pair
 // document already stored for this attempt is taken back.
 func (s *Server) stereoPairSwitchedOff(run *stereoPairRun, when string) *zoneFormAnswer {
-	if !s.switchedOffForGood(run.startedAt) {
+	if !s.switchedOffSince(run.startedAt) {
 		return nil
 	}
-	s.logger.Info("stereo: the main speaker was switched off while the pair was being formed, ending the pairing and leaving it off",
+	s.logger.Info("stereo: the main speaker was switched off while the pair was being formed, ending the pairing",
 		"when", when, "left", run.master.DeviceID, "formingForMs", time.Since(run.startedAt).Milliseconds())
 	if run.persisted {
 		s.dropStereoDocAfterFailure("the main speaker was switched off")
@@ -159,7 +105,7 @@ func (s *Server) stereoPairSwitchedOff(run *stereoPairRun, when string) *zoneFor
 // up to 20 s, and a /setZone after the main speaker was switched off would
 // bring it back.
 func (s *Server) defaultGroupSwitchedOff(since time.Time) bool {
-	if !s.switchedOffForGood(since) {
+	if !s.switchedOffSince(since) {
 		return false
 	}
 	s.logger.Info("default group: the main speaker was switched off while its group was being formed, leaving it off",
