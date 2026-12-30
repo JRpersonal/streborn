@@ -12,7 +12,9 @@
 // tab and the card; "beta" shows the two ways in, each as a button and a QR
 // code to scan with the phone (a link not there yet says it follows shortly);
 // "store" turns the tab into "📱 Get the app" with the store links and drops
-// every beta word. The switch is the "mobileBeta" object in the website's
+// every beta word. The two platforms need not go together: during the beta a
+// store link moves its own platform to its store way while the other keeps its
+// beta steps. The switch is the "mobileBeta" object in the website's
 // api/update.json (streborn-website).
 //
 // The links are checked a second time here, against the same hosts, so a
@@ -29,6 +31,8 @@ import './mobileapp.css';
 export const CARD_CLOSED_KEYS = Object.freeze({
   beta: 'str.mobileAppCardClosed.beta',
   store: 'str.mobileAppCardClosed.store',
+  iosStore: 'str.mobileAppCardClosed.iosStore',
+  androidStore: 'str.mobileAppCardClosed.androidStore',
 });
 
 // The new-feature dot (main.js NEW_FEATURES) uses this id for the tab.
@@ -64,15 +68,19 @@ export const DEFAULT_FEEDBACK = 'https://github.com/JRpersonal/streborn/discussi
 // { state, ios, androidGroup, androidOptIn, feedback, iosStore, androidStore },
 // with state 'off' unless the switch says 'beta' or 'store'. A link that is
 // missing or not a real store link is '' and its step shows "The link follows
-// shortly" instead of a button; feedback without a thread goes to the
+// shortly" instead of a button. During the beta a store link replaces the beta
+// links of its own platform, and with both store links it is the store state,
+// as package mobilebeta has it; feedback without a thread goes to the
 // Discussions.
 export function normalizeMobileBeta(raw) {
   const off = { state: 'off', ios: '', androidGroup: '', androidOptIn: '', feedback: '', iosStore: '', androidStore: '' };
   if (!raw || typeof raw !== 'object') return off;
   const c = { ...off, state: String(raw.state || '').toLowerCase() };
   for (const f of Object.keys(HOSTS)) c[f] = okLink(f, raw[f]);
+  if (c.state === 'beta' && c.iosStore && c.androidStore) c.state = 'store';
   if (c.state === 'beta') {
-    c.iosStore = ''; c.androidStore = '';
+    if (c.iosStore) c.ios = '';
+    if (c.androidStore) { c.androidGroup = ''; c.androidOptIn = ''; }
   } else if (c.state === 'store') {
     c.ios = ''; c.androidGroup = ''; c.androidOptIn = '';
   } else {
@@ -86,9 +94,33 @@ export function isOpen(cfg) {
   return !!cfg && (cfg.state === 'beta' || cfg.state === 'store');
 }
 
-// mobileAppTabLabel names the tab for the state.
+// mobileAppNews is what there is to tell, and the key the closed card is
+// remembered under: 'beta', 'store', or 'iosStore' / 'androidStore' while only
+// that platform is in its store. So somebody who closed the beta card gets each
+// piece of store news once.
+export function mobileAppNews(cfg) {
+  if (!isOpen(cfg)) return 'off';
+  if (cfg.state === 'beta' && cfg.iosStore) return 'iosStore';
+  if (cfg.state === 'beta' && cfg.androidStore) return 'androidStore';
+  return cfg.state;
+}
+
+// The sentences while one platform is in its store and the other in beta.
+const MIXED = Object.freeze({
+  iosStore: ['mobileApp.iosStoreNow', 'mobileApp.alsoAndroidBeta'],
+  androidStore: ['mobileApp.androidStoreNow', 'mobileApp.alsoIosBeta'],
+});
+
+// sentences joins translated sentences; Japanese and Chinese ones follow each
+// other without a space.
+function sentences(keys) {
+  return keys.map((k) => t(k)).join(' ').replace(/。 /g, '。');
+}
+
+// mobileAppTabLabel names the tab. "Get the app" as soon as one platform is in
+// its store.
 export function mobileAppTabLabel(cfg) {
-  return t(cfg && cfg.state === 'store' ? 'mobileApp.tabStore' : 'mobileApp.tab');
+  return t(isOpen(cfg) && mobileAppNews(cfg) !== 'beta' ? 'mobileApp.tabStore' : 'mobileApp.tab');
 }
 
 // stepText is a label without its leading "1. ": the badge shows the number.
@@ -137,27 +169,32 @@ function platformSection(cls, title, min, steps, links, extra = '', soonText = t
 export function mobileAppViewHTML(cfg) {
   if (!isOpen(cfg)) return '';
   const store = cfg.state === 'store';
+  const mixed = MIXED[mobileAppNews(cfg)];
   const secs = [];
-  if (store) {
+  if (store || cfg.iosStore) {
     secs.push(platformSection('mapp-ios', t('mobileApp.iphone'), MIN_IOS, t('mobileApp.storeIphoneSteps'), [{ url: cfg.iosStore, label: t('mobileApp.appStoreBtn') }]));
-    secs.push(platformSection('mapp-android', t('mobileApp.android'), MIN_ANDROID, t('mobileApp.storeAndroidSteps'), [{ url: cfg.androidStore, label: t('mobileApp.playBtn') }]));
   } else {
     secs.push(platformSection('mapp-ios', t('mobileApp.iphone'), MIN_IOS_BETA, t('mobileApp.iphoneSteps'), [
       { url: TESTFLIGHT_APP, label: t('mobileApp.testflightBtn') },
       { url: cfg.ios, label: t('mobileApp.iphoneBtn') },
     ], '', t('mobileApp.iphoneSoon')));
+  }
+  if (store || cfg.androidStore) {
+    secs.push(platformSection('mapp-android', t('mobileApp.android'), MIN_ANDROID, t('mobileApp.storeAndroidSteps'), [{ url: cfg.androidStore, label: t('mobileApp.playBtn') }]));
+  } else {
     secs.push(platformSection('mapp-android', t('mobileApp.android'), MIN_ANDROID, t('mobileApp.androidSteps'), [
       { url: cfg.androidGroup, label: t('mobileApp.androidGroupBtn') },
       { url: cfg.androidOptIn, label: t('mobileApp.androidOptInBtn') },
     ], `<p class="mapp-stay">${escapeHtml(t('mobileApp.androidStay'))}</p>`));
   }
+  const intro = mixed ? sentences([...mixed, 'mobileApp.whatItDoes']) : t(store ? 'mobileApp.storeIntro' : 'mobileApp.intro');
   const feedback = cfg.feedback
     ? `<p class="mapp-feedback"><a href="#" class="footer-link" data-mapp-url="${escapeAttr(cfg.feedback)}">${escapeHtml(t('mobileApp.feedback'))}</a></p>`
     : '';
   return '<div class="mapp">'
     + '<div class="mapp-head">'
     + `<h2 class="mapp-title">${escapeHtml(t('mobileApp.title'))}</h2>`
-    + `<p class="mapp-lead">${escapeHtml(t(store ? 'mobileApp.storeIntro' : 'mobileApp.intro'))}</p>`
+    + `<p class="mapp-lead">${escapeHtml(intro)}</p>`
     + `<p class="mapp-needs">${escapeHtml(t('mobileApp.needs'))}</p>`
     + '</div>'
     + `<p class="mapp-qrhint">${escapeHtml(t('mobileApp.qrHint'))}</p>`
@@ -169,14 +206,16 @@ export function mobileAppViewHTML(cfg) {
 // mobileAppCardHTML is the one-time card on the Radio screen.
 export function mobileAppCardHTML(cfg) {
   if (!isOpen(cfg)) return '';
-  const store = cfg.state === 'store';
-  return `<div class="app-update-text"><span class="app-update-icon" aria-hidden="true">&#128241;</span><span><b>${escapeHtml(t(store ? 'mobileApp.cardStore' : 'mobileApp.cardBeta'))}</b></span></div>`
-    + `<button type="button" class="btn btn-primary app-update-btn" data-mapp-card="open">${escapeHtml(t(store ? 'mobileApp.cardOpenStore' : 'mobileApp.cardOpen'))}</button>`
+  const news = mobileAppNews(cfg);
+  const beta = news === 'beta';
+  const text = MIXED[news] ? sentences(MIXED[news]) : t(beta ? 'mobileApp.cardBeta' : 'mobileApp.cardStore');
+  return `<div class="app-update-text"><span class="app-update-icon" aria-hidden="true">&#128241;</span><span><b>${escapeHtml(text)}</b></span></div>`
+    + `<button type="button" class="btn btn-primary app-update-btn" data-mapp-card="open">${escapeHtml(t(beta ? 'mobileApp.cardOpen' : 'mobileApp.cardOpenStore'))}</button>`
     + `<button type="button" class="banner-close" data-mapp-card="close" aria-label="${escapeAttr(t('banner.dismiss'))}" title="${escapeAttr(t('banner.dismiss'))}">&times;</button>`;
 }
 
 // cardWanted decides whether the card shows: open switch, the Radio screen,
-// and not closed before for this state.
+// and not closed before for this news (mobileAppNews).
 export function cardWanted(cfg, view, closed) {
   return isOpen(cfg) && view === 'box' && !closed;
 }
@@ -189,19 +228,19 @@ function store() {
   }
 }
 
-// cardClosed reports whether the card for a state was closed. A store that
+// cardClosed reports whether the card for a piece of news was closed. A store that
 // cannot be read counts as closed: a card that could never be closed for good
 // would come back on every start.
-export function cardClosed(state) {
-  const key = CARD_CLOSED_KEYS[state];
+export function cardClosed(news) {
+  const key = CARD_CLOSED_KEYS[news];
   if (!key) return true;
   const s = store();
   if (!s) return true;
   try { return s.getItem(key) === '1'; } catch (_) { return true; }
 }
 
-export function closeCard(state) {
-  const key = CARD_CLOSED_KEYS[state];
+export function closeCard(news) {
+  const key = CARD_CLOSED_KEYS[news];
   const s = store();
   if (!key || !s) return;
   try { s.setItem(key, '1'); } catch (_) { /* nothing to keep it in */ }
@@ -238,7 +277,7 @@ function paintCard() {
   if (typeof document === 'undefined') return;
   const el = document.getElementById('mobileAppCard');
   if (!el) return;
-  const show = cardWanted(cfg, currentView, cardClosed(cfg.state));
+  const show = cardWanted(cfg, currentView, cardClosed(mobileAppNews(cfg)));
   if (!show) {
     el.classList.add('hidden');
     el.innerHTML = '';
@@ -289,8 +328,7 @@ export function mountMobileApp({ fetchConfig, openUrl, switchView, onChange } = 
     const act = e.target.closest('[data-mapp-card]');
     if (!act) return;
     e.preventDefault();
-    const state = cfg.state;
-    closeCard(state);
+    closeCard(mobileAppNews(cfg));
     paintCard();
     if (act.dataset.mappCard === 'open' && typeof switchView === 'function') switchView(MOBILE_APP_VIEW);
   };
