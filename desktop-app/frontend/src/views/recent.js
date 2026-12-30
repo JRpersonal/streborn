@@ -1175,7 +1175,7 @@ function ui2EmptyHTML() {
   // says why (no speaker found, the search failed, only Bose originals) and
   // offers the next step instead of "nothing played".
   if (!recentStrBoxes().length) {
-    const stock = (state.boxes || []).some((b) => b && b.kind === 'stock');
+    const stock = (state.boxes || []).some((b) => b && b.kind === 'stock' && !b.offline);
     const st = listStateNow();
     return stock
       ? noSpeakersState('none', { id: 'rcState', title: t('speaker.stockConfirmTitle'), body: t('speaker.stockTooltip'), actions: ['setup'], level: 3 })

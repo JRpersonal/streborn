@@ -189,9 +189,9 @@ export async function waitForBoxAfterSetup({ ssid, pass, html, knownBox, wifiFor
     try {
       const list = await DiscoverBoxes(4);
       if (wantedHost) {
-        foundBox = (list || []).find(b => b && b.host === wantedHost);
+        foundBox = (list || []).find(b => b && b.host === wantedHost && !b.offline);
       } else {
-        foundBox = (list || []).find(b => b && b.host && (b.kind === 'stock' || b.kind === 'str'));
+        foundBox = (list || []).find(b => b && b.host && !b.offline && (b.kind === 'stock' || b.kind === 'str'));
       }
       if (foundBox) break;
     } catch {}
@@ -572,7 +572,7 @@ async function verifyInstalledState(box, onState) {
     // A code with a sentence in the language bundle shows that sentence; the
     // English message then opens the install log, so it is still there to
     // read and to copy (installFailureText).
-    const localMsg = installFailureText(result);
+    const localMsg = installFailureText(result, foundBox);
     const logText = [localMsg && result.message ? result.message : '', (result && result.log) || '']
       .filter(Boolean).join('\n\n');
     const log = logText

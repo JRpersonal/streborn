@@ -158,6 +158,15 @@ type installFacts struct {
 	TargetSeen       bool
 	TargetMissingSec int
 
+	// TargetAnnounced is set when the speaker announced itself over mDNS in the
+	// last day while none of its ports answered (discovery_silent.go): it has
+	// power and its radio runs, whatever ping and ARP say this minute.
+	TargetAnnounced bool
+	// RestartHung is set when the update journal's last word about the speaker
+	// is an install or update whose restart it did not come back from, long
+	// enough ago that it is not simply starting (journalRestartHung).
+	RestartHung bool
+
 	// BoxSetupState comes from the SPEAKER's own /api/agent/version (#873):
 	// whether the firmware is raising its out-of-box setup now, did so within
 	// the last three quarters of an hour, or not. The app cannot observe that
@@ -650,6 +659,8 @@ func (a *App) gatherInstallFacts(ctx context.Context, host string) installFacts 
 			f.TargetMissingSec = s.MissingSec
 		}
 	}
+	f.TargetAnnounced = a.announcedSilently(host)
+	f.RestartHung = journalRestartHung(a.otaHistoryTail(host, journalRestartLines), host, time.Now())
 	f.LogTail = appLogTailFor(host, reportLogTailBytes)
 	return f
 }

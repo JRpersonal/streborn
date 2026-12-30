@@ -591,8 +591,8 @@ func (g *verdictLogGate) allow(host, verdict string, now time.Time) bool {
 var pcSideLog = &verdictLogGate{}
 
 // speakerSightedFresh reports whether discovery saw host in a recent cycle
-// with no miss since: the one sign, short of a connection, that the speaker is
-// on the network right now.
+// with no miss since, or heard it announce itself: the one sign, short of a
+// connection, that the speaker is on the network right now.
 func (a *App) speakerSightedFresh(host string) bool {
 	if a == nil {
 		return false
@@ -600,6 +600,9 @@ func (a *App) speakerSightedFresh(host string) bool {
 	a.discMu.Lock()
 	defer a.discMu.Unlock()
 	for _, e := range a.discCache {
+		if e.box.Host == host && !e.announced.IsZero() && time.Since(e.announced) <= recentAnswerWindow {
+			return true
+		}
 		if e.box.Host == host && e.firstMiss.IsZero() && !e.seen.IsZero() && time.Since(e.seen) <= recentAnswerWindow {
 			return true
 		}

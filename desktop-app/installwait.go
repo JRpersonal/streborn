@@ -413,7 +413,7 @@ func (a *App) watchInstallLate(host, model string, inSetup bool) {
 			}
 			if !time.Now().Before(deadline) {
 				facts := seams.waitFacts(ctx, host)
-				a.recordOTA(host, fmt.Sprintf("install: still not answering %s after the wait budget ran out (%s)", late, facts))
+				a.recordOTA(host, fmt.Sprintf(stillNotAnsweringLine+"%s after the wait budget ran out (%s)", late, facts))
 				a.logger.Warn("install_str: gave up waiting, agent still not answering", "host", host, "late", late, "facts", facts.String())
 				a.emitInstallLate(host, false, "")
 				return

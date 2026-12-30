@@ -139,8 +139,10 @@ function wireManualIp(inputId, btnId) {
 }
 
 // offlineTitle is an offline speaker tile's tooltip: "how long unseen", worded
-// by agoText (format.js) in the app language.
+// by agoText (format.js) in the app language. A speaker that is only announced
+// and never answered has no such age.
 export function offlineTitle(b) {
+  if (!b.offlineSinceSec) return t('ui2.speakers.list.offlineNow');
   return t('speaker.offlineTooltip', { ago: agoText(b.offlineSinceSec || 0) });
 }
 

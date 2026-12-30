@@ -41,7 +41,11 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 	}
 
 	seen := map[string]BoxInfo{}
-	upsert := func(b BoxInfo) { upsertSighting(seen, b) }
+	// answered holds the hosts a probe of this cycle got an answer from. The
+	// rest of seen is only announced over mDNS (discovery_silent.go).
+	answered := map[string]bool{}
+	announce := func(b BoxInfo) { upsertSighting(seen, b) }
+	upsert := func(b BoxInfo) { upsertSighting(seen, b); answered[b.Host] = true }
 
 	// Cold-start safety net: probe the speakers persisted from earlier runs
 	// directly and in parallel with the whole discovery. A speaker at its
@@ -59,7 +63,7 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 		if kind == "" {
 			kind = "str"
 		}
-		upsert(BoxInfo{
+		announce(BoxInfo{
 			Name:         inst.Name,
 			Host:         host,
 			Port:         inst.Port,
@@ -208,7 +212,10 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 	nets := localIPv4Subnets()
 	a.logger.Info("discovery: TCP fallback done", "stockHits", stockHits, "strHits", strHits, "ssdpHits", ssdpHits, "knownDirect", knownFound,
 		"subnetsSearched", len(nets))
-	a.logger.Info("discovery: returning", "totalBoxes", len(seen), "fromMDNS", mdnsHits)
+	// Announced speakers none of whose ports answers leave this cycle's
+	// sightings: they are listed as not reachable, never as ready for STR.
+	silent := takeSilentAnnouncements(seen, answered)
+	a.logger.Info("discovery: returning", "totalBoxes", len(seen), "fromMDNS", mdnsHits, "announcedButSilent", len(silent))
 
 	// Enrich every box with the serial number and model from
 	// /info on :8090. Stock boxes already have these from
@@ -237,6 +244,7 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 			presenceOnly[key] = true
 		}
 	}
+	a.noteSilentAnnouncements(time.Now(), seen, silent)
 	a.mergeDiscoveryCacheWith(seen, presenceOnly)
 
 	// Collapse any same-device duplicate that survived the IP-keyed upsert and the

@@ -600,19 +600,19 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 		// before that restart, so the network let it through; the guest
 		// Wi-Fi and firewall advice below would send the owner after the
 		// wrong thing (SoundTouch 300, 2026-12-08).
-		res.Code = "not-back-after-restart"
+		res.Code = notBackAfterRestartCode
 		res.Message = withFW("ST Reborn restarted this speaker "+since.Round(time.Minute).String()+" ago after an install attempt, and it has not answered on the network since.") +
 			"\n\n" + restartedNotBackAdvice
 		a.logger.Warn("install_str: preflight, speaker silent since our own post-unlock restart; not blaming the network",
 			"host", host, "since", since.Round(time.Second), "unlock", unlockOutcome)
 	} else if a.hungSinceInstallRestart(host) {
 		// The same, days later and from an app that was restarted since:
-		// the journal has the install, and the speaker answers a ping and
-		// nothing else (hungafterrestart.go).
-		res.Code = "not-back-after-restart"
-		res.Message = withFW("An earlier install attempt restarted this speaker, and it has not finished starting since: it answers a ping, and nothing else.") +
+		// the journal has the install or update, and the speaker is still
+		// seen on the network with every port closed (hungafterrestart.go).
+		res.Code = notBackAfterRestartCode
+		res.Message = withFW("An earlier install or update restarted this speaker, and it has not finished starting since: it still shows up on the network, but nothing on it answers.") +
 			"\n\n" + restartedNotBackAdvice
-		a.logger.Warn("install_str: preflight, speaker hung since an earlier install's restart; not blaming the network",
+		a.logger.Warn("install_str: preflight, speaker hung since the restart of an earlier install or update; not blaming the network",
 			"host", host, "unlock", unlockOutcome)
 	} else {
 		res.Code = "not-reachable"

@@ -58,8 +58,8 @@ describe('speaker check strings', () => {
 });
 
 describe('verdict to steps', () => {
-  it('knows the seven verdicts of the Go side', () => {
-    expect(CHECK_VERDICTS).toEqual(['ok', 'str-silent', 'pc-offline', 'hung', 'other-network', 'off-network', 'no-answer']);
+  it('knows the eight verdicts of the Go side', () => {
+    expect(CHECK_VERDICTS).toEqual(['ok', 'str-silent', 'pc-offline', 'hung', 'restart-hung', 'other-network', 'off-network', 'no-answer']);
     // speakercheck.go must use the same words.
     const go = readFileSync(new URL('../../speakercheck.go', import.meta.url), 'utf8');
     for (const v of CHECK_VERDICTS) expect(go).toContain(`= "${v}"`);
@@ -86,7 +86,7 @@ describe('verdict to steps', () => {
 
   it('keeps "install again" only for a speaker whose Bose firmware answers and STR does not', () => {
     expect(allowsInstallAgain(res('str-silent'))).toBe(true);
-    for (const v of ['ok', 'pc-offline', 'hung', 'other-network', 'off-network', 'no-answer', '']) {
+    for (const v of ['ok', 'pc-offline', 'hung', 'restart-hung', 'other-network', 'off-network', 'no-answer', '']) {
       expect(allowsInstallAgain(res(v)), v).toBe(false);
     }
     expect(allowsInstallAgain(null)).toBe(false);
@@ -120,6 +120,31 @@ describe('verdict to steps', () => {
     expect(en['speakerCheck.step.restartPortableFirst']).toContain('AUX');
     expect(en['speakerCheck.step.restartPortableFirst']).not.toMatch(/unplug/i);
     expect(checkSteps(res('hung'), { model: 'SoundTouch 20' })[0]).toBe('speakerCheck.step.unplugFirst');
+  });
+
+  it('sends a speaker that hangs since an install or update without power for a night, never into another install', () => {
+    const r = res('restart-hung');
+    expect(checkSteps(r)).toEqual(['speakerCheck.step.powerOffLong', 'speakerCheck.step.powerBackOn']);
+    // A Portable keeps running on its battery: AUX, a long charge, and the battery only as
+    // what helped another owner.
+    expect(checkSteps(r, { model: 'SoundTouch Portable' })).toEqual([
+      'speakerCheck.step.restartPortableFirst', 'speakerCheck.step.chargeLongPortable', 'speakerCheck.step.portableBatteryReport',
+    ]);
+    expect(needsAttention(r)).toBe(true);
+    // Also for a Bose original STR was never seen on: the update journal knows better.
+    expect(checkLeadText(r, { host: r.host, kind: 'stock', name: 'Kitchen' }, tEn)).toContain('since ST Reborn restarted it');
+    for (const [k, words] of [['powerOffLong', 'über Nacht'], ['chargeLongPortable', 'über Nacht'], ['portableBatteryReport', 'nicht zum Herausnehmen'], ['powerBackOn', 'fünf Minuten']]) {
+      expect(bundles.de['speakerCheck.step.' + k]).toContain(words);
+    }
+  });
+
+  it('names a firewall or antivirus only when Go says no speaker answers this PC', () => {
+    for (const v of ['hung', 'off-network', 'no-answer']) {
+      expect(checkSteps(res(v, { pcMayBlock: true })), v).toEqual([...CHECK_STEP_KEYS[v], 'settingsView.errNoRoute']);
+      expect(checkSteps(res(v)), v).not.toContain('settingsView.errNoRoute');
+    }
+    for (const [code, b] of Object.entries(bundles)) expect(b['settingsView.errNoRoute'], code).toBeTruthy();
+    expect(en['settingsView.errNoRoute']).toContain('firewall or antivirus');
   });
 
   it('invites a Bose original STR was never on to its setup, without "again"', () => {

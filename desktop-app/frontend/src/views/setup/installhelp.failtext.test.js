@@ -6,7 +6,7 @@
 // into the install log.
 import { describe, it, expect, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { installFailureText } from './installhelp.js';
+import { installFailureText, installHelpHtml } from './installhelp.js';
 import { setLocale } from '../../i18n/index.js';
 
 const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
@@ -37,6 +37,24 @@ describe('installFailureText', () => {
     setLocale('de');
     expect(installFailureText({ code: 'speaker-starting' })).toMatch(/startet noch/);
     expect(installFailureText({ code: 'speaker-not-set-up' })).toMatch(/1038/);
+  });
+  it('a speaker that never came back from an earlier restart: its name, and hours without power instead of network steps', () => {
+    setLocale('de');
+    const box = { host: '192.0.2.61', friendlyName: 'Küche', model: 'SoundTouch 20' };
+    const code = 'not-back-after-restart';
+    expect(installFailureText({ code }, box)).toMatch(/^Küche antwortet nicht mehr/);
+    expect(installFailureText({ code })).not.toContain('{{');
+    for (const net of [true, false]) {
+      const html = installHelpHtml(code, net, box);
+      expect(html).toContain('mindestens über Nacht');
+      expect(html).not.toContain('Akku');
+      expect(html.match(/<li>/g)).toHaveLength(3);
+    }
+    const portable = installHelpHtml(code, true, { ...box, model: 'SoundTouch Portable' });
+    expect(portable).toContain('AUX');
+    expect(portable).toContain('Akku');
+    expect(portable).not.toContain('Zieh den Stecker');
+    expect(installHelpHtml('not-reachable', true, box)).not.toContain('über Nacht');
   });
   it('every other code keeps the English message (empty here)', () => {
     for (const code of ['install-window-closed', 'not-reachable', 'control-unresponsive', 'restarting-after-unlock', 'install-timeout', '', undefined]) {

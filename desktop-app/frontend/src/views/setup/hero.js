@@ -16,7 +16,7 @@ import { watchFwGuideFlash } from '../../fwguide.js';
 import { heroGateFresh, heroInstallRoute, heroFwGateHtml, heroFwStillText } from '../../installfwgate.js';
 import { wireOutdatedFirmwareLinks } from './installhelp.js';
 import { deps } from './deps.js';
-import { isMacOS, currentHeroHold } from './shared.js';
+import { isMacOS, currentHeroHold, currentHeroSilent } from './shared.js';
 import { askAboutStereoPair } from './stereopair.js';
 import { installWaitPanelLive, waitForBoxAfterSetup } from './install.js';
 
@@ -66,16 +66,21 @@ function tzOptionsHtml(selected) {
 
 // syncHeroInstallHold shows or hides the "an update is still finishing" note
 // on the network-install card and disables its button while the hold lasts.
+// The same for a speaker that answers nothing right now: the next refresh that
+// reaches it brings the button back.
 // It updates the card in place: rebuilding it would wipe what the owner typed.
 export function syncHeroInstallHold() {
   const hold = currentHeroHold();
+  const silent = hold ? null : currentHeroSilent();
   const note = $('setupHeroHold');
   if (note) {
-    note.textContent = heldInstallNote(hold);
-    note.hidden = !hold;
+    note.textContent = silent
+      ? t('ui2.setup.wizard.find.offlineNote', { name: silent.friendlyName || silent.name || silent.host })
+      : heldInstallNote(hold);
+    note.hidden = !hold && !silent;
   }
   const btn = $('setupHeroInstall');
-  if (btn) btn.disabled = networkInstallRunning || installWaitPanelLive || heroGateBusy || !!hold;
+  if (btn) btn.disabled = networkInstallRunning || installWaitPanelLive || heroGateBusy || !!hold || !!silent;
 }
 
 // networkInstallRunning guards against a second network install being started

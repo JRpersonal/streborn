@@ -27,6 +27,15 @@ type discEntry struct {
 	// version forever to a speaker whose agent is gone.
 	strMisses    int
 	strMissSince time.Time
+	// announced is when the speaker last announced itself over mDNS while none
+	// of its ports answered (discovery_silent.go). The announcement alone is no
+	// sighting: on the coprocessor chassis the radio chip sends it while the
+	// main board hangs.
+	announced time.Time
+	// neverAnswered marks an entry that only such an announcement put on the
+	// list. It has no good state to keep through a reboot grace, so it is served
+	// as not reachable from the start. A genuine sighting replaces the entry.
+	neverAnswered bool
 }
 
 // strGoneMisses / strGoneMinSpan define when a cached STR box whose agent keeps

@@ -122,6 +122,36 @@ func TestClassifySpeakerCheck(t *testing.T) {
 			want: checkSTRSilent,
 		},
 		{
+			name: "hung since the restart of an update: refusing ports and a ping",
+			f: installFacts{Host: "192.0.2.20", Ifaces: homeIface, SubnetKnown: true, SameSubnet: true, PingRan: true, PingAlive: true, RestartHung: true,
+				Ports: checkPorts(map[int]portAnswer{8090: {Result: refused}})},
+			want: checkRestartHung,
+		},
+		{
+			name: "hung since the restart of an update: no ping, only announced",
+			f: installFacts{Host: "192.0.2.20", Ifaces: homeIface, SubnetKnown: true, SameSubnet: true, PingRan: true, RestartHung: true, TargetAnnounced: true,
+				Ports: checkPorts(nil)},
+			want: checkRestartHung,
+		},
+		{
+			name: "restart pending, but nothing shows the speaker: it may be unplugged",
+			f: installFacts{Host: "192.0.2.20", Ifaces: homeIface, SubnetKnown: true, SameSubnet: true, PingRan: true, RestartHung: true,
+				Ports: checkPorts(nil)},
+			want: checkOffNetwork,
+		},
+		{
+			name: "restart pending, but the Bose firmware answers",
+			f: installFacts{Host: "192.0.2.20", Ifaces: homeIface, SubnetKnown: true, SameSubnet: true, PingRan: true, PingAlive: true, RestartHung: true,
+				Ports: checkPorts(map[int]portAnswer{8090: {Result: "open", Detail: "HTTP 200 OK"}})},
+			want: checkSTRSilent,
+		},
+		{
+			name: "announced only, no restart pending",
+			f: installFacts{Host: "192.0.2.20", Ifaces: homeIface, SubnetKnown: true, SameSubnet: true, PingRan: true, TargetAnnounced: true, MACPrefix: "aa:bb:cc:xx:xx:xx",
+				Ports: checkPorts(nil)},
+			want: checkNoAnswer,
+		},
+		{
 			name: "this PC has no address",
 			f: installFacts{Host: "192.0.2.20", Ifaces: []localIface{{Name: "WLAN", Up: true}}, PingRan: true,
 				Ports: checkPorts(map[int]portAnswer{8090: {Result: "network unreachable (this PC is not on that network at all)"}})},
@@ -196,7 +226,7 @@ func TestSpeakerCheckAgreesWithTheReport(t *testing.T) {
 	}
 }
 func TestEveryVerdictHasKeyAndWords(t *testing.T) {
-	for _, v := range []string{checkOK, checkSTRSilent, checkPCOffline, checkHung, checkOtherNetwork, checkOffNetwork, checkNoAnswer} {
+	for _, v := range []string{checkOK, checkSTRSilent, checkPCOffline, checkHung, checkRestartHung, checkOtherNetwork, checkOffNetwork, checkNoAnswer} {
 		if speakerCheckAdviceKeys[v] == "" || speakerCheckWords[v] == "" {
 			t.Errorf("verdict %q lacks an advice key or its words", v)
 		}
@@ -305,5 +335,31 @@ func TestPortsSummary(t *testing.T) {
 	want := "22=silent 8090=open 8091=silent 8888=refused 17008=noroute"
 	if got != want {
 		t.Errorf("portsSummary = %q, want %q", got, want)
+	}
+}
+
+// The install's failure used to carry the firewall advice. A speaker that only
+// announces itself has no install button any more, so its check carries it.
+func TestSpeakerCheckNamesThePCWhenNoSpeakerAnswersIt(t *testing.T) {
+	base := installFacts{Host: "192.0.2.20", Ifaces: homeIface, SubnetKnown: true, SameSubnet: true, PingRan: true,
+		TargetAnnounced: true, Ports: checkPorts(nil)}
+	for name, c := range map[string]struct {
+		change func(*installFacts)
+		want   bool
+	}{
+		"announced, this PC gets no answer from anyone": {func(*installFacts) {}, true},
+		"the same with a ping reply":                    {func(f *installFacts) { f.PingAlive = true }, true},
+		"another speaker answers this PC":               {func(f *installFacts) { f.OtherSpeakerAnswered = true }, false},
+		"not announced: probably switched off":          {func(f *installFacts) { f.TargetAnnounced = false }, false},
+		"hangs since STR's own restart":                 {func(f *installFacts) { f.RestartHung = true }, false},
+		"a port opens": {func(f *installFacts) {
+			f.Ports = checkPorts(map[int]portAnswer{8090: {Result: "open"}})
+		}, false},
+	} {
+		f := base
+		c.change(&f)
+		if got := speakerCheckResult(f).PCMayBlock; got != c.want {
+			t.Errorf("%s: got %v, want %v", name, got, c.want)
+		}
 	}
 }

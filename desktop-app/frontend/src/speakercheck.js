@@ -35,7 +35,7 @@ import { t as defaultT } from './i18n/index.js';
 import { escapeHtml } from './utils.js';
 import { labelVia } from './boxes.js';
 
-export const CHECK_VERDICTS = Object.freeze(['ok', 'str-silent', 'pc-offline', 'hung', 'other-network', 'off-network', 'no-answer']);
+export const CHECK_VERDICTS = Object.freeze(['ok', 'str-silent', 'pc-offline', 'hung', 'restart-hung', 'other-network', 'off-network', 'no-answer']);
 
 // The steps of each verdict, in the order the user should try them.
 export const CHECK_STEP_KEYS = Object.freeze({
@@ -43,23 +43,38 @@ export const CHECK_STEP_KEYS = Object.freeze({
   'str-silent': ['speakerCheck.step.waitStart', 'speakerCheck.step.installAgain'],
   'pc-offline': ['speakerCheck.step.reconnectPC'],
   'hung': ['speakerCheck.step.unplugFirst', 'speakerCheck.step.refreshAfter'],
+  // STR restarted it for an install or update and it has not answered since. A
+  // short power cut does not free it, hours without power do.
+  'restart-hung': ['speakerCheck.step.powerOffLong', 'speakerCheck.step.powerBackOn'],
   'other-network': ['speakerCheck.step.sameWifi', 'speakerCheck.step.refreshOwnNetwork', 'speakerCheck.step.power', 'speakerCheck.step.unplugLast'],
   'off-network': ['speakerCheck.step.power', 'speakerCheck.step.boseApp', 'speakerCheck.step.newAddress', 'speakerCheck.step.unplugLast'],
   'no-answer': ['speakerCheck.step.power', 'speakerCheck.step.boseApp', 'speakerCheck.step.newAddress', 'speakerCheck.step.unplugLast'],
 });
 
 // The Portable runs on a battery that cannot be taken out: unplugging does not
-// restart it. Its forced restart is AUX held on the charger.
+// restart it. Its forced restart is AUX held on the charger, and that is also
+// the first thing to try where another speaker goes without power for a night.
+// A long charge comes next. That a disconnected battery helped another owner is
+// said last and as a report: opening the case can damage the speaker.
 const PORTABLE_STEPS = Object.freeze({
+  'speakerCheck.step.powerOffLong': ['speakerCheck.step.restartPortableFirst', 'speakerCheck.step.chargeLongPortable'],
+  'speakerCheck.step.powerBackOn': ['speakerCheck.step.portableBatteryReport'],
   'speakerCheck.step.unplugFirst': 'speakerCheck.step.restartPortableFirst',
   'speakerCheck.step.unplugLast': 'speakerCheck.step.restartPortableLast',
 });
+
+// PC_BLOCK_STEP closes the list for a speaker that announces itself while this
+// PC gets an answer from no speaker at all: a firewall or antivirus here looks
+// the same. Only then (speakercheck.go pcMayBlock); the other texts of the
+// check blame no firewall.
+const PC_BLOCK_STEP = 'settingsView.errNoRoute';
 
 const LEAD_KEYS = Object.freeze({
   'ok': 'speakerCheck.lead.ok',
   'str-silent': 'speakerCheck.lead.strSilent',
   'pc-offline': 'speakerCheck.lead.pcOffline',
   'hung': 'speakerCheck.lead.hung',
+  'restart-hung': 'speakerCheck.lead.restartHung',
   'other-network': 'speakerCheck.lead.otherNetwork',
   'off-network': 'speakerCheck.lead.offNetwork',
   'no-answer': 'speakerCheck.lead.noAnswer',
@@ -70,7 +85,7 @@ export function speakerCheckKeys() {
   return [...new Set([
     ...Object.values(LEAD_KEYS),
     ...Object.values(CHECK_STEP_KEYS).flat(),
-    ...Object.values(PORTABLE_STEPS),
+    ...Object.values(PORTABLE_STEPS).flat(),
     'speakerCheck.lead.failed',
     'speakerCheck.lead.stockBack',
     'speakerCheck.check',
@@ -112,8 +127,8 @@ const backAsStock = (res, box) => known(res) && res.verdict === 'str-silent' && 
 // drops the "STR again" steps for a speaker STR was never on.
 export function checkSteps(res, box) {
   if (!known(res) || backAsStock(res, box)) return [];
-  const steps = CHECK_STEP_KEYS[res.verdict];
-  return isPortableSpeaker(box) ? steps.map((k) => PORTABLE_STEPS[k] || k) : steps.slice();
+  const steps = res.pcMayBlock ? [...CHECK_STEP_KEYS[res.verdict], PC_BLOCK_STEP] : CHECK_STEP_KEYS[res.verdict];
+  return isPortableSpeaker(box) ? steps.flatMap((k) => PORTABLE_STEPS[k] || k) : steps.slice();
 }
 
 // allowsInstallAgain: only a speaker whose Bose firmware answers while STR
