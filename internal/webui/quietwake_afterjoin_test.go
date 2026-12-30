@@ -145,19 +145,26 @@ func TestAHoldWithoutAJoinLeavesThePowerOnLevel(t *testing.T) {
 }
 
 func (b *joinLevelBox) power(on bool, level int) {
-	from, to := "INVALID_SOURCE", "STANDBY"
 	if on {
-		from, to = to, from
+		b.powerOnTo("LOCAL_INTERNET_RADIO", level)
+		return
 	}
 	b.mu.Lock()
-	b.awake = on
+	b.awake = false
 	b.mu.Unlock()
-	b.loop <- func() { b.s.NoteBoxSourceChanged(from, to) }
-	if on {
-		time.Sleep(400 * time.Millisecond)
-		if level >= 0 {
-			b.set(level)
-		}
+	b.loop <- func() { b.s.NoteBoxSourceChanged("INVALID_SOURCE", "STANDBY") }
+}
+
+// powerOnTo switches the speaker on into source; the firmware sets level a
+// moment later, a negative one leaves the level that is in it.
+func (b *joinLevelBox) powerOnTo(source string, level int) {
+	b.mu.Lock()
+	b.awake = true
+	b.mu.Unlock()
+	b.loop <- func() { b.s.NoteBoxSourceChanged("STANDBY", source) }
+	time.Sleep(400 * time.Millisecond)
+	if level >= 0 {
+		b.set(level)
 	}
 }
 
@@ -262,5 +269,45 @@ func TestStepsDuringTheResumeWatchCount(t *testing.T) {
 	q.noteLevel(2, false)
 	if !q.levelAskedFor() {
 		t.Fatal("a step during the resume watch did not count")
+	}
+}
+
+// What a hold left behind when the speaker was switched off never reaches a
+// later power-on whose level is somebody else's: an alarm or the TV, hours
+// later or while the group episode still runs.
+func TestAnOldHoldLeavesALaterPowerOnAlone(t *testing.T) {
+	for _, tc := range []struct {
+		name, source string
+		after        time.Duration
+		alarm, clip  bool
+	}{
+		{"an alarm nine hours later", "LOCAL_INTERNET_RADIO", 9 * time.Hour, true, false},
+		{"an alarm seconds later", "LOCAL_INTERNET_RADIO", 5 * time.Second, true, false},
+		{"the TV nine hours later", "PRODUCT", 9 * time.Hour, false, false},
+		{"the TV seconds later", "PRODUCT", 5 * time.Second, false, false},
+		{"an announcement seconds later", "LOCAL_INTERNET_RADIO", 5 * time.Second, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s, b := newJoinLevelBox(t, "")
+				writeStartVolume(t, s, "20")
+				b.wakeForGroup(t)
+				b.power(false, 0)
+				time.Sleep(tc.after)
+				if tc.alarm {
+					s.ring.mu.Lock()
+					s.ring.active, s.ring.since = true, time.Now()
+					s.ring.mu.Unlock()
+				}
+				if tc.clip {
+					s.clipKick.mu.Lock()
+					s.clipKick.woken = 1
+					s.clipKick.mu.Unlock()
+				}
+				b.powerOnTo(tc.source, 35)
+				time.Sleep(20 * time.Second)
+				wantLevel(t, b, 35, "after the power-on")
+			})
+		})
 	}
 }

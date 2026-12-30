@@ -2243,24 +2243,27 @@ func (s *Server) restoreQuietWakeVolume(why string) {
 const offMutedLook = time.Second
 
 // unmuteAfterSwitchOff looks once at the level of a speaker that was switched
-// off while a quiet wake held it muted and is now switched on again. The
-// firmware normally brings its own level; one that came up at the mute gets
-// its level back, and a configured start volume is set here, because the start
-// volume's own watch stands down this soon after a group wake. Nothing is
-// written while the speaker sleeps: on some chassis that wakes it.
+// off while a quiet wake held it muted and is switched on again while the group
+// episode still runs. The firmware normally brings its own level, and a start
+// volume is set by its own watch (ownWakeForPlay); only a speaker that came up
+// at the mute gets its level back here. Nothing is written while the speaker
+// sleeps: on some chassis that wakes it.
 func (s *Server) unmuteAfterSwitchOff() {
-	in, powerOn, ok := s.groupWake.takeOffMuted()
-	if !ok || s.boxHost == "" || s.newPlayLevel.inEpisode() {
+	in, powerOn, ok := s.groupWake.switchedOffMuted()
+	if !ok || s.boxHost == "" {
 		return
 	}
+	in.forGroup = false // no longer a wake for the group
 	time.AfterFunc(offMutedLook, func() {
-		if s.groupWake.mustStayMuted() || s.newPlayLevel.inEpisode() {
-			return // a wake of STR's own has taken over
+		if s.groupWake.mustStayMuted() || s.ownWakeForPlay() != "" {
+			return // a wake of STR's own or an alarm sets the level
 		}
 		ctx, cancel := quietWakeStepCtx()
-		off := quietWakeNeeded(s.quietWakeNowPlaying(ctx, s.boxHost))
-		cancel()
-		if !off {
+		defer cancel()
+		if quietWakeNeeded(s.quietWakeNowPlaying(ctx, s.boxHost)) {
+			return
+		}
+		if v, err := s.ownVolume(ctx); err == nil && v.Actual == 0 {
 			s.restoreWokenLevel("quiet wake", "switched off and on again", in, powerOn)
 		}
 	})

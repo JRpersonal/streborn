@@ -603,14 +603,16 @@ func (s *Server) startVolumeConsoleWake(now time.Time, read bool) bool {
 //   - a muted wake for a new play (newplaywake.go) whose level restore has not
 //     finished: a preset, a station, a library item picked in the app;
 //   - the settling window of a quiet wake for a group join or a silent wake
-//     for a play (a Spotify hand-over), which both stamp groupWake's episode;
+//     for a play (a Spotify hand-over), which both stamp groupWake's episode,
+//     unless the speaker was switched off during that wake's mute: the next
+//     power-on is a person's then, or an announcement's;
 //   - an alarm that started moments ago: it wakes the speaker at its own
 //     level (wakeForAlarm), and the start level must not land on top of it.
 func (s *Server) ownWakeForPlay() string {
 	if s.newPlayLevel.inEpisode() {
 		return "new play"
 	}
-	if s.groupWake.episodeActive() {
+	if _, _, off := s.groupWake.switchedOffMuted(); s.groupWake.episodeActive() && (!off || s.wokenForClip()) {
 		return "group or silent wake"
 	}
 	s.ring.mu.Lock()

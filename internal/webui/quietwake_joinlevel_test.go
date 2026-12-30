@@ -67,6 +67,12 @@ func newJoinLevelBox(t *testing.T, maxVol string) (*Server, *joinLevelBox) {
 		b.set(v)
 		return nil
 	}
+	s.setVolumeFn = s.ownLevelSetFn // the start volume's own watch
+	s.playStateDetailFn = func() (standby, busy, buffering bool) {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		return !b.awake, b.awake, false
+	}
 	// 19:01:40.755 sys power, .9 the source leaves STANDBY, 41.243 the
 	// firmware sets its power-on level 10, 42.8 the wake returns.
 	s.quietWakeWakeFn = func(context.Context, bool) error {
