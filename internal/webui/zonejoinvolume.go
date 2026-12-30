@@ -72,7 +72,7 @@ func (s *Server) setMemberVolume(ctx context.Context, addr netip.Addr, pct int) 
 	if s.setMemberVolumeFn != nil {
 		return s.setMemberVolumeFn(ctx, addr, pct)
 	}
-	return setJoinerVolume(ctx, addr, pct)
+	return s.setJoinerVolume(ctx, addr, pct)
 }
 
 // writeFollower is setMemberVolume for the group volume (groupvolumefollow.go).
@@ -85,7 +85,7 @@ func (s *Server) writeFollower(ctx context.Context, addr netip.Addr, pct int, pe
 	if s.setMemberVolumeFn != nil {
 		return pct, s.setMemberVolumeFn(ctx, addr, pct)
 	}
-	return setPeerVolume(ctx, addr, pct, peer)
+	return s.setPeerVolume(ctx, addr, pct, peer)
 }
 
 // lanPeerAddr parses a member address from the request body and returns it ONLY
@@ -196,14 +196,14 @@ func dropMembers(members []boxapi.ZoneMember, ids []string) []boxapi.ZoneMember 
 
 // setJoinerVolume writes one member's volume, preferring that member's STR
 // agent over its Bose port for the reason in the file header.
-func setJoinerVolume(ctx context.Context, addr netip.Addr, pct int) error {
-	_, err := setPeerVolume(ctx, addr, pct, "group")
+func (s *Server) setJoinerVolume(ctx context.Context, addr netip.Addr, pct int) error {
+	_, err := s.setPeerVolume(ctx, addr, pct, "group")
 	return err
 }
 
 // setPeerVolume is setJoinerVolume with the origin (peer, a value of
 // stationVolumePeerHeader) and the level the member went to.
-func setPeerVolume(ctx context.Context, addr netip.Addr, pct int, peer string) (int, error) {
+func (s *Server) setPeerVolume(ctx context.Context, addr netip.Addr, pct int, peer string) (int, error) {
 	// Second gate, on purpose. The caller already filtered the list, but this
 	// function is reachable from anywhere in the package and the address it
 	// dials comes from a request body, so it re-checks rather than trusting
@@ -214,7 +214,7 @@ func setPeerVolume(ctx context.Context, addr netip.Addr, pct int, peer string) (
 	host := addr.String()
 	body := fmt.Sprintf(`{"value":%d}`, pct)
 	var lastErr error
-	for _, port := range []string{"17008", "8888"} {
+	for _, port := range s.agentPorts(host) {
 		rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		req, err := http.NewRequestWithContext(rctx, http.MethodPut,
 			"http://"+net.JoinHostPort(host, port)+"/api/box/volume", strings.NewReader(body))
@@ -226,7 +226,7 @@ func setPeerVolume(ctx context.Context, addr netip.Addr, pct int, peer string) (
 		// A group's level, not a person's correction of the member's
 		// station (stationvolume.go).
 		req.Header.Set(stationVolumePeerHeader, peer)
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := s.peerVolumeClient().Do(req)
 		if err != nil {
 			cancel()
 			lastErr = err
@@ -236,6 +236,7 @@ func setPeerVolume(ctx context.Context, addr netip.Addr, pct int, peer string) (
 		_ = resp.Body.Close()
 		cancel()
 		if resp.StatusCode < 300 {
+			s.noteAgentPort(host, port)
 			return levelTaken(answer, pct), nil
 		}
 		lastErr = fmt.Errorf("agent volume PUT %s: status %d", port, resp.StatusCode)
