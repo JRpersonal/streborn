@@ -3188,7 +3188,7 @@ function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;',
 // safe against injection.
 function decodeEntities(s){ var el = document.createElement('textarea'); el.innerHTML = String(s); return el.value; }
 
-var volTimer = null, volLast = -1, volSentAt = 0;
+var volLast = -1, volSentAt = 0;
 
 /* ---- Sliders that survive a scrolling thumb -------------------------------
 A range input changes its value the instant a finger touches it, and on a group
@@ -3369,42 +3369,107 @@ function groupStep(delta, shownNow) {
   grpVol.shown = shownNow;
   grpVol.sentAt = Date.now();
   if (!delta) return;
-  api('/api/box/zone/volume', 'POST', { delta: delta }).then(function(res){
-    if (!res || !Array.isArray(res.members)) return;
-    grpVol.pending = {};
-    res.members.forEach(function(m){ if (m.ip && typeof m.volume === 'number' && m.volume >= 0) grpVol.pending[m.ip] = m.volume; });
-    // The agent just wrote every member's level from the group step, so a
-    // member level this page set a moment ago is no longer the one to show.
-    memberSetAt = {};
-    // A step reads levels, not mute flags: the flags the page knows stay.
-    res.members.forEach(function(m){
-      var was = (zone.members || []).filter(function(x){ return x.ip === m.ip; })[0];
-      m.muted = !!(was && was.muted);
-    });
-    zone.members = res.members;
-    renderMembers();
-  }).catch(function(){});
+  volWrite({ key: 'group', delta: delta, landed: groupStepLanded, run: function(w){
+    // The steps that waited together can add up to none.
+    return w.delta ? volCall('/api/box/zone/volume', 'POST', { delta: w.delta }) : Promise.resolve(null);
+  } });
+}
+function groupStepLanded(res) {
+  if (!res || !Array.isArray(res.members)) return;
+  grpVol.sentAt = Date.now();
+  grpVol.pending = {};
+  res.members.forEach(function(m){ if (m.ip && typeof m.volume === 'number' && m.volume >= 0) grpVol.pending[m.ip] = m.volume; });
+  // A step reads levels, not mute flags: the flags the page knows stay.
+  res.members.forEach(function(m){
+    var was = (zone.members || []).filter(function(x){ return x.ip === m.ip; })[0];
+    m.muted = !!(was && was.muted);
+  });
+  zone.members = res.members;
+  renderMembers();
 }
 
-// oneVolumeWrite sends a level for one speaker with one write open at a time:
-// the newest level waits for the answer to the one before it. A drag sends
-// about three a second, and a speaker that took longer than that got them in
-// any order and ended on a level the slider had only passed through (#2929).
-// The agent gives up on a speaker after 8 s; an answer that never comes (the
-// phone's Wi-Fi went) must not hold the slider longer than that.
-var VOL_WRITE_MAX_MS = 9000;
-var volWrites = {};
-function oneVolumeWrite(key, send) {
-  if (volWrites[key]) { volWrites[key].next = send; return; }
-  var slot = volWrites[key] = { next: null };
-  var done = function(){
-    if (volWrites[key] !== slot) return;
-    clearTimeout(cap);
-    delete volWrites[key];
-    if (slot.next) oneVolumeWrite(key, slot.next);
-  };
-  var cap = setTimeout(done, VOL_WRITE_MAX_MS);
-  send().then(done);
+// The volume writes of this page, in the order the hand made them (#2929).
+// Every slider that moves a speaker goes through here: this speaker's own, its
+// row in the member list, the other members' rows and the group's.
+//
+// One write at a time per speaker, then the newest level: a slow speaker used
+// to take a drag's levels in any order and end on one the slider had only
+// passed through. A group step moves every speaker, so it waits for the writes
+// before it and holds the ones after it. key is speakerKey(ip), or 'group'.
+//
+// The agent may take 3 s to find the group and 8 s to write. The limit lies
+// above that and aborts the request, so an answer that never comes (the
+// phone's Wi-Fi went) does not hold the sliders for good.
+var VOL_WRITE_MAX_MS = 15000;
+var volQueue = [], volDoneAt = {}, volLater = {};
+function speakerKey(ip) {
+  return (zone.members || []).some(function(m){ return m.ip === ip && m.isSelf; }) ? 'self' : ip;
+}
+function volClash(a, b) { return a === 'group' || b === 'group' || a === b; }
+function volCall(path, method, body) {
+  return apiDetail(path, method, body, VOL_WRITE_MAX_MS).then(function(r){ return r.ok ? r.data : null; });
+}
+function volPump() {
+  volQueue.slice().forEach(function(w, i, all){
+    if (w.open || all.slice(0, i).some(function(x){ return volClash(x.key, w.key); })) return;
+    w.open = true;
+    w.run(w).then(function(res){
+      volQueue.splice(volQueue.indexOf(w), 1);
+      volDoneAt[w.key] = Date.now();
+      try { if (w.landed) w.landed(res); } catch (e) { console.error(e); }
+      volPump();
+    });
+  });
+}
+// volWrite queues { key, run, landed } with the level it asks for (value) or
+// the group's step (delta). It takes the place of a waiting write of the same
+// kind unless something it must not overtake was queued since.
+function volWrite(w) {
+  var last = volQueue.filter(function(x){ return volClash(x.key, w.key); }).pop();
+  if (last && !last.open && last.key === w.key) {
+    if (w.key === 'group') last.delta += w.delta;
+    else volQueue[volQueue.indexOf(last)] = w;
+  } else {
+    volQueue.push(w);
+  }
+  volPump();
+}
+// A level that waits for the end of a movement (the 250 ms debounce). Moving
+// another slider sends it at once, or it would go out after the newer one.
+function volSendLater(key, value, send) {
+  volLater[key] = { value: value, send: send, t: setTimeout(function(){ delete volLater[key]; send(); }, 250) };
+}
+function volDropLater(key) {
+  if (volLater[key]) { clearTimeout(volLater[key].t); delete volLater[key]; }
+}
+function volFlushLater(except) {
+  Object.keys(volLater).forEach(function(k){
+    if (k === except) return;
+    var send = volLater[k].send;
+    volDropLater(k);
+    send();
+  });
+}
+// volHeld says whether a level read from this speaker (or from any, for the
+// group) may still be the one from before a write of this page: the write is
+// open or waiting, or was answered less than ms ago. Such a level is neither
+// shown nor stepped from, or one tap on minus would turn the speaker back up.
+function volHeld(key, ms) {
+  return volQueue.some(function(w){ return volClash(w.key, key); })
+    || Object.keys(volLater).some(function(k){ return volClash(k, key); })
+    || Object.keys(volDoneAt).some(function(k){ return volClash(k, key) && Date.now() - volDoneAt[k] < ms; });
+}
+// showMainVol puts a level on the main slider, as the one the next step
+// starts from.
+function showMainVol(v) {
+  volLast = +v;
+  document.getElementById('vol').value = v;
+  document.getElementById('volval').textContent = v;
+}
+// memberLanded keeps the level a speaker has just taken for its rows.
+function memberLanded(key, v) {
+  (zone.members || []).forEach(function(m){ if (speakerKey(m.ip) === key) m.volume = v; });
+  paintMemberLevels();
 }
 
 function volSend(v) {
@@ -3412,7 +3477,12 @@ function volSend(v) {
   // which is the level the user reacted to.
   var prev = (grpVol.shown >= 0) ? grpVol.shown : volLast;
   volLast = +v; volSentAt = Date.now();
-  if (volScope === 'one' || !zone.grouped) { oneVolumeWrite('self', function(){ return api('/api/box/volume', 'PUT', { value: +v }); }); return; }
+  if (volScope === 'one' || !zone.grouped) {
+    volWrite({ key: 'self', value: +v, run: function(){ return volCall('/api/box/volume', 'PUT', { value: +v }); },
+      landed: function(res){ if (res) memberLanded('self', typeof res.value === 'number' ? res.value : +v); } });
+    paintMemberLevels();
+    return;
+  }
   if (prev < 0) { grpVol.shown = +v; return; } // nothing known to step from yet
   groupStep(+v - prev, +v);
 }
@@ -3423,14 +3493,16 @@ function onVol(v) {
   v = belowMaxVol(v);
   document.getElementById('volval').textContent = v;
   liftMuteForVolume();
-  if (volTimer) clearTimeout(volTimer);
+  var key = (volScope === 'one' || !zone.grouped) ? 'self' : 'group';
+  volDropLater(key);
+  volFlushLater(key);
   // Leading send every ~300 ms: a held stepper repeats faster than the 250 ms
   // trailing debounce, which would postpone the PUT until release and make the
   // box jump instead of ramp. The leading path lets the ear track the level
   // live (also makes slider drags feel direct); the trailing debounce still
   // catches the final value.
   if (Date.now() - volSentAt > 300) { if (+v !== volLast) volSend(v); return; }
-  volTimer = setTimeout(function(){ if (+v !== volLast) { volSend(v); } }, 250);
+  volSendLater(key, +v, function(){ if (+v !== volLast) volSend(v); });
 }
 // Fine volume steps (#398): same +/- steppers the desktop app has.
 function stepVol(d) {
@@ -3584,7 +3656,7 @@ function toggleMute() {
 function statusLevel(h) {
   if (!/^\d{1,3}$/.test(h || '')) return;
   if (!(volScope === 'one' || !zone.grouped)) return;
-  if (Date.now() - volSentAt < GRP_VOL_SETTLE_MS) return;
+  if (Date.now() - volSentAt < GRP_VOL_SETTLE_MS || volHeld('self', GRP_VOL_SETTLE_MS)) return;
   var el = document.getElementById('vol');
   if (!el || sliderJustTouched(el)) return;
   var v = +h;
@@ -4358,7 +4430,7 @@ async function loadSettings() {
     // second after each step even with the group-adopt fix (#726, abschuss's
     // Kueche). The group slider is owned by the zone-volume adopt in loadZone,
     // which is gated on the members confirming the sent levels.
-    if (Date.now() - volSentAt >= GRP_VOL_SETTLE_MS) {
+    if (Date.now() - volSentAt >= GRP_VOL_SETTLE_MS && !volHeld('self', GRP_VOL_SETTLE_MS)) {
       volLast = s.volume.actual;
       var el = document.getElementById('vol'); el.value = s.volume.actual;
       document.getElementById('volval').textContent = s.volume.actual;
@@ -8890,9 +8962,15 @@ function applyScopeUI() {
     var b = document.getElementById(id);
     if (!b) return;
     b.addEventListener('click', function(){
+      volFlushLater(''); // what was still to be sent belongs to the old scope
       volScope = b.getAttribute('data-scope');
       volScopeChosen = true;
       applyScopeUI();
+      // While a write is out the read below shows nothing, and the slider would
+      // keep the other scope's level for the next step to start from.
+      var known = zone.members.filter(function(m){ return volScope !== 'one' || m.isSelf; }).map(memberShown);
+      var lv = Math.max.apply(null, [-1].concat(known));
+      if (lv >= 0) { showMainVol(lv); if (volScope !== 'one') grpVol.shown = lv; }
       // Show what the newly chosen scope currently sits at, so the number under
       // the slider is never about the other scope.
       if (volScope === 'one') { loadSettings(); } else { loadZone(); }
@@ -9133,16 +9211,18 @@ var GRP_EACH_KEY = 'str.remote.grpEachOpen';
   });
 })();
 
-// paintMemberLevels writes every member's level into both row maps. A level
-// this page has just sent wins for a moment over what the zone poll reads, so
-// a poll landing before the speaker took the write does not pull the slider
-// (or a stepped number) back; past MEMBER_SETTLE_MS the speaker's word counts.
+// paintMemberLevels writes every member's level into both row maps: the level
+// the speaker last reported or took, moved on by the writes still in the queue.
+// The zone poll leaves a level alone until MEMBER_SETTLE_MS after the last
+// write was answered (loadZone); then the speaker's word counts.
 var MEMBER_SETTLE_MS = 2500;
-var memberSetAt = {}, memberSetVal = {};
 function memberShown(m) {
-  var at = memberSetAt[m.ip];
-  if (at && Date.now() - at < MEMBER_SETTLE_MS) return memberSetVal[m.ip];
-  return m.volume;
+  var key = speakerKey(m.ip), v = m.volume;
+  volQueue.forEach(function(w){
+    if (w.key === key) v = w.value;
+    else if (w.key === 'group' && v >= 0) v = Math.max(0, Math.min(100, v + w.delta));
+  });
+  return volLater[key] ? volLater[key].value : v;
 }
 function paintMemberLevels() {
   zone.members.forEach(function(m){
@@ -9158,23 +9238,27 @@ function paintMemberLevels() {
   });
 }
 
-var memberTimers = {}, memberSentAt = {};
+var memberSentAt = {};
 function memberVol(ip, v) {
   // Moving a muted speaker's level means "I want to hear it", as on the main
   // slider (liftMuteForVolume): its mute goes, once per gesture.
   var mm = (zone.members || []).filter(function(m){ return m.ip === ip; })[0];
   if (mm && memberShownMuted(mm)) memberMute(ip, false);
-  memberSetAt[ip] = Date.now(); memberSetVal[ip] = +v;
-  if (memberTimers[ip]) clearTimeout(memberTimers[ip]);
+  var key = speakerKey(ip);
+  volDropLater(key);
+  volFlushLater(key);
+  // This speaker's own row: the main slider shows the same level.
+  if (key === 'self' && volScope === 'one') showMainVol(v);
   var send = function(){
     memberSentAt[ip] = Date.now();
-    oneVolumeWrite(ip, function(){ return api('/api/box/zone/volume', 'POST', { ip: ip, value: +v }); });
+    volWrite({ key: key, value: +v, run: function(){ return volCall('/api/box/zone/volume', 'POST', { ip: ip, value: +v }); },
+      landed: function(res){ if (res) memberLanded(key, +v); } });
   };
   // Leading send every ~300 ms, as onVol does for the main slider: a held
   // stepper repeats faster than the 250 ms trailing debounce, which would hold
   // every write back until release and make the speaker jump instead of ramp.
-  if (Date.now() - (memberSentAt[ip] || 0) > 300) { memberTimers[ip] = null; send(); }
-  else memberTimers[ip] = setTimeout(send, 250);
+  if (Date.now() - (memberSentAt[ip] || 0) > 300) send();
+  else volSendLater(key, +v, send);
   paintMemberLevels();
 }
 
@@ -9224,6 +9308,7 @@ async function loadZone() {
   var tab = document.getElementById('tabSpeakers'), dot = document.getElementById('tabDot');
   if (!z || !z.grouped) {
     zone = { grouped:false, stereo:false, pairName:'', members:[], master:false, masterName:'' };
+    grpVol.shown = -1; grpVol.pending = null; // the next group starts from its own level
     if (card) card.style.display = 'none';
     if (dot) dot.hidden = true;
     renderGrpEach();
@@ -9237,7 +9322,10 @@ async function loadZone() {
   zone.stereo = !!z.stereo;
   zone.pairName = z.stereoName || '';
   updateTopName();
+  var had = {};
+  zone.members.forEach(function(m){ if (m.volume >= 0 && volHeld(speakerKey(m.ip), MEMBER_SETTLE_MS)) had[m.ip] = m.volume; });
   zone.members = z.members || [];
+  zone.members.forEach(function(m){ if (typeof had[m.ip] === 'number' && m.volume >= 0) m.volume = had[m.ip]; });
   var self = zone.members.filter(function(m){ return m.isSelf; })[0];
   zone.master = !!(self && self.isMaster);
   var mas = zone.members.filter(function(m){ return m.isMaster; })[0];
@@ -9297,7 +9385,7 @@ async function loadZone() {
   // yet to confirm the levels the step wrote: pulling the thumb back to a
   // pre-write level is what the finger feels as the slider fighting back.
   // Bounded at 8 s so a genuinely failed write still resurfaces the truth.
-  if (volScope !== 'one' && typeof shown === 'number' && shown >= 0 && !grpVolSettling() && !grpVolAwaitingConfirm()) {
+  if (volScope !== 'one' && typeof shown === 'number' && shown >= 0 && !grpVolSettling() && !grpVolAwaitingConfirm() && !volHeld('group', GRP_VOL_SETTLE_MS)) {
     var el = document.getElementById('vol');
     if (el) { el.value = shown; document.getElementById('volval').textContent = shown; volLast = shown; }
     grpVol.shown = shown;

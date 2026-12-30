@@ -124,13 +124,14 @@ export function pairLevelsFor(st, key, hosts, pct) {
 // per speaker. The shared app-wide throttle holds ONE pending call, so feeding
 // it two halves in turn would drop whichever half was queued first and leave it
 // behind. Here each host collapses its own burst to its latest level, and the
-// two halves never wait for each other. The group and per-speaker sliders
-// (views/music/group.js) write through one of these too.
+// two halves never wait for each other.
 //
-// busy() says whether any write is still out or waiting: a level read from a
-// speaker meanwhile is one the user has already moved past.
+// touchedSince(at) says whether a write is still out or waiting, or was sent or
+// answered at or after that time: a level read from a speaker since then may be
+// one the user has already moved past.
 export function makePerHostThrottle(fn) {
   const slots = new Map();
+  let lastAt = 0;
   const fire = async (host, args) => {
     const slot = slots.get(host);
     slot.inFlight = true;
@@ -140,6 +141,7 @@ export function makePerHostThrottle(fn) {
       console.warn('volume update failed', e);
     } finally {
       slot.inFlight = false;
+      lastAt = Date.now();
       if (slot.pending) {
         const next = slot.pending;
         slot.pending = null;
@@ -149,11 +151,12 @@ export function makePerHostThrottle(fn) {
   };
   const send = (...args) => {
     const host = args[0];
+    lastAt = Date.now();
     if (!slots.has(host)) slots.set(host, { inFlight: false, pending: null });
     const slot = slots.get(host);
     if (slot.inFlight) { slot.pending = args; return; }
     fire(host, args);
   };
-  send.busy = () => [...slots.values()].some((slot) => slot.inFlight);
+  send.touchedSince = (at) => lastAt >= at || [...slots.values()].some((slot) => slot.inFlight);
   return send;
 }

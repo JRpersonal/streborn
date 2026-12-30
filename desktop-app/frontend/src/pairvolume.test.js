@@ -140,19 +140,22 @@ describe('makePerHostThrottle', () => {
     expect(calls).toEqual([['a', 10], ['b', 10], ['a', 12], ['b', 11]]);
   });
 
-  it('is busy until the last level is written, also after a write that failed', async () => {
+  it('counts as touched until the last level is written, also after a write that failed', async () => {
+    const later = Date.now() + 60_000;
     const gates = [];
     const send = makePerHostThrottle(() => new Promise((resolve, reject) => { gates.push({ resolve, reject }); }));
     const quiet = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(send.busy()).toBe(false);
+    expect(send.touchedSince(1)).toBe(false);
     send('a', 1, 10);
     send('a', 1, 11);
     gates.shift().reject(new Error('timeout'));
     await new Promise(r => setTimeout(r, 0));
-    expect(send.busy()).toBe(true);
+    expect(send.touchedSince(later)).toBe(true);
+    const before = Date.now();
     gates.shift().resolve();
     await new Promise(r => setTimeout(r, 0));
-    expect(send.busy()).toBe(false);
+    expect(send.touchedSince(later)).toBe(false);
+    expect(send.touchedSince(before)).toBe(true);
     quiet.mockRestore();
   });
 });

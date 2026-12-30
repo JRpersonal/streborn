@@ -108,6 +108,37 @@ for (const ui2 of [true, false]) {
         }
         expect(await volumeOf(mock, LR.host)).toBe(released);
       });
+
+      test('a press on minus steps from the level released, not from one the speaker has yet to leave', async ({ app, mock }) => {
+        const { page } = app;
+        await settle(page, 12_000);
+        const { drag, level } = await grab(page, '#musicVolume');
+        await drag(60);
+        await drag(10);
+        const released = await level();
+        await page.mouse.up();
+        // The number on the slider is old enough for a step to read it afresh.
+        await runFor(page, 3_500);
+        await page.locator('#volDown').click();
+        await runFor(page, 20_000);
+        expect(await volumeOf(mock, LR.host)).toBe(released - 1);
+      });
+    });
+
+    test.describe('grouped, one speaker\'s level cannot be read', () => {
+      test.use({ scenario: { ...GROUPED, bindings: { BoxSettings: { byHost: { [BR.host]: { error: 'timeout' } } } } } });
+
+      test('the group slider leaves that speaker where it is', async ({ app, mock }) => {
+        const { page } = app;
+        await settle(page, 12_000);
+        await mock.resetCalls();
+        const { drag } = await grab(page, '#groupVolume');
+        await drag(60);
+        await page.mouse.up();
+        await runFor(page, 1_000);
+        expect(await mock.count('SetBoxVolume', onHost(LR.host))).toBeGreaterThan(0);
+        expect(await mock.count('SetBoxVolume', onHost(BR.host))).toBe(0);
+      });
     });
 
     test.describe('grouped', () => {
@@ -148,6 +179,9 @@ for (const ui2 of [true, false]) {
           await settle(page, 12_000);
           if (ui2 && which === 'member') await page.locator('#ui2LevelsBtn').click();
           const { drag } = await grab(page, which === 'group' ? '#groupVolume' : MEMBER);
+          await drag(10);
+          await runFor(page, 500);
+          const at10 = await volumeOf(mock, BR.host);
           await drag(30);
           const zones = await mock.count('GetZoneState');
           await mock.set('GetZoneState', { value: {} });
@@ -157,7 +191,11 @@ for (const ui2 of [true, false]) {
             await drag(i % 2 ? 30 : 60);
           }
           expect(await mock.count('GetZoneState')).toBeGreaterThan(zones);
+          await drag(10);
           await page.mouse.up();
+          await runFor(page, 500);
+          // The other speaker took part to the end and is not left louder.
+          expect(await volumeOf(mock, BR.host)).toBe(at10);
           // Let go, the group is gone and so is its slider.
           await runFor(page, 20_000);
           await expect(page.locator('#groupVolume')).toBeHidden();
@@ -166,3 +204,26 @@ for (const ui2 of [true, false]) {
     });
   });
 }
+
+test.describe('two sliders of one speaker, classic', () => {
+  test.use({
+    ui2: false,
+    fakeClock: true,
+    scenario: { ...GROUPED, bindings: { SetBoxVolume: { sequence: [{ delayMs: 4000 }, { delayMs: 300 }] } } },
+  });
+
+  test('the level set last wins, not one that waited in the other slider', async ({ app, mock }) => {
+    const { page } = app;
+    await settle(page, 12_000);
+    const music = await grab(page, '#musicVolume');
+    await music.drag(50);
+    await music.drag(80);
+    await page.mouse.up();
+    const own = await grab(page, `.group-member-vol input[data-host="${LR.host}"]`);
+    await own.drag(20);
+    const released = await own.level();
+    await page.mouse.up();
+    await runFor(page, 10_000);
+    expect(await volumeOf(mock, LR.host)).toBe(released);
+  });
+});
