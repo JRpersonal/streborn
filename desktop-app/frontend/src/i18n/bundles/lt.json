@@ -1917,6 +1917,8 @@
   "multiroom.formedPartial": "Grupė aktyvi, bet prisijungimą patvirtino tik {{joined}} iš {{total}} garsiakalbių. Patikrink, ar kiti įjungti ir pasiekiami, spustelėk Atnaujinti arba pabandyk Mirror režimą, tada atsiųsk žurnalus.",
   "multiroom.groupMasterTitle": "Grupės pagrindinis (garsiakalbis, iš kurio groja grupė)",
   "multiroom.notReady": "Šie garsiakalbiai dar buvo paleidžiami ir neprisijungė: {{names}}. Pabandyk juos sugrupuoti dar kartą po akimirkos.",
+  "multiroom.mainSwitchedOff": "Pagrindinis garsiakalbis tuo metu buvo išjungtas, todėl niekas nesugrupuota.",
+  "multiroom.memberSwitchedOff": "Tuo metu išjungta, todėl neįtraukta: {{names}}.",
   "multiroom.permanentLabel": "Išlaikyti šią grupę nuolat",
   "multiroom.permanentApplyHint": "Įsigalios, kai žemiau paspausi „Sukurti nuolatinę grupę“.",
   "multiroom.permanentSaved": "Nuolatinė grupė išsaugota. Ji susiformuos savaime, kai {{master}} kitą kartą ką nors gros.",

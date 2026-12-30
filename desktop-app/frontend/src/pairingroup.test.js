@@ -13,6 +13,7 @@
 //
 // doFormZone is lifted and run with stubbed calls, the way groupreach.test.js
 // does it, because views/multiroom.js paints into a DOM vitest does not have.
+import { isSwitchedOffError } from './switchedoff.js';
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { srcOf } from './test/source.js';
@@ -47,6 +48,7 @@ function liftFormZone(formZone) {
     groupCreateBlock,
     zoneLabel: (b) => b.friendlyName,
     WakeBox: vi.fn().mockResolvedValue(undefined),
+    isSwitchedOffError,
     FormZone: formZone,
     deps: { selectBox: vi.fn() },
     zoneFormFailure,

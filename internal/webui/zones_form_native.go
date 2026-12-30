@@ -8,6 +8,7 @@ package webui
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -94,19 +95,31 @@ func (s *Server) zoneFormWakeMaster(run *zoneFormRun) *zoneFormAnswer {
 	// app side). The quiet wake mutes, stops the resumed station and gives
 	// the level back on the join; the group then forms silent and plays
 	// what the user starts next.
+	//
+	// A master that is asleep because the user just switched it off is the one
+	// that must stay asleep: asked before each wake and once after them.
 	if np := s.readBoxSnapshot(ctx); np.Source == "STANDBY" {
-		if err := s.quietWake(ctx); err != nil {
+		if err := s.quietWake(ctx, run.startedAt); errors.Is(err, errSwitchedOff) {
+			// answered below, before the plain wake
+		} else if err != nil {
 			s.logger.Warn("zone: quiet wake of the sleeping master failed, trying the plain wake", "err", err)
 		} else {
 			s.logger.Info("zone: woke the sleeping master quietly so forming the group does not start its last station")
 		}
 	}
-	if err := s.ensureBoxReadyErr(ctx); err != nil {
+	if ans := s.zoneFormSwitchedOff(run, "before the wake"); ans != nil {
+		return ans
+	}
+	err := s.ensureBoxReadyErr(ctx, run.startedAt)
+	if ans := s.zoneFormSwitchedOff(run, "during the wake"); ans != nil {
+		return ans
+	}
+	if err != nil {
 		perr := s.speakerStaysSilent(ctx, c)
 		if perr != nil {
 			s.logger.Warn("zone: the speaker leading the group is not answering at all, not sending setZone",
 				"wakeErr", err, "probeErr", perr, "master", master.DeviceID, "prevMembers", len(run.prevLive.Members))
-			s.restorePreviousZone(ctx, c, master, run.prevDoc, run.hadPrevDoc, run.prevLive)
+			s.restorePreviousZone(ctx, c, master, run.prevStored, run.prevLive)
 			return zoneFormRefusal(http.StatusBadGateway, "the speaker leading the group is not answering: "+perr.Error())
 		}
 		s.logger.Info("zone: the speaker did not report waking, but it is answering, so the group is formed anyway",
@@ -170,9 +183,17 @@ func (s *Server) zoneFormDriveNative(run *zoneFormRun) *zoneFormAnswer {
 	}
 	readBackFailed := false
 	if !usedIncremental {
+		if ans := s.zoneFormSwitchedOff(run, "before setZone"); ans != nil {
+			return ans
+		}
 		if err := c.SetZone(ctx, master, slaves); err != nil {
 			s.logger.Warn("zone: setZone failed", "err", err, "master", master.DeviceID)
-			s.restorePreviousZone(ctx, c, master, run.prevDoc, run.hadPrevDoc, run.prevLive)
+			// Not restorePreviousZone then: its /setZone would bring the
+			// speaker back.
+			if ans := s.zoneFormSwitchedOff(run, "during setZone"); ans != nil {
+				return ans
+			}
+			s.restorePreviousZone(ctx, c, master, run.prevStored, run.prevLive)
 			return zoneFormRefusal(http.StatusBadGateway, "setZone: "+err.Error())
 		}
 	}
@@ -227,10 +248,16 @@ func (s *Server) zoneFormDriveNative(run *zoneFormRun) *zoneFormAnswer {
 	// /addZoneSlave on this firmware and run the proven full re-form once.
 	if usedIncremental && len(toAdd) > 0 && len(missing) == len(toAdd) {
 		heldIncremental = false
+		if ans := s.zoneFormSwitchedOff(run, "before the second setZone"); ans != nil {
+			return ans
+		}
 		s.logger.Warn("zone: no added member confirmed the incremental join, re-forming the whole zone once", "adding", len(toAdd))
 		if err := c.SetZone(ctx, master, slaves); err != nil {
 			s.logger.Warn("zone: fallback setZone failed", "err", err, "master", master.DeviceID)
-			s.restorePreviousZone(ctx, c, master, run.prevDoc, run.hadPrevDoc, run.prevLive)
+			if ans := s.zoneFormSwitchedOff(run, "during the second setZone"); ans != nil {
+				return ans
+			}
+			s.restorePreviousZone(ctx, c, master, run.prevStored, run.prevLive)
 			return zoneFormRefusal(http.StatusBadGateway, "setZone: "+err.Error())
 		}
 		if z2, err = c.GetZone(ctx); err != nil {
@@ -314,6 +341,11 @@ func (f zoneFormed) answer() *zoneFormAnswer {
 // zoneFormVerify turns the drive's read-back into the verdict, gives the
 // joining members the group's volume, restarts the music, and answers.
 func (s *Server) zoneFormVerify(run *zoneFormRun) *zoneFormAnswer {
+	// The zone ended with its master, so there is nothing to count, to give a
+	// volume or to start music on.
+	if ans := s.zoneFormSwitchedOff(run, "after setZone"); ans != nil {
+		return ans
+	}
 	slaves, z2, missing, unverifiable := run.slaves, run.z2, run.missing, run.unverifiable
 	resume, masterRef, newlyJoined, mySeq := run.resume, run.masterRef, run.newlyJoined, run.mySeq
 	f := zoneVerdict(z2, slaves, missing, unverifiable, run.readBackFailed)
@@ -349,7 +381,7 @@ func (s *Server) zoneFormVerify(run *zoneFormRun) *zoneFormAnswer {
 		// change that held as an incremental join may skip the push when the
 		// master's stream survived; on a fresh (or re-formed) zone the members
 		// have nothing yet (Martin, 2026-08-24).
-		go s.resumeAfterZoneForm(zoneResume{push: *resume, ref: masterRef, survivorReachesMembers: run.heldIncremental, members: z2.Members})
+		go s.resumeAfterZoneForm(zoneResume{push: *resume, ref: masterRef, survivorReachesMembers: run.heldIncremental, members: z2.Members, since: run.startedAt})
 	} else if resume == nil {
 		// A group formed silent out of a group wake gets one more look: the
 		// firmware's resume can start after the zone formed, and the zone then
@@ -510,8 +542,8 @@ func (s *Server) staysSilentVia(ctx context.Context, probe func(context.Context)
 // attempt says so in the log and the user is told to try again; hammering a box
 // that stopped answering is what turns one bad minute into several.
 func (s *Server) restorePreviousZone(ctx context.Context, c *boxapi.Client, master boxapi.ZoneMember,
-	prevDoc zones.Zone, hadPrevDoc bool, prevLive boxapi.Zone) {
-	s.restorePreviousZoneVia(ctx, c.GetZone, c.SetZone, master, prevDoc, hadPrevDoc, prevLive)
+	prevStored zones.Snapshot, prevLive boxapi.Zone) {
+	s.restorePreviousZoneVia(ctx, c.GetZone, c.SetZone, master, prevStored, prevLive)
 }
 
 // restorePreviousZoneVia is the body of restorePreviousZone with the two
@@ -520,19 +552,8 @@ func (s *Server) restorePreviousZone(ctx context.Context, c *boxapi.Client, mast
 func (s *Server) restorePreviousZoneVia(ctx context.Context,
 	getZone func(context.Context) (boxapi.Zone, error),
 	setZone func(context.Context, boxapi.ZoneMember, []boxapi.ZoneMember) error,
-	master boxapi.ZoneMember, prevDoc zones.Zone, hadPrevDoc bool, prevLive boxapi.Zone) {
-	if s.zones != nil {
-		var err error
-		if hadPrevDoc {
-			err = s.zones.Set(prevDoc)
-		} else {
-			err = s.zones.Clear()
-		}
-		if err != nil {
-			s.logger.Warn("zone: could not put the previous group document back", "err", err)
-		}
-		s.forgetZoneDocDoubt()
-	}
+	master boxapi.ZoneMember, prevStored zones.Snapshot, prevLive boxapi.Zone) {
+	s.restorePreviousZoneDoc(prevStored)
 
 	if len(prevLive.Members) == 0 {
 		return // there was no live group to lose
@@ -559,4 +580,16 @@ func (s *Server) restorePreviousZoneVia(ctx context.Context,
 		return
 	}
 	s.logger.Info("zone: the previous group is back", "master", master.DeviceID, "members", len(prevLive.Members))
+}
+
+// restorePreviousZoneDoc puts the stored group document back to what it was
+// before the form, a permanent group set aside behind it included.
+func (s *Server) restorePreviousZoneDoc(prevStored zones.Snapshot) {
+	if s.zones == nil {
+		return
+	}
+	if err := s.zones.Restore(prevStored); err != nil {
+		s.logger.Warn("zone: could not put the previous group document back", "err", err)
+	}
+	s.forgetZoneDocDoubt()
 }

@@ -21,7 +21,10 @@ import (
 // every log line with which of the two callers it is.
 func (s *Server) relay(w http.ResponseWriter, r *http.Request, station string, tag []any, next func() (url string, ok bool)) {
 	titleGen := s.noteStreamStart(station)
-	defer func() { s.clearTitleOnEnd(station, titleGen) }()
+	defer func() {
+		s.clearTitleOnEnd(station, titleGen)
+		s.noteHealthEnd(station)
+	}()
 	// A finite file that has to be refetched mid-way continues where the box
 	// is, not at byte 0 (fileresume.go).
 	ctx := withFileResume(r.Context(), &fileResume{})

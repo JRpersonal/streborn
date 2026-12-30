@@ -333,6 +333,8 @@ export function groupKeyErrorBanners(boxes, label) {
   const out = [];
   const byKey = new Map();
   for (const b of boxes || []) {
+    // The user switched the main speaker off themselves: nothing to report.
+    if (b.groupKeyErrorKind === 'switched-off') continue;
     const key = groupKeyErrorBannerKey(b.groupKeyErrorKind);
     const reason = String(b.groupKeyError || '');
     if (key === 'speaker.groupKeyErrorBanner') {

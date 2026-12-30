@@ -38,6 +38,10 @@ type standbyStopState struct {
 	// lastSpontResume single-flights the spontaneous-power-off recovery so a
 	// flapping source cannot stack resume goroutines. Guarded by mu.
 	lastSpontResume time.Time
+	// lastSwitchOff is when the user last switched this speaker off, zero when
+	// never or when something was started since (switchoffabort.go). Guarded
+	// by mu.
+	lastSwitchOff time.Time
 }
 
 // lastStandbyStop returns when STR last saw the UPnP source drop to STANDBY,
@@ -69,13 +73,14 @@ func (st *standbyStopState) noteStop() {
 	st.lastStop = time.Now()
 }
 
-// noteUserPlay stamps a user play and clears the power-off stamp in the same
+// noteUserPlay stamps a user play and clears the power-off stamps in the same
 // section: the press is newer intent than any prior stop.
 func (st *standbyStopState) noteUserPlay() {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	st.lastUserPlayStart = time.Now()
 	st.lastStop = time.Time{}
+	st.lastSwitchOff = time.Time{}
 }
 
 // userPlayStart returns when a user last explicitly asked for playback, zero

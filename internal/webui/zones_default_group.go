@@ -21,12 +21,15 @@ package webui
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
@@ -42,6 +45,7 @@ const (
 	rejoinSkipSolo                            // deliberately playing its own source: leave it alone
 	rejoinSkipOtherZone                       // grouped under another master: not ours to take
 	rejoinSkipUnreachable                     // not answering: nothing to do this round
+	rejoinSkipSwitchedOff                     // switched off while it was being woken: stays off
 )
 
 func (a rejoinAction) String() string {
@@ -54,6 +58,8 @@ func (a rejoinAction) String() string {
 		return "skip-solo"
 	case rejoinSkipOtherZone:
 		return "skip-other-zone"
+	case rejoinSkipSwitchedOff:
+		return "skip-switched-off"
 	default:
 		return "skip-unreachable"
 	}
@@ -118,13 +124,24 @@ func (s *Server) rejoinReadZoneMaster(ctx context.Context, ip string) string {
 }
 
 // rejoinWakeMember wakes a member through its own agent (wakeMemberAgentAt),
-// for a /setZone that follows the moment the wake answers.
-func (s *Server) rejoinWakeMember(ctx context.Context, ip string, logger *slog.Logger) {
+// for a /setZone that follows the moment the wake answers. False when the member
+// was switched off while it woke, so it stays out of the group.
+func (s *Server) rejoinWakeMember(ctx context.Context, ip string, logger *slog.Logger) bool {
 	if s.rejoinWakeMemberFn != nil {
 		s.rejoinWakeMemberFn(ctx, ip, logger)
-		return
+		return true
 	}
-	wakeMemberAgentAt(ctx, ip, logger, memberWakePath)
+	return wakeMemberAgentAt(ctx, wakeMemberClient, ip, logger, memberWakePath)
+}
+
+// wakeForRejoin wakes a sleeping member and says what to do with it then.
+func (s *Server) wakeForRejoin(ctx context.Context, ip string) rejoinAction {
+	woken := s.rejoinWakeMember(ctx, ip, s.logger)
+	s.noteMemberSwitchedOff(ip, !woken)
+	if !woken {
+		return rejoinSkipSwitchedOff
+	}
+	return rejoinJoin
 }
 
 // mirrorWakeMember wakes a member of a mirror group, which no /setZone
@@ -136,7 +153,7 @@ func (s *Server) mirrorWakeMember(ctx context.Context, ip string, logger *slog.L
 		s.rejoinWakeMemberFn(ctx, ip, logger)
 		return
 	}
-	wakeMemberAgentAt(ctx, ip, logger, memberWakePathNoJoin)
+	wakeMemberAgentAt(ctx, wakeMemberClient, ip, logger, memberWakePathNoJoin)
 }
 
 // rejoinLiveZone reads the master's live /getZone.
@@ -183,7 +200,12 @@ func (s *Server) rejoinSelfDeviceID(ctx context.Context) string {
 // switched-off member, #70), asking with path (memberWakePath or
 // memberWakePathNoJoin). The chassis decides the agent port, so both are
 // tried; waking an already-awake box is a fast no-op on the member side.
-func wakeMemberAgentAt(ctx context.Context, ip string, logger *slog.Logger, path string) {
+// Returns false only when the member's agent says it was switched off while it
+// woke (409, handleBoxWake). The other port is not asked then, nor after a
+// timeout once the request went out: it leads to the same agent, and a second
+// request would be a new wake. A port that never took the connection (a
+// SoundTouch 10 may drop :17008) was not asked, so the other one still is.
+func wakeMemberAgentAt(ctx context.Context, client *http.Client, ip string, logger *slog.Logger, path string) bool {
 	start := time.Now()
 	for _, port := range []string{"17008", "8888"} {
 		// quietifasleep=1: the member mutes itself for the wake and stops what
@@ -194,12 +216,17 @@ func wakeMemberAgentAt(ctx context.Context, ip string, logger *slog.Logger, path
 		// already playing would be muted and stopped by its own re-form. An
 		// agent that does not know this key does the plain wake instead.
 		//
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		var asked atomic.Bool
+		trace := &httptrace.ClientTrace{WroteRequest: func(httptrace.WroteRequestInfo) { asked.Store(true) }}
+		req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, trace), http.MethodPost,
 			"http://"+net.JoinHostPort(ip, port)+path, nil)
 		if err != nil {
 			continue
 		}
-		resp, err := wakeMemberClient.Do(req)
+		resp, err := client.Do(req)
+		if ne := net.Error(nil); errors.As(err, &ne) && ne.Timeout() && asked.Load() {
+			break // the agent may still be waking the speaker
+		}
 		if err != nil {
 			continue
 		}
@@ -207,12 +234,17 @@ func wakeMemberAgentAt(ctx context.Context, ip string, logger *slog.Logger, path
 		if resp.StatusCode == http.StatusOK {
 			logger.Info("default group: member woken for the group", "ip", ip, "port", port,
 				"tookMs", time.Since(start).Milliseconds())
-			return
+			return true
+		}
+		if resp.StatusCode == http.StatusConflict {
+			logger.Info("default group: member was switched off while it was being woken, leaving it out", "ip", ip, "port", port)
+			return false
 		}
 	}
 	// Not fatal: an old agent without /api/box/wake still joins the zone once
 	// the firmware pulls it in, it just starts silent until used (#70).
 	logger.Info("default group: member wake not confirmed, joining it anyway", "ip", ip)
+	return true
 }
 
 // memberWakePath is the wake the main speaker of a permanent group asks a
@@ -349,6 +381,7 @@ func (s *Server) formDefaultGroupOnPlay(z zones.Zone) {
 
 	// Own context: member wakes legitimately take ~10 s each (in parallel),
 	// and the kick that got us here has long returned.
+	started := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
@@ -389,8 +422,7 @@ func (s *Server) formDefaultGroupOnPlay(z zones.Zone) {
 			np := s.rejoinReadNowPlaying(mctx, m.IP)
 			act := classifyMemberForRejoin(np.Source, np.PlayStatus, s.rejoinReadZoneMaster(mctx, m.IP), z.Master, true)
 			if act == rejoinWake {
-				s.rejoinWakeMember(mctx, m.IP, s.logger)
-				act = rejoinJoin
+				act = s.wakeForRejoin(mctx, m.IP)
 			}
 			verdicts[i] = verdict{m: m, act: act}
 		}(i, m)
@@ -413,6 +445,13 @@ func (s *Server) formDefaultGroupOnPlay(z zones.Zone) {
 	joiners = s.pairUnitJoiners(ctx, master, joiners)
 	// Already complete? Then the firmware is left alone.
 	if live, err := s.rejoinLiveZone(ctx, s.boxHost); err == nil && zoneCarries(live, z.Master, joiners) {
+		return
+	}
+	if s.defaultGroupSwitchedOff(started) {
+		// No group was formed, so the next play must not run into the cooldown.
+		s.defaultFormMu.Lock()
+		s.lastDefaultFormAt = time.Time{}
+		s.defaultFormMu.Unlock()
 		return
 	}
 	if err := s.rejoinSetZone(ctx, s.boxHost, master, joiners); err != nil {
@@ -593,6 +632,7 @@ func (s *Server) rejoinMissingMembers(ctx context.Context, z zones.Zone) bool {
 	if !z.Permanent || z.Stereo || len(z.Slaves) == 0 || s.boxHost == "" {
 		return false
 	}
+	started := time.Now()
 	live, err := s.rejoinLiveZone(ctx, s.boxHost)
 	if err != nil || !strings.EqualFold(live.Master, z.Master) {
 		return false // not leading a live zone right now: the play kick owns that case
@@ -619,9 +659,15 @@ func (s *Server) rejoinMissingMembers(ctx context.Context, z zones.Zone) bool {
 	}
 	added := 0
 	for _, m := range missing {
+		if s.defaultGroupSwitchedOff(started) {
+			return false
+		}
 		mctx, mcancel := context.WithTimeout(ctx, 20*time.Second)
 		np := s.rejoinReadNowPlaying(mctx, m.IP)
 		act := classifyMemberForRejoin(np.Source, np.PlayStatus, s.rejoinReadZoneMaster(mctx, m.IP), z.Master, false)
+		if act == rejoinWake && s.memberStaysOff(m.IP) {
+			act = rejoinSkipSwitchedOff
+		}
 		if act == rejoinWake {
 			up := s.memberUptimeOrStartNotice(mctx, m.IP)
 			if up < 0 {
@@ -639,8 +685,7 @@ func (s *Server) rejoinMissingMembers(ctx context.Context, z zones.Zone) bool {
 				mcancel()
 				continue
 			}
-			s.rejoinWakeMember(mctx, m.IP, s.logger)
-			act = rejoinJoin
+			act = s.wakeForRejoin(mctx, m.IP)
 		}
 		mcancel()
 		s.logger.Info("default group: missing member classified", "ip", m.IP, "action", act.String())
@@ -654,6 +699,9 @@ func (s *Server) rejoinMissingMembers(ctx context.Context, z zones.Zone) bool {
 	}
 	master := boxapi.ZoneMember{DeviceID: z.Master, IP: z.MasterIP}
 	joiners = s.pairUnitJoiners(ctx, master, joiners)
+	if s.defaultGroupSwitchedOff(started) {
+		return false
+	}
 	if err := s.rejoinSetZone(ctx, s.boxHost, master, joiners); err != nil {
 		s.logger.Warn("default group: taking missing members back failed", "err", err, "added", added)
 		return false
@@ -709,6 +757,7 @@ func (s *Server) reformAfterMemberReboot(ctx context.Context, z zones.Zone) bool
 	if s.groupFormHushed() {
 		return false
 	}
+	started := time.Now()
 	s.zoneLossMu.Lock()
 	dissolvedAt, triedAt := s.zoneDissolvedAt, s.zoneLossRejoinTriedAt
 	s.zoneLossMu.Unlock()
@@ -735,9 +784,15 @@ func (s *Server) reformAfterMemberReboot(ctx context.Context, z zones.Zone) bool
 		if m.IP == "" {
 			continue
 		}
+		if s.defaultGroupSwitchedOff(started) {
+			return false
+		}
 		mctx, mcancel := context.WithTimeout(ctx, 20*time.Second)
 		np := s.rejoinReadNowPlaying(mctx, m.IP)
 		act := classifyMemberForRejoin(np.Source, np.PlayStatus, s.rejoinReadZoneMaster(mctx, m.IP), z.Master, false)
+		if act == rejoinWake && s.memberStaysOff(m.IP) {
+			act = rejoinSkipSwitchedOff
+		}
 		isFresh := false
 		if act == rejoinWake || act == rejoinJoin {
 			up := s.memberUptimeOrStartNotice(mctx, m.IP)
@@ -761,8 +816,7 @@ func (s *Server) reformAfterMemberReboot(ctx context.Context, z zones.Zone) bool
 					mcancel()
 					continue
 				}
-				s.rejoinWakeMember(mctx, m.IP, s.logger)
-				act = rejoinJoin
+				act = s.wakeForRejoin(mctx, m.IP)
 			}
 		}
 		mcancel()
@@ -777,6 +831,9 @@ func (s *Server) reformAfterMemberReboot(ctx context.Context, z zones.Zone) bool
 	if fresh == 0 {
 		// No member just restarted: the zone ended for another reason, and the
 		// next play re-forms it as before.
+		return false
+	}
+	if s.defaultGroupSwitchedOff(started) {
 		return false
 	}
 	s.zoneLossMu.Lock()

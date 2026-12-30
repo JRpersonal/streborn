@@ -17,6 +17,7 @@
 // The pure decisions are tested from zonereach.js and groups.js; the two
 // press handlers are lifted from source and run with stubbed calls, because
 // views/multiroom.js paints into a DOM vitest does not have.
+import { isSwitchedOffError } from './switchedoff.js';
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { srcOf } from './test/source.js';
@@ -104,7 +105,7 @@ describe('failure wording', () => {
 
 // doFormZone, lifted and run. zoneFormBusy is module state in the view, so the
 // lifted copy gets its own.
-function liftFormZone({ formZone, renders }) {
+function liftFormZone({ formZone, renders, wakeBox }) {
   const deps = { selectBox: vi.fn() };
   const env = {
     state,
@@ -121,7 +122,8 @@ function liftFormZone({ formZone, renders }) {
     renderMultiroom: () => { renders.push(state.zoneMsg); },
     groupCreateBlock,
     zoneLabel: nameOf,
-    WakeBox: vi.fn().mockResolvedValue(undefined),
+    WakeBox: wakeBox || vi.fn().mockResolvedValue(undefined),
+    isSwitchedOffError,
     FormZone: formZone,
     deps,
     zoneFormFailure,
@@ -167,6 +169,37 @@ describe('Create group with the router back (#1741, finding 3)', () => {
     expect(state.zoneMsg).toContain('setup-ok');
     for (const shown of renders) expect(shown).not.toContain('multiroom.pickAtLeastOne');
     expect(formZone.mock.calls[0][2].slaves.map((s) => s.deviceID)).toEqual(['B', 'C']);
+  });
+
+  // Asking again would switch the speaker back on, so the 409 is final.
+  it('leaves out a member that was switched off while it was waking', async () => {
+    freshZoneState('A', ['B', 'C']);
+    const formZone = vi.fn().mockResolvedValue({ ok: true, verified: 1, missing: [] });
+    const wakeBox = vi.fn((host) => (host === box('B').host
+      ? Promise.reject(new Error('status 409: wake stopped')) : Promise.resolve()));
+    await liftFormZone({ formZone, renders: [], wakeBox }).fn([box('A'), box('B'), box('C')]);
+    expect(formZone.mock.calls[0][2].slaves.map((s) => s.deviceID)).toEqual(['C']);
+    expect(state.zoneMsg).toContain('multiroom.memberSwitchedOff');
+    expect(state.zoneMsg).toContain('Room B');
+  });
+
+  it('forms nothing when the main speaker, or the only member, was switched off', async () => {
+    for (const [id, key] of [['A', 'multiroom.mainSwitchedOff'], ['B', 'multiroom.memberSwitchedOff']]) {
+      freshZoneState('A', ['B']);
+      const formZone = vi.fn();
+      const wakeBox = vi.fn((host) => (host === box(id).host
+        ? Promise.reject(new Error('status 409: wake stopped')) : Promise.resolve()));
+      await liftFormZone({ formZone, renders: [], wakeBox }).fn([box('A'), box('B')]);
+      expect(formZone).not.toHaveBeenCalled();
+      expect(state.zoneMsg).toContain(key);
+    }
+  });
+
+  it('says it in the user\'s language when the main speaker ended the form', async () => {
+    freshZoneState('A', ['B']);
+    const formZone = vi.fn().mockResolvedValue({ ok: false, switchedOff: true, error: 'english' });
+    await liftFormZone({ formZone, renders: [] }).fn([box('A'), box('B')]);
+    expect(state.zoneMsg).toContain('multiroom.mainSwitchedOff');
   });
 
   it('a create that failed lets the next press through', async () => {

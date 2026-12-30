@@ -448,6 +448,7 @@ func (s *Server) handleBoxSource(w http.ResponseWriter, r *http.Request) {
 			if src == "LOCAL" && s.consoleInputKey(r.Context(), "AUX_INPUT") == nil {
 				if s.localHolds(r.Context()) {
 					s.logger.Info("input: the speaker refused LOCAL through /select, the AUX key got it there")
+					s.standbyStop.forgetSwitchOff()
 					s.stopQueueIfActive("the speaker was switched to " + src)
 					writeJSON(w, http.StatusOK, map[string]string{"source": src, "via": "key"})
 					return
@@ -468,6 +469,7 @@ func (s *Server) handleBoxSource(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "box error: "+string(respBody), http.StatusBadGateway)
 		return
 	}
+	s.standbyStop.forgetSwitchOff()
 	// The input replaces a running library queue (#1366): left active, its
 	// watcher pushed the next track over AUX or Bluetooth.
 	s.stopQueueIfActive("the speaker was switched to " + src)
@@ -991,15 +993,18 @@ func (s *Server) boxStandby(r *http.Request, route string) string {
 	}
 	s.logger.Info("standby requested by the app or phone", "route", route, "remote", from, "userAgent", ua)
 	s.NoteUserStop()
+	undo := s.standbyStop.noteSwitchedOff(time.Now())
 	s.tellSpotifyUserStopped("standby")
 	client := &http.Client{Timeout: 6 * time.Second}
 	resp, err := client.Get(fmt.Sprintf("http://%s:8090/standby", s.boxHost))
 	if err != nil {
+		undo()
 		return "box unreachable: " + err.Error()
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
 		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+		undo()
 		return "box error: " + string(respBody)
 	}
 	return ""

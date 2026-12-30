@@ -1917,6 +1917,8 @@
   "multiroom.formedPartial": "Grupa aktywna, ale tylko {{joined}} z {{total}} głośników potwierdziło dołączenie. Sprawdź, czy pozostałe są włączone i dostępne, kliknij Odśwież lub wypróbuj tryb Mirror, a potem wyślij logi.",
   "multiroom.groupMasterTitle": "Głośnik główny grupy (głośnik, z którego odtwarza grupa)",
   "multiroom.notReady": "Te głośniki jeszcze się uruchamiały i nie dołączyły: {{names}}. Spróbuj zgrupować je ponownie za chwilę.",
+  "multiroom.mainSwitchedOff": "Głośnik główny został w międzyczasie wyłączony, więc nic nie zgrupowano.",
+  "multiroom.memberSwitchedOff": "Wyłączono w międzyczasie, więc pominięto: {{names}}.",
   "multiroom.permanentLabel": "Zachowaj tę grupę na stałe",
   "multiroom.permanentApplyHint": "Zadziała dopiero po kliknięciu „Utwórz stałą grupę” poniżej.",
   "multiroom.permanentSaved": "Zapisano grupę stałą. Utworzy się sama, gdy {{master}} następnym razem coś odtworzy.",

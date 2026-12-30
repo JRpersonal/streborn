@@ -38,7 +38,7 @@ func TestBothGroupFormPathsWakeTheMasterQuietly(t *testing.T) {
 		if body == "" {
 			t.Fatalf("%s not found in the zones sources; if it was renamed, update this test rather than deleting it", fn)
 		}
-		if !strings.Contains(body, "s.quietWake(ctx)") {
+		if !strings.Contains(body, "s.quietWake(ctx, run.startedAt)") {
 			t.Errorf("%s does not wake the master quietly, so forming a group there starts the speaker's last source", fn)
 		}
 		// The quiet wake is only for a speaker that is actually asleep; waking a
@@ -48,8 +48,8 @@ func TestBothGroupFormPathsWakeTheMasterQuietly(t *testing.T) {
 		}
 		// And it has to happen BEFORE the plain wake, or the firmware has already
 		// resumed by the time anything is muted.
-		qi := strings.Index(body, "s.quietWake(ctx)")
-		pi := strings.Index(body, "s.ensureBoxReadyErr(ctx)")
+		qi := strings.Index(body, "s.quietWake(ctx, run.startedAt)")
+		pi := strings.Index(body, "s.ensureBoxReadyErr(ctx, run.startedAt)")
 		if qi >= 0 && pi >= 0 && qi > pi {
 			t.Errorf("%s wakes quietly only AFTER the plain wake, which is too late to stop the resume", fn)
 		}

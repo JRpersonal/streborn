@@ -20,6 +20,11 @@ describe('stereoFormMessage', () => {
     expect(m).toEqual({ cls: 'setup-warn', key: 'multiroom.notReady', params: { names: 'Küche, 192.0.2.6' } });
   });
 
+  it('says that the main speaker was switched off, not the English error text', () => {
+    expect(stereoFormMessage({ ok: false, switchedOff: true, error: 'english' }, () => ''))
+      .toEqual({ cls: 'setup-warn', key: 'multiroom.mainSwitchedOff', params: {} });
+  });
+
   it('falls back to the plain error text', () => {
     expect(stereoFormMessage({ ok: false, error: 'boom' }, () => '')).toEqual({ cls: 'setup-err', key: 'multiroom.formFailed', params: { err: 'boom' } });
   });

@@ -126,7 +126,7 @@ func (s *Server) formZone(parent context.Context, req zoneFormReq) *zoneFormAnsw
 	// actually pairs, but every model lists /addGroup, so we let the firmware
 	// be the authority and surface its real response to the app.
 	if run.req.Stereo {
-		return s.formStereoPair(ctx, run.c, run.master, run.slaves, req.Name, wokenMemberSet(req.WokenFromStandby))
+		return s.formStereoPair(ctx, run.c, run.master, run.slaves, req.Name, wokenMemberSet(req.WokenFromStandby), run.startedAt)
 	}
 	return s.zoneFormDrive(run)
 }
@@ -165,6 +165,10 @@ func writeZoneFormAnswer(w http.ResponseWriter, a *zoneFormAnswer) {
 // are handleZoneForm's former body, moved; each starts by naming the fields
 // it reads the way that body did.
 type zoneFormRun struct {
+	// startedAt is when the request arrived. A switch-off newer than this ends
+	// the form (switchoffabort.go).
+	startedAt time.Time
+
 	req    zoneFormReq
 	mode   string
 	master boxapi.ZoneMember
@@ -177,8 +181,7 @@ type zoneFormRun struct {
 	mySeq uint64
 	// The before-picture: the stored document and the live zone as they
 	// stood before anything was changed, for the restore on failure.
-	prevDoc     zones.Zone
-	hadPrevDoc  bool
+	prevStored  zones.Snapshot
 	prevLive    boxapi.Zone
 	prevLiveErr error
 	// newlyJoined are the members actually joining, the only ones that get
@@ -243,7 +246,7 @@ func (s *Server) zoneFormStart(req zoneFormReq) (*zoneFormRun, *zoneFormAnswer) 
 	s.logger.Info("zone: forming (beta)", "mode", mode, "master", master.DeviceID, "masterIP", master.IP,
 		"slaves", len(slaves), "slaveList", strings.Join(slaveIDs, ","), "stereo", req.Stereo, "name", req.Name,
 		"from", req.from, "ua", req.ua)
-	return &zoneFormRun{req: req, mode: mode, master: master, slaves: slaves}, nil
+	return &zoneFormRun{startedAt: time.Now(), req: req, mode: mode, master: master, slaves: slaves}, nil
 }
 
 // zoneFormResolveMembers replaces the deviceIDs the caller supplied with the
@@ -386,6 +389,9 @@ func (s *Server) zoneFormDrive(run *zoneFormRun) *zoneFormAnswer {
 	if ans := s.zoneFormDeferPermanent(run); ans != nil {
 		return ans
 	}
+	if ans := s.zoneFormSwitchedOff(run, "before the group is started"); ans != nil {
+		return ans
+	}
 	if ans := s.zoneFormMirror(run); ans != nil {
 		return ans
 	}
@@ -478,6 +484,7 @@ func (s *Server) zoneFormBeforePicture(run *zoneFormRun) {
 	prevDoc, hadPrevDoc := zones.Zone{}, false
 	if s.zones != nil {
 		prevDoc, hadPrevDoc = s.zones.Get()
+		run.prevStored = s.zones.Snapshot()
 	}
 	prevLive, prevLiveErr := c.GetZone(ctx)
 	if prevLiveErr != nil {
@@ -509,7 +516,7 @@ func (s *Server) zoneFormBeforePicture(run *zoneFormRun) {
 		s.logger.Info("zone: no reliable before-picture of this group, leaving every member's volume alone")
 		newlyJoined = nil
 	}
-	run.prevDoc, run.hadPrevDoc, run.prevLive, run.prevLiveErr = prevDoc, hadPrevDoc, prevLive, prevLiveErr
+	run.prevLive, run.prevLiveErr = prevLive, prevLiveErr
 	run.newlyJoined = newlyJoined
 }
 

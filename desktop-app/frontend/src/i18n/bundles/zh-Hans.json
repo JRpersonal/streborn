@@ -211,6 +211,8 @@
   "multiroom.formedNone": "主音箱接受了请求，但还没有报告任何分组成员。请尝试“镜像模式”、点击“刷新”或更新音箱，然后发送日志。",
   "multiroom.formedPartial": "分组已生效，但 {{total}} 台音箱中只有 {{joined}} 台确认已加入。请检查其他音箱是否已开机且可以连接，点击“刷新”，或尝试“镜像模式”，然后发送日志。",
   "multiroom.notReady": "这些音箱仍在启动中，没有加入：{{names}}。请稍后再试一次分组。",
+  "multiroom.mainSwitchedOff": "主音箱在此期间被关闭，因此没有进行分组。",
+  "multiroom.memberSwitchedOff": "在此期间被关闭，因此未加入：{{names}}。",
   "multiroom.permanentLabel": "永久保留这个分组",
   "multiroom.permanentApplyHint": "在你点击下方的“创建永久分组”后生效。",
   "multiroom.permanentSaved": "永久分组已保存。下次 {{master}} 播放内容时，它会自动组建。",

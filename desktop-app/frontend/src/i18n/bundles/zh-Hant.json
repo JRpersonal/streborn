@@ -211,6 +211,8 @@
   "multiroom.formedNone": "主喇叭收下了請求，但還沒回報任何群組成員。試試鏡像模式、按重新整理，或更新喇叭，然後把紀錄寄過來。",
   "multiroom.formedPartial": "群組已啟用，但 {{total}} 台裡只有 {{joined}} 台確認加入。確認其他台有開機也連得到，按重新整理，或改用鏡像模式，然後把紀錄寄過來。",
   "multiroom.notReady": "這些喇叭還在啟動，所以沒有加入：{{names}}。過一會兒再建一次群組。",
+  "multiroom.mainSwitchedOff": "主喇叭在這段期間被關閉，因此沒有建立群組。",
+  "multiroom.memberSwitchedOff": "在這段期間被關閉，因此未加入：{{names}}。",
   "multiroom.permanentLabel": "永久保留此群組",
   "multiroom.permanentApplyHint": "按下下方的「建立永久群組」後才會生效。",
   "multiroom.permanentSaved": "已儲存常設群組。下次 {{master}} 播放時會自動組成群組。",

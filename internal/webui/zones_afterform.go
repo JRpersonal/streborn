@@ -43,6 +43,10 @@ type zoneResume struct {
 	// left them silent (Martin, 2026-08-24: regroup mid-stream, members mute
 	// until a manual play).
 	survivorReachesMembers bool
+	// since is when the form began. A speaker switched off after it gets no
+	// push, which would switch it on again; the 6 s window of
+	// userStoppedRecently is shorter than a form.
+	since time.Time
 }
 
 // captureMasterResume snapshots this box's own last-play entry.
@@ -140,6 +144,16 @@ func (s *Server) resumeAfterZoneForm(rz zoneResume) {
 		s.logger.Info("zone: not restarting playback after forming, user stopped meanwhile")
 		return
 	}
+	switchedOff := func() bool {
+		if !s.switchedOffSince(rz.since) {
+			return false
+		}
+		s.logger.Info("zone: not restarting playback after forming, the speaker was switched off meanwhile")
+		return true
+	}
+	if switchedOff() {
+		return
+	}
 	// The re-push exists for the members that have nothing yet. When the change
 	// was an incremental join (or a firmware stereo pair), a master still
 	// playing after the settle kept its stream through the change and every
@@ -211,6 +225,9 @@ func (s *Server) resumeAfterZoneForm(rz zoneResume) {
 	}
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
+	if switchedOff() {
+		return
+	}
 	cur := s.play.current()
 	if resumeRefSuperseded(rz.ref, cur) {
 		s.logger.Info("zone: not restarting playback after forming, a newer play superseded it",
@@ -237,6 +254,9 @@ func (s *Server) resumeAfterZoneForm(rz zoneResume) {
 		// sporadically rejects the first SetURI while the zone is still wiring
 		// its followers.
 		time.Sleep(3 * time.Second)
+		if switchedOff() {
+			return
+		}
 		err = push()
 	}
 	if err != nil {

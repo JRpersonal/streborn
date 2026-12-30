@@ -20,6 +20,7 @@ import { $, escapeAttr, escapeHtml, getBoxLabel, showError, showToast } from '..
 // The UI 2.0 sidebar shows the same pending marks and the player the same
 // group volume; both are no-ops while the preview shell is not mounted.
 import { renderShellSpeakers, syncShellGroupPanel } from '../../shell2/mount.js';
+import { isSwitchedOffError } from '../../switchedoff.js';
 import { deps } from './deps.js';
 // The stored display name of a stereo pair, for its one group chip.
 import { pairDisplayName } from '../../stereoNames.js';
@@ -513,14 +514,14 @@ async function runGroupMemberToggle(edits, masterHost, report) {
   const members = groupMembersOf(box, state.zoneLive, state.boxes);
   // Apply every toggle to one membership list, so the speakers join or leave
   // together instead of one zone form per click.
-  const next = targets.reduce((acc, tgt) => acc.some(m => m.ip === tgt.host)
+  let next = targets.reduce((acc, tgt) => acc.some(m => m.ip === tgt.host)
     ? acc.filter(m => m.ip !== tgt.host)
     : [...acc, { deviceID: tgt.deviceID, ip: tgt.host, box: tgt }], members);
   const removed = targets.filter(tgt => members.some(m => m.ip === tgt.host) && !next.some(m => m.ip === tgt.host));
   // The speakers that just JOINED, symmetric with `removed` and derived from
   // the same two lists so it stays right for a coalesced batch where some chips
   // add and some remove in one edit.
-  const added = targets.filter(tgt => !members.some(m => m.ip === tgt.host));
+  let added = targets.filter(tgt => !members.some(m => m.ip === tgt.host));
   const target = targets[0];
   const wasIn = removed.length > 0 && targets.length === 1;
   try {
@@ -567,16 +568,55 @@ async function runGroupMemberToggle(edits, masterHost, report) {
       // than this window counts as failed and gets the one retry below;
       // enrolment continues either way.
       const WAKE_WAIT_MS = 4000;
-      const wakeOne = (m) => Promise.race([
-        WakeBox(m.box.host, m.box.port),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('wake window elapsed')), WAKE_WAIT_MS)),
-      ]);
+      // A speaker the user switched off while it was waking stays off and out
+      // of the group, whenever that answer comes. So a wake that is only slow
+      // is waited for once more instead of being sent again: a second request
+      // is a new wake and would switch the speaker back on.
+      const off = new Set();
+      const running = new Map(); // ip -> the wake still on its way
+      const wakeOne = (m) => {
+        if (!running.has(m.ip)) {
+          running.set(m.ip, WakeBox(m.box.host, m.box.port).catch((e) => {
+            running.delete(m.ip);
+            if (isSwitchedOffError(e)) off.add(m.ip);
+            else throw e;
+          }));
+        }
+        return Promise.race([
+          running.get(m.ip),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('wake window elapsed')), WAKE_WAIT_MS)),
+        ]);
+      };
       const wakeOnce = (list) => Promise.allSettled(list.map(wakeOne))
         .then(rs => list.filter((_, i) => rs[i].status === 'rejected'));
       const failed = await wakeOnce(wakeTargets);
       if (failed.length) {
         console.warn('group: retrying wake for', failed.map(m => m.ip));
         await wakeOnce(failed);
+      }
+      const leftOut = off.size
+        ? t('multiroom.memberSwitchedOff', { names: next.filter(m => off.has(m.ip)).map(m => getBoxLabel(m.box)).join(', ') })
+        : '';
+      const sayLeftOut = () => {
+        const out = wakeTargets.filter(m => off.has(m.ip));
+        say(leftOut, 'error', { hosts: out.map(m => m.ip), ports: Object.fromEntries(out.map(m => [m.ip, m.box.port])) });
+      };
+      if (off.size) {
+        next = next.filter(m => !off.has(m.ip));
+        added = added.filter(tgt => !off.has(tgt.host));
+        if (!next.length && removed.length) {
+          // Nobody is left to form a group with, and somebody was to leave
+          // it: take the whole group apart.
+          await runGroupMemberToggle(members.filter(m => m.box).map(m => [m.box.host, m.box.port]), masterHost, report);
+          sayLeftOut();
+          return;
+        }
+        if (!next.length) {
+          fail(leftOut);
+          deps.refreshMusicZones(true);
+          renderGroupControl();
+          return;
+        }
       }
       const res = await FormZone(box.host, box.port, {
         master: { deviceID: box.deviceID, ip: box.host },
@@ -600,6 +640,8 @@ async function runGroupMemberToggle(edits, masterHost, report) {
         const inPair = Array.isArray(res.inPair) && res.inPair.length;
         fail(inPair
           ? t('multiroom.pairNotGroupable')
+          : res.switchedOff
+          ? t('multiroom.mainSwitchedOff')
           : ((res.error && String(res.error)) || t('multiroom.formedNone')));
         deps.refreshMusicZones(true);
         renderGroupControl();
@@ -656,7 +698,12 @@ async function runGroupMemberToggle(edits, masterHost, report) {
         } catch { /* the agent is the authority; this is only the seed */ }
       }
       const moved = { added: added.map((x) => x.host), removed: removed.map((x) => x.host) };
-      if (targets.length === 1) {
+      if (leftOut) {
+        // Two results for the sidebar: the rows that changed, and the speaker
+        // that stayed out with the reason in its own row.
+        if (typeof report === 'function' && (moved.added.length || moved.removed.length)) say('', 'ok', moved);
+        sayLeftOut();
+      } else if (targets.length === 1) {
         say(t(wasIn ? 'group.removedToast' : 'group.addedToast', { name: getBoxLabel(target) }), 'ok', moved);
       } else {
         say(t('group.batchToast', { count: targets.length }), 'ok', moved);

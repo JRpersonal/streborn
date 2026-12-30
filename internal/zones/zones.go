@@ -143,6 +143,31 @@ func (s *Store) Standing() (Zone, bool) {
 	return *s.standing, true
 }
 
+// Snapshot is everything the store holds: the current group and the permanent
+// group set aside behind it.
+type Snapshot struct{ zone, standing *Zone }
+
+// Snapshot returns what the store holds now, for Restore.
+func (s *Store) Snapshot() Snapshot {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return Snapshot{zone: s.zone, standing: s.standing}
+}
+
+// Restore puts both records back as they were. Set cannot do that for a group
+// change that failed: it reads the group being taken back as a permanent one to
+// set aside, and Clear would bring it back later.
+func (s *Store) Restore(sn Snapshot) error {
+	s.mu.Lock()
+	same := s.zone == sn.zone && s.standing == sn.standing
+	s.zone, s.standing = sn.zone, sn.standing
+	s.mu.Unlock()
+	if same {
+		return nil
+	}
+	return s.Save()
+}
+
 // Set persists the zone membership as the current group.
 //
 // A permanent group is never lost to one that is not. The store used to hold

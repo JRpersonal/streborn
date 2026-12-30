@@ -17,6 +17,7 @@ export function stereoFormMessage(res, nameForIP) {
     const key = res.reason === 'partnerUnreachable' ? 'multiroom.pairPartnerUnreachable' : 'multiroom.pairPartnerDidNotStore';
     return { cls: 'setup-err', key, params: {} };
   }
+  if (res.switchedOff) return { cls: 'setup-warn', key: 'multiroom.mainSwitchedOff', params: {} };
   if (!res.error && notReady.length) {
     const names = notReady.map(ip => (nameForIP && nameForIP(ip)) || ip).join(', ');
     return { cls: 'setup-warn', key: 'multiroom.notReady', params: { names } };

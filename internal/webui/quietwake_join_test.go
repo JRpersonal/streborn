@@ -102,7 +102,7 @@ func TestQuietWakeForAZoneJoinAnswersOnceAwakeAndMuted(t *testing.T) {
 	s, b := newBufferingResumeServer(t)
 
 	start := time.Now()
-	if err := s.quietWakeFor(context.Background(), true); err != nil {
+	if err := s.quietWakeFor(context.Background(), true, time.Time{}); err != nil {
 		t.Fatalf("quiet wake: %v", err)
 	}
 	took := time.Since(start)

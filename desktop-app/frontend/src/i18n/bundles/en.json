@@ -211,6 +211,8 @@
   "multiroom.formedNone": "The main speaker accepted the request but reports no group members yet. Try Mirror mode, hit Refresh, or update the speakers, then send logs.",
   "multiroom.formedPartial": "Group active, but only {{joined}} of {{total}} speakers confirmed they joined. Check the others are on and reachable, hit Refresh, or try Mirror mode, then send logs.",
   "multiroom.notReady": "These speakers were still starting and did not join: {{names}}. Try grouping them again in a moment.",
+  "multiroom.mainSwitchedOff": "The main speaker was switched off in the meantime, so nothing was grouped.",
+  "multiroom.memberSwitchedOff": "Switched off in the meantime and left out: {{names}}.",
   "multiroom.permanentLabel": "Keep this group permanently",
   "multiroom.permanentApplyHint": "Takes effect when you press “Create permanent group” below.",
   "multiroom.permanentSaved": "Permanent group saved. It forms itself the next time {{master}} plays something.",

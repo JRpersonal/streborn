@@ -211,6 +211,8 @@
   "multiroom.formedNone": "L'altoparlante principale ha accettato la richiesta ma non segnala ancora membri del gruppo. Prova la modalità Mirror, premi Aggiorna o aggiorna gli altoparlanti, poi invia i log.",
   "multiroom.formedPartial": "Gruppo attivo, ma solo {{joined}} altoparlanti su {{total}} hanno confermato di essersi uniti. Controlla che gli altri siano accesi e raggiungibili, premi Aggiorna o prova la modalità Mirror, poi invia i log.",
   "multiroom.notReady": "Questi altoparlanti si stavano ancora avviando e non si sono uniti: {{names}}. Riprova a raggrupparli tra un momento.",
+  "multiroom.mainSwitchedOff": "Nel frattempo l'altoparlante principale è stato spento, quindi non è stato raggruppato nulla.",
+  "multiroom.memberSwitchedOff": "Spento nel frattempo e quindi escluso: {{names}}.",
   "multiroom.permanentLabel": "Mantieni questo gruppo in modo permanente",
   "multiroom.permanentApplyHint": "Ha effetto quando premi “Crea gruppo permanente” qui sotto.",
   "multiroom.permanentSaved": "Gruppo permanente salvato. Si formerà da solo la prossima volta che {{master}} riprodurrà qualcosa.",

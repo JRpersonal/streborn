@@ -211,6 +211,8 @@
   "multiroom.formedNone": "Hovedhøjttaleren tog imod anmodningen, men melder endnu ingen gruppemedlemmer. Prøv spejltilstand, tryk på Opdater, eller opdater højttalerne, og send derefter logs.",
   "multiroom.formedPartial": "Gruppen er aktiv, men kun {{joined}} af {{total}} højttalere bekræftede, at de er med. Tjek, at de andre er tændt og kan nås, tryk på Opdater, eller prøv spejltilstand, og send derefter logs.",
   "multiroom.notReady": "Disse højttalere var stadig ved at starte og kom ikke med: {{names}}. Prøv at gruppere dem igen om lidt.",
+  "multiroom.mainSwitchedOff": "Hovedhøjttaleren blev slukket imens, så intet blev grupperet.",
+  "multiroom.memberSwitchedOff": "Slukket imens og derfor ikke med: {{names}}.",
   "multiroom.permanentLabel": "Behold denne gruppe permanent",
   "multiroom.permanentApplyHint": "Træder i kraft, når du trykker på »Opret permanent gruppe« nedenfor.",
   "multiroom.permanentSaved": "Den permanente gruppe er gemt. Den danner sig selv, næste gang {{master}} spiller noget.",

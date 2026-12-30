@@ -138,7 +138,7 @@ func (s *Server) handleSpeakerRestart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if why := rebootUnsafe(s.otaSt(), s.otaFx()); why != "" {
-		s.logger.Warn("speaker restart from the phone page refused", "why", why)
+		s.logger.Warn("speaker restart from the app or phone refused", "why", why)
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "unsafe", "detail": why})
 		return
 	}
@@ -157,10 +157,10 @@ func (s *Server) handleSpeakerRestart(w http.ResponseWriter, r *http.Request) {
 	s.restart.mu.Unlock()
 
 	if plan.Mode == restartModeAgent {
-		s.logger.Info("speaker restart requested from the phone page: restarting the agent only, no box reboot (a soft reboot can leave this chassis dark until it is unplugged)",
+		s.logger.Info("speaker restart requested by the app or phone: restarting the agent only, no box reboot (a soft reboot can leave this chassis dark until it is unplugged)",
 			"why", plan.Reason)
 	} else {
-		s.logger.Info("speaker restart requested from the phone page: rebooting the box")
+		s.logger.Info("speaker restart requested by the app or phone: rebooting the box")
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"status": "restarting", "mode": plan.Mode, "battery": plan.Battery})
 	// The answer has to reach the phone before anything goes down.
@@ -180,10 +180,10 @@ func (s *Server) doSpeakerRestart(plan speakerRestartPlan, bin string) {
 			// run.sh's watchdog starts an agent that is gone again, from the
 			// same NAND path, within its 90 s cadence.
 			s.logger.Error("phone restart: could not start the restart helper, leaving the start to run.sh's watchdog", "err", err)
-			s.handOverAndExitFor(0, "a restart from the phone page", "run.sh's watchdog starts the agent again")
+			s.handOverAndExitFor(0, "a restart from the app or phone", "run.sh's watchdog starts the agent again")
 			return
 		}
-		s.handOverAndExitFor(pid, "a restart from the phone page", "the restart helper starts the agent again, no box reboot")
+		s.handOverAndExitFor(pid, "a restart from the app or phone", "the restart helper starts the agent again, no box reboot")
 		return
 	}
 	if err := fx.reboot(); err != nil {

@@ -226,6 +226,9 @@ const (
 	KindMemberUnresolved = "member-unresolved"
 	// KindFormRefused: the main speaker refused to form the group.
 	KindFormRefused = "form-refused"
+	// KindSwitchedOff: the main speaker was switched off while the group was
+	// being formed.
+	KindSwitchedOff = "switched-off"
 	// KindDissolveFailed: the group could not be taken apart.
 	KindDissolveFailed = "dissolve-failed"
 	// KindOther: anything else.
