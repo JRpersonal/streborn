@@ -216,8 +216,6 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 	s.wokenLevelTurn.lock()
 	defer s.wokenLevelTurn.unlock()
 	s.groupWake.noteRestored()
-	ctx, cancel := quietWakeStepCtx()
-	defer cancel()
 	vol, from := s.wakeRestoreTarget(in, powerOn)
 	startOnPowerOn := s.groupWakeStartsAtStartVolume(in)
 	forGroup := in.forGroup && !in.forPlay
@@ -226,6 +224,23 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 	joined := forGroup && why == zoneJoined
 	firmware := powerOn
 	since := s.groupWake.heldSince()
+	if joined && s.nobodyAskedFor(powerOn, powerOn, since) {
+		// The frames up to the zone frame showed only the mute and the
+		// power-on level, and both give way. The speaker answers slowly while
+		// it joins, so the read is saved: it kept a SoundTouch 10 at its
+		// power-on level for another second. Should the write fail, the way
+		// below reads and writes once more.
+		fastCtx, fastCancel := quietWakeStepCtx()
+		err := s.setOwnLevel(fastCtx, vol)
+		fastCancel()
+		if err == nil {
+			s.wokenLevelSet(kind, why, vol, from, firmware, true, startOnPowerOn)
+			return
+		}
+		s.logger.Info("wake: the speaker did not take its level at the zone join, trying once more", "vol", vol, "err", err)
+	}
+	ctx, cancel := quietWakeStepCtx()
+	defer cancel()
 	v, err := s.ownVolume(ctx)
 	// Asked after the read: it can take a second while the zone forms, and a
 	// level set in that second counts too.
@@ -261,12 +276,19 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 		s.logger.Warn("wake: could not restore the level after a "+kind, "vol", vol, "from", from, "why", why, "err", err)
 		return
 	}
+	s.wokenLevelSet(kind, why, vol, from, firmware, joined || startOnPowerOn, startOnPowerOn && client == 0)
+}
+
+// wokenLevelSet notes that the level of a wake was put back. watch undoes the
+// firmware's power-on level landing on top of it, settle any level of its own
+// in the first seconds.
+func (s *Server) wokenLevelSet(kind, why string, vol int, from string, firmware int, watch, settle bool) {
 	s.noteLevelUnderCeiling(vol)
 	// A restored level is the listener's own, and a correction of it is about
 	// the wake, not a station (stationvolume.go).
 	s.stationVolumeListenerLevelSet("the level came from a wake restore")
 	s.noteAwakeLevel(vol)
-	if joined || startOnPowerOn {
+	if watch {
 		// The zone join's own level may also land a moment after this write:
 		// the watch the new play arms undoes a level the speaker sets of its
 		// own in the first seconds. It ends when a person is seen changing the
@@ -276,11 +298,11 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 		// volume, and for a level a client set, only a jump back to the
 		// power-on level that is too wide for a volume key is undone.
 		t := s.newPlayRestoreTimes()
-		settle := time.Duration(0)
-		if startOnPowerOn && client == 0 {
-			settle = t.settle
+		settleFor := time.Duration(0)
+		if settle {
+			settleFor = t.settle
 		}
-		s.newPlayLevel.armEcho(vol, firmware, t.echo, settle)
+		s.newPlayLevel.armEcho(vol, firmware, t.echo, settleFor)
 	}
 	s.logger.Info("wake: level restored after a "+kind, "restored", true, "vol", vol, "from", from, "why", why)
 }

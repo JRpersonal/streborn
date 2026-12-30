@@ -420,3 +420,39 @@ func TestSwitchedOffAndOnAgainDuringTheWakeIsNotLeftMuted(t *testing.T) {
 		wantLevel(t, b, 4, "after the wake")
 	})
 }
+
+// Measured on a SoundTouch 10: around the join a read and a write take about a
+// second each. Every level seen before the zone frame is known from the frames,
+// so the level goes out at once.
+func TestTheJoinReleaseWritesWithoutReadingFirst(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, b := newJoinLevelBox(t, "5")
+		b.wakeForGroup(t)
+		b.join()
+		time.Sleep(800 * time.Millisecond) // one call
+		wantLevel(t, b, 4, "one call after the join")
+		time.Sleep(20 * time.Second)
+		wantLevel(t, b, 4, "in the end")
+	})
+}
+
+// A write that runs into its deadline is made once more: nothing else would
+// bring a muted speaker back.
+func TestTheJoinReleaseWritesAgainAfterATimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newJoinLevelBox(t, "")
+		b.wakeForGroup(t)
+		write, failed := s.ownLevelSetFn, false
+		s.ownLevelSetFn = func(ctx context.Context, v int) error {
+			if !failed {
+				failed = true
+				<-ctx.Done()
+				return ctx.Err()
+			}
+			return write(ctx, v)
+		}
+		b.loop <- func() { s.NoteBoxZoneState(groupWakeMaster) }
+		time.Sleep(20 * time.Second)
+		wantLevel(t, b, 4, "after the join")
+	})
+}
