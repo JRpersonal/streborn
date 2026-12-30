@@ -51,6 +51,22 @@ describe('when the hint is due', () => {
   });
 });
 
+// runSavedGroup, lifted: the page offers Stop only from the live poll.
+describe('stopping a saved group', () => {
+  const view = read('./views/multiroom.js');
+  const src = view.slice(view.indexOf('async function runSavedGroup('), view.indexOf('// savedGroupAct runs one start,'));
+  const stop = (outcome) => new Function('gk', 'RunSavedGroup', 'clearConsoleHint', `${src}\nreturn runSavedGroup;`)(
+    { doc: { templates: [] } }, async () => ({ ok: true, outcome }), clearConsoleHint)(st10, 'Film', false, []);
+
+  it('ends the hint only when there was a group to stop', async () => {
+    noteConsoleGroup([st10, cine]);
+    await stop('unchanged'); // the hang ended the group already
+    expect(consoleHintDue([st10])).toBe(true);
+    await stop('dissolved');
+    expect(consoleHintDue([st10])).toBe(false);
+  });
+});
+
 describe('the Multi-room page', () => {
   // The page asks for the group keys and the balance after it painted; here
   // nobody answers.

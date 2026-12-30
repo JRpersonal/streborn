@@ -24,7 +24,7 @@ import { isSwitchedOffError } from '../../switchedoff.js';
 import { deps } from './deps.js';
 // The stored display name of a stereo pair, for its one group chip.
 import { pairDisplayName } from '../../stereoNames.js';
-import { clearConsoleHint, consoleHintDue, isConsoleBox, noteConsoleGroup } from '../../consolehint.js';
+import { clearConsoleHint, consoleHintDue, isConsoleBox, noteConsoleForm } from '../../consolehint.js';
 import { groupVolumeRowHTML, GROUP_VOLUME_VALUE_ID } from '../../groupvolrow.js';
 import {
   GROUP_MUTE_ID,
@@ -620,11 +620,11 @@ async function runGroupMemberToggle(edits, masterHost, report) {
           return;
         }
       }
-      const res = await FormZone(box.host, box.port, {
+      const res = await noteConsoleForm(FormZone(box.host, box.port, {
         master: { deviceID: box.deviceID, ip: box.host },
         slaves: next.map(m => ({ deviceID: m.deviceID, ip: m.ip })),
         stereo: false, mode,
-      });
+      }), [box, ...next.map(m => m.box)]);
       if (res && res.ok === false) {
         // HTTP 200 with ok:false means the firmware formed NOTHING (#70).
         // Treating it as success painted checked chips and a group volume
@@ -649,8 +649,7 @@ async function runGroupMemberToggle(edits, masterHost, report) {
         renderGroupControl();
         return;
       }
-      if (removed.some(isConsoleBox)) clearConsoleHint();
-      noteConsoleGroup([box, ...next.map(m => m.box)]);
+      if (removed.some(isConsoleBox) && ![box, ...next.map(m => m.box)].some(isConsoleBox)) clearConsoleHint();
       // Every speaker taken out of the group stops, not only the first one.
       await Promise.allSettled(removed.map(tgt => Stop(tgt.host, tgt.port)));
       // Speakers that just joined start at the group's volume. The master's own

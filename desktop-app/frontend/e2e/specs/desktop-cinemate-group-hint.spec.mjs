@@ -97,5 +97,34 @@ for (const ui2 of [false, true]) {
         await expect(hint).toHaveCount(0);
       }
     });
+
+    test('after a form that failed, until a group without the CineMate is formed', async ({ app, mock }) => {
+      const { page } = app;
+      await settle(page, 10_000);
+      if (ui2) {
+        await page.locator('#ui2Tabs .ui2-nav-item[data-view="speakers"]').click();
+        await page.locator('#ui2SpkSubnav .spa-sub[data-route="groups"]').click();
+      } else {
+        await page.locator('.tab-btn[data-view="multiroom"]').click();
+      }
+      const view = page.locator('#view-multiroom');
+      const card = (box) => view.locator(`.zone-card[data-id="${box.deviceID}"]`);
+      const toggle = (box) => (ui2 ? card(box).locator('.ui2-grp-toggle') : card(box)).click();
+      const hint = view.getByText(HINT);
+      const create = async (answer) => {
+        await mock.set('FormZone', answer);
+        await page.locator('#zoneCreate').click();
+        await settle(page, 3_000);
+      };
+      await card(LR).locator('.zone-makemain').click({ timeout: 1_000 }).catch(() => { /* already the main speaker */ });
+      await toggle(TV);
+      await create({ value: { ok: false, mode: 'native', missing: [TV.deviceID] } });
+      await toggle(TV);
+      await expect(card(TV)).not.toHaveClass(/\bselected\b/);
+      await expect(hint).toBeVisible();
+      await toggle(OTHER);
+      await create({ value: { ok: true, mode: 'native', verified: 1 } });
+      await expect(hint).toHaveCount(0);
+    });
   });
 }

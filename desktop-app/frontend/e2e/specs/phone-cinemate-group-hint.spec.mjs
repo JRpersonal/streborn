@@ -95,9 +95,36 @@ test.describe('a CineMate that stays in, and one in a saved group', () => {
     await expect(note).toBeHidden();
     await card.getByRole('button', { name: 'Start: Film' }).click();
     await expect(note).toBeVisible();
+    // The hang ended the group already: Stop has nothing to take apart.
+    handler.options.savedGroups.collapsed = true;
+    await card.getByRole('button', { name: 'Stop: Film' }).click();
+    await expect(card.getByRole('button', { name: 'Start: Film' })).toBeEnabled();
+    await expect(note).toBeVisible();
+    handler.options.savedGroups.collapsed = false;
+    await card.getByRole('button', { name: 'Start: Film' }).click();
     await card.getByRole('button', { name: 'Stop: Film' }).click();
     await expect(note).toBeHidden();
   });
+});
+
+test.describe('a group form that did not go through', () => {
+  test.use({ phoneOverrides: withCineMate });
+  for (const [what, answer, shown] of [
+    ['shows the hint when the CineMate dropped out before the check', { body: { ok: false, mode: 'native', missing: ['X'] } }, true],
+    ['shows the hint when the speaker did not answer', { status: 502, body: 'setZone: timeout' }, true],
+    ['shows none when half of a stereo pair cannot lead', { status: 409, body: { ok: false, code: 'pair-cannot-lead' } }, false],
+    ['shows none when the speaker was switched off', { body: { ok: false, mode: 'native', switchedOff: true } }, false],
+  ]) {
+    test(what, async ({ phone }) => {
+      const { page, handler } = phone;
+      await boot(page, false);
+      await page.locator('#tabSpeakers').click();
+      handler.options.overrides = { ...withCineMate, '/api/box/zone': answer };
+      await page.locator('#peers .peerrow').filter({ hasText: 'TV' }).locator('.joinbtn').click();
+      await expect(page.locator('#groupNote')).toHaveText(await page.evaluate((off) => (off ? window.T.offFail : window.T.joinFail), !!answer.body.switchedOff));
+      await expect(page.locator('#peersConsoleNote')).toBeVisible({ visible: shown });
+    });
+  }
 });
 
 test.describe('a group without a CineMate', () => {

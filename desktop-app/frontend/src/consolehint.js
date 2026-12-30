@@ -33,6 +33,24 @@ export function noteConsoleGroup(boxes) {
   if (hasConsole(boxes)) formedAt = Date.now();
 }
 
+// noteConsoleForm wraps a FormZone call. It counts once the main speaker was
+// told to form the group, also when that failed: a CineMate that hangs drops
+// out before the speaker checks its members, or the call times out. A refusal
+// told it nothing: an ok:false without a mode, or the two errors below. Nor
+// does a permanent group that was only stored.
+export async function noteConsoleForm(call, boxes) {
+  let res;
+  try {
+    res = await call;
+  } catch (e) {
+    if (!/box_not_ready|refused the group/.test(String(e))) noteConsoleGroup(boxes);
+    throw e;
+  }
+  const refused = res && res.ok === false && (res.switchedOff || !res.mode);
+  if (!refused && !(res && (res.deferred || res.defined))) noteConsoleGroup(boxes);
+  return res;
+}
+
 export function clearConsoleHint() { formedAt = 0; }
 
 // consoleHintDue: the hint beside this group, live or being picked.

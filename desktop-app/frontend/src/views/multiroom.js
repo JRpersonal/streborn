@@ -10,7 +10,7 @@ import { speakerIconHTML } from '../speakericon.js';
 import { up } from '../boxes.js';
 import { $, escapeHtml, escapeAttr, getBoxLabel, balanceLabel, groupFollowerNames, STEREO_ICON, GROUP_ICON } from '../utils.js';
 import { t, getLocale } from '../i18n/index.js';
-import { clearConsoleHint, consoleHintDue, isConsoleBox, noteConsoleGroup } from '../consolehint.js';
+import { clearConsoleHint, consoleHintDue, isConsoleBox, noteConsoleForm, noteConsoleGroup } from '../consolehint.js';
 import { FormZone, RunSavedGroup, SetSavedGroupAutostart, DissolveZone, ForgetPermanentGroup, RemoveGroupMember, DissolveStereoPair, PushStereoPairNameToBox, WakeBox, BrowserOpenURL, readBoxBalance, GetGroupKeys, SaveGroupKeys, GetWebhooks, GetKeyActions } from '../api.js';
 // Group keys (#863): a saved group on a thumbs key of one speaker's remote.
 // The pure document helpers live in groupkeys.js; this view only paints and
@@ -1263,8 +1263,8 @@ async function loadGroupKeys(box) {
 async function runSavedGroup(remote, name, start, boxes) {
   const tpl = gk.doc.templates.find(x => x.name === name);
   const res = await RunSavedGroup(remote.host, remote.port, name, start);
-  if (res && res.ok === true && !start) clearConsoleHint();
-  else if (res && res.ok === true && tpl) {
+  // "unchanged": it was not playing, so the stop took nothing apart.
+  if (res && res.ok === true && !start) { if (res.outcome !== 'unchanged') clearConsoleHint(); } else if (res && res.ok === true && tpl) {
     noteConsoleGroup([tpl.master, ...tpl.members].map(m => boxes.find(b => up(b.deviceID) === up(m.deviceID) || b.host === m.ip)));
   }
   return res;
@@ -1515,13 +1515,14 @@ async function doFormZone(strBoxes) {
       finishAction();
       return;
     }
-    const res = await FormZone(master.host, master.port, {
+    const boxes = [master, ...slaveBoxes.filter(b => slaves.some(s => s.ip === b.host))];
+    const res = await noteConsoleForm(FormZone(master.host, master.port, {
       master: { deviceID: master.deviceID, ip: master.host },
       slaves, stereo: false, mode,
       // Opt-in: the group re-forms (and wakes its members) whenever the
       // master starts music (#70).
       permanent: !!state.zonePermanent,
-    });
+    }), boxes);
     // Real feedback: native returns the live zone, so verify the firmware
     // actually took the members.
     if (res && res.ok === false) {
@@ -1553,7 +1554,7 @@ async function doFormZone(strBoxes) {
       // what actually happened instead (2026-08-31).
       setZoneMsg(`<div class="setup-ok">${escapeHtml(t('multiroom.permanentSaved', { master: zoneLabel(master) }))}</div>`, { transient: true });
     } else {
-      noteConsoleGroup([master, ...slaveBoxes.filter(b => slaves.some(s => s.ip === b.host))]);
+      if (!boxes.some(isConsoleBox)) clearConsoleHint();
       // Trust the followers' own zone self-report, not the master's optimistic
       // member list (#70). notReady = speakers that were still starting and were
       // not enrolled (app-side readiness gate); missing = speakers enrolled but

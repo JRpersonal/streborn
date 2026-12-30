@@ -7804,6 +7804,19 @@ function queueGroupOp(key, fn, btn) {
   return groupChain;
 }
 
+// formGroup sends the group and answers like api(). The CineMate hint counts
+// from here, also when the form failed: a CineMate that hangs drops out before
+// the speaker checks its members. A refusal (a 4xx, or ok:false without a mode)
+// told the speakers nothing.
+function formGroup(members) {
+  return apiDetail('/api/box/zone', 'POST', { slaves: members, mode: 'native' }).then(function(r){
+    var res = r.ok ? r.data : null;
+    var refused = (r.status >= 400 && r.status < 500) || (res && res.ok === false && (res.switchedOff || !res.mode));
+    if (!refused) noteConsoleGroup([{ isSelf: true }].concat(members));
+    return res;
+  });
+}
+
 function joinPeer(p, btn) {
   if (p && p.piSpeaker) return;
   queueGroupOp(p.deviceID || p.ip, function(){
@@ -7811,13 +7824,12 @@ function joinPeer(p, btn) {
     var members = (zone.members || []).filter(function(m){ return !m.isSelf; })
       .map(function(m){ return { deviceID: m.deviceID, ip: m.ip }; });
     members.push({ deviceID: p.deviceID, ip: p.ip });
-    return api('/api/box/zone', 'POST', { slaves: members, mode: 'native' }).then(function(res){
+    return formGroup(members).then(function(res){
       // A 200 with ok:false is a REFUSAL, and truthiness read it as success:
       // the failure note was cleared by the very answer that said it failed.
       // The agent also reports which members it could not verify, so a partly
       // formed group says so instead of looking complete.
       var joined = !!res && res.ok !== false;
-      if (joined) noteConsoleGroup([{ isSelf: true }].concat(members));
       var unverified = res && ((res.missing || []).length + (res.unverifiable || []).length);
       setGroupNote(joined && !unverified ? '' : res && res.switchedOff ? T.offFail : (T.joinFail || 'That speaker could not be added.'));
     });
@@ -15064,13 +15076,10 @@ async function loadRemembered() {
     var note = document.getElementById('rememberNote');
     if (note) { note.textContent = fmt(T.joining, { name: rememberedMembers.map(function(m){ return m.name || m.ip; }).join(', ') }); note.hidden = false; }
     press(b);
-    api('/api/box/zone', 'POST', {
-      slaves: rememberedMembers.map(function(m){ return { deviceID: m.deviceID || '', ip: m.ip }; }),
-      mode: 'native'
-    }).then(function(res){
+    formGroup(rememberedMembers.map(function(m){ return { deviceID: m.deviceID || '', ip: m.ip }; })).then(function(res){
       var joined = !!res && res.ok !== false;
       if (note) { note.textContent = joined ? '' : (res && res.switchedOff ? T.offFail : T.joinFail) || ''; note.hidden = joined; }
-      if (joined) { noteConsoleGroup([{ isSelf: true }].concat(rememberedMembers)); document.getElementById('rememberCard').style.display = 'none'; }
+      if (joined) { document.getElementById('rememberCard').style.display = 'none'; }
       return loadZone().catch(function(){});
     });
   });
@@ -15124,7 +15133,7 @@ async function savedGroupAct(g, path, body) {
   savedGroupBusy = '';
   if (!res || res.ok !== true) savedGroupsSay(res && res.kind === 'switched-off' ? T.offFail : T.sgFail);
   else if (body.action === 'start') noteConsoleGroup([g.master].concat(g.members || []));
-  else if (body.action === 'stop') consoleFormedAt = 0;
+  else if (body.action === 'stop' && res.outcome !== 'unchanged') consoleFormedAt = 0;
   renderSavedGroups();
   await Promise.all([loadSavedGroups(), loadZone(), loadRemembered()].map(function(p){ return p.catch(function(){}); }));
 }
