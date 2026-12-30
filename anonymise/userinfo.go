@@ -607,8 +607,10 @@ var firmwareAccountRegexes = []*regexp.Regexp{
 	regexp.MustCompile(`(\bShelby Source Name )([^"\\\n]{1,120}?)( to Marge)`),
 	regexp.MustCompile(`(\bBoseApp-Persistence/[0-9]+/)([0-9]{5,})`),
 	regexp.MustCompile(`(\bPDO found for name=)([0-9]{5,})`),
-	// The user id in a Deezer address; PHP writes the slashes escaped.
-	regexp.MustCompile(`(?i)(\bdeezer\.com(?:\\*/[a-z]{2})?\\*/(?:user|profile)\\*/)([0-9]+)`),
+	// The user id in a service's address, .../user/<id>/image or
+	// .../profile/<id>; PHP writes the slashes escaped. Five digits and up, so
+	// /run/user/1000 stays.
+	regexp.MustCompile(`(\b(?:user|profile)\\*/)([0-9]{5,})`),
 }
 
 // serviceNameRegex is a source's own name standing where an account could.

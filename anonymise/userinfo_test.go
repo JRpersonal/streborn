@@ -131,6 +131,7 @@ func TestOtherServicesAccountDetails(t *testing.T) {
 		`STSIPC(PANDORA, quillfeather)::SendStatus(proto{ status: READY, }, )`,
 		`Pairing Shelby Source Name quillfeather to Marge Source ID 12`,
 		`No file /mnt/nv/BoseApp-Persistence/1/98765432.history.xml`,
+		`GET https://api.deezer.com/user/98765432/flow then https:\/\/www.deezer.com\/profile\/98765432`,
 	} {
 		checkClean(t, "service", in, ScrubPII(in), leaks)
 	}
@@ -180,6 +181,7 @@ func TestAccountDetailsPassLeavesDiagnosticsAlone(t *testing.T) {
 		`source:AUX name:AUX secret`,
 		`usr:<email> secret:<secret-redacted>`,
 		`UserLoginInfoCB(const char*)(404)`,
+		`mount /run/user/1000 ok`,
 		`msg="speaker restart requested by the app or phone: restarting the agent only"`,
 		`kernel="Linux version 3.14.43 (<email>) (gcc version 4.8.3)" arch=arm`,
 		// An ordinary last line of a log is not the rest of a document.
