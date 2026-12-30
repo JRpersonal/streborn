@@ -1,5 +1,5 @@
-// shell2/bitratefit.js: the bitrate on the player's second line is whole or
-// not there at all (#2513).
+// shell2/bitratefit.js: the bitrate and the state word on the player's second
+// line are whole or not there at all (#2513, #1587).
 //
 // The line under the title holds "playing", the key, the bitrate, the time with
 // its bar and the link to the source, in one grid (shell2.css). Where the line
@@ -8,8 +8,10 @@
 // smallest window up to about 1160px on a Mac. A cut number tells nothing, and
 // how wide the words are depends on the system's font, so no fixed breakpoint
 // in the stylesheet can say when it fits. It is measured instead: shown, and
-// hidden again (.is-cut) when it does not fit whole. The state word and the
-// key keep their ellipsis as before.
+// hidden again (.is-cut) when it does not fit whole. The state word is measured
+// the same way: "pla…" says no more than a cut number does, and other languages
+// have longer words (#1587). The bitrate goes first, so the word stays where it
+// fits without it. Only the key keeps its ellipsis.
 //
 // The measure is in fractions of a pixel. scrollWidth and clientWidth are
 // whole pixels, and a bitrate 0.3px short of its words ("320 kbit/s" needing
@@ -23,6 +25,7 @@
 // No DOM is touched at import time, so the module stays import-safe in tests.
 
 export const BITRATE_SEL = '.status-main > small.now-bitrate';
+export const STATE_SEL = '.status-main > small.now-state';
 export const CUT_CLASS = 'is-cut';
 export const MEASURE_CLASS = 'is-measuring';
 
@@ -30,45 +33,49 @@ function width(el) {
   return typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect().width : 0;
 }
 
-// fitBitrate shows the bitrate in the zone, measures its words and the room
-// its column leaves them, and hides it again when the words are wider by any
-// fraction of a pixel. Every state is measured in the same task, so neither
-// the measuring nor the cut one is ever painted. It reports whether the
-// bitrate is hidden.
-export function fitBitrate(zone) {
-  const br = zone && typeof zone.querySelector === 'function' ? zone.querySelector(BITRATE_SEL) : null;
-  if (!br || !br.classList) return false;
-  br.classList.remove(CUT_CLASS);
-  br.classList.add(MEASURE_CLASS);
-  const words = width(br);
-  br.classList.remove(MEASURE_CLASS);
-  const room = width(br);
+// isCut measures the words of one shown piece of the line and the room its
+// column leaves them: cut when the words are wider by any fraction of a pixel.
+function isCut(el) {
+  el.classList.add(MEASURE_CLASS);
+  const words = width(el);
+  el.classList.remove(MEASURE_CLASS);
   // A layout unit is 1/64px: anything wider than the room by less than that
   // is the same width.
-  const cut = words > room + 0.01;
-  if (cut) br.classList.add(CUT_CLASS);
-  return cut;
+  return words > width(el) + 0.01;
 }
 
-// ownToggle reports whether a batch of mutations is only fitBitrate's own
-// class change on the bitrate, which must not start another fit.
+// fitLine shows the bitrate and the state word in the zone and hides what does
+// not fit whole: the bitrate as soon as either of them is cut, then the word
+// if it is still cut without it. Every state is measured in the same task, so
+// neither the measuring nor the cut one is ever painted.
+export function fitLine(zone) {
+  if (!zone || typeof zone.querySelector !== 'function') return;
+  const [br, word] = [BITRATE_SEL, STATE_SEL].map((sel) => zone.querySelector(sel));
+  const shown = [br, word].filter(Boolean);
+  for (const el of shown) el.classList.remove(CUT_CLASS);
+  if (br && shown.some(isCut)) br.classList.add(CUT_CLASS);
+  if (word && isCut(word)) word.classList.add(CUT_CLASS);
+}
+
+// ownToggle reports whether a batch of mutations is only fitLine's own
+// class change on the two, which must not start another fit.
 export function ownToggle(records) {
   return records.length > 0 && records.every((r) => r.type === 'attributes'
-    && r.target && r.target.classList && r.target.classList.contains('now-bitrate'));
+    && r.target && r.target.classList && ['now-bitrate', 'now-state'].some((c) => r.target.classList.contains(c)));
 }
 
-// watchBitrateFit fits the bitrate now, again whenever anything on its line
+// watchLineFit fits the line now, again whenever anything on its line
 // changes (a new bitrate, the key, the play state, the time's bar coming or
 // going, the link's words), still before that change is painted, and again in
 // the next animation frame when the zone changes size (the window, the text
 // size). The resize fit waits for the frame as tabfit.js does: the zone's own
-// size never depends on the bitrate, but a layout change inside a
+// size never depends on what is hidden, but a layout change inside a
 // ResizeObserver callback is what the browser reports as a loop.
-export function watchBitrateFit(zone, win = globalThis) {
+export function watchLineFit(zone, win = globalThis) {
   if (!zone) return;
-  fitBitrate(zone);
+  fitLine(zone);
   if (typeof win.MutationObserver === 'function') {
-    new win.MutationObserver((records) => { if (!ownToggle(records)) fitBitrate(zone); })
+    new win.MutationObserver((records) => { if (!ownToggle(records)) fitLine(zone); })
       .observe(zone, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   }
   if (typeof win.ResizeObserver !== 'function') return;
@@ -76,6 +83,6 @@ export function watchBitrateFit(zone, win = globalThis) {
   new win.ResizeObserver(() => {
     if (queued) return;
     queued = true;
-    win.requestAnimationFrame(() => { queued = false; fitBitrate(zone); });
+    win.requestAnimationFrame(() => { queued = false; fitLine(zone); });
   }).observe(zone);
 }

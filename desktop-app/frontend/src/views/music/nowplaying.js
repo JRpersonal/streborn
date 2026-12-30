@@ -491,10 +491,10 @@ export function renderNowPlayingBar() {
   // paused, a stop square when stopped (#1526).
   const stateGlyph = nowStateGlyph(ps, srcU);
   // The key that is playing, named the way the grid names it ("Key 2",
-  // "Key 1 · 2×", #1110). Only an STR key: activePresetSlot is set for a key
+  // "Key 7", #1110). Only an STR key: activePresetSlot is set for a key
   // of the store, never for a station started from a list or the box's own.
   const keyText = nowKeyTag(state.activePresetSlot, t);
-  // Its tooltip spells the tag out ("2×" is the second row: pressed twice).
+  // Its tooltip says which press on the remote that is ("key 1, pressed twice").
   const keyTag = keyText
     ? ` <small class="now-key" title="${escapeHtml(nowKeyTitle(state.activePresetSlot, t))}">${escapeHtml(keyText)}</small>`
     : '';
@@ -503,7 +503,7 @@ export function renderNowPlayingBar() {
     // displayName sits in a .track-inner so a too-long "Station: ... · track"
     // marquees inside .now. This bar is the full window wide, which is why it
     // is the one place that carries the running title (report 2026-08-23).
-    statusHTML = `<span class="now" title="${escapeHtml(displayName)}"><span class="track-inner">${stateGlyph} ${songLineHTML || escapeHtml(displayName)}</span></span>${stateLabel ? ' <small>' + escapeHtml(stateLabel) + '</small>' : ''}${keyTag}${brLabel}`;
+    statusHTML = `<span class="now" title="${escapeHtml(displayName)}"><span class="track-inner">${stateGlyph} ${songLineHTML || escapeHtml(displayName)}</span></span>${stateLabel ? ' <small class="now-state">' + escapeHtml(stateLabel) + '</small>' : ''}${keyTag}${brLabel}`;
   } else if (stateLabel) {
     statusHTML = stateLineHTML(stateLabel, endKey || label.key);
   } else if (state.currentBox && state.currentBox.offline) {

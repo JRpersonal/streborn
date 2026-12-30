@@ -112,18 +112,19 @@ export function renderPandoraStations() {
     res.innerHTML = `<div class="muted">${escapeHtml(t('pandora.empty'))}</div>`;
     return;
   }
+  // One line per station: no "Pandora" under the name, since the whole list is
+  // Pandora's, and the buttons side by side (.pandora-row, style.css) (#1587).
   res.innerHTML = pandoraRows.map((s, i) => {
     // The star keeps the station in Favourites next to the other stations
     // (#1663), the same star as on a station of the search.
     const fav = isFav(pandoraFavFromRow(s));
     return `
-      <div class="result-row" data-i="${i}">
+      <div class="result-row pandora-row" data-i="${i}">
         <div class="result-logo">
           ${s.art ? `<img src="${escapeAttr(s.art)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="fav pandora-art" />` : '<div class="fav-empty"></div>'}
         </div>
         <div class="result-text">
           <div class="result-name"><span class="result-name-text">${escapeHtml(s.name)}</span></div>
-          <div class="result-meta">Pandora</div>
         </div>
         <div class="result-actions">
           <button class="btn btn-mini pandora-play" data-i="${i}" title="${escapeAttr(t('search.playNow'))}" aria-label="${escapeAttr(t('search.playNow'))}">${PLAY_ICON}</button>

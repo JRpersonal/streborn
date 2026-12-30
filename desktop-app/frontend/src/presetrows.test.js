@@ -92,7 +92,8 @@ describe('labels', () => {
 
   it('names the playing key on the now-playing line, either row, only for an STR key', () => {
     expect(nowKeyTag(2, t)).toBe('Key 2');
-    expect(nowKeyTag(7, t)).toBe('Key 7 (1 ×2)');
+    // Without "(1 ×2)", which stays on the key itself (#1587).
+    expect(nowKeyTag(7, t)).toBe('Key 7');
     expect(nowKeyTag(null, t)).toBe('');
     expect(nowKeyTag(13, t)).toBe('');
     expect(nowKeyTag(2, translator('de'))).toBe('Taste 2');

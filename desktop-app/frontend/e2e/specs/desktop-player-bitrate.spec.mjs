@@ -63,7 +63,7 @@ test('the bitrate is whole or hidden at every window width, never cut', async ({
   await page.evaluate(() => {
     const main = document.querySelector('#ui2Player .status-main');
     main.querySelectorAll('small').forEach((s) => s.remove());
-    main.insertAdjacentHTML('beforeend', ' <small>playing</small> <small class="now-key">Key 6</small> <small class="now-bitrate">320 kbit/s</small>');
+    main.insertAdjacentHTML('beforeend', ' <small class="now-state">playing</small> <small class="now-key">Key 6</small> <small class="now-bitrate">320 kbit/s</small>');
   });
   const bitrate = page.locator('#ui2Player .status-main > small.now-bitrate');
   const seen = [];
@@ -101,3 +101,61 @@ test('the bitrate is whole or hidden at every window width, never cut', async ({
     }
   }
 });
+
+// The state word (#1587): it showed as "pla..." beside "Key 11", a song's time
+// and the link. Like the bitrate it is whole or not on screen at all, in every
+// language and in every state, and the bitrate steps aside for it.
+for (const [locale, ps] of [['en', 'PLAY_STATE'], ['de', 'PLAY_STATE'], ['it', 'PLAY_STATE'], ['de', 'BUFFERING_STATE']]) {
+  test.describe(`state word, ${locale}, ${ps}`, () => {
+    test.use({ appLocale: locale });
+    test('is whole or hidden at every window width, never cut', async ({ app, mock }) => {
+      test.setTimeout(120_000);
+      const { page } = app;
+      await mock.set('TrackPosition', { value: { positionSec: 255, durationSec: 414, seekable: false, clock: 'spotify' } });
+      await settle(page, 9_000);
+      await page.addStyleTag({ content: KILL_ANIM });
+      await page.evaluate(([h, it, st]) => {
+        window.__strMock.state.playing[h] = st;
+        window.__strMock.state.item[h] = it;
+      }, [LR.host, SPOTIFY, ps]);
+      await runFor(page, 8_000);
+      const word = page.locator('#ui2Player .status-main > .now + small');
+      await expect(word).toHaveCount(1);
+      // A second-row key, as in the report, and a wider font for the words,
+      // as a Mac has: the line is short on room at more widths.
+      await page.evaluate(() => {
+        const main = document.querySelector('#ui2Player .status-main');
+        main.querySelectorAll('.now-key, .now-bitrate').forEach((s) => s.remove());
+        main.insertAdjacentHTML('beforeend', ' <small class="now-key">Key 11</small> <small class="now-bitrate">320 kbit/s</small>');
+      });
+      await page.addStyleTag({ content: '#ui2Player .status-bar small { letter-spacing: 1px; }' });
+      const read = () => page.evaluate((fn) => {
+        const measure = new Function(`return (${fn})`)();
+        const of = (el) => ({ ...measure(el), shown: el.getBoundingClientRect().width > 1 });
+        return { word: of(document.querySelector('#ui2Player .status-main > .now + small')), rate: of(document.querySelector('#ui2Player .status-main > .now-bitrate')) };
+      }, measureBitrate.toString());
+      const seen = [];
+      for (let width = 1000; width <= 1300; width += 6) {
+        await page.setViewportSize({ width, height: 740 });
+        await runFor(page, 100);
+        let now = await read();
+        for (let i = 0; i < 10 && now.word.shown && now.word.cut; i++) {
+          await runFor(page, 50);
+          now = await read();
+        }
+        seen.push({ width, word: now.word.shown, rate: now.rate.shown });
+        expect(now.word.shown && now.word.cut, `the word is cut at ${width}px: ${JSON.stringify(now)}`).toBe(false);
+        expect(now.rate.shown && !now.word.shown, `the bitrate stands where the word had to go at ${width}px`).toBe(false);
+      }
+      expect(seen.some((s) => s.word), JSON.stringify(seen)).toBe(true);
+      // Hidden or not, a screen reader finds the word on the line.
+      if (ps === 'PLAY_STATE' && locale === 'it') {
+        const gone = seen.find((s) => !s.word && s.width > 1040);
+        expect(gone, JSON.stringify(seen)).toBeTruthy();
+        await page.setViewportSize({ width: gone.width, height: 740 });
+        await runFor(page, 300);
+        await expect(page.locator('#statusMain')).toMatchAriaSnapshot('- status: /in riproduzione/');
+      }
+    });
+  });
+}

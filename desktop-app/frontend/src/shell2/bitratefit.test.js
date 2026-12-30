@@ -1,9 +1,9 @@
-// The bitrate on the UI 2.0 player's second line is whole or not there at
-// all (#2513): "156 kbit/…" showed between the smallest window and about
-// 1160px on a Mac. fitBitrate measures it and hides it while it would be cut;
+// The bitrate and the state word on the UI 2.0 player's second line are whole
+// or not there at all: "156 kbit/…" (#2513) and "pla…" (#1587) showed on a Mac.
+// fitLine measures them and hides what would be cut;
 // the layout itself is covered by e2e/specs/desktop-player-bitrate.spec.mjs.
 import { describe, it, expect } from 'vitest';
-import { BITRATE_SEL, CUT_CLASS, MEASURE_CLASS, fitBitrate, ownToggle, watchBitrateFit } from './bitratefit.js';
+import { BITRATE_SEL, CUT_CLASS, MEASURE_CLASS, STATE_SEL, fitLine, ownToggle, watchLineFit } from './bitratefit.js';
 
 function classes(initial = []) {
   const set = new Set(initial);
@@ -29,16 +29,16 @@ function zoneWith(room, words = 70, initial = []) {
   return { br, zone: { querySelector: (sel) => (sel === BITRATE_SEL ? br : null) } };
 }
 
-describe('fitBitrate', () => {
+describe('fitLine', () => {
   it('leaves a bitrate that fits whole on screen', () => {
     const { br, zone } = zoneWith(90);
-    expect(fitBitrate(zone)).toBe(false);
+    fitLine(zone);
     expect(br.classList.contains(CUT_CLASS)).toBe(false);
   });
 
   it('hides a bitrate that would end in an ellipsis', () => {
     const { br, zone } = zoneWith(40);
-    expect(fitBitrate(zone)).toBe(true);
+    fitLine(zone);
     expect(br.classList.contains(CUT_CLASS)).toBe(true);
   });
 
@@ -46,39 +46,106 @@ describe('fitBitrate', () => {
   // pixels both read 52, and the browser drew "320 kbi…" (#2513, v1.20.4).
   it('hides a bitrate short of its words by a fraction of a pixel', () => {
     const { br, zone } = zoneWith(52.15625, 52.453125);
-    expect(fitBitrate(zone)).toBe(true);
+    fitLine(zone);
     expect(br.classList.contains(CUT_CLASS)).toBe(true);
   });
 
   it('keeps a bitrate whose column is exactly as wide as its words', () => {
     const { br, zone } = zoneWith(52.453125, 52.453125);
-    expect(fitBitrate(zone)).toBe(false);
+    fitLine(zone);
     expect(br.classList.contains(CUT_CLASS)).toBe(false);
   });
 
   it('leaves no measuring state behind', () => {
     const { br, zone } = zoneWith(40);
-    fitBitrate(zone);
+    fitLine(zone);
     expect(br.classList.contains(MEASURE_CLASS)).toBe(false);
   });
 
   it('brings a hidden bitrate back once the line has room for it', () => {
     const { br, zone } = zoneWith(120, 70, [CUT_CLASS]);
-    expect(fitBitrate(zone)).toBe(false);
+    fitLine(zone);
     expect(br.classList.contains(CUT_CLASS)).toBe(false);
   });
 
   it('does nothing on a line without a bitrate, or without a zone', () => {
-    expect(fitBitrate({ querySelector: () => null })).toBe(false);
-    expect(fitBitrate(null)).toBe(false);
+    expect(() => fitLine({ querySelector: () => null })).not.toThrow();
+    expect(() => fitLine(null)).not.toThrow();
+  });
+});
+
+// A line that shares its room as the grid does: each piece gets at most its
+// words, and the pieces that want more than an even share split what is left.
+function lineWith(room, words) {
+  const all = {};
+  const shown = () => Object.entries(all).filter(([, el]) => !el.classList.contains(CUT_CLASS));
+  const share = (key) => {
+    let left = room;
+    const want = shown().map(([k]) => k).sort((x, y) => words[x] - words[y]);
+    while (want.length) {
+      const k = want.shift();
+      const got = Math.min(words[k], left / (want.length + 1));
+      if (k === key) return got;
+      left -= got;
+    }
+    return 0;
+  };
+  for (const key of Object.keys(words)) {
+    all[key] = {
+      classList: classes(),
+      getBoundingClientRect() {
+        if (this.classList.contains(CUT_CLASS)) return { width: 0 };
+        return { width: this.classList.contains(MEASURE_CLASS) ? words[key] : share(key) };
+      },
+    };
+  }
+  const bySel = { [BITRATE_SEL]: all.rate, [STATE_SEL]: all.word };
+  const cut = () => Object.keys(all).filter((k) => all[k].classList.contains(CUT_CLASS));
+  return { zone: { querySelector: (sel) => bySel[sel] || null }, cut };
+}
+
+describe('fitLine with the state word (#1587)', () => {
+  const EN = { word: 40, key: 45, rate: 60 };
+  it('keeps both where the line has room', () => {
+    const { zone, cut } = lineWith(145, EN);
+    fitLine(zone);
+    expect(cut()).toEqual([]);
+  });
+  it('hides the bitrate first and keeps the word whole', () => {
+    const { zone, cut } = lineWith(100, EN);
+    fitLine(zone);
+    expect(cut()).toEqual(['rate']);
+  });
+  it('hides the word too when it is cut even without the bitrate', () => {
+    const { zone, cut } = lineWith(70, EN);
+    fitLine(zone);
+    expect(cut()).toEqual(['word', 'rate']);
+  });
+  it('gives a long word the room of the bitrate', () => {
+    const { zone, cut } = lineWith(150, { ...EN, word: 90 });
+    fitLine(zone);
+    expect(cut()).toEqual(['rate']);
+  });
+  it('hides a word that is cut on a line without a bitrate', () => {
+    const { zone, cut } = lineWith(70, { word: 40, key: 45 });
+    fitLine(zone);
+    expect(cut()).toEqual(['word']);
+  });
+  it('leaves no measuring state behind and comes to the same answer again', () => {
+    const { zone, cut } = lineWith(100, EN);
+    fitLine(zone);
+    fitLine(zone);
+    expect(cut()).toEqual(['rate']);
   });
 });
 
 describe('ownToggle', () => {
   const brNode = { classList: classes(['now-bitrate']) };
+  const wordNode = { classList: classes(['now-state']) };
   const other = { classList: classes(['track-bar']) };
-  it('ignores the fit\'s own class change on the bitrate, so it cannot loop', () => {
+  it('ignores the fit\'s own class changes, so it cannot loop', () => {
     expect(ownToggle([{ type: 'attributes', target: brNode }])).toBe(true);
+    expect(ownToggle([{ type: 'attributes', target: wordNode }, { type: 'attributes', target: brNode }])).toBe(true);
   });
   it('fits again for anything else on the line', () => {
     expect(ownToggle([{ type: 'childList', target: other }])).toBe(false);
@@ -88,7 +155,7 @@ describe('ownToggle', () => {
   });
 });
 
-describe('watchBitrateFit', () => {
+describe('watchLineFit', () => {
   it('fits at once, on a change of the line, and in the frame after a resize', () => {
     const { br, zone } = zoneWith(40);
     let mo = null;
@@ -99,7 +166,7 @@ describe('watchBitrateFit', () => {
       ResizeObserver: class { constructor(cb) { ro = cb; } observe() {} },
       requestAnimationFrame: (fn) => frames.push(fn),
     };
-    watchBitrateFit(zone, win);
+    watchLineFit(zone, win);
     expect(br.classList.contains(CUT_CLASS)).toBe(true);
 
     // A new line was written, now with room: fitted before it is painted.
@@ -121,8 +188,8 @@ describe('watchBitrateFit', () => {
 
   it('runs without the observers an old engine may lack', () => {
     const { br, zone } = zoneWith(40);
-    expect(() => watchBitrateFit(zone, {})).not.toThrow();
+    expect(() => watchLineFit(zone, {})).not.toThrow();
     expect(br.classList.contains(CUT_CLASS)).toBe(true);
-    expect(() => watchBitrateFit(null, {})).not.toThrow();
+    expect(() => watchLineFit(null, {})).not.toThrow();
   });
 });
