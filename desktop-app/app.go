@@ -162,9 +162,11 @@ type App struct {
 	// knownSpeakersWritten fingerprints the last-persisted known-speakers
 	// set, so unchanged discovery cycles do not send it to the speakers again;
 	// knownSpeakersSaved fingerprints the whole file, so they skip the write.
-	knownSpeakersMu      sync.Mutex
-	knownSpeakersWritten string
-	knownSpeakersSaved   string
+	knownSpeakersMu sync.Mutex
+	// renameKnownSpeakersFn replaces os.Rename in tests; nil otherwise.
+	renameKnownSpeakersFn func(from, to string) error
+	knownSpeakersWritten  string
+	knownSpeakersSaved    string
 	// remembered is known-speakers.json as the app found it at its start, until
 	// a search tells which of its speakers are missing
 	// (discovery_remembered.go). Guarded by discMu.

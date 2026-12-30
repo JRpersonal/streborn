@@ -307,14 +307,13 @@ func TestSearchAndRefreshKeepTheRememberedList(t *testing.T) {
 func TestRefusedRenameLosesNoSave(t *testing.T) {
 	isolateConfigDir(t)
 	refuse := 0
-	renameKnownSpeakersFn = func(from, to string) error {
+	rename := func(from, to string) error {
 		if refuse > 0 {
 			refuse--
 			return os.ErrPermission
 		}
 		return os.Rename(from, to)
 	}
-	t.Cleanup(func() { renameKnownSpeakersFn = os.Rename })
 	for name, c := range map[string]struct {
 		refusals int
 		first    bool
@@ -326,6 +325,7 @@ func TestRefusedRenameLosesNoSave(t *testing.T) {
 			isolateConfigDir(t)
 			a := moveTestApp()
 			a.discCache[homeA] = discEntry{box: strAt(homeA, homeAID, "Kitchen"), seen: time.Now()}
+			a.renameKnownSpeakersFn = rename
 			refuse = c.refusals
 			a.writeKnownSpeakers(false)
 			if _, ok := readKnownSpeakersFile(t); ok != c.first {
