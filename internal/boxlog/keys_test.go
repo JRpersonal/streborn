@@ -197,3 +197,14 @@ func TestEnableTraceRetriesUntilBoseAppRegistersTheCommand(t *testing.T) {
 		t.Fatalf("re-ran after success: calls=%d", calls)
 	}
 }
+
+// The key event carries the ring's own time of day, so a late press line can
+// be told apart: written late by the firmware, or read late.
+func TestKeyEventCarriesTheRingStamp(t *testing.T) {
+	var got KeyEvent
+	r := New(nil, nil, func(ev KeyEvent) { got = ev })
+	r.InjectLine(lineRhinoPowerConsole, time.Now())
+	if want := lineRhinoPowerConsole[7:15]; got.Stamp != want {
+		t.Fatalf("stamp %q, want %q", got.Stamp, want)
+	}
+}

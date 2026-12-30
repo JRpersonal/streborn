@@ -1024,6 +1024,10 @@ func (f *forensics) presetRefusalAt() time.Time {
 	return f.lastPresetRefusal
 }
 
+// eventTimeFormat is RFC 3339 with milliseconds: how far a key press, its hold
+// and the firmware's store lie apart is lost in whole seconds.
+const eventTimeFormat = "2006-01-02T15:04:05.000Z07:00"
+
 // eventsSnapshot is the box_syslog_events debug section.
 func (f *forensics) eventsSnapshot() map[string]any {
 	f.mu.Lock()
@@ -1032,7 +1036,7 @@ func (f *forensics) eventsSnapshot() map[string]any {
 	out := make([]map[string]any, 0, len(evs))
 	for _, e := range evs {
 		m := map[string]any{
-			"at":       e.At.Format(time.RFC3339),
+			"at":       e.At.Format(eventTimeFormat),
 			"class":    string(e.Class),
 			"process":  e.Process,
 			"facility": e.Facility,
@@ -1040,7 +1044,7 @@ func (f *forensics) eventsSnapshot() map[string]any {
 		}
 		if e.Repeats > 0 {
 			m["repeats"] = e.Repeats
-			m["lastAt"] = e.LastAt.Format(time.RFC3339)
+			m["lastAt"] = e.LastAt.Format(eventTimeFormat)
 		}
 		out = append(out, m)
 	}

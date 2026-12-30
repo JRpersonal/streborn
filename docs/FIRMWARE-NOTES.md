@@ -1065,6 +1065,17 @@ writes, so STR can tell its own keys from a person's. Measured on an ST10
 (rhino, 27.0.6) on 2026-10-10 with keys sent over `/key`; a key sent that way
 produces no analytics line at all.
 
+On sm2 the analytics line of a HOLD does not mark the key going down. In an
+ST10 field log (27.0.6, 2026-12-30) the firmware's own store of a held key
+reached marge 0.7 s before the press line on an otherwise idle speaker, and
+0.2 to 0.4 s before it in two of three holds while a Spotify key was loading.
+A store needs the key down for 1.5 s, so the line trails the key-down of a hold
+by more than that, while the line of a tap is there within about half a second.
+STR therefore takes the store, when there is one, as the latest moment the key
+can have gone down (`keyDownBy` in `cmd/agent/tapholdsave.go`). Not measured:
+whether the line is written at the release, and whether the firmware recognises
+a hold late while it opens a UPnP stream.
+
 ### A key pressed twice: one selection frame per press, except in a group
 
 STR's second preset row (slots 7 to 12, #1110) is reached by pressing a key

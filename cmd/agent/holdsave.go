@@ -46,7 +46,9 @@
 // A hold that follows a tap of the same key is a different gesture: it saves
 // what played before the tap onto the key's second row (tapholdsave.go). The
 // confirmation (confirmAndSave, statsHold) hands it over before its own
-// veto, which would read the tap's frame as "not a hold".
+// veto, which would read the tap's frame as "not a hold". A hold too late for
+// that, while the tap's own recall still loads, saves nothing on the key
+// (keepsKeyWhileLoading).
 
 package main
 
@@ -158,6 +160,11 @@ type holdPress struct {
 	// dead is set once the press was read as one on a key the speaker lost
 	// (deadkey.go); used is set with it, and it is never a hold.
 	dead bool
+	// tapLoading: when this press came in, the recall a tap of the same key
+	// had started was still loading (tapholdsave.go, keepsKeyWhileLoading).
+	tapLoading bool
+	// stamp is the ring's own time on the press line (boxlog.KeyEvent.Stamp).
+	stamp string
 }
 
 // holdSaver pairs preset presses with the firmware's hold verdict and saves
@@ -265,7 +272,8 @@ func (h *holdSaver) NotePress(ev boxlog.KeyEvent) {
 	if ev.State != boxlog.StatePressed {
 		return
 	}
-	p := holdPress{slot: slot, producer: ev.Producer, origin: ev.Origin, at: ev.At}
+	p := holdPress{slot: slot, producer: ev.Producer, origin: ev.Origin, at: ev.At, stamp: ev.Stamp}
+	p.tapLoading = h.tapRecallLoading(slot, ev.At)
 	h.mu.Lock()
 	h.pressSeq++
 	p.seq = h.pressSeq
@@ -702,6 +710,9 @@ func (h *holdSaver) confirmAndSave(p holdPress, holdAt time.Time) {
 	} else if why != "" {
 		h.logger.Info("tap+hold on key "+strconv.Itoa(p.slot)+" ignored: "+why,
 			"key", p.slot, "tapToPressMs", p.at.Sub(t.at).Milliseconds(), "frames", t.frames)
+	}
+	if h.keepsKeyWhileLoading(p) {
+		return
 	}
 	from := p.at
 	if holdAt.Before(from) {
