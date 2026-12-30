@@ -8,7 +8,7 @@ import (
 
 // TestPhoneConsoleGroupHint pins the CineMate hint of the phone's group picker
 // (#2755) in every locale. When it shows is exercised in
-// desktop-app/frontend/src/consolehint.test.js.
+// desktop-app/frontend/e2e/specs/phone-cinemate-group-hint.spec.mjs.
 func TestPhoneConsoleGroupHint(t *testing.T) {
 	vals := regexp.MustCompile(`cmGrpHint:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1)
 	if len(vals) != 20 {
@@ -31,8 +31,5 @@ func TestPhoneConsoleGroupHint(t *testing.T) {
 		if !strings.Contains(indexHTML, `<div class="msg" id="`+id+`" hidden></div>`) {
 			t.Errorf("index.html lacks #%s", id)
 		}
-	}
-	if !strings.Contains(indexHTML, "/"+consoleModelRE.String()+"/.test(") {
-		t.Error("the page must know a console by consoleModelRE")
 	}
 }

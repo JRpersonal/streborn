@@ -337,7 +337,7 @@ export function sidebarModel(boxes, ctx = {}) {
     : { phase: ctx.searching ? 'searching' : 'none', busy: !!ctx.searching, error: '' };
   const emptyPhase = all.length ? '' : disc.phase;
   // A CineMate in the pinned group, or just asked to join it (consolehint.js).
-  const consoleHint = !!master && consoleHintDue(master.host, [master, ...groupMemberBoxes(master, zl, list)]);
+  const consoleHint = !!master && consoleHintDue([master, ...groupMemberBoxes(master, zl, list)]);
   const allOffline = all.length > 0 && all.every((r) => r.offline);
   return {
     pinned,

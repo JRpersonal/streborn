@@ -15,7 +15,13 @@ const LR = ROSTER.livingRoom;
 const TV = ROSTER.bedroom;
 const OTHER = ROSTER.dining;
 const HINT = en('group.consoleHint');
+const as = (b, name) => ({ deviceID: b.deviceID, ip: b.host, name });
+const FILM = { name: 'Film', master: as(OTHER, 'Dining room'), members: [as(TV, 'TV')], permanent: true };
 const scenario = {
+  bindings: {
+    GetGroupKeys: { value: { templates: [FILM], bindings: {} } },
+    RunSavedGroup: { value: { ok: true, outcome: 'formed-deferred' } },
+  },
   boxes: ['livingRoom', 'bedroom', 'dining'],
   boxPatches: { bedroom: { model: 'Cinemate', name: 'TV', friendlyName: 'TV' } },
 };
@@ -81,6 +87,15 @@ for (const ui2 of [false, true]) {
       await expect(hint).toHaveCount(0);
       await card(TV).locator('.zone-makemain').click();
       await expect(hint).toBeVisible();
+      await card(LR).locator('.zone-makemain').click();
+      await expect(hint).toHaveCount(0);
+      // A saved group with the CineMate, started here; ungrouping ends it.
+      await view.locator('.gk-row').getByRole('button', { name: 'Start: Film' }).click();
+      await expect(hint).toBeVisible();
+      if (!ui2) {
+        await page.locator('#zoneUngroup').click();
+        await expect(hint).toHaveCount(0);
+      }
     });
   });
 }

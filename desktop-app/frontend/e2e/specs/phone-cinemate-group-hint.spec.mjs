@@ -56,6 +56,50 @@ for (const ui2 of [false, true]) {
   });
 }
 
+test.describe('a CineMate that stays in, and one in a saved group', () => {
+  const m = (p) => ({ deviceID: p.deviceID, ip: p.ip, name: p.name });
+  const [TV, BEDROOM, OFFICE] = PHONE.PEERS;
+  test.use({ phoneOverrides: {
+    ...withCineMate,
+    '/api/box/zone': { body: { ok: true } },
+  } });
+
+  test('taking another speaker out keeps the hint, taking the CineMate out ends it', async ({ phone }) => {
+    const { page } = phone;
+    await boot(page, false);
+    await page.locator('#tabSpeakers').click();
+    const leave = (p) => page.evaluate((x) => {
+      window.eval('zone').members = [{ isSelf: true }, ...x.all];
+      return window.leavePeer(x.p, null);
+    }, { p: m(p), all: [m(TV), m(BEDROOM)] });
+    const note = page.locator('#peersConsoleNote');
+    await leave(BEDROOM);
+    await expect(note).toBeVisible();
+    await leave(TV);
+    await expect(note).toBeHidden();
+  });
+
+  test('starting a saved group shows it, stopping ends it', async ({ phone }) => {
+    const { page, handler } = phone;
+    await boot(page, false);
+    handler.options.savedGroups = { live: [], templates: [
+      { name: 'Film', master: m(BEDROOM), members: [m(TV)] },
+      { name: 'Work', master: m(BEDROOM), members: [m(OFFICE)] },
+    ] };
+    await page.evaluate(() => window.loadSavedGroups());
+    await page.locator('#tabSpeakers').click();
+    const card = page.locator('#savedGroupsCard');
+    const note = page.locator('#peersConsoleNote');
+    await card.getByRole('button', { name: 'Start: Work' }).click();
+    await expect(card.getByRole('button', { name: 'Stop: Work' })).toBeEnabled();
+    await expect(note).toBeHidden();
+    await card.getByRole('button', { name: 'Start: Film' }).click();
+    await expect(note).toBeVisible();
+    await card.getByRole('button', { name: 'Stop: Film' }).click();
+    await expect(note).toBeHidden();
+  });
+});
+
 test.describe('a group without a CineMate', () => {
   test.use({ phoneGrouped: true });
   test('says nothing', async ({ phone }) => {

@@ -150,10 +150,10 @@ func (r *peerRegistry) adoptPeerEntryLocked(ip, deviceID, boxDeviceID string) *p
 		}
 		r.byIP[ip] = e
 	}
-	// A different speaker can take over an old address. The Pi flag belongs
-	// and the model belong to the speaker, not to the IP, so clear them when
-	// the identity changes. The browse loop then sets them again from the
-	// fresh report.
+	// A different speaker can take over an old address. The Pi flag and
+	// the model belong to the speaker, not to the IP, so clear them when the
+	// identity changes. The browse loop then sets them again from the fresh
+	// report.
 	identityChanged := false
 	if deviceID != "" {
 		if e.deviceID != "" && !strings.EqualFold(e.deviceID, deviceID) {

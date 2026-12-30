@@ -108,13 +108,13 @@ describe('group edits', () => {
     state.boxes = [A, { ...B, model: 'Cinemate' }, C, D];
     group.toggleGroupMember(C.host, C.port);
     await vi.advanceTimersByTimeAsync(700);
-    expect(consoleHintDue(A.host, [A])).toBe(false);
+    expect(consoleHintDue([A])).toBe(false);
     group.toggleGroupMember(B.host, B.port);
     await vi.advanceTimersByTimeAsync(700);
-    expect(consoleHintDue(A.host, [A])).toBe(true);
+    expect(consoleHintDue([A])).toBe(true);
     group.toggleGroupMember(B.host, B.port);
     await vi.advanceTimersByTimeAsync(700);
-    expect(consoleHintDue(A.host, [A])).toBe(false);
+    expect(consoleHintDue([A])).toBe(false);
   });
 
   it('never sends the master as its own follower', async () => {

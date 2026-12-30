@@ -16,26 +16,26 @@ export function isConsoleModel(model) {
   return CONSOLE_MODEL.test(String(model || '').toLowerCase());
 }
 
-// hasConsoleGroup reports whether these speakers are a group (two or more)
-// with such a console in it, as its main speaker or as a member.
-export function hasConsoleGroup(boxes) {
-  const list = (boxes || []).filter(Boolean);
-  return list.length > 1 && list.some((b) => isConsoleModel(b.model || b.type));
-}
+export const isConsoleBox = (b) => !!b && isConsoleModel(b.model || b.type);
+
+// A group (two speakers or more) with such a console in it, as its main
+// speaker or as a member.
+const hasConsole = (boxes) => boxes.filter(Boolean).length > 1 && boxes.some(isConsoleBox);
 
 // The hang ends the group within seconds, and the owner needs the hint after
-// that. So it stays this long after the group was sent, even with the group gone.
+// that, whichever speaker they look at. So it stays this long after a group
+// with a console was formed, unless the group is taken apart on purpose.
 const KEEP_MS = 5 * 60 * 1000;
-const sentAt = new Map(); // main speaker's host -> when a group with a console was sent
+let formedAt = 0;
 
-// noteConsoleGroup is called with every group sent to a main speaker; one
-// without a console, or none at all, ends the hint.
-export function noteConsoleGroup(masterHost, boxes, now = Date.now()) {
-  if (hasConsoleGroup(boxes)) sentAt.set(masterHost, now);
-  else sentAt.delete(masterHost);
+// noteConsoleGroup: these speakers were just formed into a group.
+export function noteConsoleGroup(boxes) {
+  if (hasConsole(boxes)) formedAt = Date.now();
 }
 
-// consoleHintDue: the hint for the group boxes led by masterHost.
-export function consoleHintDue(masterHost, boxes, now = Date.now()) {
-  return hasConsoleGroup(boxes) || (sentAt.has(masterHost) && now - sentAt.get(masterHost) < KEEP_MS);
+export function clearConsoleHint() { formedAt = 0; }
+
+// consoleHintDue: the hint beside this group, live or being picked.
+export function consoleHintDue(boxes) {
+  return hasConsole(boxes) || Date.now() - formedAt < KEEP_MS;
 }

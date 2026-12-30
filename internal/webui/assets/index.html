@@ -4312,7 +4312,7 @@ async function loadSettings() {
   // Wave pedestal has no selectable AUX, some models no Bluetooth). The box's
   // own source list is authoritative; an empty/missing list changes nothing.
   if (Array.isArray(s.sources)) renderInputs(s.sources);
-  if (s.info && s.info.type) { lastBoxModel = s.info.type; paintConsoleNote(); }
+  if (s.info && s.info.type) { lastBoxModel = s.info.type; lastBoxID = s.info.deviceID || ''; paintConsoleNote(); }
   if (s.info && s.info.name) {
     lastBoxName = s.info.name;
     spkNamePaint();
@@ -7806,7 +7806,6 @@ function queueGroupOp(key, fn, btn) {
 
 function joinPeer(p, btn) {
   if (p && p.piSpeaker) return;
-  noteConsoleJoin([p]);
   queueGroupOp(p.deviceID || p.ip, function(){
     setGroupNote(fmt(T.joining || '{{name}} is joining. This takes a few seconds.', { name: p.name || '' }));
     var members = (zone.members || []).filter(function(m){ return !m.isSelf; })
@@ -7818,6 +7817,7 @@ function joinPeer(p, btn) {
       // The agent also reports which members it could not verify, so a partly
       // formed group says so instead of looking complete.
       var joined = !!res && res.ok !== false;
+      if (joined) noteConsoleGroup([{ isSelf: true }].concat(members));
       var unverified = res && ((res.missing || []).length + (res.unverifiable || []).length);
       setGroupNote(joined && !unverified ? '' : res && res.switchedOff ? T.offFail : (T.joinFail || 'That speaker could not be added.'));
     });
@@ -7825,37 +7825,40 @@ function joinPeer(p, btn) {
 }
 
 function leavePeer(m, btn) {
-  consoleJoinAt = 0; // a group that is taken apart on purpose needs no hint
   queueGroupOp(m.deviceID || m.ip, function(){
     var rest = (zone.members || []).filter(function(x){ return !x.isSelf && x.ip !== m.ip; })
       .map(function(x){ return { deviceID: x.deviceID, ip: x.ip }; });
-    if (!rest.length) return api('/api/box/zone', 'DELETE');
-    return api('/api/box/zone', 'POST', { slaves: rest, mode: 'native' });
+    return (rest.length ? api('/api/box/zone', 'POST', { slaves: rest, mode: 'native' }) : api('/api/box/zone', 'DELETE')).then(function(res){
+      if (!res || res.ok === false || res.nothing) return;
+      if (!rest.length || isConsoleMember(m)) consoleFormedAt = 0;
+      if (rest.length) noteConsoleGroup([{ isSelf: true }].concat(rest));
+    });
   }, btn);
 }
 
 /* A CineMate in a group (#2755). Its firmware can switch to its own software
    update about a second after it joins, the group falls apart and the console
    stays on DOWNLOAD until it is unplugged. So while one is in the group, and
-   for a few minutes after it was asked to join (the group is gone by the time
-   the console hangs), the page says what helps. It blocks nothing.
+   for a few minutes after a group with it was formed (the group is gone by the
+   time the console hangs), the page says what helps. It blocks nothing.
    isConsoleModel is consoleModelRE of internal/webui/consoleinput.go. */
 var CONSOLE_NOTE_MS = 5 * 60 * 1000;
-var consoleJoinAt = 0, lastBoxModel = '';
+var consoleFormedAt = 0, lastBoxModel = '', lastBoxID = '';
 function isConsoleModel(model) {
   return /cinemate|\bsoundtouch (120|130|220|520)\b/.test(String(model || '').toLowerCase());
 }
-function noteConsoleJoin(list) {
-  var asked = (list || []).some(function(m){
-    return m && (isConsoleModel(m.model) || (peersList || []).some(function(p){ return m.ip && p.ip === m.ip && isConsoleModel(p.model); }));
-  });
-  if (asked || isConsoleModel(lastBoxModel)) consoleJoinAt = Date.now();
+function isConsoleMember(m) {
+  if (!m) return false;
+  if (m.isSelf || stereoSame(m.deviceID, lastBoxID)) return isConsoleModel(lastBoxModel);
+  return (peersList || []).some(function(p){ return isConsoleModel(p.model) && (stereoSame(p.deviceID, m.deviceID) || (!!m.ip && p.ip === m.ip)); });
+}
+// noteConsoleGroup: these speakers were just formed into a group.
+function noteConsoleGroup(list) {
+  if (list.some(isConsoleMember)) consoleFormedAt = Date.now();
   paintConsoleNote();
 }
 function consoleNoteDue() {
-  if (consoleJoinAt && Date.now() - consoleJoinAt < CONSOLE_NOTE_MS) return true;
-  if (!zone.grouped || zone.stereo) return false;
-  return isConsoleModel(lastBoxModel) || (peersList || []).some(function(p){ return isConsoleModel(p.model) && zoneHasMember(p); });
+  return Date.now() - consoleFormedAt < CONSOLE_NOTE_MS || (zone.grouped && !zone.stereo && zone.members.some(isConsoleMember));
 }
 // In the group card while there is a group, else under the list with the +.
 // The new layout can have that list open away from the group card, so there
@@ -9509,7 +9512,6 @@ async function stereoSeparate() {
     // A pair is asked about first: making it again takes a minute and its
     // name is gone (#2796).
     if (zone && zone.stereo) { stereoAsk(true); return; }
-    consoleJoinAt = 0;
     takeApart();
   });
   // takeApart(stereo) dissolves the group, or with stereo the pair, and says
@@ -9536,6 +9538,7 @@ async function stereoSeparate() {
         ? (T.unpairFail || 'The stereo pair could not be undone. Try again in a moment.')
         : (T.ungroupFail || 'The group could not be dissolved. Try again in a moment.'));
     } else {
+      if (res && !stereo) consoleFormedAt = 0;
       setGroupNote('');
     }
     setTimeout(loadZone, 1500);
@@ -15058,7 +15061,6 @@ async function loadRemembered() {
   if (!b) return;
   b.addEventListener('click', function(){
     if (!rememberedMembers.length) return;
-    noteConsoleJoin(rememberedMembers);
     var note = document.getElementById('rememberNote');
     if (note) { note.textContent = fmt(T.joining, { name: rememberedMembers.map(function(m){ return m.name || m.ip; }).join(', ') }); note.hidden = false; }
     press(b);
@@ -15068,7 +15070,7 @@ async function loadRemembered() {
     }).then(function(res){
       var joined = !!res && res.ok !== false;
       if (note) { note.textContent = joined ? '' : (res && res.switchedOff ? T.offFail : T.joinFail) || ''; note.hidden = joined; }
-      if (joined) { document.getElementById('rememberCard').style.display = 'none'; }
+      if (joined) { noteConsoleGroup([{ isSelf: true }].concat(rememberedMembers)); document.getElementById('rememberCard').style.display = 'none'; }
       return loadZone().catch(function(){});
     });
   });
@@ -15121,6 +15123,8 @@ async function savedGroupAct(g, path, body) {
   var res = await api(path, 'POST', body);
   savedGroupBusy = '';
   if (!res || res.ok !== true) savedGroupsSay(res && res.kind === 'switched-off' ? T.offFail : T.sgFail);
+  else if (body.action === 'start') noteConsoleGroup([g.master].concat(g.members || []));
+  else if (body.action === 'stop') consoleFormedAt = 0;
   renderSavedGroups();
   await Promise.all([loadSavedGroups(), loadZone(), loadRemembered()].map(function(p){ return p.catch(function(){}); }));
 }

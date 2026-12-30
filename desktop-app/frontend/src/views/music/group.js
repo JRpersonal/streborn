@@ -24,7 +24,7 @@ import { isSwitchedOffError } from '../../switchedoff.js';
 import { deps } from './deps.js';
 // The stored display name of a stereo pair, for its one group chip.
 import { pairDisplayName } from '../../stereoNames.js';
-import { consoleHintDue, noteConsoleGroup } from '../../consolehint.js';
+import { clearConsoleHint, consoleHintDue, isConsoleBox, noteConsoleGroup } from '../../consolehint.js';
 import { groupVolumeRowHTML, GROUP_VOLUME_VALUE_ID } from '../../groupvolrow.js';
 import {
   GROUP_MUTE_ID,
@@ -530,11 +530,11 @@ async function runGroupMemberToggle(edits, masterHost, report) {
       // Same rule as the group frame's x: a refusal from the speaker must not
       // come out as a green tick, or the group the user is looking at keeps
       // playing while the app says it is gone.
-      noteConsoleGroup(box.host, []);
       const res = await DissolveZone(box.host, box.port);
       if (res && res.ok === false) {
         say(dissolveIncompleteMessage(res), 'warn', { kind: 'partial', removed: targets.map((x) => x.host) });
       } else {
+        if (!(res && res.nothing)) clearConsoleHint();
         // Stop the ex-followers we can reach (their agent port is only known
         // for discovered boxes).
         await Promise.allSettled(members.filter(m => m.box).map(m => Stop(m.box.host, m.box.port)));
@@ -620,7 +620,6 @@ async function runGroupMemberToggle(edits, masterHost, report) {
           return;
         }
       }
-      noteConsoleGroup(box.host, [box, ...next.map(m => m.box)]);
       const res = await FormZone(box.host, box.port, {
         master: { deviceID: box.deviceID, ip: box.host },
         slaves: next.map(m => ({ deviceID: m.deviceID, ip: m.ip })),
@@ -650,6 +649,8 @@ async function runGroupMemberToggle(edits, masterHost, report) {
         renderGroupControl();
         return;
       }
+      if (removed.some(isConsoleBox)) clearConsoleHint();
+      noteConsoleGroup([box, ...next.map(m => m.box)]);
       // Every speaker taken out of the group stops, not only the first one.
       await Promise.allSettled(removed.map(tgt => Stop(tgt.host, tgt.port)));
       // Speakers that just joined start at the group's volume. The master's own
@@ -832,7 +833,7 @@ export function renderGroupControl() {
     : '';
   // A CineMate in the group (consolehint.js). The note's class hides it in the
   // UI 2.0 Levels panel together with the chips: there the sidebar says it.
-  const consoleHint = consoleHintDue(box.host, [box, ...slaves])
+  const consoleHint = consoleHintDue([box, ...slaves])
     ? `<div class="group-member-note muted small">${escapeHtml(t('group.consoleHint'))}</div>`
     : '';
   // Rebuild only when the panel would actually look different, and never while
