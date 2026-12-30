@@ -454,6 +454,7 @@ func (s *Server) readVolume(ctx context.Context) int {
 // announceSetVolume writes the box volume for an announcement and its restore.
 func (s *Server) announceSetVolume(ctx context.Context, vol int) error {
 	s.noteOwnVolumeWrite(vol)
+	s.clipKick.noteVolumeWrite()
 	if s.announceSetVolumeFn != nil {
 		return s.announceSetVolumeFn(ctx, vol)
 	}
@@ -603,7 +604,7 @@ func (s *Server) newerPlayDuringAnnounce(run announceRun, woken bool) string {
 // clip to the station and 0.3 s later back to the stopped clip for a second,
 // and the read that ended the clip fell into that second. Only a firmware that
 // never reports activity is asked whether it left the clip. The activity frame
-// comes up to 0.2 s after the preset frame, so it gets one more look.
+// comes up to 0.2 s after the preset frame, so a fresh one gets one more look.
 func (s *Server) keyTookWokenClip(run announceRun) bool {
 	if run.clipAt.IsZero() || !s.keyPlayedSince(run.clipAt) {
 		return false
@@ -611,10 +612,30 @@ func (s *Server) keyTookWokenClip(run announceRun) bool {
 	if s.lastKeyActivity().IsZero() {
 		return run.left != ""
 	}
-	if !s.lastKeyActivity().After(run.clipAt) {
+	if s.keyWithActivitySince(run.clipAt) {
+		return true
+	}
+	if time.Since(s.lastKeyPlay()) < keyActivityWithin {
 		time.Sleep(s.announceTimes().poll)
 	}
-	return s.lastKeyActivity().After(run.clipAt)
+	return s.keyWithActivitySince(run.clipAt)
+}
+
+// keyActivityWithin is how far a preset frame and the key activity of the same
+// press lie apart at most.
+const keyActivityWithin = time.Second
+
+// keyWithActivitySince reports whether the last preset frame came after t and
+// has a key activity of its own. The speaker also reports activity for a volume
+// STR writes: one that came after such a write, for a frame from before it, is
+// taken for that echo.
+func (s *Server) keyWithActivitySince(t time.Time) bool {
+	key, activity := s.lastKeyPlay(), s.lastKeyActivity()
+	if !key.After(t) || !activity.After(t) || activity.Sub(key).Abs() > keyActivityWithin {
+		return false
+	}
+	wrote := s.clipKick.lastVolumeWrite()
+	return !wrote.After(key) || activity.Before(wrote)
 }
 
 // lastKeyActivity is when the speaker last reported a key, zero for never.
@@ -639,13 +660,17 @@ func (s *Server) restoreAfterAnnounceWith(ctx context.Context, run announceRun, 
 			s.waitClipReleased(ctx)
 		}
 	}
+	if newer == "" { // before the write below, whose echo reads like a key
+		newer = s.newerPlayDuringAnnounce(run, wasStandby)
+	}
 	if changedVol && prevVol >= 0 {
 		if err := s.announceSetVolume(ctx, prevVol); err != nil {
 			s.logger.Warn("announce: volume restore failed", "err", err, "volume", prevVol)
-		} else if off {
+		} else {
 			// A speaker in standby takes the level without waking and sends no
 			// volume frame for it; noted, so the next wake does not come back
-			// at the announcement's level (wakelevel.go).
+			// at the announcement's level (wakelevel.go). Switched on, its
+			// frame says the same.
 			s.noteLevelWritten(prevVol)
 		}
 	}

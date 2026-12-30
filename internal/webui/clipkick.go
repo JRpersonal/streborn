@@ -31,6 +31,22 @@ type clipKick struct {
 	wokenEndedAt time.Time
 	// clipAt is when the running clip, or the last one, was first seen playing.
 	clipAt time.Time
+	// taken: somebody started something during that clip.
+	taken bool
+	// volumeAt is when STR last wrote the volume for a clip.
+	volumeAt time.Time
+}
+
+func (k *clipKick) noteVolumeWrite() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.volumeAt = time.Now()
+}
+
+func (k *clipKick) lastVolumeWrite() time.Time {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.volumeAt
 }
 
 // holdGroupKickForClip starts the wait for a clip that found the speaker in
@@ -48,7 +64,7 @@ func (s *Server) holdGroupKickForClip(prev nowPlayingSnapshot) (release func()) 
 	k.mu.Lock()
 	k.active++
 	k.woken += woken
-	k.clipAt = time.Time{}
+	k.clipAt, k.taken = time.Time{}, false
 	k.mu.Unlock()
 	return func() {
 		k.mu.Lock()
@@ -75,6 +91,7 @@ func (s *Server) notePersonTookClip() {
 	s.clipKick.mu.Lock()
 	defer s.clipKick.mu.Unlock()
 	s.clipKick.person = s.clipKick.active > 0
+	s.clipKick.taken = true
 }
 
 // playKickWaitsForClip reports whether a play kick has to wait, and keeps it.
@@ -114,9 +131,9 @@ func (s *Server) wokenForClip() bool {
 func (s *Server) WokenForClipSince(t time.Time) bool {
 	k := &s.clipKick
 	k.mu.Lock()
-	held, clipAt := k.woken > 0 || k.wokenEndedAt.After(t), k.clipAt
+	held, clipAt, taken := k.woken > 0 || k.wokenEndedAt.After(t), k.clipAt, k.taken
 	k.mu.Unlock()
-	pressed := !clipAt.IsZero() && !t.Before(clipAt) && s.keyPlayedSince(clipAt) && s.lastKeyActivity().After(clipAt)
+	pressed := !clipAt.IsZero() && !t.Before(clipAt) && (taken || s.keyWithActivitySince(clipAt))
 	return held && !pressed
 }
 

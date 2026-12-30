@@ -36,6 +36,9 @@ type permanentPair struct {
 	// onMemberWake runs when the member has woken.
 	onMemberWake func()
 	wakes, zones int
+	// activity is the speaker's last userActivityUpdate. It sends one for a
+	// key and for a volume STR writes.
+	activity time.Time
 	// level is the member's volume: 0 from its quiet wake until levelBack.
 	level      int
 	levelBack  time.Duration
@@ -55,6 +58,7 @@ func newPermanentPair(t *testing.T, leader nowPlayingSnapshot) *permanentPair {
 	p := &permanentPair{
 		announceBox: &announceBox{volume: 30, clipHangs: true, np: leader},
 		member:      nowPlayingSnapshot{Source: "STANDBY"},
+		activity:    time.Now().Add(-time.Hour),
 		level:       25, levelBack: quietWakeRestoreAfter,
 	}
 	timing := productionAnnounceTiming
@@ -78,14 +82,22 @@ func newPermanentPair(t *testing.T, leader nowPlayingSnapshot) *permanentPair {
 			time.Sleep(60 * time.Millisecond) // the answer is on its way
 			return np, err
 		},
-		nativeStopFn:        func(ctx context.Context) bool { ok := p.stopKey(ctx); p.edge(); return ok },
-		nativeResumeFn:      p.playKey,
-		selectFn:            p.selectItem,
-		announceVolumeFn:    p.readVolume,
-		announceSetVolumeFn: p.setVolume,
-		announceWakeFn:      func(context.Context) error { time.Sleep(2700 * time.Millisecond); p.powerOn(); return nil },
-		announcePowerFn:     func(context.Context) error { p.set(nowPlayingSnapshot{Source: "STANDBY"}); return nil },
-		ownSelectionFn:      func(int) bool { return false },
+		nativeStopFn:     func(ctx context.Context) bool { ok := p.stopKey(ctx); p.edge(); return ok },
+		nativeResumeFn:   p.playKey,
+		selectFn:         p.selectItem,
+		announceVolumeFn: p.readVolume,
+		announceSetVolumeFn: func(ctx context.Context, v int) error {
+			time.AfterFunc(150*time.Millisecond, p.noteActivity)
+			return p.setVolume(ctx, v)
+		},
+		userActivityFn: func() time.Time {
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			return p.activity
+		},
+		announceWakeFn:  func(context.Context) error { time.Sleep(2700 * time.Millisecond); p.powerOn(); return nil },
+		announcePowerFn: func(context.Context) error { p.set(nowPlayingSnapshot{Source: "STANDBY"}); return nil },
+		ownSelectionFn:  func(int) bool { return false },
 		rejoinReadNowPlayingFn: func(ctx context.Context, ip string) nowPlayingSnapshot {
 			if ip == clipMemberIP {
 				p.mu.Lock()
@@ -170,6 +182,12 @@ func (p *permanentPair) run(f func()) {
 	time.Sleep(2 * time.Minute)
 	close(stop)
 	<-done
+}
+
+func (p *permanentPair) noteActivity() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.activity = time.Now()
 }
 
 func (p *permanentPair) edge() {
@@ -262,8 +280,7 @@ func TestAPlayDuringTheAnnouncementStillFormsTheGroup(t *testing.T) {
 			p.s.kickMirrorAfterPlay()
 		},
 		"a preset key": func(p *permanentPair) {
-			now := time.Now()
-			p.s.userActivityFn = func() time.Time { return now }
+			p.noteActivity()
 			p.s.NoteKeyPress(3)
 			p.s.NoteUserPlay()
 			p.set(other) // clip to station is no play edge
@@ -517,9 +534,6 @@ func TestAKeyDuringTheClipOutlastsTheTeardownFlap(t *testing.T) {
 	for _, d := range pressAt {
 		synctest.Test(t, func(t *testing.T) {
 			p := newPermanentPair(t, nowPlayingSnapshot{Source: "STANDBY"})
-			activity := time.Now().Add(-time.Hour)
-			var amu sync.Mutex
-			p.s.userActivityFn = func() time.Time { amu.Lock(); defer amu.Unlock(); return activity }
 			pressed := false
 			var rescueStandsDown bool
 			p.run(func() {
@@ -540,9 +554,7 @@ func TestAKeyDuringTheClipOutlastsTheTeardownFlap(t *testing.T) {
 				p.s.NoteKeyPress(1)
 				p.s.NoteUserPlay()
 				time.Sleep(198 * time.Millisecond)
-				amu.Lock()
-				activity = time.Now()
-				amu.Unlock()
+				p.noteActivity()
 				pressed = next(294*time.Millisecond, nowPlayingSnapshot{Source: "UPNP", Location: announceAudioURL, PlayStatus: "STOP_STATE"}) &&
 					next(1340*time.Millisecond, on)
 				rescueStandsDown = p.s.WokenForClipSince(at)
@@ -554,5 +566,68 @@ func TestAKeyDuringTheClipOutlastsTheTeardownFlap(t *testing.T) {
 				t.Errorf("key %v after the announcement: the first press rescue takes it for nobody's", d)
 			}
 		})
+	}
+}
+
+// A speaker that wakes slowly sends its firmware's own preset frame only once
+// the clip plays. The activity it reports for the volume STR puts back, or for a
+// volume key seconds later, does not make that frame a key press.
+func TestAnActivityOfItsOwnDoesNotProveALatePresetFrame(t *testing.T) {
+	t.Parallel()
+	// Up to the volume restore: a frame after it is no longer this case.
+	restored, last := false, time.Duration(0)
+	for d := 6 * time.Second; !restored; d += 47 * time.Millisecond {
+		for _, volumeKey := range []bool{false, true} {
+			synctest.Test(t, func(t *testing.T) {
+				p := newPermanentPair(t, nowPlayingSnapshot{Source: "STANDBY"})
+				var frameAt, restoredAt time.Time
+				set := p.s.announceSetVolumeFn
+				p.s.announceSetVolumeFn = func(ctx context.Context, v int) error {
+					if v == 30 {
+						restoredAt = time.Now()
+					}
+					return set(ctx, v)
+				}
+				p.run(func() {
+					p.announce()
+					time.Sleep(d)
+					frameAt = time.Now()
+					p.s.NoteKeyPress(1)
+					p.s.NoteUserPlay()
+					if volumeKey {
+						time.Sleep(1200 * time.Millisecond)
+						p.noteActivity()
+					}
+				})
+				if !frameAt.Before(restoredAt) {
+					restored = true
+					return
+				}
+				last = d
+				if src, _, _ := p.result(); src != "STANDBY" {
+					t.Errorf("preset frame at %v, volume key %v: the speaker stays on %s", d, volumeKey, src)
+				}
+			})
+		}
+	}
+	if last < 10*time.Second {
+		t.Errorf("only looked at frames up to %v, the clip ends later", last)
+	}
+}
+
+// A preset key and then power during the clip: the level goes back into a
+// sleeping speaker, which sends no frame for it, so STR has to remember it.
+func TestTheLevelIsRememberedAfterAKeyAndPowerDuringTheClip(t *testing.T) {
+	t.Parallel()
+	b := &announceBox{volume: 20, np: nowPlayingSnapshot{Source: "STANDBY"}}
+	s := newAnnounceServer(t, b)
+	s.ownSelectionFn = func(int) bool { return false }
+	s.noteAwakeLevel(20) // the announcement's
+	began := time.Now().Add(-time.Second)
+	s.NoteKeyPress(3)
+	s.NoteUserPlay()
+	s.restoreAfterAnnounce(t.Context(), announceRun{began: began}, station("x"), 35, false, true)
+	if got := s.rememberedAwakeLevel(); got != 35 {
+		t.Errorf("the next wake comes back at %d, want 35", got)
 	}
 }
