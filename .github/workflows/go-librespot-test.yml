@@ -1,0 +1,75 @@
+name: go-librespot tests
+
+# Runs the test suite of STR's Spotify engine fork (JRpersonal/go-librespot)
+# from here, because GitHub has not created a single workflow run in the fork
+# itself since 2026-12-01: its workflows are active, Actions is enabled, and
+# switching it off and on (2026-12-30) changed nothing.
+#
+# The steps mirror the Linux job of the fork's own build_test.yml. Building the
+# engine for the speaker stays in go-librespot.yml.
+#
+#   gh workflow run go-librespot-test.yml -f ref=<branch of the fork>
+#
+# On a pull request that touches this file it tests the fork's master, so a
+# change to the workflow proves itself.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'JRpersonal/go-librespot branch or tag to test'
+        required: true
+        default: 'master'
+  pull_request:
+    paths:
+      - '.github/workflows/go-librespot-test.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout the fork
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JRpersonal/go-librespot
+          ref: ${{ github.event.inputs.ref || 'master' }}
+          persist-credentials: false
+
+      - name: Show the tested commit
+        run: git log -1 --format='%H %s'
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # Newest patch release: the code generator needs a newer one than go.mod names.
+          go-version: '1.25'
+          check-latest: true
+          cache: false
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libvorbis-dev libogg-dev libflac-dev libmpg123-dev
+
+      - name: Check dependencies
+        run: |
+          go mod tidy
+          git diff --exit-code go.mod go.sum
+
+      - name: Check generated code is up to date
+        run: |
+          go generate ./...
+          test -z "$(git status --porcelain)" || { git status --porcelain; exit 1; }
+
+      - name: Format
+        run: test -z "$(gofmt -l .)"
+
+      - name: Build daemon
+        run: go build -v -o /dev/null ./cmd/daemon
+
+      - name: Test
+        run: go test -v -tags "test_unit test_integration" ./...
