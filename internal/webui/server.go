@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"sync"
 	"sync/atomic"
@@ -362,6 +363,7 @@ type Server struct {
 	// dissolvestragglers.go, dissolvesweep.go and zones_default_group.go).
 	readMemberVolumeFn      func(ctx context.Context, host string) (boxapi.Volume, error)
 	setMemberVolumeFn       setMemberVolumeFunc
+	writeFollowerFn         func(ctx context.Context, addr netip.Addr, pct int, peer string) (int, error)
 	memberNowPlayingFn      func(ctx context.Context, host string) nowPlayingSnapshot
 	groupWakeNowPlayingFn   func(ctx context.Context, host string) nowPlayingSnapshot
 	groupWakeStopFn         func(ctx context.Context, host string) error

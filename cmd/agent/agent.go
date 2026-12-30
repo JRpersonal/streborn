@@ -870,7 +870,7 @@ func (a *agent) buildMarge() error {
 func (a *agent) buildMedia() error {
 	// Local names, so the body reads as it did in run().
 	logger, ctx, deviceID := a.logger, a.ctx, a.deviceID
-	store, webhooksStore, zonesStore := a.store, a.webhooksStore, a.zonesStore
+	store, webhooksStore := a.store, a.webhooksStore
 	margeSrv, regionRes := a.margeSrv, a.regionRes
 
 	bmxSrv := bmx.New(logger.With("comp", "bmx"))
@@ -1013,52 +1013,6 @@ func (a *agent) buildMedia() error {
 	// Answer for this speaker's own mDNS name before the engine advertises it;
 	// see startMDNSHost for why the order matters.
 	a.startMDNSHost(ctx, logger, deviceID, spotifyMgr)
-	// Mirror a Spotify Connect volume change onto the whole multiroom group:
-	// go-librespot runs only on the master, so feed it the current followers'
-	// IPs. LIVE-verified on every use: zones.json deliberately outlives the
-	// firmware zone (a member leaves to play its own source, a reboot drops
-	// it) and its member IPs are stale DHCP hints, so trusting it raw made a
-	// Connect volume change yank speakers that had left the group long ago.
-	// Only the box's own /getZone says who follows RIGHT NOW; the persisted
-	// zone is just the cheap precondition. Cached briefly because Connect
-	// volume events arrive in bursts.
-	if zonesStore != nil {
-		var (
-			gvMu  sync.Mutex
-			gvAt  time.Time
-			gvIPs []string
-		)
-		spotifyMgr.SetGroupSlaveIPsFn(func() []string {
-			gvMu.Lock()
-			defer gvMu.Unlock()
-			if time.Since(gvAt) < 5*time.Second {
-				return gvIPs
-			}
-			gvAt = time.Now()
-			gvIPs = nil
-			persisted, ok := zonesStore.Get()
-			if !ok {
-				return nil
-			}
-			gctx, gcancel := context.WithTimeout(ctx, 3*time.Second)
-			defer gcancel()
-			z, err := boxapi.New(a.flags.boxHost).GetZone(gctx)
-			if err != nil || z.Master == "" || !strings.EqualFold(z.Master, persisted.Master) {
-				// No live zone (or led by someone else): nothing to fan to.
-				return nil
-			}
-			for _, mem := range z.Members {
-				// The member list can include the master itself; volume for
-				// the master is already handled by the box mirror.
-				if mem.IP == "" || strings.EqualFold(mem.DeviceID, z.Master) {
-					continue
-				}
-				gvIPs = append(gvIPs, mem.IP)
-			}
-			return gvIPs
-		})
-	}
-
 	// Restore the sticky speaker-picker list before the webui serves its first
 	// page, so the picker is complete from the very first load after a reboot.
 	a.peers.loadPersistedPeers(logger.With("comp", "peers"))
@@ -1394,6 +1348,10 @@ func (a *agent) buildBoxLink() error {
 	// that reports it is not a key press on the speaker and is not passed on
 	// to a permanent group a second time (webui groupvolumefollow.go).
 	spotifyMgr.SetBoxVolumeWriteHook(webuiSrv.NoteOwnVolumeWrite)
+	// The engine runs only on the main speaker of a group. A volume change
+	// from the Spotify app moves the members by the same number of steps
+	// (webui spotifygroupvolume.go).
+	spotifyMgr.SetGroupVolumeStepFn(webuiSrv.SpotifyVolumeStep)
 	// publishBoxPresets is the ONE place a box preset list read from the
 	// speaker (a gabbo presetsUpdated frame, the boot seed read, the
 	// reconcile's own /presets read) reaches the webui cache and the

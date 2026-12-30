@@ -1,80 +1,147 @@
 package spotify
 
 import (
+	"bytes"
 	"context"
-	"io"
+	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 )
 
-func newVolTestManager(ips []string, set func(ctx context.Context, ip string, pct int) error) *Manager {
-	m := &Manager{logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	m.groupSlaveIPsFn = func() []string { return ips }
-	m.groupVolumeSetFn = set
-	return m
+type stepRec struct {
+	mu    sync.Mutex
+	steps [][2]int
 }
 
-// A burst of volume events must coalesce to (at most) the first in-flight
-// value plus the LAST queued one - never one HTTP volley per event - and the
-// requesting side must never block on a slow follower.
-func TestGroupVolumeCoalescesBursts(t *testing.T) {
-	var mu sync.Mutex
-	var got []int
-	block := make(chan struct{})
-	m := newVolTestManager([]string{"192.0.2.20"}, func(_ context.Context, _ string, pct int) error {
-		mu.Lock()
-		got = append(got, pct)
-		mu.Unlock()
-		if pct == 1 {
-			<-block // hold the worker so the burst queues up
-		}
-		return nil
-	})
+func (r *stepRec) step(from, to int) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.steps = append(r.steps, [2]int{from, to})
+	return 2
+}
 
-	start := time.Now()
-	m.requestGroupVolume(1) // worker picks this up and blocks
-	for v := 2; v <= 9; v++ {
-		m.requestGroupVolume(v) // all superseded while the worker is held
+func (r *stepRec) want(t *testing.T, want ...[2]int) {
+	t.Helper()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.steps) != len(want) {
+		t.Fatalf("steps %v, want %v", r.steps, want)
 	}
-	m.requestGroupVolume(10) // the final value
-	if e := time.Since(start); e > time.Second {
-		t.Fatalf("requestGroupVolume must not block on a slow follower, took %v", e)
-	}
-	close(block)
-
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		mu.Lock()
-		done := len(got) > 0 && got[len(got)-1] == 10
-		mu.Unlock()
-		if done {
-			break
+	for i := range want {
+		if r.steps[i] != want[i] {
+			t.Fatalf("steps %v, want %v", r.steps, want)
 		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	// Depending on when the worker first reads the channel, either only the
-	// final value is applied or the first in-flight one plus the final one -
-	// never one volley per event, and the final level always wins.
-	if len(got) == 0 || got[len(got)-1] != 10 {
-		t.Fatalf("the final volume must be applied last, got %v", got)
-	}
-	if len(got) > 2 {
-		t.Fatalf("a 10-event burst must coalesce to at most 2 applies, got %v", got)
 	}
 }
 
-func TestGroupVolumeEmptyProviderIsNoop(t *testing.T) {
-	called := false
-	m := newVolTestManager(nil, func(context.Context, string, int) error {
-		called = true
-		return nil
-	})
-	m.mirrorVolumeToGroup(context.Background(), 42)
-	if called {
-		t.Fatal("no followers -> no volume calls")
+// The group is given the main speaker's step, not the level. A frame that
+// reports an earlier level of the drag late does not falsify the next step.
+func TestSpotifyChangeGivesTheGroupTheMainSpeakersStep(t *testing.T) {
+	m, _ := newSyncTestManager(10)
+	r := &stepRec{}
+	m.SetGroupVolumeStepFn(r.step)
+	m.handleEngineVolumeEvent(16, 100)
+	m.handleEngineVolumeEvent(21, 100)
+	m.NoteBoxVolume(16) // the speaker reports the first one only now
+	m.handleEngineVolumeEvent(22, 100)
+	m.NoteBoxVolume(30) // a key on the speaker
+	m.handleEngineVolumeEvent(31, 100)
+	r.want(t, [2]int{10, 16}, [2]int{16, 21}, [2]int{21, 22}, [2]int{30, 31})
+}
+
+// The members move as far as the main speaker did, not as far as was asked.
+func TestGroupStepEndsAtTheMainSpeakersCeiling(t *testing.T) {
+	m, _ := newSyncTestManager(30)
+	r := &stepRec{}
+	m.SetGroupVolumeStepFn(r.step)
+	m.SetVolumeCapFn(func() (int, bool) { return 40, true })
+	m.handleEngineVolumeEvent(70, 100)
+	r.want(t, [2]int{30, 40})
+}
+
+// Without a known level of the main speaker there is no step to pass on, and
+// a level the speaker did not take is none either.
+func TestNoGroupStepWithoutAKnownMove(t *testing.T) {
+	m, _ := newSyncTestManager(0)
+	r := &stepRec{}
+	m.SetGroupVolumeStepFn(r.step)
+	m.vs.boxGet = func(context.Context) (int, error) { return 0, errors.New("no answer") }
+	m.handleEngineVolumeEvent(40, 100)
+	r.want(t)
+
+	m, _ = newSyncTestManager(12)
+	r = &stepRec{}
+	m.SetGroupVolumeStepFn(r.step)
+	set := m.vs.boxSet
+	m.vs.boxSet = func(context.Context, int) error { return errors.New("no answer") }
+	m.handleEngineVolumeEvent(15, 100)
+	r.want(t)
+	m.vs.boxSet = set
+	m.handleEngineVolumeEvent(17, 100)
+	r.want(t, [2]int{12, 17})
+}
+
+// A lone full volume is one step after the hold, one that is replaced is none.
+func TestHeldFullVolumeAndTheGroup(t *testing.T) {
+	m, _ := newSyncTestManager(10)
+	r := &stepRec{}
+	m.SetGroupVolumeStepFn(r.step)
+	m.seedEngineVolume(context.Background(), "session-ready")
+	m.handleEngineVolumeEvent(100, 100)
+	m.handleEngineVolumeEvent(12, 100)
+	time.Sleep(maxJumpHold + 200*time.Millisecond)
+	r.want(t, [2]int{10, 12})
+	m.handleEngineVolumeEvent(100, 100)
+	time.Sleep(maxJumpHold + 200*time.Millisecond)
+	r.want(t, [2]int{10, 12}, [2]int{12, 100})
+}
+
+// The guard against the placeholder full volume needs the speaker's level. When
+// that is not known the 100 used to go straight to the speaker.
+func TestFullVolumeIsHeldWhenTheSpeakerLevelIsUnknown(t *testing.T) {
+	m, r := newSyncTestManager(0)
+	m.vs.boxGet = func(context.Context) (int, error) { return 0, errors.New("no answer") }
+	m.handleEngineVolumeEvent(100, 100)
+	if b := r.boxVals(); len(b) != 0 {
+		t.Fatalf("a full volume must be held while the speaker's level is unknown, got %v", b)
+	}
+	m.handleEngineVolumeEvent(25, 100)
+	time.Sleep(maxJumpHold + 200*time.Millisecond)
+	if b := r.boxVals(); len(b) != 1 || b[0] != 25 {
+		t.Fatalf("only the chosen level may reach the speaker, got %v", b)
+	}
+}
+
+// Before the speaker answers, the engine is not started at full volume.
+func TestEngineDoesNotStartAtFullVolumeWhenTheSpeakerIsSilent(t *testing.T) {
+	m, _ := newSyncTestManager(0)
+	if _, vol := m.boxNameAndVolume(context.Background()); vol >= maxJumpMinRise {
+		t.Fatalf("the engine would announce %d %% for a speaker whose level is not known", vol)
+	}
+}
+
+// The line that settles a jump from a bundle: rate-limited, but never for a
+// jump, and it says when STR itself had sent the same value to the engine.
+func TestSpotifyChangeLogLine(t *testing.T) {
+	m, _ := newSyncTestManager(10)
+	var buf bytes.Buffer
+	m.logger = slog.New(slog.NewTextHandler(&buf, nil))
+	m.SetGroupVolumeStepFn((&stepRec{}).step)
+	m.vs.pushedAt = map[int]time.Time{60: time.Now().Add(-5 * time.Second)}
+	m.handleEngineVolumeEvent(11, 100)
+	m.handleEngineVolumeEvent(12, 100)
+	m.handleEngineVolumeEvent(13, 100)
+	m.handleEngineVolumeEvent(60, 100)
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("want the first change and the jump, got:\n%s", buf.String())
+	}
+	for _, want := range []string{"from=13", "pct=60", "origin=spotify-app", "sliderWas=13", "sameValuePushedAgoMs=50", "groupMembers=2", "unloggedChangesBefore=2"} {
+		if !strings.Contains(lines[1], want) {
+			t.Errorf("the jump's line lacks %q: %s", want, lines[1])
+		}
 	}
 }
