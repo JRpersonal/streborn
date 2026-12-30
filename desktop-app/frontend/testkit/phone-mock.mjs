@@ -132,6 +132,7 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
       return json({ ok: true, new: true, song: stored });
     }
     // Saved groups (#2777): seed options.savedGroups = { templates, live }.
+    // collapsed: the group ended by itself, so a stop has nothing to do.
     if (p.startsWith('/api/groupkeys')) {
       const sg = options.savedGroups || (options.savedGroups = { templates: [], live: [] });
       if (req.method() === 'PUT' && !sg.fail) Object.assign(sg, JSON.parse(req.postData() || '{}'));
@@ -139,6 +140,7 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
       if (req.method() !== 'POST') return json({ bindings: {}, ...sg });
       const body = JSON.parse(req.postData() || '{}');
       if (sg.fail) return json({ ok: false, error: 'form: refused', kind: 'form-refused' });
+      if (p.endsWith('/run') && body.action === 'stop' && sg.collapsed) { sg.live = []; return json({ ok: true, outcome: 'unchanged' }); }
       if (p.endsWith('/run')) sg.live = body.action === 'start' ? [body.name] : [];
       else sg.templates = sg.templates.map((g) => (g.name === body.name ? { ...g, permanent: body.on } : g));
       return json({ ok: true, outcome: 'formed', templates: sg.templates });

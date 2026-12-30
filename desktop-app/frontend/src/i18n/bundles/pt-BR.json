@@ -2361,6 +2361,7 @@
   "presets.keyCopyNothing": "{{target}}: nenhum dos botões escolhidos tem algo para copiar.",
   "group.label": "Criar grupo com:",
   "group.memberOf": "Faz parte do grupo de {{name}}",
+  "group.consoleHint": "O console do CineMate pode travar em DOWNLOAD ao entrar em um grupo. Se isso acontecer, tire o console e o adaptador da tomada por um minuto.",
   "group.addTitle": "Adicionar {{name}} ao grupo",
   "group.removeTitle": "Remover {{name}} do grupo",
   "group.volumeLabel": "Volume do grupo",

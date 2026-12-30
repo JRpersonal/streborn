@@ -103,6 +103,41 @@ describe('group edits', () => {
     expect(ui.showToast).toHaveBeenCalledWith(en['group.editStale']);
   });
 
+  it('keeps the CineMate hint for a group sent with one, and drops it with the group (#2755)', async () => {
+    const { consoleHintDue } = await import('../../consolehint.js');
+    state.boxes = [A, { ...B, model: 'Cinemate' }, C, D];
+    group.toggleGroupMember(C.host, C.port);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(consoleHintDue([A])).toBe(false);
+    group.toggleGroupMember(B.host, B.port);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(consoleHintDue([A])).toBe(true);
+    group.toggleGroupMember(B.host, B.port);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(consoleHintDue([A])).toBe(false);
+  });
+
+  it('shows the CineMate hint after a form that failed, not after a refusal (#2755)', async () => {
+    const { clearConsoleHint, consoleHintDue } = await import('../../consolehint.js');
+    state.boxes = [A, { ...B, model: 'Cinemate' }, C, D];
+    const cases = [
+      [() => Promise.resolve({ ok: false, mode: 'native', missing: ['BBB'] }), true],
+      [() => Promise.reject('context deadline exceeded'), true],
+      [() => Promise.reject('box_not_ready: master'), false],
+      [() => Promise.resolve({ ok: false, inPair: [A.host], error: 'x' }), false],
+      [() => Promise.resolve({ ok: false, switchedOff: true }), false],
+      [() => Promise.resolve({ ok: false, notReady: [B.host] }), false],
+    ];
+    for (const [answer, due] of cases) {
+      clearConsoleHint();
+      api.FormZone.mockImplementationOnce(answer);
+      group.toggleGroupMember(B.host, B.port);
+      await vi.advanceTimersByTimeAsync(700);
+      expect(consoleHintDue([A])).toBe(due);
+    }
+    expect(api.FormZone).toHaveBeenCalledTimes(cases.length);
+  });
+
   it('never sends the master as its own follower', async () => {
     group.toggleGroupMember(A.host, A.port);
     group.toggleGroupMember(B.host, B.port);

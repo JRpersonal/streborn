@@ -20,6 +20,7 @@ import {
   stereoPairsOf,
   masterOf as zoneMasterOf,
 } from '../groups.js';
+import { clearConsoleHint } from '../consolehint.js';
 import { t } from '../i18n/index.js';
 import { holdFor, holdsByHost } from '../installhold.js';
 import { boxCannotReachInternet, noInternetText } from '../nointernet.js';
@@ -172,6 +173,7 @@ async function dissolveGroupFrame(masterKey) {
       // applied: painting it empty is what made the frame vanish and come back.
       showToast(dissolveIncompleteMessage(res));
     } else {
+      if (!(res && res.nothing)) clearConsoleHint();
       await Promise.allSettled(followers.map(b => Stop(b.host, b.port)));
       state.zoneLive = applyOptimisticZone(state.zoneLive, masterBox, []);
       notifyZoneLive();

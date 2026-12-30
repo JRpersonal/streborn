@@ -182,6 +182,21 @@ describe('sidebar speaker model', () => {
     expect(sidebarHTML(pair)).toContain(en['ui2.side.pairAlone']);
   });
 
+  it('says what helps while a CineMate is in the pinned group (#2755)', () => {
+    const hint = 'console can hang on DOWNLOAD';
+    const plain = model();
+    expect(plain.consoleHint).toBe(false);
+    expect(sidebarHTML(plain)).not.toContain(hint);
+    const was = F.model;
+    F.model = 'Cinemate';
+    try {
+      const m = model();
+      expect(m.consoleHint).toBe(true);
+      expect(sidebarHTML(m)).toContain(hint);
+      expect(sidebarSignature(m)).not.toBe(sidebarSignature({ ...m, consoleHint: false }));
+    } finally { F.model = was; }
+  });
+
   it('offers "-" on the members, never on the master, from the edit\'s own membership', () => {
     const m = model();
     expect(byHost(m, M).action).toBe('');

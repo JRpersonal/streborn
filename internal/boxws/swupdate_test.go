@@ -64,3 +64,30 @@ func TestSoftwareUpdateANewFailureKindIsLoggedToo(t *testing.T) {
 		t.Errorf("no source change seen yet, nothing to pair: %+v", ev)
 	}
 }
+
+// #2755: a CineMate that joins a group fails its own update about a second
+// after the zoneUpdated frame. The event says how long that was.
+func TestSoftwareUpdateFailureCarriesTheTimeSinceTheZoneUpdate(t *testing.T) {
+	c := &Client{logger: slog.New(slog.DiscardHandler)}
+	ctx := context.Background()
+	failed := []byte(strings.Replace(badURLFrame, "bad_url", "authentication_error", 1))
+
+	c.handleMessage(ctx, failed)
+	c.handleMessage(ctx, []byte(`<updates><zoneUpdated><zone master="AABBCCDDEEFF"><member ipaddress="192.0.2.39">112233445566</member></zone></zoneUpdated></updates>`))
+	c.mu.Lock()
+	seen := c.lastZoneAt
+	c.mu.Unlock()
+	if seen.IsZero() {
+		t.Fatal("the zoneUpdated frame was not noted")
+	}
+	c.noteZoneUpdate(time.Now().Add(-1300 * time.Millisecond))
+	c.handleMessage(ctx, failed)
+
+	got := c.SoftwareUpdateEvents().Recent
+	if len(got) != 2 || got[0].SinceZoneChangeMs != 0 {
+		t.Fatalf("no zone update before the first failure: %+v", got)
+	}
+	if ms := got[1].SinceZoneChangeMs; ms < 1300 || ms > 10000 {
+		t.Errorf("sinceZoneChangeMs = %d, want about 1300", ms)
+	}
+}

@@ -2361,6 +2361,7 @@
   "presets.keyCopyNothing": "{{target}}: pasirinktuose mygtukuose nėra ką kopijuoti.",
   "group.label": "Sukurti grupę su:",
   "group.memberOf": "{{name}} grupės narys",
+  "group.consoleHint": "CineMate prisijungus prie grupės, jo konsolė gali užstrigti ties DOWNLOAD. Tokiu atveju minutei atjunkite konsolę ir adapterį nuo maitinimo.",
   "group.addTitle": "Pridėti {{name}} į grupę",
   "group.removeTitle": "Pašalinti {{name}} iš grupės",
   "group.volumeLabel": "Grupės garsumas",

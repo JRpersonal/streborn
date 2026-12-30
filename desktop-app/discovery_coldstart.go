@@ -166,6 +166,9 @@ func (a *App) distributeKnownSpeakers() {
 		// PiSpeaker marks a Raspberry Pi speaker so agents do not offer it
 		// for grouping.
 		PiSpeaker bool `json:"piSpeaker,omitempty"`
+		// Model lets the agent's phone page know a CineMate in its group
+		// list (#2755).
+		Model string `json:"model,omitempty"`
 	}
 	a.discMu.Lock()
 	var seeds []seed
@@ -192,7 +195,7 @@ func (a *App) distributeKnownSpeakers() {
 		if name == "" {
 			name = b.Name
 		}
-		s := seed{Name: name, Host: b.Host, Port: port, DeviceID: b.DeviceID, PiSpeaker: b.PiSpeaker}
+		s := seed{Name: name, Host: b.Host, Port: port, DeviceID: b.DeviceID, PiSpeaker: b.PiSpeaker, Model: b.Model}
 		seeds = append(seeds, s)
 		targets = append(targets, s)
 	}

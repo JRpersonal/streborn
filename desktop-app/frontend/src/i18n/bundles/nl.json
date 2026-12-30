@@ -2361,6 +2361,7 @@
   "presets.keyCopyNothing": "{{target}}: op de gekozen toetsen staat niets om te kopiëren.",
   "group.label": "Groep maken met:",
   "group.memberOf": "Onderdeel van de groep van {{name}}",
+  "group.consoleHint": "De console van de CineMate kan op DOWNLOAD blijven hangen als die bij een groep komt. Haal dan de stekkers van console en adapter een minuut uit het stopcontact.",
   "group.addTitle": "{{name}} aan de groep toevoegen",
   "group.removeTitle": "{{name}} uit de groep verwijderen",
   "group.volumeLabel": "Groepsvolume",

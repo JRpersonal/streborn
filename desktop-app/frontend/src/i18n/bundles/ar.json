@@ -2361,6 +2361,7 @@
   "presets.keyCopyNothing": "{{target}}: لا يوجد في الأزرار المختارة ما يُنسخ.",
   "group.label": "إنشاء مجموعة مع:",
   "group.memberOf": "جزء من مجموعة {{name}}",
+  "group.consoleHint": "قد تتوقف وحدة CineMate عند DOWNLOAD عند انضمامها إلى مجموعة. إذا حدث ذلك، فافصل الوحدة والمحوّل عن الكهرباء لمدة دقيقة.",
   "group.addTitle": "إضافة {{name}} إلى المجموعة",
   "group.removeTitle": "إزالة {{name}} من المجموعة",
   "group.volumeLabel": "مستوى صوت المجموعة",

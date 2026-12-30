@@ -10,6 +10,7 @@ import { speakerIconHTML } from '../speakericon.js';
 import { up } from '../boxes.js';
 import { $, escapeHtml, escapeAttr, getBoxLabel, balanceLabel, groupFollowerNames, STEREO_ICON, GROUP_ICON } from '../utils.js';
 import { t, getLocale } from '../i18n/index.js';
+import { clearConsoleHint, consoleHintDue, isConsoleBox, noteConsoleForm, noteConsoleGroup } from '../consolehint.js';
 import { FormZone, RunSavedGroup, SetSavedGroupAutostart, DissolveZone, ForgetPermanentGroup, RemoveGroupMember, DissolveStereoPair, PushStereoPairNameToBox, WakeBox, BrowserOpenURL, readBoxBalance, GetGroupKeys, SaveGroupKeys, GetWebhooks, GetKeyActions } from '../api.js';
 // Group keys (#863): a saved group on a thumbs key of one speaker's remote.
 // The pure document helpers live in groupkeys.js; this view only paints and
@@ -557,6 +558,13 @@ export function renderMultiroom(fetchLive) {
     ? `<div class="setup-warn small zone-create-why">${escapeHtml(t(createBlock.key, createBlock.params))}</div>`
     : '';
 
+  // A CineMate among the picked speakers or as their main one, or in a group
+  // formed a moment ago, a saved one started below included (consolehint.js).
+  const pickedBoxes = memberBoxes.filter(b => b.deviceID !== state.zoneMaster && state.zoneSlaves[b.deviceID]);
+  const consoleHint = consoleHintDue([zoneMasterBox, ...pickedBoxes])
+    ? `<div class="zone-console-note muted small">${escapeHtml(t('group.consoleHint'))}</div>`
+    : '';
+
   // Summary line: the group that is LIVE on the speakers, not the group the
   // card selection would make. It used to read state.zoneMaster only, which is
   // the star the user last tapped and defaults to the first speaker in the
@@ -756,6 +764,7 @@ export function renderMultiroom(fetchLive) {
          </span>
        </label>
        <div class="zone-name-note muted small">${escapeHtml(t('multiroom.groupNameNote'))}</div>
+       ${consoleHint}
        <div class="zone-actions">
          <button id="zoneCreate" class="btn"${createDis}>${escapeHtml(t(state.zonePermanent ? 'multiroom.createPermanentBtn' : 'multiroom.createBtn'))}</button>
          <button id="zoneUngroup" class="btn btn-mini"${dis}>${escapeHtml(t('multiroom.ungroupBtn'))}</button>
@@ -1211,7 +1220,7 @@ function wireGroupKeys(strBoxes) {
     };
   });
   document.querySelectorAll('.gk-run').forEach(b => {
-    b.onclick = () => { if (remote && gk.doc) savedGroupAct(remote, b.dataset.gk, () => RunSavedGroup(remote.host, remote.port, b.dataset.gk, b.dataset.run === 'start')); };
+    b.onclick = () => { if (remote && gk.doc) savedGroupAct(remote, b.dataset.gk, () => runSavedGroup(remote, b.dataset.gk, b.dataset.run === 'start', strBoxes)); };
   });
   document.querySelectorAll('.gk-auto').forEach(c => {
     c.onchange = () => { if (remote && gk.doc) savedGroupAct(remote, c.dataset.gk, () => SetSavedGroupAutostart(remote.host, remote.port, c.dataset.gk, c.checked)); };
@@ -1247,6 +1256,18 @@ async function loadGroupKeys(box) {
   gk.webhooks = w.status === 'fulfilled' ? w.value : null;
   gk.sleep = normalizeKeyActions(ka.status === 'fulfilled' ? ka.value : null);
   if (state.view === 'multiroom') renderMultiroom(false);
+}
+
+// runSavedGroup starts or stops a saved group. A start really forms it, a
+// permanent one too: the agent plays its main speaker.
+async function runSavedGroup(remote, name, start, boxes) {
+  const tpl = gk.doc.templates.find(x => x.name === name);
+  const res = await RunSavedGroup(remote.host, remote.port, name, start);
+  // "unchanged": it was not playing, so the stop took nothing apart.
+  if (res && res.ok === true && !start) { if (res.outcome !== 'unchanged') clearConsoleHint(); } else if (res && res.ok === true && tpl) {
+    noteConsoleGroup([tpl.master, ...tpl.members].map(m => boxes.find(b => up(b.deviceID) === up(m.deviceID) || b.host === m.ip)));
+  }
+  return res;
 }
 
 // savedGroupAct runs one start, stop or autostart change (#2777) and then reads
@@ -1494,13 +1515,14 @@ async function doFormZone(strBoxes) {
       finishAction();
       return;
     }
-    const res = await FormZone(master.host, master.port, {
+    const boxes = [master, ...slaveBoxes.filter(b => slaves.some(s => s.ip === b.host))];
+    const res = await noteConsoleForm(FormZone(master.host, master.port, {
       master: { deviceID: master.deviceID, ip: master.host },
       slaves, stereo: false, mode,
       // Opt-in: the group re-forms (and wakes its members) whenever the
       // master starts music (#70).
       permanent: !!state.zonePermanent,
-    });
+    }), boxes);
     // Real feedback: native returns the live zone, so verify the firmware
     // actually took the members.
     if (res && res.ok === false) {
@@ -1532,6 +1554,7 @@ async function doFormZone(strBoxes) {
       // what actually happened instead (2026-08-31).
       setZoneMsg(`<div class="setup-ok">${escapeHtml(t('multiroom.permanentSaved', { master: zoneLabel(master) }))}</div>`, { transient: true });
     } else {
+      if (!boxes.some(isConsoleBox)) clearConsoleHint();
       // Trust the followers' own zone self-report, not the master's optimistic
       // member list (#70). notReady = speakers that were still starting and were
       // not enrolled (app-side readiness gate); missing = speakers enrolled but
@@ -1759,6 +1782,7 @@ async function doForgetPermanentAt(master) {
   if (!master) return;
   try {
     await ForgetPermanentGroup(master.host, master.port);
+    clearConsoleHint();
     // Transient: a confirmation that the thing the user just asked for
     // happened, and the frame disappearing from the tab says it too.
     setZoneMsg(`<div class="setup-ok">${escapeHtml(t('multiroom.permanentForgotten'))}</div>`, { transient: true });
@@ -1779,6 +1803,7 @@ async function doRemoveGroupMemberAt(master, memberIP) {
   if (!master || !memberIP) return;
   try {
     const res = await RemoveGroupMember(master.host, master.port, memberIP);
+    if ((res && res.groupGone) || isConsoleBox((state.boxes || []).find(b => b.host === memberIP))) clearConsoleHint();
     const msg = (res && res.groupGone)
       ? t('multiroom.memberRemovedGroupGone')
       : t('multiroom.memberRemoved');
@@ -1811,6 +1836,7 @@ async function doDissolveZoneAt(master) {
       const msg = left ? t('multiroom.dissolveIncompleteN', { n: left }) : t('multiroom.dissolveIncomplete');
       setZoneMsg(`<div class="setup-err">${escapeHtml(msg)}</div>`, { transient: false });
     } else {
+      clearConsoleHint();
       setZoneMsg(`<div class="setup-ok">${escapeHtml(t('multiroom.zoneDissolved'))}</div>`, { transient: true });
     }
   } catch (e) {

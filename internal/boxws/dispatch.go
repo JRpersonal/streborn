@@ -590,6 +590,7 @@ func (c *Client) handlePresetsUpdated(ctx context.Context, f *gabboFrame) {
 
 // handleZoneUpdated is the zoneUpdated case of handleTypedFrame.
 func (c *Client) handleZoneUpdated(ctx context.Context, f *gabboFrame) {
+	c.noteZoneUpdate(time.Now())
 	z := f.ZoneUpdated.toState()
 	if z.Master == "" {
 		c.logger.Info("box ws: zoneUpdated -> zone dissolved")

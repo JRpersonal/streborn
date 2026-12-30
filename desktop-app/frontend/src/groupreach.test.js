@@ -116,6 +116,9 @@ function liftFormZone({ formZone, renders, wakeBox }) {
     boxUnreachable,
     // The one writer, minus its flash timer.
     setZoneMsg: (html) => { state.zoneMsg = html; },
+    noteConsoleForm: (call) => call,
+    isConsoleBox: () => false,
+    clearConsoleHint: () => {},
     escapeHtml: (s) => String(s),
     t,
     // A repaint: what the user sees in #zoneResult is state.zoneMsg.

@@ -2361,6 +2361,7 @@
   "presets.keyCopyNothing": "{{target}}: ingen af de valgte knapper indeholder noget at kopiere.",
   "group.label": "Opret gruppe med:",
   "group.memberOf": "Del af {{name}}s gruppe",
+  "group.consoleHint": "Konsollen til CineMate kan hænge på DOWNLOAD, når den kommer med i en gruppe. Sker det, så tag stikket til konsollen og adapteren ud i et minut.",
   "group.addTitle": "Føj {{name}} til gruppen",
   "group.removeTitle": "Fjern {{name}} fra gruppen",
   "group.volumeLabel": "Gruppens lydstyrke",

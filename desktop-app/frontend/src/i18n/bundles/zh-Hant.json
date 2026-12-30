@@ -2361,6 +2361,7 @@
   "presets.keyCopyNothing": "{{target}}：所選的按鍵上沒有可複製的內容。",
   "group.label": "建立群組，加入：",
   "group.memberOf": "屬於 {{name}} 的群組",
+  "group.consoleHint": "CineMate 加入群組時，主機可能會卡在 DOWNLOAD。如果發生這種情況，請把主機和轉接器的電源拔掉一分鐘。",
   "group.addTitle": "把 {{name}} 加入群組",
   "group.removeTitle": "把 {{name}} 移出群組",
   "group.volumeLabel": "群組音量",

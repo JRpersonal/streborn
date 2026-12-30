@@ -2361,6 +2361,7 @@
   "presets.keyCopyNothing": "{{target}}：所选的预设键里都没有可复制的内容。",
   "group.label": "与以下音箱创建分组：",
   "group.memberOf": "属于 {{name}} 的分组",
+  "group.consoleHint": "CineMate 加入分组时，主机可能会卡在 DOWNLOAD。如果出现这种情况，请拔掉主机和适配器的电源一分钟。",
   "group.addTitle": "把 {{name}} 加入分组",
   "group.removeTitle": "把 {{name}} 从分组中移除",
   "group.volumeLabel": "分组音量",

@@ -23,6 +23,7 @@
 
 import { t } from '../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
+import { consoleHintDue } from '../consolehint.js';
 import { fixedGroupRoles, groupCandidates, groupMemberBoxes, groupMembersOf, inAnyStereoPair, masterOf, resolvePlayTarget } from '../groups.js';
 import { roomItems } from './rooms.js';
 import { CHIP_LABEL_KEYS, chipHTML, pillLabel, pillTitle, statusPillHTML, updateTitle } from './pill.js';
@@ -335,6 +336,8 @@ export function sidebarModel(boxes, ctx = {}) {
     ? discoveryPhase(ctx.discovery)
     : { phase: ctx.searching ? 'searching' : 'none', busy: !!ctx.searching, error: '' };
   const emptyPhase = all.length ? '' : disc.phase;
+  // A CineMate in the pinned group, or just asked to join it (consolehint.js).
+  const consoleHint = !!master && consoleHintDue([master, ...groupMemberBoxes(master, zl, list)]);
   const allOffline = all.length > 0 && all.every((r) => r.offline);
   return {
     pinned,
@@ -350,6 +353,7 @@ export function sidebarModel(boxes, ctx = {}) {
     groupFixed: grouped && !!(master && master.deviceID && zl[master.deviceID] && zl[master.deviceID].permanent),
     groupable,
     pairAlone,
+    consoleHint,
     searching: emptyPhase === 'searching',
     emptyPhase,
     emptyError: emptyPhase === 'failed' ? (disc.error || '') : '',
@@ -384,6 +388,7 @@ export function sidebarSignature(model, extra = {}) {
     size: m.groupSize || 0,
     fixed: !!m.groupFixed,
     alone: !!m.pairAlone,
+    consoleHint: !!m.consoleHint,
     searching: !!m.searching,
     empty: m.emptyPhase || '',
     emptyError: m.emptyError || '',
@@ -733,6 +738,7 @@ export function sidebarHTML(model, opts = {}) {
       + `<div class="ui2-spk-subhead" id="ui2SpkNowHead">${escapeHtml(t(m.headingKey || 'ui2.side.controlling') + count)}</div>`
       + `<ul class="ui2-spk-list">${m.pinned.map((r) => rowHTML(r, tabHost)).join('')}${fixed}</ul>`
       + (m.pairAlone ? `<p class="ui2-spk-note">${escapeHtml(t('ui2.side.pairAlone'))}</p>` : '')
+      + (m.consoleHint ? `<p class="ui2-spk-note">${escapeHtml(t('group.consoleHint'))}</p>` : '')
       + '</div>';
   }
   const others = (m.others || []).map((r) => rowHTML(r, tabHost)).join('');

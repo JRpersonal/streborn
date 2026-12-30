@@ -2361,6 +2361,7 @@
   "presets.keyCopyNothing": "{{target}}: seçilen tuşlarda kopyalanacak bir şey yok.",
   "group.label": "Grup oluştur:",
   "group.memberOf": "{{name}} grubunun bir parçası",
+  "group.consoleHint": "CineMate bir gruba katıldığında konsolu DOWNLOAD yazısında takılı kalabilir. Böyle olursa konsolun ve adaptörün fişini bir dakika çekin.",
   "group.addTitle": "{{name}} grubu ekle",
   "group.removeTitle": "{{name}} gruptan çıkar",
   "group.volumeLabel": "Grup ses düzeyi",
