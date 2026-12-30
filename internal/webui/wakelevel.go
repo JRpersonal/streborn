@@ -224,6 +224,7 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 	joined := forGroup && why == zoneJoined
 	firmware := powerOn
 	since := s.groupWake.heldSince()
+	ours := 0 // the level STR wrote here while somebody set another one
 	if joined && s.nobodyAskedFor(powerOn, powerOn, since) {
 		// The frames up to the zone frame showed only the mute and the
 		// power-on level, and both give way. The speaker answers slowly while
@@ -233,12 +234,18 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 		fastCtx, fastCancel := quietWakeStepCtx()
 		err := s.setOwnLevel(fastCtx, vol)
 		fastCancel()
-		if err == nil {
+		switch {
+		case err != nil:
+			s.logger.Info("wake: the speaker did not take its level at the zone join, trying once more", "vol", vol, "err", err)
+		case s.newPlayLevel.userChangedSince(since):
+			ours = vol
+		default:
 			s.wokenLevelSet(kind, why, vol, from, firmware, true, startOnPowerOn)
 			return
 		}
-		s.logger.Info("wake: the speaker did not take its level at the zone join, trying once more", "vol", vol, "err", err)
 	}
+	again := joined // one more round for a level set while the write below ran
+readLevel:
 	ctx, cancel := quietWakeStepCtx()
 	defer cancel()
 	v, err := s.ownVolume(ctx)
@@ -254,7 +261,7 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 		replace := false
 		switch {
 		case client > 0:
-			replace = v.Actual == powerOn && v.Actual != vol
+			replace = (v.Actual == powerOn || v.Actual == ours) && v.Actual != vol
 		case startOnPowerOn:
 			replace = !s.newPlayLevel.userChangedSince(since)
 		case joined:
@@ -262,7 +269,7 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 		}
 		if !replace {
 			s.leaveWokenLevel(ctx, kind, why, v.Actual)
-			if joined && client > 0 && v.Actual == vol {
+			if joined && v.Actual == vol && (client > 0 || !s.newPlayLevel.userChangedSince(since)) {
 				// The zone join's own level can still land on top of it.
 				s.newPlayLevel.armEcho(vol, firmware, s.newPlayRestoreTimes().echo, 0)
 			}
@@ -270,11 +277,18 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 		}
 		s.logger.Info("wake: the speaker set a level of its own while it was held for its group (nobody asked for it), replacing it",
 			"speakerLevel", v.Actual, "vol", vol, "from", from, "why", why)
-		firmware = v.Actual
+		if v.Actual != ours {
+			firmware = v.Actual
+		}
 	}
+	started := time.Now()
 	if err := s.setOwnLevel(ctx, vol); err != nil {
 		s.logger.Warn("wake: could not restore the level after a "+kind, "vol", vol, "from", from, "why", why, "err", err)
 		return
+	}
+	if again && s.newPlayLevel.userChangedSince(started) {
+		again, ours = false, vol
+		goto readLevel
 	}
 	s.wokenLevelSet(kind, why, vol, from, firmware, joined || startOnPowerOn, startOnPowerOn && client == 0)
 }

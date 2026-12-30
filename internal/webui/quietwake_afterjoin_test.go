@@ -456,3 +456,65 @@ func TestTheJoinReleaseWritesAgainAfterATimeout(t *testing.T) {
 		wantLevel(t, b, 4, "after the join")
 	})
 }
+
+// A client's level that arrives while the join's write is still running wins,
+// whichever of the two writes lands last, and the queued power-on level does
+// not bring the old one back.
+func TestAClientLevelDuringTheJoinWriteStays(t *testing.T) {
+	for name, tc := range map[string]struct {
+		startVol string
+		sets     []int
+		client   time.Duration // how long the client's own write takes
+	}{
+		"lands before STR's":     {"", []int{12}, 50 * time.Millisecond},
+		"lands after STR's":      {"", []int{12}, 700 * time.Millisecond},
+		"with a start volume":    {"20", []int{12}, 50 * time.Millisecond},
+		"and once more after it": {"", []int{12, 14}, 50 * time.Millisecond},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s, b := newJoinLevelBox(t, "")
+				if tc.startVol != "" {
+					writeStartVolume(t, s, tc.startVol)
+				}
+				b.wakeForGroup(t)
+				b.join()
+				for i, v := range tc.sets {
+					// The second one falls into the write that puts the first back.
+					time.Sleep([]time.Duration{300 * time.Millisecond, 1500 * time.Millisecond}[i])
+					s.newPlayLevel.noteClientLevel(v)
+					s.noteOwnVolumeWrite(v)
+					go func() {
+						time.Sleep(tc.client)
+						b.set(v)
+					}()
+				}
+				time.Sleep(20 * time.Second)
+				wantLevel(t, b, tc.sets[len(tc.sets)-1], "after the join")
+			})
+		})
+	}
+}
+
+// The write landed and only its answer timed out: the watch runs all the same.
+func TestAJoinWriteWhoseAnswerTimesOutIsWatched(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newJoinLevelBox(t, "")
+		b.wakeForGroup(t)
+		write, failed := s.ownLevelSetFn, false
+		s.ownLevelSetFn = func(ctx context.Context, v int) error {
+			if !failed {
+				failed = true
+				b.set(v)
+				<-ctx.Done()
+				return ctx.Err()
+			}
+			return write(ctx, v)
+		}
+		b.loop <- func() { s.NoteBoxZoneState(groupWakeMaster) }
+		time.Sleep(6 * time.Second)
+		b.set(10)
+		time.Sleep(10 * time.Second)
+		wantLevel(t, b, 4, "after a late power-on level")
+	})
+}
