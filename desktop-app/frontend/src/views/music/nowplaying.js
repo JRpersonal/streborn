@@ -498,12 +498,16 @@ export function renderNowPlayingBar() {
   const keyTag = keyText
     ? ` <small class="now-key" title="${escapeHtml(nowKeyTitle(state.activePresetSlot, t))}">${escapeHtml(keyText)}</small>`
     : '';
+  // "playing" and "active" only repeat the glyph and the bar's edge, so UI 2.0
+  // may leave them out where they do not fit (.is-spare, shell2/bitratefit.js).
+  // Any other word ("stream starting", "Music server not responding") is news.
+  const wordAttrs = stateClass === 'play' ? 'class="now-state is-spare"' : `class="now-state" title="${escapeHtml(stateLabel)}"`;
   let statusHTML;
   if (displayName) {
     // displayName sits in a .track-inner so a too-long "Station: ... · track"
     // marquees inside .now. This bar is the full window wide, which is why it
     // is the one place that carries the running title (report 2026-08-23).
-    statusHTML = `<span class="now" title="${escapeHtml(displayName)}"><span class="track-inner">${stateGlyph} ${songLineHTML || escapeHtml(displayName)}</span></span>${stateLabel ? ' <small class="now-state">' + escapeHtml(stateLabel) + '</small>' : ''}${keyTag}${brLabel}`;
+    statusHTML = `<span class="now" title="${escapeHtml(displayName)}"><span class="track-inner">${stateGlyph} ${songLineHTML || escapeHtml(displayName)}</span></span>${stateLabel ? ` <small ${wordAttrs}>${escapeHtml(stateLabel)}</small>` : ''}${keyTag}${brLabel}`;
   } else if (stateLabel) {
     statusHTML = stateLineHTML(stateLabel, endKey || label.key);
   } else if (state.currentBox && state.currentBox.offline) {

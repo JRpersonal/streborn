@@ -11,7 +11,10 @@
 // hidden again (.is-cut) when it does not fit whole. The state word is measured
 // the same way: "pla…" says no more than a cut number does, and other languages
 // have longer words (#1587). The bitrate goes first, so the word stays where it
-// fits without it. Only the key keeps its ellipsis.
+// fits without it. Then "playing" goes, which the glyph and the edge say too
+// (.is-spare, nowplaying.js). A word that is news ("stream starting", "Music
+// server not responding") stays: the key makes room for it, and only a line too
+// short even for the word alone still ends it in an ellipsis.
 //
 // The measure is in fractions of a pixel. scrollWidth and clientWidth are
 // whole pixels, and a bitrate 0.3px short of its words ("320 kbit/s" needing
@@ -26,6 +29,8 @@
 
 export const BITRATE_SEL = '.status-main > small.now-bitrate';
 export const STATE_SEL = '.status-main > small.now-state';
+export const KEY_SEL = '.status-main > small.now-key';
+export const SPARE_CLASS = 'is-spare';
 export const CUT_CLASS = 'is-cut';
 export const MEASURE_CLASS = 'is-measuring';
 
@@ -45,23 +50,24 @@ function isCut(el) {
 }
 
 // fitLine shows the bitrate and the state word in the zone and hides what does
-// not fit whole: the bitrate as soon as either of them is cut, then the word
-// if it is still cut without it. Every state is measured in the same task, so
+// not fit whole: the bitrate as soon as either of them is cut, then, if the word
+// is still cut without it, a spare word itself or the key beside any other. Every state is measured in the same task, so
 // neither the measuring nor the cut one is ever painted.
 export function fitLine(zone) {
   if (!zone || typeof zone.querySelector !== 'function') return;
-  const [br, word] = [BITRATE_SEL, STATE_SEL].map((sel) => zone.querySelector(sel));
-  const shown = [br, word].filter(Boolean);
-  for (const el of shown) el.classList.remove(CUT_CLASS);
-  if (br && shown.some(isCut)) br.classList.add(CUT_CLASS);
-  if (word && isCut(word)) word.classList.add(CUT_CLASS);
+  const [br, word, key] = [BITRATE_SEL, STATE_SEL, KEY_SEL].map((sel) => zone.querySelector(sel));
+  for (const el of [br, word, key]) if (el) el.classList.remove(CUT_CLASS);
+  if (br && [br, word].some((el) => el && isCut(el))) br.classList.add(CUT_CLASS);
+  if (!word || !isCut(word)) return;
+  const gives = word.classList.contains(SPARE_CLASS) ? word : key;
+  if (gives) gives.classList.add(CUT_CLASS);
 }
 
 // ownToggle reports whether a batch of mutations is only fitLine's own
-// class change on the two, which must not start another fit.
+// class change on its pieces, which must not start another fit.
 export function ownToggle(records) {
   return records.length > 0 && records.every((r) => r.type === 'attributes'
-    && r.target && r.target.classList && ['now-bitrate', 'now-state'].some((c) => r.target.classList.contains(c)));
+    && r.target && r.target.classList && ['now-bitrate', 'now-state', 'now-key'].some((c) => r.target.classList.contains(c)));
 }
 
 // watchLineFit fits the line now, again whenever anything on its line

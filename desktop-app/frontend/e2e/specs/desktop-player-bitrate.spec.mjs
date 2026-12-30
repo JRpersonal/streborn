@@ -63,7 +63,7 @@ test('the bitrate is whole or hidden at every window width, never cut', async ({
   await page.evaluate(() => {
     const main = document.querySelector('#ui2Player .status-main');
     main.querySelectorAll('small').forEach((s) => s.remove());
-    main.insertAdjacentHTML('beforeend', ' <small class="now-state">playing</small> <small class="now-key">Key 6</small> <small class="now-bitrate">320 kbit/s</small>');
+    main.insertAdjacentHTML('beforeend', ' <small class="now-state is-spare">playing</small> <small class="now-key">Key 6</small> <small class="now-bitrate">320 kbit/s</small>');
   });
   const bitrate = page.locator('#ui2Player .status-main > small.now-bitrate');
   const seen = [];
@@ -104,11 +104,13 @@ test('the bitrate is whole or hidden at every window width, never cut', async ({
 
 // The state word (#1587): it showed as "pla..." beside "Key 11", a song's time
 // and the link. Like the bitrate it is whole or not on screen at all, in every
-// language and in every state, and the bitrate steps aside for it.
+// language, and the bitrate steps aside for it. "Stream starting" is news that
+// no glyph tells, so it always stays, and the key steps aside for it too.
+// It ends in an ellipsis only where it is too long even alone (German).
 for (const [locale, ps] of [['en', 'PLAY_STATE'], ['de', 'PLAY_STATE'], ['it', 'PLAY_STATE'], ['de', 'BUFFERING_STATE']]) {
   test.describe(`state word, ${locale}, ${ps}`, () => {
     test.use({ appLocale: locale });
-    test('is whole or hidden at every window width, never cut', async ({ app, mock }) => {
+    test('is whole, or gone when a glyph says it too, at every window width', async ({ app, mock }) => {
       test.setTimeout(120_000);
       const { page } = app;
       await mock.set('TrackPosition', { value: { positionSec: 255, durationSec: 414, seekable: false, clock: 'spotify' } });
@@ -132,7 +134,7 @@ for (const [locale, ps] of [['en', 'PLAY_STATE'], ['de', 'PLAY_STATE'], ['it', '
       const read = () => page.evaluate((fn) => {
         const measure = new Function(`return (${fn})`)();
         const of = (el) => ({ ...measure(el), shown: el.getBoundingClientRect().width > 1 });
-        return { word: of(document.querySelector('#ui2Player .status-main > .now + small')), rate: of(document.querySelector('#ui2Player .status-main > .now-bitrate')) };
+        return { word: of(document.querySelector('#ui2Player .status-main > .now + small')), rate: of(document.querySelector('#ui2Player .status-main > .now-bitrate')), key: of(document.querySelector('#ui2Player .status-main > .now-key')) };
       }, measureBitrate.toString());
       const seen = [];
       for (let width = 1000; width <= 1300; width += 6) {
@@ -144,10 +146,12 @@ for (const [locale, ps] of [['en', 'PLAY_STATE'], ['de', 'PLAY_STATE'], ['it', '
           now = await read();
         }
         seen.push({ width, word: now.word.shown, rate: now.rate.shown });
-        expect(now.word.shown && now.word.cut, `the word is cut at ${width}px: ${JSON.stringify(now)}`).toBe(false);
+        const alone = ps === 'BUFFERING_STATE' && !now.key.shown && !now.rate.shown;
+        expect(now.word.shown && now.word.cut && !alone, `the word is cut at ${width}px: ${JSON.stringify(now)}`).toBe(false);
         expect(now.rate.shown && !now.word.shown, `the bitrate stands where the word had to go at ${width}px`).toBe(false);
       }
       expect(seen.some((s) => s.word), JSON.stringify(seen)).toBe(true);
+      if (ps === 'BUFFERING_STATE') expect(seen.every((s) => s.word), JSON.stringify(seen)).toBe(true);
       // Hidden or not, a screen reader finds the word on the line.
       if (ps === 'PLAY_STATE' && locale === 'it') {
         const gone = seen.find((s) => !s.word && s.width > 1040);

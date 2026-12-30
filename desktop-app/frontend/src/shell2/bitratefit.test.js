@@ -3,7 +3,7 @@
 // fitLine measures them and hides what would be cut;
 // the layout itself is covered by e2e/specs/desktop-player-bitrate.spec.mjs.
 import { describe, it, expect } from 'vitest';
-import { BITRATE_SEL, CUT_CLASS, MEASURE_CLASS, STATE_SEL, fitLine, ownToggle, watchLineFit } from './bitratefit.js';
+import { BITRATE_SEL, CUT_CLASS, KEY_SEL, MEASURE_CLASS, SPARE_CLASS, STATE_SEL, fitLine, ownToggle, watchLineFit } from './bitratefit.js';
 
 function classes(initial = []) {
   const set = new Set(initial);
@@ -76,7 +76,7 @@ describe('fitLine', () => {
 
 // A line that shares its room as the grid does: each piece gets at most its
 // words, and the pieces that want more than an even share split what is left.
-function lineWith(room, words) {
+function lineWith(room, words, spare = true) {
   const all = {};
   const shown = () => Object.entries(all).filter(([, el]) => !el.classList.contains(CUT_CLASS));
   const share = (key) => {
@@ -99,7 +99,8 @@ function lineWith(room, words) {
       },
     };
   }
-  const bySel = { [BITRATE_SEL]: all.rate, [STATE_SEL]: all.word };
+  if (spare) all.word.classList.add(SPARE_CLASS);
+  const bySel = { [BITRATE_SEL]: all.rate, [STATE_SEL]: all.word, [KEY_SEL]: all.key };
   const cut = () => Object.keys(all).filter((k) => all[k].classList.contains(CUT_CLASS));
   return { zone: { querySelector: (sel) => bySel[sel] || null }, cut };
 }
@@ -131,6 +132,22 @@ describe('fitLine with the state word (#1587)', () => {
     fitLine(zone);
     expect(cut()).toEqual(['word']);
   });
+  it('keeps a word that is news and hides the key for it', () => {
+    const { zone, cut } = lineWith(100, { word: 90, key: 45, rate: 60 }, false);
+    fitLine(zone);
+    expect(cut()).toEqual(['key', 'rate']);
+  });
+  it('never hides a word that is news, not even where it is too long alone', () => {
+    const { zone, cut } = lineWith(50, { word: 90, key: 45 }, false);
+    fitLine(zone);
+    expect(cut()).toEqual(['key']);
+  });
+  it('brings the key back once there is room again', () => {
+    const wide = lineWith(300, { word: 90, key: 45, rate: 60 }, false);
+    wide.zone.querySelector(KEY_SEL).classList.add(CUT_CLASS);
+    fitLine(wide.zone);
+    expect(wide.cut()).toEqual([]);
+  });
   it('leaves no measuring state behind and comes to the same answer again', () => {
     const { zone, cut } = lineWith(100, EN);
     fitLine(zone);
@@ -145,7 +162,7 @@ describe('ownToggle', () => {
   const other = { classList: classes(['track-bar']) };
   it('ignores the fit\'s own class changes, so it cannot loop', () => {
     expect(ownToggle([{ type: 'attributes', target: brNode }])).toBe(true);
-    expect(ownToggle([{ type: 'attributes', target: wordNode }, { type: 'attributes', target: brNode }])).toBe(true);
+    expect(ownToggle([{ type: 'attributes', target: wordNode }, { type: 'attributes', target: { classList: classes(['now-key']) } }, { type: 'attributes', target: brNode }])).toBe(true);
   });
   it('fits again for anything else on the line', () => {
     expect(ownToggle([{ type: 'childList', target: other }])).toBe(false);
