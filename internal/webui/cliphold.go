@@ -27,8 +27,6 @@ func (s *Server) holdSpeakerForClip(ctx context.Context) (release func()) {
 	}
 	return func() {
 		engine()
-		now := time.Now()
-		s.clipEndedAt.Store(&now) // before the count, so ClipHeldSince has no gap
 		s.clipHolds.Add(-1)
 	}
 }
@@ -36,16 +34,6 @@ func (s *Server) holdSpeakerForClip(ctx context.Context) (release func()) {
 // clipHoldsSpeaker reports whether an announcement or a game round has the
 // speaker right now.
 func (s *Server) clipHoldsSpeaker() bool { return s.clipHolds.Load() > 0 }
-
-// ClipHeldSince reports whether an announcement or a game round had the speaker
-// at any moment after t. For the first press rescue in cmd/agent.
-func (s *Server) ClipHeldSince(t time.Time) bool {
-	if s.clipHoldsSpeaker() {
-		return true
-	}
-	at := s.clipEndedAt.Load()
-	return at != nil && at.After(t)
-}
 
 // clipHoldWaitMax bounds how long a recovery that was already under way when
 // the clip came waits for it. Longer than any announcement.

@@ -109,12 +109,12 @@ type zoneTiming struct {
 	// lets the start settle before the setZone and collects a burst of edges
 	// (a user stepping through keys) into one round.
 	playEdgeKickDelay time.Duration
-	// overtakenRecheckAfter is the gap between the two reads that end a
-	// permanent group's round (defaultGroupOvertaken).
-	overtakenRecheckAfter time.Duration
-	// wokenMemberSecondLook is when a member that still plays after a dropped
-	// round is looked at again (putWokenMembersBack): past quietWakeRestoreAfter.
-	wokenMemberSecondLook time.Duration
+	// overtakenPoll and overtakenWait: how often and how long a silent main
+	// speaker is looked at before its round is dropped (defaultGroupOvertaken).
+	overtakenPoll, overtakenWait time.Duration
+	// wokenMemberLookAfter is when a member of a dropped round is looked at
+	// (putWokenMembersBack): past quietWakeRestoreAfter.
+	wokenMemberLookAfter time.Duration
 }
 
 var productionZoneTiming = zoneTiming{
@@ -123,8 +123,9 @@ var productionZoneTiming = zoneTiming{
 	joinVolumeConfirmAfter:     2500 * time.Millisecond,
 	defaultGroupHoldCheckAfter: 8 * time.Second,
 	playEdgeKickDelay:          1500 * time.Millisecond,
-	overtakenRecheckAfter:      500 * time.Millisecond,
-	wokenMemberSecondLook:      quietWakeRestoreAfter + 3*time.Second,
+	overtakenPoll:              500 * time.Millisecond,
+	overtakenWait:              10 * time.Second,
+	wokenMemberLookAfter:       quietWakeRestoreAfter + 3*time.Second,
 }
 
 // zoneTimes is the zone clock: the production values unless a test installed a

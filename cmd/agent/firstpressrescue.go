@@ -352,9 +352,9 @@ func (h *presetWsHandler) rescueFirstPress(slot int, origin string) {
 	epoch := h.firstPress.currentEpoch()
 	activated := h.firstPress.activatedAt()
 	time.Sleep(firstPressSettle)
-	if h.clipHeldSince != nil && h.clipHeldSince(activated) {
+	if h.wokenForClipSince != nil && h.wokenForClipSince(activated) {
 		h.firstPress.forget(activated)
-		h.logger.Info("first press rescue: an announcement or the game had the speaker, standing down", "slot", slot)
+		h.logger.Info("first press rescue: an announcement or the game woke the speaker, nobody pressed, standing down", "slot", slot)
 		return
 	}
 	if h.firstPress.currentEpoch() != epoch {

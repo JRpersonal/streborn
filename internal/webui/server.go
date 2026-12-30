@@ -620,8 +620,6 @@ type Server struct {
 	// clipHolds counts the announcements and game rounds that have the speaker
 	// right now (cliphold.go).
 	clipHolds atomic.Int32
-	// clipEndedAt is when the last of them let go of the speaker.
-	clipEndedAt atomic.Pointer[time.Time]
 	// spotifyInfo answers GET /spotify/info with the live Spotify state
 	// (ready, measured bitrate, device name) the UI reads to show the real
 	// stream bitrate on a Spotify preset tile. nil when not configured.

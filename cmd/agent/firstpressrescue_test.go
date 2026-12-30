@@ -226,9 +226,9 @@ func TestNoRescueForAStartDuringAnAnnouncement(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			looked := false
 			h := &presetWsHandler{
-				logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
-				clipHeldSince: func(time.Time) bool { return held },
-				playingNow:    func(context.Context) bool { looked = true; return true },
+				logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),
+				wokenForClipSince: func(time.Time) bool { return held },
+				playingNow:        func(context.Context) bool { looked = true; return true },
 			}
 			h.firstPress.noteNativeActivation(1, time.Now())
 			h.OnPlayFailure(boxlog.PlayFailure{At: time.Now().Add(time.Second)})

@@ -36,7 +36,10 @@ type permanentPair struct {
 	// onMemberWake runs when the member has woken.
 	onMemberWake func()
 	wakes, zones int
-	zoneMaster   string
+	// level is the member's volume: 0 from its quiet wake until levelBack.
+	level      int
+	levelBack  time.Duration
+	zoneMaster string
 }
 
 func newPermanentPair(t *testing.T, leader nowPlayingSnapshot) *permanentPair {
@@ -52,6 +55,7 @@ func newPermanentPair(t *testing.T, leader nowPlayingSnapshot) *permanentPair {
 	p := &permanentPair{
 		announceBox: &announceBox{volume: 30, clipHangs: true, np: leader},
 		member:      nowPlayingSnapshot{Source: "STANDBY"},
+		level:       25, levelBack: quietWakeRestoreAfter,
 	}
 	timing := productionAnnounceTiming
 	timing.unknownWait = 8 * time.Second // the logged clip
@@ -96,6 +100,9 @@ func newPermanentPair(t *testing.T, leader nowPlayingSnapshot) *permanentPair {
 			p.wakes++
 			p.mu.Unlock()
 			time.Sleep(14700 * time.Millisecond)
+			setLevel := func(v int) { p.mu.Lock(); p.level = v; p.mu.Unlock() }
+			setLevel(0)
+			time.AfterFunc(p.levelBack, func() { setLevel(25) })
 			p.setMember(nowPlayingSnapshot{Source: "INVALID_SOURCE"})
 			if p.onMemberWake != nil {
 				p.onMemberWake()
@@ -119,11 +126,21 @@ func newPermanentPair(t *testing.T, leader nowPlayingSnapshot) *permanentPair {
 			}
 			return nil
 		},
+		readMemberVolumeFn: func(context.Context, string) (boxapi.Volume, error) {
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			return boxapi.Volume{Target: p.level, Actual: p.level}, nil
+		},
 		sleepStandbyFn: func(_ context.Context, ip string) error {
 			if ip != clipMemberIP {
 				t.Errorf("standby sent to %s", ip)
 			}
-			p.setMember(nowPlayingSnapshot{Source: "STANDBY"})
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			if p.level == 0 {
+				t.Error("the member was switched off while still muted")
+			}
+			p.member = nowPlayingSnapshot{Source: "STANDBY"}
 			return nil
 		},
 	}
@@ -296,6 +313,7 @@ func TestTheDefaultGroupLooksAgainBeforeItForms(t *testing.T) {
 		name         string
 		leader       nowPlayingSnapshot // once the member has woken
 		member       nowPlayingSnapshot
+		levelBack    time.Duration
 		memberStops  bool // its own resume, stopped by its quiet wake later
 		wantFormed   int
 		wantMember   string
@@ -307,11 +325,17 @@ func TestTheDefaultGroupLooksAgainBeforeItForms(t *testing.T) {
 		{name: "switched off at the speaker", leader: standby, member: nowPlayingSnapshot{Source: "INVALID_SOURCE"}, wantMember: "STANDBY"},
 		{name: "stopped", leader: nowPlayingSnapshot{Source: "UPNP", PlayStatus: "STOP_STATE"}, member: nowPlayingSnapshot{Source: "INVALID_SOURCE"}, wantMember: "STANDBY"},
 		{name: "somebody plays on the member", leader: standby, member: playing, wantMember: nativeRadioSource},
+		{name: "paused on the member", leader: standby, member: nowPlayingSnapshot{Source: "UPNP", PlayStatus: "PAUSE_STATE"}, wantMember: "UPNP"},
+		{name: "the member is on AUX", leader: standby, member: nowPlayingSnapshot{Source: "AUX"}, wantMember: "AUX"},
+		{name: "the member is still muted", leader: standby, member: nowPlayingSnapshot{Source: "INVALID_SOURCE"}, levelBack: 40 * time.Second, wantMember: "INVALID_SOURCE"},
 		{name: "the member's own resume", leader: standby, member: playing, memberStops: true, wantMember: "STANDBY"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				p := newPermanentPair(t, playing)
+				if tc.levelBack > 0 {
+					p.levelBack = tc.levelBack
+				}
 				p.onMemberWake = func() {
 					p.announceBox.mu.Lock()
 					p.np = tc.leader
@@ -411,19 +435,65 @@ func TestNoResumeOnAWakeForAnAnnouncement(t *testing.T) {
 	}
 }
 
-func TestClipHeldSince(t *testing.T) {
+// Only a clip that woke the speaker keeps the first press rescue off: over
+// music, or on a speaker that is on, the press was somebody's.
+func TestWokenForClipSince(t *testing.T) {
 	t.Parallel()
-	s := &Server{}
-	before := time.Now().Add(-time.Second)
-	if s.ClipHeldSince(before) {
-		t.Error("held without a clip")
+	for _, prev := range []nowPlayingSnapshot{{Source: "STANDBY"}, {Source: "INVALID_SOURCE"}, station("x")} {
+		s := &Server{}
+		want := prev.Source == "STANDBY"
+		before := time.Now().Add(-time.Second)
+		if s.WokenForClipSince(before) {
+			t.Error("woken without a clip")
+		}
+		speaker := s.holdSpeakerForClip(t.Context())
+		release := s.holdGroupKickForClip(prev)
+		if s.WokenForClipSince(time.Now()) != want {
+			t.Errorf("%s: during the clip, want %v", prev.Source, want)
+		}
+		release()
+		speaker()
+		if s.WokenForClipSince(before) != want || s.WokenForClipSince(time.Now().Add(time.Second)) {
+			t.Errorf("%s: after the clip only a time before its end counts, want %v", prev.Source, want)
+		}
 	}
-	release := s.holdSpeakerForClip(t.Context())
-	if !s.ClipHeldSince(time.Now()) {
-		t.Error("not held during the clip")
-	}
-	release()
-	if !s.ClipHeldSince(before) || s.ClipHeldSince(time.Now().Add(time.Second)) {
-		t.Error("after the clip only a time before its end counts")
+}
+
+// Silence between two plays is no end of the play: the group still forms, once
+// the speaker plays again, and nobody is switched off. Standby is the end at
+// once, also when the speaker cannot be read after it.
+func TestAGapBetweenTwoPlaysKeepsTheRound(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		first nowPlayingSnapshot
+		then  nowPlayingSnapshot
+		after time.Duration
+		want  int
+	}{
+		{"a slow key", nowPlayingSnapshot{Source: "INVALID_SOURCE"}, station("/station?data=other"), 3 * time.Second, 1},
+		{"unreadable, then standby", nowPlayingSnapshot{}, nowPlayingSnapshot{Source: "STANDBY"}, time.Second, 0},
+		{"standby, then unreadable", nowPlayingSnapshot{Source: "STANDBY"}, nowPlayingSnapshot{}, 100 * time.Millisecond, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				p := newPermanentPair(t, station(nativeStationLocation()))
+				swap := func(np nowPlayingSnapshot) {
+					p.announceBox.mu.Lock()
+					p.np = np
+					p.announceBox.mu.Unlock()
+				}
+				p.onMemberWake = func() {
+					swap(tc.first)
+					time.AfterFunc(tc.after, func() { swap(tc.then) })
+				}
+				z, _ := p.s.zones.Get()
+				p.s.formDefaultGroupOnPlay(z)
+				time.Sleep(time.Minute)
+				if _, formed, member := p.result(); formed != tc.want || (member == "STANDBY") != (tc.want == 0) {
+					t.Errorf("formed %d time(s), member %s, want %d", formed, member, tc.want)
+				}
+			})
+		})
 	}
 }

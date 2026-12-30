@@ -1867,7 +1867,7 @@ func (a *agent) buildBoxLink() error {
 	// first press that produced silence was visible afterwards and unanswerable
 	// at the time. See cmd/agent/firstpressrescue.go.
 	host := a.flags.boxHost
-	wsHandler.clipHeldSince = webuiSrv.ClipHeldSince
+	wsHandler.wokenForClipSince = webuiSrv.WokenForClipSince
 	wsHandler.playingNow = func(context.Context) bool { return boxIsPlaying(host) }
 	wsHandler.sourceAndPlaying = func(context.Context) (string, bool, bool) { return boxSourceAndPlaying(host) }
 	// A press that fell back to Bluetooth/AUX counts as failed only when the

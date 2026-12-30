@@ -27,6 +27,8 @@ type clipKick struct {
 	active, woken int
 	// waiting: a kick came meanwhile. person: somebody started something.
 	waiting, person bool
+	// wokenEndedAt is when the last clip that woke the speaker let go of it.
+	wokenEndedAt time.Time
 }
 
 // holdGroupKickForClip starts the wait for a clip that found the speaker in
@@ -49,6 +51,9 @@ func (s *Server) holdGroupKickForClip(prev nowPlayingSnapshot) (release func()) 
 		k.mu.Lock()
 		k.active--
 		k.woken -= woken
+		if woken > 0 {
+			k.wokenEndedAt = time.Now()
+		}
 		kick := false
 		if k.active == 0 {
 			kick = k.waiting && k.person
@@ -99,79 +104,89 @@ func (s *Server) wokenForClip() bool {
 	return s.clipKick.woken > 0
 }
 
+// WokenForClipSince reports whether, at any moment after t, a clip had the
+// speaker that took it out of standby. For the first press rescue in cmd/agent.
+func (s *Server) WokenForClipSince(t time.Time) bool {
+	s.clipKick.mu.Lock()
+	defer s.clipKick.mu.Unlock()
+	return s.clipKick.woken > 0 || s.clipKick.wokenEndedAt.After(t)
+}
+
 // defaultGroupOvertaken is the last look before a /setZone nobody asked for by
 // name: waking the members takes up to 20 s, and a /setZone on a main speaker
 // that went to standby meanwhile switches it on again. needPlaying is a round
 // that a play started: a play that ended is no reason for a group any more.
 //
-// The play counts as the current one as long as the speaker plays: somebody
-// stepping to another station still wants the group. What does not play is
-// read twice, so the gap between two stations ends no round, and a failed read
-// is no evidence.
+// Standby ends the round at once. Silence does not: a slow key (Spotify) or an
+// announcement over music leaves the speaker silent for seconds between two
+// plays, so it gets overtakenWait to play again. A speaker that cannot be read
+// for all of that time is no evidence.
 func (s *Server) defaultGroupOvertaken(ctx context.Context, needPlaying bool, started time.Time) bool {
 	why := ""
 	var np nowPlayingSnapshot
-	switch {
-	case needPlaying && s.playKickWaitsForClip(), s.clipOnIdleSpeaker():
-		why = "an announcement or the game has the speaker"
-	default:
-		for try := 1; try <= 2; try++ {
-			if try > 1 {
-				time.Sleep(s.zoneTimes().overtakenRecheckAfter)
-			}
-			np = s.rejoinReadNowPlaying(ctx, s.boxHost)
-			switch {
-			case np.Source == "STANDBY":
-				why = "the main speaker is in standby"
-			case np.Source != "" && needPlaying && !announceWasPlaying(np.PlayStatus):
-				why = "the main speaker stopped playing"
-			default:
+	for deadline := time.Now().Add(s.zoneTimes().overtakenWait); ; time.Sleep(s.zoneTimes().overtakenPoll) {
+		if (needPlaying && s.playKickWaitsForClip()) || s.clipOnIdleSpeaker() {
+			why = "an announcement or the game has the speaker"
+			break
+		}
+		np = s.rejoinReadNowPlaying(ctx, s.boxHost)
+		if np.Source == "STANDBY" {
+			why = "the main speaker is in standby"
+			break
+		}
+		if np.Source != "" {
+			if !needPlaying || announceWasPlaying(np.PlayStatus) {
 				return false
 			}
+			why = "the main speaker stopped playing"
 		}
+		if ctx.Err() != nil || !time.Now().Before(deadline) {
+			break
+		}
+	}
+	if why == "" {
+		return false
 	}
 	s.logger.Info("default group: overtaken while its members woke, not forming it",
 		"reason", why, "source", np.Source, "playStatus", np.PlayStatus, "formingForMs", time.Since(started).Milliseconds())
 	return true
 }
 
-// putWokenMembersBack sends the members a dropped round woke back to standby.
-// Only a member that plays nothing and is in no group goes; a member that
-// plays is looked at once more after its quiet wake stopped what its firmware
-// resumed (stopSelfResumeBeforeRestore), and what plays then is somebody's.
-// A newer round needs its members awake and ends this.
+// putWokenMembersBack sends the members a dropped round woke back to standby,
+// with one look at each once its quiet wake has let go of it: until then the
+// member is muted, and one switched off now would keep the 0. In doubt a
+// member stays on. A newer round needs its members awake and ends this.
 func (s *Server) putWokenMembersBack(ips []string) {
 	round := s.defaultFormRound.Load()
 	for _, ip := range ips {
-		go func() {
-			if s.putWokenMemberBack(ip, round) {
-				return
-			}
-			time.Sleep(s.zoneTimes().wokenMemberSecondLook)
-			if !s.putWokenMemberBack(ip, round) {
-				s.logger.Info("default group: a member woken for the group plays or does not answer, leaving it on", "ip", ip)
-			}
-		}()
+		time.AfterFunc(s.zoneTimes().wokenMemberLookAfter, func() { s.putWokenMemberBack(ip, round) })
 	}
 }
 
-// putWokenMemberBack is one look of putWokenMembersBack; false asks for another.
-func (s *Server) putWokenMemberBack(ip string, round uint64) (done bool) {
+func (s *Server) putWokenMemberBack(ip string, round uint64) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
+	if s.defaultFormRound.Load() != round {
+		return
+	}
 	np := s.rejoinReadNowPlaying(ctx, ip)
-	switch {
-	case np.Source == "STANDBY":
-		return true
-	case np.Source == "" || announceWasPlaying(np.PlayStatus):
-		return false
-	case s.rejoinReadZoneMaster(ctx, ip) != "" || s.defaultFormRound.Load() != round:
-		return true
+	ok, why := pairStandbyDecision(np, false)
+	if ok && s.rejoinReadZoneMaster(ctx, ip) != "" {
+		ok, why = false, "in a group"
+	}
+	if ok {
+		if v, err := s.readMemberVolume(ctx, ip); err != nil || v.Target == 0 {
+			ok, why = false, "its level is still 0 or could not be read"
+		}
+	}
+	if !ok {
+		s.logger.Info("default group: leaving a member that was woken for the group as it is",
+			"ip", ip, "reason", why, "source", np.Source, "playStatus", np.PlayStatus)
+		return
 	}
 	if err := s.sleepStandby(ctx, ip); err != nil {
 		s.logger.Warn("default group: a member woken for the group could not be put back to standby", "ip", ip, "err", err)
-		return true
+		return
 	}
 	s.logger.Info("default group: member was only woken for the group, back to standby", "ip", ip)
-	return true
 }
