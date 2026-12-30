@@ -379,6 +379,10 @@ func (s *Server) formDefaultGroupOnPlay(z zones.Zone) {
 		return
 	}
 
+	if s.playKickWaitsForClip() {
+		return // a kick from before the clip
+	}
+
 	// Own context: member wakes legitimately take ~10 s each (in parallel),
 	// and the kick that got us here has long returned.
 	started := time.Now()
@@ -406,10 +410,12 @@ func (s *Server) formDefaultGroupOnPlay(z zones.Zone) {
 	}
 	s.lastDefaultFormAt = time.Now()
 	s.defaultFormMu.Unlock()
+	s.defaultFormRound.Add(1)
 
 	type verdict struct {
-		m   zones.Member
-		act rejoinAction
+		m     zones.Member
+		act   rejoinAction
+		woken bool
 	}
 	verdicts := make([]verdict, len(z.Slaves))
 	var wg sync.WaitGroup
@@ -421,16 +427,21 @@ func (s *Server) formDefaultGroupOnPlay(z zones.Zone) {
 			defer mcancel()
 			np := s.rejoinReadNowPlaying(mctx, m.IP)
 			act := classifyMemberForRejoin(np.Source, np.PlayStatus, s.rejoinReadZoneMaster(mctx, m.IP), z.Master, true)
-			if act == rejoinWake {
+			woken := act == rejoinWake
+			if woken {
 				act = s.wakeForRejoin(mctx, m.IP)
 			}
-			verdicts[i] = verdict{m: m, act: act}
+			verdicts[i] = verdict{m: m, act: act, woken: woken && act == rejoinJoin}
 		}(i, m)
 	}
 	wg.Wait()
 
 	joiners := make([]boxapi.ZoneMember, 0, len(z.Slaves))
+	var woken []string
 	for _, v := range verdicts {
+		if v.woken {
+			woken = append(woken, v.m.IP)
+		}
 		s.logger.Info("default group: member classified", "ip", v.m.IP, "action", v.act.String())
 		if v.act == rejoinJoin {
 			joiners = append(joiners, boxapi.ZoneMember{DeviceID: v.m.DeviceID, IP: v.m.IP})
@@ -447,11 +458,12 @@ func (s *Server) formDefaultGroupOnPlay(z zones.Zone) {
 	if live, err := s.rejoinLiveZone(ctx, s.boxHost); err == nil && zoneCarries(live, z.Master, joiners) {
 		return
 	}
-	if s.defaultGroupSwitchedOff(started) {
+	if s.defaultGroupSwitchedOff(started) || s.defaultGroupOvertaken(ctx, true, started) {
 		// No group was formed, so the next play must not run into the cooldown.
 		s.defaultFormMu.Lock()
 		s.lastDefaultFormAt = time.Time{}
 		s.defaultFormMu.Unlock()
+		s.putWokenMembersBack(woken)
 		return
 	}
 	if err := s.rejoinSetZone(ctx, s.boxHost, master, joiners); err != nil {
@@ -484,6 +496,9 @@ func (s *Server) holdDefaultGroupOnce(master boxapi.ZoneMember, joiners []boxapi
 		s.logger.Info("default group: the zone fell apart after forming, but the master stopped playing, leaving it",
 			"source", np.Source, "playStatus", np.PlayStatus)
 		return
+	}
+	if s.clipOnIdleSpeaker() {
+		return // what plays is a clip, the play that formed the group is over
 	}
 	s.logger.Warn("default group: the zone fell apart right after forming, forming it once more",
 		"liveMaster", live.Master, "liveMembers", len(live.Members), "members", len(joiners))
@@ -658,8 +673,10 @@ func (s *Server) rejoinMissingMembers(ctx context.Context, z zones.Zone) bool {
 		joiners = append(joiners, boxapi.ZoneMember{DeviceID: m.DeviceID, IP: m.IP})
 	}
 	added := 0
+	var woken []string
 	for _, m := range missing {
 		if s.defaultGroupSwitchedOff(started) {
+			s.putWokenMembersBack(woken)
 			return false
 		}
 		mctx, mcancel := context.WithTimeout(ctx, 20*time.Second)
@@ -685,7 +702,9 @@ func (s *Server) rejoinMissingMembers(ctx context.Context, z zones.Zone) bool {
 				mcancel()
 				continue
 			}
-			act = s.wakeForRejoin(mctx, m.IP)
+			if act = s.wakeForRejoin(mctx, m.IP); act == rejoinJoin {
+				woken = append(woken, m.IP)
+			}
 		}
 		mcancel()
 		s.logger.Info("default group: missing member classified", "ip", m.IP, "action", act.String())
@@ -699,7 +718,8 @@ func (s *Server) rejoinMissingMembers(ctx context.Context, z zones.Zone) bool {
 	}
 	master := boxapi.ZoneMember{DeviceID: z.Master, IP: z.MasterIP}
 	joiners = s.pairUnitJoiners(ctx, master, joiners)
-	if s.defaultGroupSwitchedOff(started) {
+	if s.defaultGroupSwitchedOff(started) || s.defaultGroupOvertaken(ctx, true, started) {
+		s.putWokenMembersBack(woken)
 		return false
 	}
 	if err := s.rejoinSetZone(ctx, s.boxHost, master, joiners); err != nil {
@@ -754,7 +774,7 @@ func (s *Server) reformAfterMemberReboot(ctx context.Context, z zones.Zone) bool
 	if !z.Permanent || z.Stereo || z.Mirror() || len(z.Slaves) == 0 || s.boxHost == "" {
 		return false
 	}
-	if s.groupFormHushed() {
+	if s.groupFormHushed() || s.clipOnIdleSpeaker() {
 		return false
 	}
 	started := time.Now()
@@ -780,11 +800,13 @@ func (s *Server) reformAfterMemberReboot(ctx context.Context, z zones.Zone) bool
 
 	joiners := make([]boxapi.ZoneMember, 0, len(z.Slaves))
 	fresh := 0
+	var woken []string
 	for _, m := range z.Slaves {
 		if m.IP == "" {
 			continue
 		}
 		if s.defaultGroupSwitchedOff(started) {
+			s.putWokenMembersBack(woken)
 			return false
 		}
 		mctx, mcancel := context.WithTimeout(ctx, 20*time.Second)
@@ -816,7 +838,9 @@ func (s *Server) reformAfterMemberReboot(ctx context.Context, z zones.Zone) bool
 					mcancel()
 					continue
 				}
-				act = s.wakeForRejoin(mctx, m.IP)
+				if act = s.wakeForRejoin(mctx, m.IP); act == rejoinJoin {
+					woken = append(woken, m.IP)
+				}
 			}
 		}
 		mcancel()
@@ -833,7 +857,8 @@ func (s *Server) reformAfterMemberReboot(ctx context.Context, z zones.Zone) bool
 		// next play re-forms it as before.
 		return false
 	}
-	if s.defaultGroupSwitchedOff(started) {
+	if s.defaultGroupSwitchedOff(started) || s.defaultGroupOvertaken(ctx, false, started) {
+		s.putWokenMembersBack(woken)
 		return false
 	}
 	s.zoneLossMu.Lock()

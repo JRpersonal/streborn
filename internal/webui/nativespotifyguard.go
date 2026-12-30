@@ -81,12 +81,19 @@ const ownSelectionEchoWindow = 2 * time.Second
 // keyPlayedSince reports whether a preset key pressed on the speaker or its
 // remote after t started a play. A key that only fires a webhook is noted here
 // but never as a user play, so it does not count.
-func (s *Server) keyPlayedSince(t time.Time) bool {
+func (s *Server) keyPlayedSince(t time.Time) bool { return s.lastKeyPlay().After(t) }
+
+// lastKeyPlay is when the last preset key frame came, zero when that one was
+// STR's own echo or started no play.
+func (s *Server) lastKeyPlay() time.Time {
 	g := &s.nativeGuard
 	g.mu.Lock()
 	at, echo := g.keyAt, g.echo
 	g.mu.Unlock()
-	return at.After(t) && !echo && !s.standbyStop.userPlayStart().Before(at)
+	if echo || s.standbyStop.userPlayStart().Before(at) {
+		return time.Time{}
+	}
+	return at
 }
 
 // nativeRegrabOf reports whether a source edge is the Bose client grabbing

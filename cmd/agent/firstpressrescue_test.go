@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxlog"
@@ -213,5 +215,30 @@ func TestAStaleSourceSwitchIsNotThePressOrigin(t *testing.T) {
 	f.noteNativeActivation(3, press)
 	if got := f.fallBack(srcRadio, srcInvalid, press.Add(5*time.Second), time.Time{}); got != 0 {
 		t.Fatalf("a press made on the radio claimed a rescue (%d)", got)
+	}
+}
+
+// A speaker woken for an announcement starts its last station by itself, which
+// looks like a press. When that start fails, nothing is pressed again: once a
+// short clip is over the press would switch the speaker back on (#2389).
+func TestNoRescueForAStartDuringAnAnnouncement(t *testing.T) {
+	for _, held := range []bool{true, false} {
+		synctest.Test(t, func(t *testing.T) {
+			looked := false
+			h := &presetWsHandler{
+				logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),
+				wokenForClipSince: func(time.Time) bool { return held },
+				playingNow:        func(context.Context) bool { looked = true; return true },
+			}
+			h.firstPress.noteNativeActivation(1, time.Now())
+			h.OnPlayFailure(boxlog.PlayFailure{At: time.Now().Add(time.Second)})
+			time.Sleep(firstPressSettle + time.Second)
+			if looked == held {
+				t.Errorf("clip %v: went on to the press %v", held, looked)
+			}
+			if forgotten := h.firstPress.activatedAt().IsZero(); forgotten != held {
+				t.Errorf("clip %v: activation forgotten %v", held, forgotten)
+			}
+		})
 	}
 }

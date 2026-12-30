@@ -290,6 +290,7 @@ func (s *Server) runAnnouncementWith(ctx context.Context, audio []byte, mime, ti
 	defer s.holdSpeakerForClip(ctx)()
 	run := announceRun{began: time.Now()}
 	prev := s.snapshotBeforeAnnounce(ctx)
+	defer s.holdGroupKickForClip(prev)()
 	wasStandby := prev.Source == "STANDBY"
 	changedVol := volume > 0
 	prevVol := -1
@@ -308,7 +309,7 @@ func (s *Server) runAnnouncementWith(ctx context.Context, audio []byte, mime, ti
 	}
 
 	if wasStandby {
-		if err := boxcli.WakeAndWait(ctx, s.boxHost, s.announceTimes().wakeTimeout, s.logger); err != nil {
+		if err := s.announceWake(ctx); err != nil {
 			s.logger.Warn("announce: wake failed, playing anyway", "err", err)
 		}
 	}
@@ -316,7 +317,7 @@ func (s *Server) runAnnouncementWith(ctx context.Context, audio []byte, mime, ti
 	if err := s.startAnnouncementClip(ctx, prev, title, mime, changedVol, volume, carried); err != nil {
 		s.logger.Warn("announce: play failed", "err", err,
 			"prevSource", prev.Source, "prevLocation", truncateLoc(prev.Location))
-		if errors.Is(err, errNativeStationKept) {
+		if errors.Is(err, errNativeStationKept) && !wasStandby {
 			// The handover already put the native station back on with the
 			// speaker's own PLAY key; only the volume is left to undo.
 			if changedVol && prevVol >= 0 {
@@ -336,7 +337,7 @@ func (s *Server) runAnnouncementWith(ctx context.Context, audio []byte, mime, ti
 		"wasStandby", wasStandby, "prevSource", prev.Source, "prevStatus", prev.PlayStatus,
 		"prevLocation", truncateLoc(prev.Location))
 
-	run.left = s.waitAnnounceDone(ctx, estDur)
+	run.left, run.clipAt = s.waitAnnounceDone(ctx, estDur)
 	s.restoreAfterAnnounceWith(ctx, run, prev, prevVol, wasStandby, changedVol, carried)
 }
 
@@ -453,6 +454,7 @@ func (s *Server) readVolume(ctx context.Context) int {
 // announceSetVolume writes the box volume for an announcement and its restore.
 func (s *Server) announceSetVolume(ctx context.Context, vol int) error {
 	s.noteOwnVolumeWrite(vol)
+	s.clipKick.noteVolumeWrite()
 	if s.announceSetVolumeFn != nil {
 		return s.announceSetVolumeFn(ctx, vol)
 	}
@@ -468,15 +470,17 @@ func (s *Server) announceSetVolume(ctx context.Context, vol int) error {
 //
 // left names what the speaker went to when it dropped a clip it was already
 // playing for something else: another stream or a source of its own. Nothing
-// but a person (or an app) does that.
-func (s *Server) waitAnnounceDone(ctx context.Context, estDur float64) (left string) {
+// but a person (or an app) does that. clipAt is when the clip was first seen
+// playing, zero for never.
+func (s *Server) waitAnnounceDone(ctx context.Context, estDur float64) (left string, clipAt time.Time) {
 	times := s.announceTimes()
 	seen := false
 	// Wait for it to actually start playing (max 6s).
 	for i := 0; i < times.startPolls && ctx.Err() == nil; i++ {
 		np := s.snapshotNowPlaying(ctx)
 		if strings.Contains(np.Location, "/announce/audio") && np.PlayStatus == "PLAY_STATE" {
-			seen = true
+			seen, clipAt = true, time.Now()
+			s.noteClipPlaying(clipAt)
 			break
 		}
 		time.Sleep(times.poll)
@@ -496,18 +500,18 @@ func (s *Server) waitAnnounceDone(ctx context.Context, estDur float64) (left str
 			switch {
 			case !seen:
 			case boxOwnedSource(np.Source):
-				return np.Source
+				return np.Source, clipAt
 			case strings.EqualFold(np.Source, "UPNP") && isAbsoluteHTTP(np.Location):
-				return truncateLoc(np.Location)
+				return truncateLoc(np.Location), clipAt
 			}
-			return ""
+			return "", clipAt
 		}
 		if np.PlayStatus == "STOP_STATE" {
-			return ""
+			return "", clipAt
 		}
 		time.Sleep(times.poll)
 	}
-	return ""
+	return "", clipAt
 }
 
 // mp3DurationSec estimates the playback length of a CBR MP3 (Google Translate TTS
@@ -556,10 +560,12 @@ func (s *Server) restoreAfterAnnounce(ctx context.Context, run announceRun, prev
 }
 
 // announceRun is what an announcement knows about the time it took: when it
-// began, and what the speaker left the clip for ("" when it played out).
+// began, when its clip was first seen playing, and what the speaker left the
+// clip for ("" when it played out).
 type announceRun struct {
-	began time.Time
-	left  string
+	began  time.Time
+	clipAt time.Time
+	left   string
 }
 
 // newerPlayDuringAnnounce says which play started since the announcement began,
@@ -568,12 +574,16 @@ type announceRun struct {
 //
 // woken is a speaker the announcement took out of standby. Its firmware starts
 // the last station by itself and reports it like a key press, so there only a
-// play asked for from outside the speaker counts.
+// play asked for from outside the speaker counts, and a key pressed once the
+// clip was playing (keyTookWokenClip).
 func (s *Server) newerPlayDuringAnnounce(run announceRun, woken bool) string {
 	switch {
 	case s.requestedPlaySince(run.began):
 		return "a play was asked for in the app or over the network"
 	case woken:
+		if s.keyTookWokenClip(run) {
+			return "a preset key was pressed while the clip played"
+		}
 		return ""
 	case s.keyPlayedSince(run.began):
 		return "a preset key was pressed"
@@ -583,6 +593,57 @@ func (s *Server) newerPlayDuringAnnounce(run announceRun, woken bool) string {
 		return "the speaker was switched to " + run.left
 	}
 	return ""
+}
+
+// keyTookWokenClip tells a key pressed during the clip on a woken speaker from
+// the firmware's own start of its last station, which sends the same preset
+// frame: that one comes with the wake, before the clip plays, and no key
+// activity goes with it.
+//
+// Where the speaker is after the press proves nothing. A Portable went from the
+// clip to the station and 0.3 s later back to the stopped clip for a second,
+// and the read that ended the clip fell into that second. Only a firmware that
+// never reports activity is asked whether it left the clip. The activity frame
+// comes up to 0.2 s after the preset frame, so a fresh one gets one more look.
+func (s *Server) keyTookWokenClip(run announceRun) bool {
+	if run.clipAt.IsZero() || !s.keyPlayedSince(run.clipAt) {
+		return false
+	}
+	if s.lastKeyActivity().IsZero() {
+		return run.left != ""
+	}
+	if s.keyWithActivitySince(run.clipAt) {
+		return true
+	}
+	if time.Since(s.lastKeyPlay()) < keyActivityWithin {
+		time.Sleep(s.announceTimes().poll)
+	}
+	return s.keyWithActivitySince(run.clipAt)
+}
+
+// keyActivityWithin is how far a preset frame and the key activity of the same
+// press lie apart at most.
+const keyActivityWithin = time.Second
+
+// keyWithActivitySince reports whether the last preset frame came after t and
+// has a key activity of its own. The speaker also reports activity for a volume
+// STR writes: one that came after such a write, for a frame from before it, is
+// taken for that echo.
+func (s *Server) keyWithActivitySince(t time.Time) bool {
+	key, activity := s.lastKeyPlay(), s.lastKeyActivity()
+	if !key.After(t) || !activity.After(t) || activity.Sub(key).Abs() > keyActivityWithin {
+		return false
+	}
+	wrote := s.clipKick.lastVolumeWrite()
+	return !wrote.After(key) || activity.Before(wrote)
+}
+
+// lastKeyActivity is when the speaker last reported a key, zero for never.
+func (s *Server) lastKeyActivity() time.Time {
+	if s.userActivityFn == nil {
+		return time.Time{}
+	}
+	return s.userActivityFn()
 }
 
 // restoreAfterAnnounceWith is restoreAfterAnnounce that also puts the carried
@@ -599,13 +660,17 @@ func (s *Server) restoreAfterAnnounceWith(ctx context.Context, run announceRun, 
 			s.waitClipReleased(ctx)
 		}
 	}
+	if newer == "" { // before the write below, whose echo reads like a key
+		newer = s.newerPlayDuringAnnounce(run, wasStandby)
+	}
 	if changedVol && prevVol >= 0 {
 		if err := s.announceSetVolume(ctx, prevVol); err != nil {
 			s.logger.Warn("announce: volume restore failed", "err", err, "volume", prevVol)
-		} else if off {
+		} else {
 			// A speaker in standby takes the level without waking and sends no
 			// volume frame for it; noted, so the next wake does not come back
-			// at the announcement's level (wakelevel.go).
+			// at the announcement's level (wakelevel.go). Switched on, its
+			// frame says the same.
 			s.noteLevelWritten(prevVol)
 		}
 	}
@@ -613,9 +678,13 @@ func (s *Server) restoreAfterAnnounceWith(ctx context.Context, run announceRun, 
 	if newer == "" { // it can also have come while the clip was let go
 		newer = s.newerPlayDuringAnnounce(run, wasStandby)
 	}
-	if newer != "" {
+	leave := func() {
+		s.notePersonTookClip()
 		s.logger.Info("announce: something newer plays now, leaving the speaker to it",
 			"reason", newer, "source", prev.Source)
+	}
+	if newer != "" {
+		leave()
 		return
 	}
 	if off || s.switchedOffNow(ctx) {
@@ -624,6 +693,12 @@ func (s *Server) restoreAfterAnnounceWith(ctx context.Context, run announceRun, 
 		return
 	}
 	if wasStandby {
+		// Once more, right before the toggle: it would end what a key pressed
+		// at the end of the clip is starting.
+		if newer = s.newerPlayDuringAnnounce(run, true); newer != "" {
+			leave()
+			return
+		}
 		if err := s.announcePowerToggle(ctx); err != nil {
 			s.logger.Warn("announce: standby restore failed", "err", err)
 		}
@@ -646,6 +721,14 @@ func (s *Server) switchedOffNow(ctx context.Context) bool {
 	}
 	time.Sleep(s.announceTimes().poll)
 	return s.snapshotNowPlaying(ctx).Source == "STANDBY"
+}
+
+// announceWake takes a speaker out of standby for the clip.
+func (s *Server) announceWake(ctx context.Context) error {
+	if s.announceWakeFn != nil {
+		return s.announceWakeFn(ctx)
+	}
+	return boxcli.WakeAndWait(ctx, s.boxHost, s.announceTimes().wakeTimeout, s.logger)
 }
 
 // announcePowerToggle sends the speaker's power toggle. It switches a speaker
