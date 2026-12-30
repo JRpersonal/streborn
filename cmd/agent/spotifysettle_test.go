@@ -21,6 +21,8 @@ func TestSettleAfterReject(t *testing.T) {
 		}
 		return np
 	}
+	unnamed := &boxapi.NowPlaying{Source: "UPNP", PlayStatus: "PLAY_STATE"}
+	unnamed.ContentItem.Location = "unplayable location"
 	play, buf := on("UPNP", "PLAY_STATE"), on("UPNP", "BUFFERING_STATE")
 	cases := []struct {
 		name        string
@@ -37,6 +39,8 @@ func TestSettleAfterReject(t *testing.T) {
 		{name: "plays at the next look", reads: []*boxapi.NowPlaying{buf, play}, openedAfter: time.Second, want: settlePlays, most: 2},
 		{name: "one look fails", reads: []*boxapi.NowPlaying{nil, play}, openedAfter: time.Second, want: settlePlays, most: 2},
 		{name: "no answer until after the wait, but it plays", reads: []*boxapi.NowPlaying{nil, nil, play}, openedAfter: time.Second, audioAgo: time.Second, want: settlePlays, most: 3},
+		{name: "plays but names no stream", reads: []*boxapi.NowPlaying{unnamed}, openedAfter: time.Second, want: settlePlays, most: 1},
+		{name: "names no stream and got no audio", reads: []*boxapi.NowPlaying{unnamed}, openedAfter: time.Second, noAudio: true, want: settleStuck, most: 1},
 		{name: "never answers", reads: []*boxapi.NowPlaying{nil}, openedAfter: time.Second, audioAgo: time.Second, want: settleStuck, most: 3},
 		{name: "says it does not play, wait is over", reads: []*boxapi.NowPlaying{buf}, openedAfter: time.Second, audioAgo: time.Second, want: settleStuck, most: 1},
 		{name: "never plays", reads: []*boxapi.NowPlaying{buf}, openedAfter: time.Second, want: settleStuck, most: 1000},
