@@ -39,6 +39,15 @@ type quietWakeState struct {
 	// listener's level for the restore to leave (restoreWokenLevel); anything
 	// else the speaker shows by then is its own. Guarded by mu.
 	since time.Time
+	// askedFor: while the hold was armed and the wake over, the speaker
+	// reported a non-zero level that STR wrote (for a client, or the Spotify
+	// app's slider) or that is not its power-on level. The firmware jumps
+	// straight to that one; a volume key gets there in steps, also on a
+	// chassis whose key trace never names one.
+	// restored: the level of this hold was put back (or left to its owner), so
+	// nothing may mute the speaker for it any more. Both guarded by mu.
+	askedFor bool
+	restored bool
 	// episodeUntil is how long this speaker counts as "STR woke me for
 	// a group operation", independently of the mute. until answers a
 	// different question (is the level still held down) and the zone join
@@ -153,7 +162,9 @@ func (q *quietWakeState) begin() {
 	if !q.holdingLocked() {
 		q.powerOn = 0
 		q.since = time.Now()
+		q.askedFor = false
 	}
+	q.restored = false
 	q.waking++
 }
 
@@ -169,17 +180,48 @@ func (q *quietWakeState) end() {
 // noteLevel sees every volume frame. While STR holds the level it keeps the
 // first non-zero level a running wake reports (the firmware's power-on level)
 // and reports held, so the caller does not take the frame for the level the
-// speaker plays at.
-func (q *quietWakeState) noteLevel(level int) (held bool) {
+// speaker plays at. asked says the level is one STR or a client wrote: such a
+// level is neither the firmware's power-on level nor a volume key's step.
+func (q *quietWakeState) noteLevel(level int, asked bool) (held bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if !q.holdingLocked() {
 		return false
 	}
-	if q.waking > 0 && level > 0 && q.powerOn == 0 {
-		q.powerOn = level
+	if level <= 0 {
+		return true
+	}
+	if q.waking > 0 {
+		if q.powerOn == 0 && !asked {
+			q.powerOn = level
+		}
+	} else if asked || level != q.powerOn {
+		q.askedFor = true
 	}
 	return true
+}
+
+// levelAskedFor reports whether the frames of this hold showed a level somebody
+// asked for (askedFor).
+func (q *quietWakeState) levelAskedFor() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.askedFor
+}
+
+// noteRestored marks the level of the hold as put back.
+func (q *quietWakeState) noteRestored() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.restored = true
+}
+
+// mustStayMuted reports whether STR holds the level down and has not put it
+// back yet.
+func (q *quietWakeState) mustStayMuted() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.holdingLocked() && !q.restored
 }
 
 // heldPowerOn returns the power-on level noteLevel kept, 0 when none.
@@ -226,6 +268,7 @@ func (q *quietWakeState) arm(in wakeLevelInputs, window time.Duration) {
 		// arming said so first.
 		q.in.forGroup = q.in.forGroup || in.forGroup
 	}
+	q.restored = false
 	q.until = time.Now().Add(window)
 }
 

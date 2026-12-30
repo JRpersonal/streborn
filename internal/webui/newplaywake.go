@@ -232,6 +232,10 @@ type newPlayLevelState struct {
 	// sees (a volume key, an app on the speaker's own API) changed it.
 	clientLevel int
 	clientBy    string
+	// The last level a client wrote through STR's volume API, wake or not,
+	// and when (clientLevelSince).
+	writtenLevel int
+	writtenAt    time.Time
 	// clientLogAt is when a client volume write was last logged at Info.
 	clientLogAt time.Time
 }
@@ -345,6 +349,17 @@ func (l *newPlayLevelState) userChangedSince(t time.Time) bool {
 	return !l.userAt.IsZero() && !l.userAt.Before(t)
 }
 
+// clientLevelSince returns the level a client wrote through STR's volume API
+// after t, 0 when none did or when a volume key changed it again afterwards.
+func (l *newPlayLevelState) clientLevelSince(t time.Time) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.writtenAt.IsZero() || l.writtenAt.Before(t) || l.userAt.After(l.writtenAt) {
+		return 0
+	}
+	return l.writtenLevel
+}
+
 func (l *newPlayLevelState) arm() {
 	l.mu.Lock()
 	l.muting = true
@@ -376,6 +391,7 @@ func (s *Server) noteClientVolumeWrite(r *http.Request, level int) {
 	l.mu.Lock()
 	// A person's level: a watch after a restore leaves it (echoOf).
 	l.userAt = now
+	l.writtenLevel, l.writtenAt = level, now
 	episode := l.episodes > 0
 	if episode {
 		l.clientLevel, l.clientBy = level, by
@@ -511,21 +527,27 @@ func (s *Server) NoteBoxVolumeLevel(level int) {
 	}
 	// The phone page's slider follows it (mute.go, levelHeader).
 	s.noteBoxLevel(level)
-	// The volume ceiling sees every change, whoever made it (maxvolume.go).
-	s.enforceMaxVolume(level)
+	ownPending := s.ownVolumeWritePending(level)
 	// Its own mutex, taken before the new-play state's and never inside it.
-	groupHeld := s.groupWake.noteLevel(level)
+	groupHeld := s.groupWake.noteLevel(level, ownPending || s.newPlayLevel.clientLevelSince(s.groupWake.heldSince()) == level)
 	// The firmware's power-on level during a quiet wake's wake phase is muted
 	// the moment its frame arrives (#2477). Recorded as the power-on level
 	// just above all the same, so the restore still knows it.
+	muted := false
 	if s.boxHost != "" {
-		s.muteQuietWakeOnFrame(level, "the firmware set its power-on level", "")
+		muted = s.muteQuietWakeOnFrame(level, "the firmware set its power-on level", "")
 	}
 	l := &s.newPlayLevel
 	// The speaker putting its power-on level back over a restore is STR's to
 	// undo, and nobody's volume change (armEcho). Looked at before the group
 	// follow uses up the mark of STR's own write below.
-	echo, again := l.echoOf(level, s.ownVolumeWritePending(level))
+	echo, again := l.echoOf(level, ownPending)
+	// The volume ceiling sees every change, whoever made it (maxvolume.go),
+	// except a level that is being taken back right here: two writes at once
+	// would leave the speaker at whichever landed last.
+	if !muted && !echo {
+		s.enforceMaxVolume(level)
+	}
 	// In a permanent group the main speaker's volume keys move the members
 	// (groupvolumefollow.go). It sees every frame, and is told when the level
 	// is STR's to hold, so a muted wake never reaches a member.
@@ -565,11 +587,11 @@ func (s *Server) NoteBoxVolumeLevel(level int) {
 // setVolumeOnFirstLife stays as the backstop for a bus that stays quiet; it
 // alone left the firmware's power-on level standing for 0.1 to 0.7 s on every
 // wake of the 2026-12-12 field tests (#2477). Called on the gabbo read loop:
-// the write runs in its own goroutine.
-func (s *Server) muteQuietWakeOnFrame(level int, why, source string) {
+// the write runs in its own goroutine. It reports whether it muted.
+func (s *Server) muteQuietWakeOnFrame(level int, why, source string) bool {
 	mute, since := s.groupWake.takeFrameMute(level)
 	if !mute {
-		return
+		return false
 	}
 	afterMs := time.Since(since).Milliseconds()
 	go func() {
@@ -582,6 +604,7 @@ func (s *Server) muteQuietWakeOnFrame(level int, why, source string) {
 		s.logger.Info("wake: muted the quiet wake on the speaker's frame", "why", why,
 			"level", level, "source", source, "wakePhaseMs", afterMs)
 	}()
+	return true
 }
 
 func (s *Server) muteForNewPlay(why, source string) {
@@ -728,6 +751,7 @@ func (s *Server) restoreOverEcho(echoed, vol int) {
 	if err := s.setOwnLevel(ctx, vol); err != nil {
 		s.logger.Warn("wake: the speaker put its own level back after the restore, setting it again failed",
 			"speakerLevel", echoed, "vol", vol, "err", err)
+		s.enforceMaxVolume(echoed)
 		return
 	}
 	s.noteAwakeLevel(vol)

@@ -1222,6 +1222,9 @@ type Server struct {
 	maxVolumeBusy    bool
 	maxVolumeLast    int
 	maxVolumeRecheck time.Duration // 0 = maxVolumeRecheck; tests shrink it
+	// wokenLevelTurn makes the turn-down's writes and the restore of a muted
+	// wake (restoreWokenLevel) take turns. Taken before maxVolumeMu.
+	wokenLevelTurn turnLock
 
 	// nowPlayingFn overrides pollNowPlaying for tests. The end detection is a
 	// state machine over what the box reports, so it is only testable if the
