@@ -39,6 +39,7 @@ func TestLateBoundHooksAreRaceFreeAgainstRunningReaders(t *testing.T) {
 		func() { rec.groupWakeSettling() },
 		func() { rec.sinceLastUserPlay() },
 		func() { rec.presetWriteGroupFollower() },
+		func() { rec.maybeGrouped() },
 		func() { peerSelfDeviceIDs() },
 		func() { peerSelfName() },
 		func() { matchesSelfDeviceID("AABBCCDDEEFF") },
@@ -75,6 +76,7 @@ func TestLateBoundHooksAreRaceFreeAgainstRunningReaders(t *testing.T) {
 		rec.setQuietWakeEpisodeActive(func() bool { return i%2 == 0 })
 		rec.setLastUserPlayStart(func() time.Time { return time.Now().Add(-time.Duration(i) * time.Second) })
 		rec.setGroupFollower(func() (bool, string) { return i%3 == 0, "stereo pair follower" })
+		rec.setGrouped(func() bool { return i%3 == 0 })
 		setPeerSelfNameFn(func() string { return " Kitchen " })
 		setPeerSelfDeviceIDsFn(func() []string { return []string{"AABBCCDDEEFF"} })
 		runtime.Gosched()
@@ -82,6 +84,7 @@ func TestLateBoundHooksAreRaceFreeAgainstRunningReaders(t *testing.T) {
 			rec.setQuietWakeEpisodeActive(nil)
 			rec.setLastUserPlayStart(nil)
 			rec.setGroupFollower(nil)
+			rec.setGrouped(nil)
 			setPeerSelfNameFn(nil)
 			setPeerSelfDeviceIDsFn(nil)
 			runtime.Gosched()

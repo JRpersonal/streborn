@@ -13,79 +13,219 @@
 // involved (field bundles, table in docs/FIRMWARE-NOTES.md): a key written in
 // the native radio form leaves a native station that has been playing for a
 // while alone, a write that names the other source switches the speaker to it,
-// and any write in the first seconds of a start breaks the start. So the held
-// pass runs early only when every one of these holds; anything else keeps the
-// hold and its ceiling as they were.
+// and any write in the first seconds of a start breaks the start.
+//
+// So these writes are a small pass of their own and not the reconcile's full
+// one, which falls back to the UPnP form in three places (a fresh readiness
+// probe, a refused native write, a native write that did not stick). Here a
+// key goes out natively or not at all, each one only after a now_playing read
+// that still shows the same running station, and whatever does not work out
+// leaves the forced pass on its ordinary hold.
 
 package main
 
 import (
 	"context"
+	"strings"
 	"time"
+
+	"github.com/JRpersonal/streborn/internal/boxcli"
+	"github.com/JRpersonal/streborn/internal/boxwrites"
+	"github.com/JRpersonal/streborn/internal/presets"
 )
 
-// nativePlaySteadyFor is how long a native station must have been playing, and
-// how long the last play somebody asked for must be ago, before the keys are
-// written into it. One hold retry, so it costs one more look and no extra poll.
+// nativePlaySteadyFor is how long the same native station must have been
+// playing, and how long the last play somebody asked for must be ago, before
+// the keys are written into it. One hold retry, so it costs one more look.
 const nativePlaySteadyFor = forcedPlayHoldRetry
 
-// noteNativePlay keeps nativePlaySince: when the held pass first saw the
-// native station play in the current unbroken run of looks.
-func (r *reconciler) noteNativePlay(src string, playing, playKnown bool) {
-	switch {
-	case src != "LOCAL_INTERNET_RADIO" || !playing || !playKnown:
-		r.nativePlaySince = time.Time{}
-	case r.nativePlaySince.IsZero():
-		r.nativePlaySince = reonboardNow()
-	}
+// nativeStation is a native station seen playing: which one, since when, and
+// the source-change count at that look (resyncAsks.sourceChanges), so a
+// standby or another source between two looks starts the time over.
+type nativeStation struct {
+	location string
+	since    time.Time
+	changes  int64
 }
 
-// reassertDropWriteDue reports whether the held pass may write the keys back
-// into the running station now, and which keys the speaker lacks.
-//
-// The cheap conditions come first. The speaker's list is read only when all of
-// them hold, and once it lists every key that re-assert is settled
-// (dropSettled), so a long play is not polled for it. A pass that wrote stamps
-// fullPresetWriteAt, which ends the condition too: writes the speaker refused
-// are retried on the ordinary hold, never every 30 s into the music.
-func (r *reconciler) reassertDropWriteDue() (missing []int, due bool) {
-	if r.nativePlaySince.IsZero() || reonboardNow().Sub(r.nativePlaySince) < nativePlaySteadyFor {
-		return nil, false
+// boxNativeStation reads what native station the speaker plays right now. ok
+// only for PLAY_STATE: a buffering station has not settled.
+func boxNativeStation(boxHost string) (location string, ok bool) {
+	np, read := fetchNowPlaying(boxHost)
+	if !read || np.Source != "LOCAL_INTERNET_RADIO" || np.Status() != "PLAY_STATE" || np.Location() == "" {
+		return "", false
+	}
+	return np.Location(), true
+}
+
+// reassertDropPending reports whether STR's last account re-assert may have
+// dropped keys nothing has written back since. Memory only. The settle window
+// after the POST is left out: the speaker is still re-reading its account.
+func (r *reconciler) reassertDropPending() (sent time.Time, pending bool) {
+	sent, _ = lastAccountPostFn()
+	pending = !sent.IsZero() && !sent.Equal(r.dropSettled) &&
+		r.fullPresetWriteAt.Load() <= sent.Unix() && accountReonboarding() <= 0
+	return sent, pending
+}
+
+// noteNativePlay keeps nativePlay, the station the held pass has seen running
+// in the current unbroken run of looks. It reads the speaker only while a drop
+// is pending.
+func (r *reconciler) noteNativePlay(src string, playing, playKnown bool) {
+	was := r.nativePlay
+	r.nativePlay = nativeStation{}
+	if src != "LOCAL_INTERNET_RADIO" || !playing || !playKnown {
+		return
+	}
+	if _, pending := r.reassertDropPending(); !pending {
+		return
+	}
+	changes := r.asks.sourceChanges.Load()
+	loc, ok := r.nativeStationNow(r.boxHost)
+	if !ok {
+		return
+	}
+	if was.location != loc || was.changes != changes {
+		was = nativeStation{location: loc, since: reonboardNow(), changes: changes}
+	}
+	r.nativePlay = was
+}
+
+// stillOnNativePlay is the check right before each key write: the station the
+// looks saw is still the one playing. It is what keeps the writes out of a
+// speaker switched off meanwhile (#119).
+func (r *reconciler) stillOnNativePlay() bool {
+	loc, ok := r.nativeStationNow(r.boxHost)
+	return ok && loc == r.nativePlay.location && r.asks.sourceChanges.Load() == r.nativePlay.changes
+}
+
+// writeDroppedKeys writes the keys the re-assert dropped back into the running
+// station when that is known to leave it alone. True means every missing key
+// is on the speaker again and the held pass is answered; false leaves the hold
+// as it is. The cheap conditions come first, and the speaker's list is read
+// only when all of them hold.
+func (r *reconciler) writeDroppedKeys(src string) bool {
+	if r.nativePlay.since.IsZero() || reonboardNow().Sub(r.nativePlay.since) < nativePlaySteadyFor {
+		return false
 	}
 	if since := r.sinceLastUserPlay(); since >= 0 && since < nativePlaySteadyFor {
-		return nil, false
+		return false
 	}
-	sent, _ := lastAccountPostFn()
-	if sent.IsZero() || sent.Equal(r.dropSettled) || r.fullPresetWriteAt.Load() > sent.Unix() || accountReonboarding() > 0 {
-		return nil, false
+	sent, pending := r.reassertDropPending()
+	if !pending {
+		return false
 	}
-	if !r.keysAllNative() {
-		return nil, false
+	if busy := r.libraryQueueBusy.Load(); busy != nil && (*busy)() {
+		return false
+	}
+	keys, ok := r.nativeKeySpecs()
+	if !ok || r.maybeGrouped() {
+		return false
 	}
 	missing, err := r.keysMissing()
 	if err != nil {
-		return nil, false
+		return false
 	}
 	if len(missing) == 0 {
 		r.dropSettled = sent
-		return nil, false
-	}
-	return missing, true
-}
-
-// allKeysWriteNatively reports whether every key a full pass would write goes
-// out in the native radio form. A Spotify key, a placeholder key and a
-// speaker-owned service key (Pandora, iHeartRadio) do not, and one of them is
-// enough to take the speaker off the station.
-func (r *reconciler) allKeysWriteNatively() bool {
-	all := r.store.All()
-	if len(placeholderKeys(r.wh, all)) > 0 {
 		return false
 	}
-	for _, p := range boxRowPresets(all) {
-		if p.IsNative() || nativePresetLocation(context.Background(), r.boxHost, p) == "" {
+	// A dead-key ask that arrived during the hold is answered by these writes,
+	// as at the ceiling. Taken now, so one that arrives while they run stays.
+	if len(missing) == len(keys) && r.asks.keysDead.Load() && r.asks.ask.CompareAndSwap(true, false) {
+		r.forceKeysDead = r.asks.keysDead.Swap(false) || r.forceKeysDead
+	}
+	start := reonboardNow()
+	for i, slot := range missing {
+		if i > 0 {
+			r.sleep(boxcli.WriteGap)
+		}
+		// The store may have changed since the sweep began.
+		p, have := r.store.Get(slot)
+		loc := ""
+		if have {
+			loc = nativePresetLocation(context.Background(), r.boxHost, p)
+		}
+		if loc == "" {
+			return false
+		}
+		if !r.stillOnNativePlay() {
+			r.logger.Info("preset reconcile: the station the dropped keys were written into no longer plays, the rest waits",
+				"written", i, "missing", missing)
+			return false
+		}
+		boxwrites.NoteN("addpreset", src, 1)
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		err := boxcli.AddPresetNative(ctx, r.boxHost, slot, p.Name, loc)
+		cancel()
+		if err != nil {
+			// No UPnP form here: it would take the speaker off the station.
+			r.dropSettled = sent
+			r.logger.Warn("preset reconcile: the speaker refused a dropped key while a station plays, the forced pass waits as usual",
+				"slot", slot, "err", err)
 			return false
 		}
 	}
+	if left, err := r.keysMissing(); err != nil || len(left) > 0 {
+		r.dropSettled = sent
+		r.logger.Warn("preset reconcile: not every dropped key is on the speaker after the writes, the forced pass waits as usual",
+			"missing", left, "err", err)
+		return false
+	}
+	// The start of the writes, so a re-assert that went out meanwhile counts as
+	// not answered.
+	r.fullPresetWriteAt.Store(start.Unix())
+	r.fullDone = true
+	noteNativeWriteLanded()
+	noteKeysRestored(len(missing))
+	r.logger.Info("preset reconcile: wrote the keys STR's account re-assert had dropped back into the running station",
+		"slots", missing, "playingFor", reonboardNow().Sub(r.nativePlay.since).Round(time.Second).String())
 	return true
+}
+
+// nativeKeySpecs returns the store's keys when every one of them is a radio
+// station that goes out in the native form. A Spotify key, a placeholder key
+// and a speaker-owned service key (Pandora, iHeartRadio) do not, and one of
+// them is enough to take the speaker off the station. A folder key does, but
+// no field log shows such a write into a running station.
+func (r *reconciler) nativeKeySpecs() ([]presets.Preset, bool) {
+	all := r.store.All()
+	if len(placeholderKeys(r.wh, all)) > 0 {
+		return nil, false
+	}
+	keys := boxRowPresets(all)
+	for _, p := range keys {
+		if t := strings.TrimSpace(p.Type); t != "" && !strings.EqualFold(t, "radio") {
+			return nil, false
+		}
+		if nativePresetLocation(context.Background(), r.boxHost, p) == "" {
+			return nil, false
+		}
+	}
+	return keys, len(keys) > 0
+}
+
+// maybeGrouped reports whether the speaker leads or follows a group or stereo
+// pair, or cannot say. A follower refuses preset writes, and what one does to
+// a playing leader is not known. Unbound, it reads as grouped.
+func (r *reconciler) maybeGrouped() bool {
+	fn := r.grouped.Load()
+	return fn == nil || (*fn)()
+}
+
+// setGrouped binds the group check. Late-bound like setLastUserPlayStart.
+func (r *reconciler) setGrouped(fn func() bool) {
+	if fn == nil {
+		r.grouped.Store(nil)
+		return
+	}
+	r.grouped.Store(&fn)
+}
+
+// noteSourceChange counts a source change or a standby exit the speaker
+// reported.
+func (a *resyncAsks) noteSourceChange() {
+	if a != nil {
+		a.sourceChanges.Add(1)
+	}
 }

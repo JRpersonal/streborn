@@ -260,8 +260,11 @@ unchanged source are what the logs can show.
 
 STR uses the first row once (`cmd/agent/reassertdrop.go`, #2829): keys its
 own re-assert dropped while the speaker slept are written back about 30 s
-into the native station that woke it, when every key is native. Every
-other write into STR's own playback waits for `forcedPlayHoldCeiling`.
+into the native station that woke it, when every key is a radio station
+and the speaker is in no group. Those writes use the native form or
+nothing, each after a `now_playing` read that still shows the station.
+Every other write into STR's own playback waits for
+`forcedPlayHoldCeiling`.
 
 ## Reaching the agent on BCO speakers (chipset whitelist)
 
