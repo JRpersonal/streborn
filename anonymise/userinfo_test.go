@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -72,6 +73,7 @@ func TestAUserDocumentLosesItsValuesInEveryEncoding(t *testing.T) {
 
 // The ring cuts a line anywhere, and a bundle quotes the cut line again.
 func TestACutUserDocumentLosesItsValues(t *testing.T) {
+	t.Parallel()
 	line := userCall + userDoc
 	for cut := len(userCall); cut <= len(line); cut += 5 {
 		for _, end := range []string{"", "..."} {
@@ -210,4 +212,122 @@ func TestDebugStateMasksPersonalFields(t *testing.T) {
 	if got["email"] != MaskAccount("kim.doe@example.com") || got["name"] != "Radio Example" {
 		t.Errorf("debug state = %s", b)
 	}
+}
+
+// deezerDoc has every field Deezer's user document has, with invented values.
+const deezerDoc = `{"id":987650001,"name":"quillfeather","lastname":"Zebedee","firstname":"Marigold","email":"mari.zeb@post.example.com","status":2,"birthday":"1971-02-03","inscription_date":"2009-08-07","gender":"F","link":"https:\/\/www.deezer.com\/profile\/987650001","picture":"https:\/\/api.deezer.com\/user\/987650001\/image","picture_small":"https:\/\/cdn-images.example.net\/images\/user\/98765fedcba0123\/56x56-000000-80-0-0.jpg","picture_medium":"https:\/\/cdn-images.example.net\/images\/user\/98765fedcba0123\/250x250-000000-80-0-0.jpg","picture_big":"https:\/\/cdn-images.example.net\/images\/user\/98765fedcba0123\/500x500-000000-80-0-0.jpg","picture_xl":"https:\/\/cdn-images.example.net\/images\/user\/98765fedcba0123\/1000x1000-000000-80-0-0.jpg","country":"XK","lang":"XK","is_kid":false,"explicit_content_level":"explicit_display","explicit_content_levels_available":["explicit_display","explicit_hide"],"tracklist":"https:\/\/api.deezer.com\/user\/987650001\/flow","type":"user"}`
+
+func TestAFullUserDocumentSplitAtEveryPoint(t *testing.T) {
+	t.Parallel()
+	const next = "\nDec 30 10:00:00 STSCertified DeezerClient:INFO "
+	leaks := []string{"98765", "50001", "fedcba", "cba012", "quill", "feather", "Zebe", "Marig", "gold", "mari.", "example.com", "1971", "02-03", "2009"}
+	for cut := 1; cut < len(deezerDoc); cut++ {
+		first, second := userCall+deezerDoc[:cut], strings.TrimPrefix(next, "\n")+deezerDoc[cut:]
+		for name, got := range map[string]string{
+			"one text":     ScrubPII(first + "\n" + second),
+			"line by line": ScrubPII(first) + "\n" + ScrubPII(second),
+			"speaker":      MaskAccountDetails(first) + "\n" + MaskAccountDetails(deezerDoc[cut:]),
+		} {
+			for _, l := range leaks {
+				if strings.Contains(got, l) {
+					t.Fatalf("%s, split at %d: %q survived: %s", name, cut, l, got)
+				}
+			}
+		}
+	}
+}
+
+func TestAPictureOfAnArtistTakesNothingElseAlong(t *testing.T) {
+	got := ScrubPII(`{"id":4711,"name":"Example Band","picture_small":"https://cdn.example.net/images/artist/abc/56x56.jpg"}`)
+	if !strings.Contains(got, `"id":4711,"name":"Example Band"`) {
+		t.Errorf("the artist is gone: %s", got)
+	}
+}
+
+func TestPasswordsAreMaskedWhateverTheirLength(t *testing.T) {
+	for _, in := range []string{
+		`{"password":"hunter2"}`, `{"passwd":"hunter2"}`, `{"pass":"hunter2"}`, `{"pwd":"hunter2"}`,
+		`{"password":"<hunter2"}`, `{"log":"{\"pass\":\"hunter2\"}"}`, `<a><pwd>hunter2</pwd></a>`,
+	} {
+		checkClean(t, "password", in, ScrubPII(in), []string{"hunter2"})
+	}
+	if got := ScrubPII(`{"password":4711}`); got != `{"password":"***"}` {
+		t.Errorf("numeric password: %s", got)
+	}
+}
+
+func TestUserIDsInAddresses(t *testing.T) {
+	for _, in := range []string{
+		"GET https://api.example.net/user/4321/flow", "HTTPS://API.EXAMPLE.NET/USER/4321/IMAGE",
+		`https:\/\/www.example.net\/profile\/4321`, "http://cdn.example.net/images/user/4321ab/56x56.jpg",
+	} {
+		checkClean(t, "address", in, ScrubPII(in), []string{"4321"})
+	}
+}
+
+func TestFirmwareMessagesCutAtTheEnd(t *testing.T) {
+	for in, want := range map[string]string{
+		"login failed for kim.doe@exam":                   "login failed for " + MaskAccount("kim.doe@exam"),
+		"login failed for kim.doe@":                       "login failed for " + MaskAccount("kim.doe@"),
+		"account stick@local":                             "account stick@local",
+		"open http://s.example.org/live@128.mp3":          "open http://s.example.org/live@128.mp3",
+		"Pdo: No PDO found for name=98765432":             "Pdo: No PDO found for name=" + MaskAccount("98765432"),
+		"Pdo: No PDO found for name=SystemConfig":         "Pdo: No PDO found for name=SystemConfig",
+		"X::UserInfoCB(const char*)(98765432, quill)":     "X::UserInfoCB(const char*)(***)",
+		"X::UserInfoCB(const char*)('3351')":              "X::UserInfoCB(const char*)('3351')",
+		"HSM TUNEIN(playing station): Handle() >> Active": "HSM TUNEIN(playing station): Handle() >> Active",
+		"SPOTIFY(logged out)":                             "SPOTIFY(logged out)",
+		"source SPOTIFY(idle) now":                        "source SPOTIFY(idle) now",
+		"DEEZER(quillfeather)Hsm::Init() > LoggedOut":     "DEEZER(" + MaskAccount("quillfeather") + ")Hsm::Init() > LoggedOut",
+	} {
+		if got := MaskAccountDetails(in); got != want {
+			t.Errorf("%q\nbecame %q\nwant   %q", in, got, want)
+		}
+	}
+}
+
+func TestStreamAddressesWithAnAtSignStay(t *testing.T) {
+	for _, in := range []string{
+		"http://s.example.org/live@128.mp3", "url=http://s.example.org/live@128.mp3 slot=2",
+		"http://s.example.org/live@128.mp3...", "http://s.example.org/a@2x.png4",
+	} {
+		if got := ScrubPII(in); got != in {
+			t.Errorf("%q became %q", in, got)
+		}
+	}
+	got := ScrubPII("kim@example.com,jo@example.org kim@example.com.1")
+	if strings.Contains(got, "example") {
+		t.Errorf("an address survived: %q", got)
+	}
+}
+
+// One long line must cost time in proportion to its length: a speaker does
+// this on a slow processor.
+func TestALongLineIsReadInLinearTime(t *testing.T) {
+	esc, _ := json.Marshal(strings.Repeat("Dec 30 A B:INFO email x\n", 2000))
+	for name, unit := range map[string]string{
+		"attributes": "email=a birthday=b ", "elements": "<email>a", "closed elements": "<a></a><email>a<b>",
+		"fields": `{"email":1}`, "open fields": `"email":[],`, "callbacks": "UserInfoCB(x)(1) ",
+		"callback documents": `UserInfoCB(x)({"a":[]} `, "prefixes": "A:INFO email ",
+	} {
+		run := func(n int) time.Duration {
+			s := strings.Repeat(unit, n/len(unit))
+			best := time.Hour
+			for i := 0; i < 2; i++ {
+				start := time.Now()
+				scrubUserInfo(s)
+				best = min(best, time.Since(start))
+			}
+			return best
+		}
+		small, big := run(16<<10), run(128<<10)
+		t.Logf("%s: %v, %v", name, small, big)
+		// 8 times the text; quadratic would be 64 times the time.
+		if big > 30*small && big > 500*time.Millisecond {
+			t.Errorf("%s: 16 KB took %v, 128 KB took %v", name, small, big)
+		}
+	}
+	start := time.Now()
+	scrubUserInfo(string(esc))
+	t.Logf("escaped log: %v", time.Since(start))
 }

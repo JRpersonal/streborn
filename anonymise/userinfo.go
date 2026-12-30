@@ -2,6 +2,7 @@ package anonymise
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -44,6 +45,12 @@ var accountContextKeys = map[string]bool{
 	"picturebig": true, "picturexl": true,
 }
 
+// userAddressKeyRegex are fields whose address leads to the person on its own,
+// a profile photo or the user's stream. A continued line can start with one, so
+// they are masked without a personal field beside them. They do not make their
+// neighbours personal: an artist has the same picture fields.
+var userAddressKeyRegex = regexp.MustCompile(`(?i)^(?:picture_?(?:small|medium|big|xl)|tracklist)$`)
+
 // hashedPersonalKeys identify the account rather than describe the person.
 // They become the same ACCT# token the account has everywhere else.
 var hashedPersonalKeys = map[string]bool{
@@ -60,7 +67,12 @@ var supportKeys = map[string]bool{
 	"offername": true, "subscription": true,
 }
 
-var secretKeyRegex = regexp.MustCompile(`(?i)^(?:secret|token|arl|password|passwd|credential|client_?secret|(?:access|refresh|auth|oauth|id|license|user|api)_?token)$`)
+// passwordKeyRegex are always masked, tokenKeyRegex only from eight characters
+// on, so that "token":"missing" stays readable.
+var (
+	passwordKeyRegex = regexp.MustCompile(`(?i)^(?:password|passwd|pass|pwd)$`)
+	tokenKeyRegex    = regexp.MustCompile(`(?i)^(?:secret|token|arl|credential|client_?secret|(?:access|refresh|auth|oauth|id|license|user|api)_?token)$`)
+)
 
 func normKey(k string) string {
 	return strings.ToLower(strings.NewReplacer("_", "", "-", "").Replace(k))
@@ -68,7 +80,7 @@ func normKey(k string) string {
 
 var (
 	// userInfoHint is the cheap first look; most text has none of it.
-	userInfoHint = regexp.MustCompile(`(?i)(?:first|last|given|family|sur|full)_?name|birth|mail|phone|(?:postal|zip)_?code|inscription|gender|userinfo|userlogininfo|token|secret|arl|passw|credential|<username|lt;username|003cusername`)
+	userInfoHint = regexp.MustCompile(`(?i)(?:first|last|given|family|sur|full)_?name|birth|mail|phone|(?:postal|zip)_?code|inscription|gender|userinfo|userlogininfo|token|secret|arl|pass|pwd|credential|picture_?(?:small|medium|big|xl)|tracklist|<username|lt;username|003cusername`)
 
 	jsonKeyRegex = regexp.MustCompile(`(` + quoteToken + `)([A-Za-z_][A-Za-z0-9_-]*)` + quoteToken + `[ \t]*:[ \t]*`)
 	quoteAtStart = regexp.MustCompile(`^` + quoteToken)
@@ -83,7 +95,7 @@ var (
 
 	personalAttrRegex = regexp.MustCompile(`(?i)(?:\b|\\[nrt])(` + personalKeyNames + `)[ \t]*[:=][ \t]*`)
 
-	personalElementRegex = regexp.MustCompile(`(?i)` + tagOpen + `(?:[A-Za-z0-9]+:)?(` + personalKeyNames + `|gender|username|credential|password|token|secret)(?:\s[^<>\n]*?)?` + tagClose)
+	personalElementRegex = regexp.MustCompile(`(?i)` + tagOpen + `(?:[A-Za-z0-9]+:)?(` + personalKeyNames + `|gender|username|credential|password|passwd|pass|pwd|token|secret)(?:\s[^<>\n]*?)?` + tagClose)
 	tagCloseLast         = regexp.MustCompile(`(?i)` + tagClose + `\s*$`)
 	tagOpenRegex         = regexp.MustCompile(`(?i)` + tagOpen)
 
@@ -104,6 +116,10 @@ const (
 
 // maxDocument bounds how far a document is followed around one of its fields.
 const maxDocument = 8 << 10
+
+// maxValue bounds the search for the end of an unquoted value. Without it every
+// field on a long line reads the rest of that line.
+const maxValue = 1 << 10
 
 // escapeDepth is the number of backslashes in front of a quote token's quote,
 // or -1 for an entity or unicode-escape quote.
@@ -246,7 +262,6 @@ func documentAround(s string, pos int, q string) zone {
 		}
 	}
 	limit := min(len(s), pos+maxDocument)
-	limit = pos + lineStop(s[pos:limit], len(q), q)
 	to := pos
 	for depth = 0; to < limit; to++ {
 		if s[to] == '{' {
@@ -257,6 +272,7 @@ func documentAround(s string, pos int, q string) zone {
 			}
 		}
 	}
+	to = pos + lineStop(s[pos:to], len(q), q)
 	return zone{from: from, to: to, quote: q}
 }
 
@@ -277,7 +293,7 @@ func maskCallbacks(s string) (string, []zone) {
 		}
 		b.WriteString(s[prev:loc[1]])
 		prev = loc[1]
-		rest := s[prev:]
+		rest := s[prev:min(len(s), prev+maxDocument)]
 		head := len(rest)
 		if i := strings.IndexAny(rest, "{\"\\\n"); i >= 0 {
 			head = i
@@ -302,7 +318,7 @@ func maskCallbacks(s string) (string, []zone) {
 		if prev < len(s) && s[prev] == '{' {
 			if q := quoteAny.FindString(s[prev:min(len(s), prev+256)]); q != "" {
 				start := b.Len()
-				zones = append(zones, zone{from: start, to: start + lineStop(s[prev:], 0, q), quote: q, whole: true})
+				zones = append(zones, zone{from: start, to: start + lineStop(rest[head:], 0, q), quote: q, whole: true})
 			}
 		}
 	}
@@ -310,9 +326,22 @@ func maskCallbacks(s string) (string, []zone) {
 	return b.String(), zones
 }
 
+// placeholderRegex is a word in angle brackets: one of our own marks, or one
+// somebody wrote over a value by hand.
+var placeholderRegex = regexp.MustCompile(`^(?:<|\\+u003c)[A-Za-z-]+(?:>|\\+u003e)$`)
+
 func isMasked(v string) bool {
 	return strings.Trim(v, "*") == "" || strings.HasPrefix(v, "ACCT#") || strings.HasPrefix(v, "NAME#") ||
-		strings.HasPrefix(v, "<") || strings.HasPrefix(v, `\u003c`)
+		placeholderRegex.MatchString(v)
+}
+
+// maskSecretValue is what the value v of a password or token field becomes.
+func maskSecretValue(key, v string) string {
+	if strings.TrimSpace(v) == "" || strings.Trim(v, "*") == "" || placeholderRegex.MatchString(v) ||
+		(len(v) < 8 && !passwordKeyRegex.MatchString(key)) {
+		return v
+	}
+	return personalMark
 }
 
 // maskPersonalValue is what the value v of a personal field becomes.
@@ -348,29 +377,35 @@ func maskUserDocuments(s string) string {
 		}
 		zones = append(zones, documentAround(s, k[0], s[k[2]:k[3]]))
 	}
+	slices.SortStableFunc(zones, func(a, b zone) int { return a.from - b.from })
+	var open []zone // the ones around the current field
 	var b strings.Builder
-	prev := 0
+	prev, nextZone := 0, 0
 	for _, k := range keys {
 		if k[0] < prev {
 			continue
 		}
+		for ; nextZone < len(zones) && zones[nextZone].from <= k[0]; nextZone++ {
+			open = append(open, zones[nextZone])
+		}
+		open = slices.DeleteFunc(open, func(z zone) bool { return z.to <= k[0] })
 		q, key, at := s[k[2]:k[3]], s[k[4]:k[5]], k[1]
 		norm := normKey(key)
-		secret := secretKeyRegex.MatchString(key)
-		mask := secret || personalKeyRegex.MatchString(key)
-		for i := 0; i < len(zones) && !mask; i++ {
-			z := zones[i]
-			if k[0] >= z.from && k[0] < z.to && z.quote == q {
-				mask = accountContextKeys[norm] || z.whole && !supportKeys[norm]
+		password := passwordKeyRegex.MatchString(key)
+		secret := password || tokenKeyRegex.MatchString(key)
+		mask := secret || personalKeyRegex.MatchString(key) || userAddressKeyRegex.MatchString(key)
+		for i := 0; i < len(open) && !mask; i++ {
+			if open[i].quote == q {
+				mask = accountContextKeys[norm] || open[i].whole && !supportKeys[norm]
 			}
 		}
 		if !mask {
 			continue
 		}
-		open := quoteAtStart.FindString(s[at:])
-		if open == "" {
+		opening := quoteAtStart.FindString(s[at:])
+		if opening == "" {
 			num := bareNumber.FindString(s[at:])
-			if num == "" || secret {
+			if num == "" || secret && !password {
 				continue
 			}
 			b.WriteString(s[prev:at])
@@ -378,18 +413,15 @@ func maskUserDocuments(s string) string {
 			prev = at + len(num)
 			continue
 		}
-		if open != q {
+		if opening != q {
 			continue
 		}
-		at += len(open)
+		at += len(opening)
 		end := stringEnd(s, at, q)
 		val := s[at:end]
-		out := val
-		switch {
-		case !secret:
-			out = maskPersonalValue(key, val)
-		case len(val) >= 8 && !isMasked(val):
-			out = personalMark
+		out := maskPersonalValue(key, val)
+		if secret {
+			out = maskSecretValue(key, val)
 		}
 		b.WriteString(s[prev:at])
 		b.WriteString(out)
@@ -416,8 +448,8 @@ func maskPersonalAttrs(s string) string {
 		} else if key := normKey(s[k[2]:k[3]]); (key == "phone" || key == "mail" || key == "email") && strings.HasSuffix(s[k[0]:at], ": ") {
 			continue // the end of a sentence: "requested by the phone: restarting"
 		} else {
-			end = len(s)
-			if i := strings.IndexAny(s[at:], ",;)}]>&\"'\\|\n"); i >= 0 {
+			end = min(len(s), at+maxValue)
+			if i := strings.IndexAny(s[at:end], ",;)}]>&\"'\\|\n"); i >= 0 {
 				end = at + i
 			}
 			if m := attrBoundary.FindStringIndex(s[at:end]); m != nil {
@@ -442,8 +474,8 @@ func maskPersonalElements(s string) string {
 		if k[0] < prev {
 			continue
 		}
-		at, end := k[1], len(s)
-		if i := strings.IndexAny(s[at:], "\"\n"); i >= 0 {
+		at, end := k[1], min(len(s), k[1]+maxValue)
+		if i := strings.IndexAny(s[at:end], "\"\n"); i >= 0 {
 			end = at + i
 		}
 		if t := tagOpenRegex.FindStringIndex(s[at:end]); t != nil {
@@ -461,10 +493,8 @@ func maskPersonalElements(s string) string {
 			if AccountValueIsPersonal(key, val) {
 				out = maskAccountValue(val)
 			}
-		case secretKeyRegex.MatchString(key):
-			if strings.TrimSpace(val) != "" && !isMasked(val) {
-				out = personalMark
-			}
+		case passwordKeyRegex.MatchString(key), tokenKeyRegex.MatchString(key):
+			out = maskSecretValue(key, val)
 		default:
 			out = maskPersonalValue(key, val)
 		}
@@ -564,7 +594,7 @@ func maskLogFragments(s string) string {
 		if at < prev || at == len(s) {
 			continue
 		}
-		msg := s[at:]
+		msg := s[at:min(len(s), at+maxDocument)]
 		if i := strings.IndexByte(msg, '\n'); i >= 0 {
 			msg = msg[:i]
 		}
@@ -584,10 +614,11 @@ func maskLogFragments(s string) string {
 }
 
 func scrubUserInfo(s string) string {
+	// Before the hint: the rest of a value carries no field name to go by.
+	s = maskLogFragments(s)
 	if !userInfoHint.MatchString(s) {
 		return s
 	}
-	s = maskLogFragments(s)
 	return maskPersonalElements(maskPersonalAttrs(maskUserDocuments(s)))
 }
 
@@ -603,14 +634,17 @@ var firmwareAccountRegexes = []*regexp.Regexp{
 	regexp.MustCompile(`(\bAcceptAccount\([^"\\\n]{0,200}?\bdisplayName[ \t]*:[ \t]*)([^)"\\\n]+)`),
 	regexp.MustCompile(`(\bsource:` + musicServices + ` name:)([^"\\\n]{1,120}?)( secret|$)`),
 	regexp.MustCompile(`(\bSTSIPC\(` + musicServices + `, '?)([^')"\\\n]+)`),
-	regexp.MustCompile(`(\b` + musicServices + `\()([^()"\\\n]+)(\))`),
+	// The state machine of one account, DEEZER(<account>): Handle... or
+	// DEEZER(<account>)Hsm::Init(). Brackets anywhere else, or with words in
+	// them, hold a state.
+	regexp.MustCompile(`(\b` + musicServices + `\()([^()"\\\s]+)(\)(?::|[ ]?Hsm\b))`),
 	regexp.MustCompile(`(\bShelby Source Name )([^"\\\n]{1,120}?)( to Marge)`),
 	regexp.MustCompile(`(\bBoseApp-Persistence/[0-9]+/)([0-9]{5,})`),
 	regexp.MustCompile(`(\bPDO found for name=)([0-9]{5,})`),
-	// The user id in a service's address, .../user/<id>/image or
-	// .../profile/<id>; PHP writes the slashes escaped. Five digits and up, so
-	// /run/user/1000 stays.
-	regexp.MustCompile(`(\b(?:user|profile)\\*/)([0-9]{5,})`),
+	// The user's part of a service's address: the photo under images/user/, and
+	// .../user/<id>/flow or .../profile/<id>. PHP writes the slashes escaped.
+	regexp.MustCompile(`(?i)(\bimages\\*/user\\*/)([^/\\\s"'<>?&]+)`),
+	regexp.MustCompile(`(?i)((?:\brun\\*/)?\b(?:user|profile)\\*/)([0-9][A-Za-z0-9_-]*)`),
 }
 
 // serviceNameRegex is a source's own name standing where an account could.
@@ -621,6 +655,9 @@ func scrubFirmwareAccounts(s string) string {
 		s = re.ReplaceAllStringFunc(s, func(m string) string {
 			g := re.FindStringSubmatch(m)
 			v := strings.TrimSpace(g[2])
+			if len(g[1]) > 3 && strings.EqualFold(g[1][:3], "run") {
+				return m // /run/user/1000 is a system directory
+			}
 			if isMasked(v) || serviceNameRegex.MatchString(v) || !AccountValueIsPersonal("account", v) {
 				return m
 			}
@@ -644,7 +681,8 @@ const mailLocal = `(?:[\p{L}\p{N}._%+*~-]|\\+u00[c-fC-F][0-9a-fA-F])+(?:'[\p{L}\
 const mailAt = `(?:@|%(?:25)*40|&(?:amp;)*#(?:64|x40);|\\+u0040)`
 
 var (
-	mailRegex = regexp.MustCompile(`(` + mailLocal + `)(` + mailAt + `)([\p{L}\p{N}.-]+\.\p{L}{2,})`)
+	// What follows the domain must not go on with it: live@128.mp3 is a file.
+	mailRegex = regexp.MustCompile(`(` + mailLocal + `)(` + mailAt + `)([\p{L}\p{N}.-]+\.\p{L}{2,})(?:[^\p{L}\p{N}]|$)`)
 	// cutMailRegex is an address the end of a shortened line runs through.
 	cutMailRegex     = regexp.MustCompile(`(` + mailLocal + `)(` + mailAt + `)([\p{L}\p{N}-]*(?:\.[\p{L}\p{N}-]+)*)(\.\.\.)`)
 	cutMailLastRegex = regexp.MustCompile(`(` + mailLocal + `)(` + mailAt + `)([\p{L}\p{N}.-]*)()$`)
@@ -682,6 +720,8 @@ func replaceMails(s string, re *regexp.Regexp) string {
 		switch {
 		case local == "", isVendorBuildAddress("@" + domain), strings.EqualFold(domain, "local"):
 			continue
+		case re != mailRegex && inAddressPath(s[:from]):
+			continue // a file name such as live@128.mp3, not a cut address
 		case strings.Trim(local, "*") == "" && strings.HasSuffix(s[:from], "//"):
 			continue // a stream address whose login is masked already
 		}
@@ -691,6 +731,14 @@ func replaceMails(s string, re *regexp.Regexp) string {
 	}
 	b.WriteString(s[prev:])
 	return b.String()
+}
+
+// inAddressPath reports whether before ends inside the path of a web address.
+func inAddressPath(before string) bool {
+	before = before[max(0, len(before)-maxValue):]
+	before = before[strings.LastIndexAny(before, " \t\n\"'<>(),")+1:]
+	_, rest, ok := strings.Cut(before, "://")
+	return ok && strings.Contains(rest, "/") && !strings.Contains(rest, "?")
 }
 
 // MaskAccountDetails masks the account data in ONE firmware log message: user
