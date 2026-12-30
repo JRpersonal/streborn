@@ -1508,6 +1508,7 @@ func (a *agent) buildBoxLink() error {
 		// models only; the webui applies every guard).
 		showDisplayMessage: webuiSrv.ShowKeyMessage,
 		noteBoxHealthy:     webuiSrv.NoteBoxHealthy,
+		appStoppedSince:    webuiSrv.AppStoppedSince,
 		// A Spotify key the speaker refused counts toward the restart hint
 		// (#2451).
 		noteSpeakerRefusal: webuiSrv.NoteSpeakerRefusedStream,
