@@ -38,7 +38,7 @@ func TestPhoneRemoteMemberSteppersSendTheMemberWrite(t *testing.T) {
 		t.Error("the main rockers and the member steppers must share bindHoldStep")
 	}
 	// The write itself is unchanged: one POST per member to the zone volume.
-	if !strings.Contains(jsFunc(t, "memberVol"), "api('/api/box/zone/volume', 'POST', { ip: ip, value: +v })") {
+	if !strings.Contains(jsFunc(t, "memberVol"), "volCall('/api/box/zone/volume', 'POST', { ip: ip, value: +v })") {
 		t.Error("memberVol must keep posting {ip, value} to /api/box/zone/volume")
 	}
 	if !strings.Contains(indexHTML, ".member .mstep {") {
