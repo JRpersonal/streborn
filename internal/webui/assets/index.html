@@ -3386,12 +3386,33 @@ function groupStep(delta, shownNow) {
   }).catch(function(){});
 }
 
+// oneVolumeWrite sends a level for one speaker with one write open at a time:
+// the newest level waits for the answer to the one before it. A drag sends
+// about three a second, and a speaker that took longer than that got them in
+// any order and ended on a level the slider had only passed through (#2929).
+// The agent gives up on a speaker after 8 s; an answer that never comes (the
+// phone's Wi-Fi went) must not hold the slider longer than that.
+var VOL_WRITE_MAX_MS = 9000;
+var volWrites = {};
+function oneVolumeWrite(key, send) {
+  if (volWrites[key]) { volWrites[key].next = send; return; }
+  var slot = volWrites[key] = { next: null };
+  var done = function(){
+    if (volWrites[key] !== slot) return;
+    clearTimeout(cap);
+    delete volWrites[key];
+    if (slot.next) oneVolumeWrite(key, slot.next);
+  };
+  var cap = setTimeout(done, VOL_WRITE_MAX_MS);
+  send().then(done);
+}
+
 function volSend(v) {
   // The step is measured from what the slider SHOWED before this change,
   // which is the level the user reacted to.
   var prev = (grpVol.shown >= 0) ? grpVol.shown : volLast;
   volLast = +v; volSentAt = Date.now();
-  if (volScope === 'one' || !zone.grouped) { api('/api/box/volume', 'PUT', { value: +v }); return; }
+  if (volScope === 'one' || !zone.grouped) { oneVolumeWrite('self', function(){ return api('/api/box/volume', 'PUT', { value: +v }); }); return; }
   if (prev < 0) { grpVol.shown = +v; return; } // nothing known to step from yet
   groupStep(+v - prev, +v);
 }
@@ -9145,7 +9166,10 @@ function memberVol(ip, v) {
   if (mm && memberShownMuted(mm)) memberMute(ip, false);
   memberSetAt[ip] = Date.now(); memberSetVal[ip] = +v;
   if (memberTimers[ip]) clearTimeout(memberTimers[ip]);
-  var send = function(){ memberSentAt[ip] = Date.now(); api('/api/box/zone/volume', 'POST', { ip: ip, value: +v }); };
+  var send = function(){
+    memberSentAt[ip] = Date.now();
+    oneVolumeWrite(ip, function(){ return api('/api/box/zone/volume', 'POST', { ip: ip, value: +v }); });
+  };
   // Leading send every ~300 ms, as onVol does for the main slider: a held
   // stepper repeats faster than the 250 ms trailing debounce, which would hold
   // every write back until release and make the speaker jump instead of ramp.
