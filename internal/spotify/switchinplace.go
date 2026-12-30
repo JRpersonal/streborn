@@ -29,7 +29,7 @@ const engineFeatureSwitchAccount = "switch_account"
 
 // switchInPlaceTimeout is how long the running engine gets. The login takes
 // about a second; after this the restart takes over.
-var switchInPlaceTimeout = 4 * time.Second
+var switchInPlaceTimeout = 6 * time.Second
 
 // switchInPlace asks the running engine to change to username, whose login
 // cred the caller has staged under the login generation gen. false means the
