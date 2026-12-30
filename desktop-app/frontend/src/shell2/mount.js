@@ -1504,6 +1504,10 @@ function paintSpeakers(force) {
   // repaint (not even a forced one) takes it away; the next one after it
   // catches up.
   if (lists && connectBusy(lists)) return;
+  // The Levels button names the group and changes its width with it, which
+  // moves the group slider beside it: not while that is being dragged. The
+  // release repaints (views/music/group.js endGroupDrag).
+  if (state.groupVolBusy) return;
   lastSpeakersSig = sig;
 
   if (lists) {

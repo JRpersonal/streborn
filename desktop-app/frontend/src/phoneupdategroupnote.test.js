@@ -73,6 +73,9 @@ function load({ panels = {} } = {}) {
      var grpVol = { pending: null, shown: null };
      function grpVolSettling() { return false; }
      function grpVolAwaitingConfirm() { return false; }
+     var MEMBER_SETTLE_MS = 2500, GRP_VOL_SETTLE_MS = 1500;
+     function volHeld() { return false; }
+     function speakerKey(ip) { return ip; }
      function fmt(s) { return s; }
      function updateTopName() {}
      function applyScopeUI() {}

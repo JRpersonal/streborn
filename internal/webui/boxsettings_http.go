@@ -375,6 +375,7 @@ func (s *Server) handleBoxVolume(w http.ResponseWriter, r *http.Request) {
 	// also when it was set while the speaker sleeps: it is what a later wake
 	// of STR's own puts back (noteLevelWritten).
 	s.noteLevelWritten(req.Value)
+	s.noteSingleLevel(s.boxHost, req.Value)
 	// A level set now is newer than the one an update handed over.
 	s.dropUpdateLevel("a newer level was set through STR's volume API")
 	writeJSON(w, http.StatusOK, map[string]int{"value": req.Value})
