@@ -227,3 +227,73 @@ test.describe('two sliders of one speaker, classic', () => {
     expect(await volumeOf(mock, LR.host)).toBe(released);
   });
 });
+
+test.describe('the group slider after another slider moved one of its speakers, classic', () => {
+  test.use({ ui2: false, fakeClock: true, scenario: GROUPED });
+
+  // musicTo drags the main speaker's own music slider, and no panel read
+  // follows before the caller goes on.
+  async function musicTo(page, pct) {
+    const { drag, level } = await grab(page, '#musicVolume');
+    await drag(pct);
+    const released = await level();
+    await page.mouse.up();
+    await runFor(page, 200);
+    return released;
+  }
+
+  for (const how of ['key', 'drag']) {
+    test(`it steps from the level set there (${how})`, async ({ app, mock }) => {
+      const { page } = app;
+      await settle(page, 12_000);
+      const released = await musicTo(page, 10);
+      const group = page.locator('#groupVolume');
+      const from = Number(await group.inputValue());
+      if (how === 'key') {
+        await group.press('ArrowLeft');
+      } else {
+        const { drag } = await grab(page, '#groupVolume');
+        await drag(from - 6);
+        await page.mouse.up();
+      }
+      await runFor(page, 200);
+      const moved = Number(await group.inputValue()) - from;
+      expect(moved).toBeLessThan(0);
+      expect(await volumeOf(mock, LR.host)).toBe(Math.max(0, released + moved));
+    });
+  }
+
+  test.describe('that speaker did not take the level', () => {
+    test.use({ scenario: { ...GROUPED, bindings: { SetBoxVolume: { byHost: { [LR.host]: { error: 'timeout' } } } } } });
+
+    test('it is left alone, its level is unknown', async ({ app, mock }) => {
+      const { page } = app;
+      await settle(page, 12_000);
+      await musicTo(page, 10);
+      await mock.resetCalls();
+      await page.locator('#groupVolume').press('ArrowLeft');
+      await runFor(page, 200);
+      expect(await mock.count('SetBoxVolume', onHost(BR.host))).toBe(1);
+      expect(await mock.count('SetBoxVolume', onHost(LR.host))).toBe(0);
+    });
+  });
+
+  test.describe('a write fails in the middle of a group drag', () => {
+    test.use({ scenario: { ...GROUPED, bindings: { SetBoxVolume: { sequence: [{}, {}, { error: 'timeout' }, { error: 'timeout' }, {}] } } } });
+
+    test('the level released at still reaches both speakers', async ({ app, mock }) => {
+      const { page } = app;
+      await settle(page, 12_000);
+      const before = [SETTINGS.volume.actual, await volumeOf(mock, BR.host)];
+      const { drag, level } = await grab(page, '#groupVolume');
+      const from = await level();
+      await drag(60);
+      await drag(70);
+      await drag(25);
+      const delta = await level() - from;
+      await page.mouse.up();
+      await runFor(page, 200);
+      expect([await volumeOf(mock, LR.host), await volumeOf(mock, BR.host)]).toEqual(before.map((v) => Math.max(0, v + delta)));
+    });
+  });
+});

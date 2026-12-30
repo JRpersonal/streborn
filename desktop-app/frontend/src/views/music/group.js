@@ -14,7 +14,7 @@ import {
   resolvePlayTarget,
 } from '../../groups.js';
 import { t } from '../../i18n/index.js';
-import { setSpeakerVolume } from '../../speakervolume.js';
+import { setSpeakerVolume, watchSpeakerVolume } from '../../speakervolume.js';
 import { state } from '../../state.js';
 import { WHEEL_END, WHEEL_START } from '../../sliderwheel.js';
 import { $, escapeAttr, escapeHtml, getBoxLabel, showError, showToast } from '../../utils.js';
@@ -109,6 +109,31 @@ function captureGroupBaseline(anchor) {
   groupVol.at = anchor;
 }
 
+// groupDragSent are the speakers the drag that is going on has moved.
+const groupDragSent = new Set();
+
+// noteSpeakerLevel hears every level any slider sends. The music and settings
+// sliders used to leave groupVol behind: a speaker turned down from 40 to 10
+// there went to 39 on the group's next step down. A level the group slider or
+// a speaker's own row sent is in groupVol.members already.
+//
+// A write that failed leaves the level unknown, so the speaker sits out until
+// it is read again. Not within a drag that has moved it: the level the slider
+// is released at still has to reach it.
+function noteSpeakerLevel(host, level) {
+  if (level === null) {
+    delete groupVol.members[host];
+    if (!groupDragSent.has(host)) delete groupVol.base[host];
+    return;
+  }
+  if (groupVol.members[host] === level) return;
+  groupVol.members[host] = level;
+  if (groupVol.at === null) return;
+  const slider = $('groupVolume');
+  groupVol.base[host] = level - (slider ? parseInt(slider.value, 10) - groupVol.at : 0);
+}
+watchSpeakerVolume(noteSpeakerLevel);
+
 // groupVolumeBoxes are the speakers the group slider moves, groupDragBoxes
 // those of the drag that is going on (beginGroupDrag), or null.
 let groupDragBoxes = null;
@@ -139,6 +164,7 @@ function setGroupVolume(pct) {
     if (typeof base !== 'number') return;
     const v = Math.max(0, Math.min(100, Math.round(base + delta)));
     groupVol.members[b.host] = v;
+    if (groupDragBoxes) groupDragSent.add(b.host);
     setSpeakerVolume(b.host, b.port, v);
     const el = document.getElementById('memberVol-' + cssId(b.host));
     if (el && document.activeElement !== el) {
@@ -302,7 +328,8 @@ async function loadGroupMemberVolumes(members) {
   // cannot be turned down at all (screenshot 2026-09-03: group slider 0, members
   // 29, and every box had to be lowered by hand). Anchoring from the loudest
   // member means dragging the slider down lowers every speaker.
-  const levels = Object.values(groupVol.members).filter(v => typeof v === 'number' && v >= 0);
+  // Only this group's: groupVol.members knows other speakers too.
+  const levels = members.map(b => groupVol.members[b.host]).filter(v => typeof v === 'number' && v >= 0);
   const rep = levels.length ? Math.max(...levels) : null;
   const slider = $('groupVolume');
   if (slider && rep !== null && document.activeElement !== slider) {
@@ -786,6 +813,8 @@ function endGroupDrag(el) {
   if (state.groupVolBusy !== el.id) return;
   state.groupVolBusy = '';
   groupDragBoxes = null;
+  groupDragSent.forEach(h => { if (typeof groupVol.members[h] !== 'number') delete groupVol.base[h]; });
+  groupDragSent.clear();
   noteGroupPanelWrite();
   // The sidebar and the player's Levels button waited too (shell2/mount.js).
   renderShellSpeakers();
