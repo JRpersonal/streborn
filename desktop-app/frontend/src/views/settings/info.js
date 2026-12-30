@@ -37,7 +37,7 @@ import {
   EnableBoxMediaServer,
   DisableBoxMediaServer,
 } from '../../api.js';
-import { deps, helpBlock, revealInSettings, formatRel, confirmFor, wireSettingToggle } from './shared.js';
+import { deps, passingNote, helpBlock, revealInSettings, formatRel, confirmFor, wireSettingToggle } from './shared.js';
 import { restartPlanFor, unplugNeeded, unplugText } from '../../restartspeaker.js';
 
 export function renderInfoSections(ctx) {
@@ -301,11 +301,8 @@ async function fillMusicLib(box) {
         // the one the user needs to know about, and the rest still succeed.
         else failed.push(getBoxLabel(live[i]));
       });
-      if (msg) {
-        msg.innerHTML = failed.length
-          ? `<div class="setup-warn">${escapeHtml(t('settingsView.musicLibAllPartial', { ok, failed: failed.join(', ') }))}</div>`
-          : `<div class="setup-ok">${escapeHtml(t('settingsView.musicLibAllDone', { ok }))}</div>`;
-      }
+      if (!failed.length) passingNote(msg, t('settingsView.musicLibAllDone', { ok }));
+      else if (msg) msg.innerHTML = `<div class="setup-warn">${escapeHtml(t('settingsView.musicLibAllPartial', { ok, failed: failed.join(', ') }))}</div>`;
       btn.disabled = false;
       fillMusicLib(box).catch(() => {});
     };
@@ -323,7 +320,7 @@ async function fillMusicLib(box) {
           if (msg) msg.innerHTML = '';
         } else {
           await EnableBoxMediaServer(box.host, box.port, srv.id, srv.friendlyName || '');
-          if (msg) msg.innerHTML = `<div class="setup-ok">${escapeHtml(t('settingsView.musicLibWait'))}</div>`;
+          passingNote(msg, t('settingsView.musicLibWait'));
         }
       } catch (e) {
         if (msg) msg.innerHTML = `<div class="setup-err">${escapeHtml(String(e))}</div>`;

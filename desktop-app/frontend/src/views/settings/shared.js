@@ -65,6 +65,20 @@ export function reportError(anchor, e) {
   showSectionError(hit.section, hit.anchor, e, { name: settingsBoxLabel(state.settingsBox) });
 }
 
+// PASSING_NOTE_MS is how long a success note inside a card stays. Longer than a
+// toast (8 s at most): it sits where the user may not be looking.
+export const PASSING_NOTE_MS = 15000;
+
+// passingNote puts a success note into holder and takes it away again after
+// PASSING_NOTE_MS, unless something else stands there by then: a warning or an
+// error stays until the next action.
+export function passingNote(holder, text) {
+  if (!holder) return;
+  holder.innerHTML = `<div class="setup-ok">${escapeHtml(text)}</div>`;
+  const note = holder.firstElementChild;
+  setTimeout(() => { if (holder.firstElementChild === note) holder.innerHTML = ''; }, PASSING_NOTE_MS);
+}
+
 // reportDone: the success toast as always; in the preview it also takes the
 // card's refusal line away, since the setting did go through now.
 export function reportDone(anchor, msg, ms) {
