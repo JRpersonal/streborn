@@ -978,12 +978,14 @@ func decodeProxyPayload(payload string) (string, *base64.Encoding, bool) {
 	return "", nil, false
 }
 
-func scrubPII(s string) string {
+func scrubPII(s string) string { return guarded(s, scrubPIIUnguarded) }
+
+func scrubPIIUnguarded(s string) string {
 	// Encoded first: an address inside a base64 payload is invisible to every
 	// regex below it (#844, a public bundle).
 	s = scrubProxyPayloads(s)
 	s = ipv4Regex.ReplaceAllStringFunc(s, func(ip string) string { return maskIP(ip) })
-	return scrubIdentities(s)
+	return scrubIdentitiesUnguarded(s)
 }
 
 // scrubIdentities is every pass scrubPII makes EXCEPT the IP masking, in the
@@ -1001,7 +1003,9 @@ func scrubPII(s string) string {
 // exactly that reason and then carried the same address unmasked two sections
 // further down. That is the hole the comment above scrubPII warns about, so
 // the fix is a shared pass rather than a second copy of the regex list.
-func scrubIdentities(s string) string {
+func scrubIdentities(s string) string { return guarded(s, scrubIdentitiesUnguarded) }
+
+func scrubIdentitiesUnguarded(s string) string {
 	// First, while a user document's values are still what the service sent.
 	s = scrubUserInfo(s)
 	s = macRegex.ReplaceAllStringFunc(s, func(m string) string { return "MAC#" + hashShort(m) })

@@ -2,6 +2,7 @@ package anonymise
 
 import (
 	"encoding/json"
+	"math/rand/v2"
 	"strings"
 	"testing"
 	"time"
@@ -330,4 +331,67 @@ func TestALongLineIsReadInLinearTime(t *testing.T) {
 	start := time.Now()
 	scrubUserInfo(string(esc))
 	t.Logf("escaped log: %v", time.Since(start))
+}
+
+// A marker the 8 KB limit cuts through made the pass run past its own end.
+func TestNoTextMakesThePassPanic(t *testing.T) {
+	for n := maxDocument - 40; n <= maxDocument+40; n++ {
+		in := "Dec 30 lisa A:INFO " + strings.Repeat("x", n) + ":INFO rest"
+		if got := scrubUserInfo(in); got != in {
+			t.Fatalf("%d: an ordinary line changed", n)
+		}
+		maskAll(in)
+	}
+	parts := []string{
+		":INFO ", ":INFO]", "UserInfoCB(x)(", "{", "}", `"`, `\"`, `\\\"`, "&quot;", `\u0026quot;`, `\u0022`, "\\", "n", "\n",
+		`"email":`, `\"birthday\":\"`, "&quot;name&quot;:", `","firstname":"`, "firstName=", "email: ", "<email>", "</email>",
+		"&lt;pwd&gt;", "kim@example.com", "a%40b", "@", "...", "//", "://", "images/user/", "run/user/", "DEEZER(", ")", ",", ":", "98765", " ", "\xff", "\u00fc",
+	}
+	rnd := rand.New(rand.NewPCG(2829, 2940))
+	for i := 0; i < 3000; i++ {
+		var b strings.Builder
+		for j := rnd.IntN(25); j >= 0; j-- {
+			b.WriteString(parts[rnd.IntN(len(parts))])
+			if i%50 == 0 && rnd.IntN(4) == 0 { // markers near the limits
+				b.WriteString(strings.Repeat("x", []int{maxValue, maxDocument}[rnd.IntN(2)]-rnd.IntN(40)))
+			}
+		}
+		maskAll(b.String())
+	}
+}
+
+// maskAll runs the passes without the net that catches a panic.
+func maskAll(s string) {
+	scrubPIIUnguarded(s)
+	maskAccountDetailsUnguarded(s)
+}
+
+// Text whose masking fails is withheld, never handed out as it was.
+func TestALineThatCannotBeMaskedIsWithheld(t *testing.T) {
+	fail := func(s string) string {
+		if strings.Contains(s, "Marigold") {
+			panic("test")
+		}
+		return strings.ToUpper(s)
+	}
+	if got := guarded("first\nMarigold\nlast", fail); got != "FIRST\n"+withheldMark+"\nLAST" {
+		t.Errorf("got %q", got)
+	}
+	if got := guarded("Marigold", fail); got != withheldMark {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestAccountNumbersInBracketsAndHarmlessValues(t *testing.T) {
+	for _, in := range []string{"DEEZER(98765432)", "DEEZER(98765432) is active", "DEEZER(98765432) >> x"} {
+		checkClean(t, "brackets", in, ScrubPII(in), []string{"98765432"})
+	}
+	for _, in := range []string{
+		"SPOTIFY(idle) >> x", "TUNEIN(3)", "agent user/5.0", "GET /profile/1/desc.xml", `{"pass":12,"fail":0}`,
+		`{"pwd":"/mnt/nv/streborn"}`, `B A:INFO "PLAY_STATE"`, `B A:INFO "PLAY_STATE","STOP_STATE"`, `B A:INFO : "PLAY_STATE"`,
+	} {
+		if got := ScrubPII(in); got != in {
+			t.Errorf("%q became %q", in, got)
+		}
+	}
 }

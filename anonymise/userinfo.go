@@ -67,6 +67,13 @@ var supportKeys = map[string]bool{
 	"offername": true, "subscription": true,
 }
 
+// shortPasswordKeyRegex are also a test result and a working directory: a
+// number or a path under one of them stays.
+var (
+	shortPasswordKeyRegex = regexp.MustCompile(`(?i)^(?:pass|pwd)$`)
+	plainPathRegex        = regexp.MustCompile(`^(?:/[A-Za-z0-9._-]+){2,}/?$`)
+)
+
 // passwordKeyRegex are always masked, tokenKeyRegex only from eight characters
 // on, so that "token":"missing" stays readable.
 var (
@@ -105,7 +112,7 @@ var (
 	fragmentKeyRegex   = regexp.MustCompile(`^(?:[A-Za-z0-9_]*` + quoteToken + `)?[ \t]*:[ \t]*`)
 	escapedBreak       = regexp.MustCompile(`(\\+)n`)
 	fragmentDigits     = regexp.MustCompile(`^[0-9]+`)
-	fieldFollowsRegex  = regexp.MustCompile(`^[ \t]*(?:,[ \t]*` + quoteToken + `|\})`)
+	fieldFollowsRegex  = regexp.MustCompile(`^[ \t]*(?:,[ \t]*` + quoteToken + `[A-Za-z0-9_-]*(?:` + quoteToken + `[ \t]*:|$)|\})`)
 	quotedFieldAtStart = regexp.MustCompile(`^` + quoteToken + `[A-Za-z_][A-Za-z0-9_-]*` + quoteToken + `[ \t]*:`)
 )
 
@@ -338,7 +345,8 @@ func isMasked(v string) bool {
 // maskSecretValue is what the value v of a password or token field becomes.
 func maskSecretValue(key, v string) string {
 	if strings.TrimSpace(v) == "" || strings.Trim(v, "*") == "" || placeholderRegex.MatchString(v) ||
-		(len(v) < 8 && !passwordKeyRegex.MatchString(key)) {
+		(len(v) < 8 && !passwordKeyRegex.MatchString(key)) ||
+		(shortPasswordKeyRegex.MatchString(key) && plainPathRegex.MatchString(v)) {
 		return v
 	}
 	return personalMark
@@ -405,7 +413,7 @@ func maskUserDocuments(s string) string {
 		opening := quoteAtStart.FindString(s[at:])
 		if opening == "" {
 			num := bareNumber.FindString(s[at:])
-			if num == "" || secret && !password {
+			if num == "" || secret && !password || shortPasswordKeyRegex.MatchString(key) {
 				continue
 			}
 			b.WriteString(s[prev:at])
@@ -538,8 +546,11 @@ func fragmentSpan(msg string, minDepth int) (from, to int) {
 	}
 	if key := fragmentKeyRegex.FindString(msg); key != "" {
 		if strings.HasPrefix(msg[len(key):], q) {
-			from = len(key) + len(q)
-			return from, stringEnd(msg, from, q)
+			from, to = len(key)+len(q), stringEnd(msg, len(key)+len(q), q)
+			if strings.ContainsAny(key, " \t") && !quoteAny.MatchString(key) && !closed(to) {
+				return 0, 0 // `: "PLAY_STATE"`, a sentence rather than a field
+			}
+			return from, to
 		}
 		if n := len(fragmentDigits.FindString(msg[len(key):])); n > 4 {
 			return len(key), len(key) + n
@@ -591,7 +602,8 @@ func maskLogFragments(s string) string {
 	prev := 0
 	for _, loc := range firmwareLinePrefix.FindAllStringIndex(s, -1) {
 		at := loc[1]
-		if at < prev || at == len(s) {
+		// A message cut at maxDocument can end inside the next prefix.
+		if loc[0] < prev || at == len(s) {
 			continue
 		}
 		msg := s[at:min(len(s), at+maxDocument)]
@@ -636,15 +648,17 @@ var firmwareAccountRegexes = []*regexp.Regexp{
 	regexp.MustCompile(`(\bSTSIPC\(` + musicServices + `, '?)([^')"\\\n]+)`),
 	// The state machine of one account, DEEZER(<account>): Handle... or
 	// DEEZER(<account>)Hsm::Init(). Brackets anywhere else, or with words in
-	// them, hold a state.
+	// them, hold a state; a long number is an account wherever it stands.
 	regexp.MustCompile(`(\b` + musicServices + `\()([^()"\\\s]+)(\)(?::|[ ]?Hsm\b))`),
+	regexp.MustCompile(`(\b` + musicServices + `\()([0-9]{5,})`),
 	regexp.MustCompile(`(\bShelby Source Name )([^"\\\n]{1,120}?)( to Marge)`),
 	regexp.MustCompile(`(\bBoseApp-Persistence/[0-9]+/)([0-9]{5,})`),
 	regexp.MustCompile(`(\bPDO found for name=)([0-9]{5,})`),
 	// The user's part of a service's address: the photo under images/user/, and
-	// .../user/<id>/flow or .../profile/<id>. PHP writes the slashes escaped.
+	// .../user/<id>/flow or .../profile/<id> (three digits and up: user/5.0 is a
+	// version). PHP writes the slashes escaped.
 	regexp.MustCompile(`(?i)(\bimages\\*/user\\*/)([^/\\\s"'<>?&]+)`),
-	regexp.MustCompile(`(?i)((?:\brun\\*/)?\b(?:user|profile)\\*/)([0-9][A-Za-z0-9_-]*)`),
+	regexp.MustCompile(`(?i)((?:\brun\\*/)?\b(?:user|profile)\\*/)([0-9]{3,}[A-Za-z0-9_-]*)`),
 }
 
 // serviceNameRegex is a source's own name standing where an account could.
@@ -746,8 +760,34 @@ func inAddressPath(before string) bool {
 // before a line is stored, so the data is gone before anything can ask for it.
 // Unlike the passes over a finished text it knows where the message begins and
 // ends, and so covers one that starts or stops in the middle of a value.
-func MaskAccountDetails(msg string) string {
+func MaskAccountDetails(msg string) string { return guarded(msg, maskAccountDetailsUnguarded) }
+
+func maskAccountDetailsUnguarded(msg string) string {
 	msg = maskFragment(msg, 0)
 	msg = scrubFirmwareAccounts(scrubMails(scrubUserInfo(msg)))
 	return replaceMails(msg, cutMailLastRegex)
+}
+
+// withheldMark stands in for a line that could not be masked.
+const withheldMark = "***withheld, could not be masked***"
+
+// guarded runs a masking pass and never lets a failure of it hand out the text:
+// the text is then masked line by line, and a line that fails is withheld. On
+// the speaker it also keeps one odd log line from stopping the agent.
+func guarded(s string, mask func(string) string) (out string) {
+	defer func() {
+		if recover() == nil {
+			return
+		}
+		lines := strings.Split(s, "\n")
+		if len(lines) == 1 {
+			out = withheldMark
+			return
+		}
+		for i, l := range lines {
+			lines[i] = guarded(l, mask)
+		}
+		out = strings.Join(lines, "\n")
+	}()
+	return mask(s)
 }
