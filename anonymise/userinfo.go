@@ -67,11 +67,12 @@ var supportKeys = map[string]bool{
 	"offername": true, "subscription": true,
 }
 
-// shortPasswordKeyRegex are also a test result and a working directory: a
-// number or a path under one of them stays.
+// shortPasswordKeyRegex are also a test counter and a working directory: a bare
+// JSON number of up to three digits and a path under one of them stay. Digits
+// in quotes do not, Wi-Fi keys and PINs are often digits only.
 var (
 	shortPasswordKeyRegex = regexp.MustCompile(`(?i)^(?:pass|pwd)$`)
-	plainPathRegex        = regexp.MustCompile(`^(?:/[A-Za-z0-9._-]+){2,}/?$`)
+	passwordAttrRegex     = regexp.MustCompile(`(?i)(\b(password|passwd|pass|pwd)=)(?:(\\*")([^"\\\n]*)|([^\s"'\\&,;)}\]<]+))`)
 )
 
 // passwordKeyRegex are always masked, tokenKeyRegex only from eight characters
@@ -346,7 +347,7 @@ func isMasked(v string) bool {
 func maskSecretValue(key, v string) string {
 	if strings.TrimSpace(v) == "" || strings.Trim(v, "*") == "" || placeholderRegex.MatchString(v) ||
 		(len(v) < 8 && !passwordKeyRegex.MatchString(key)) ||
-		(shortPasswordKeyRegex.MatchString(key) && plainPathRegex.MatchString(v)) {
+		(shortPasswordKeyRegex.MatchString(key) && strings.HasPrefix(v, "/")) {
 		return v
 	}
 	return personalMark
@@ -413,7 +414,7 @@ func maskUserDocuments(s string) string {
 		opening := quoteAtStart.FindString(s[at:])
 		if opening == "" {
 			num := bareNumber.FindString(s[at:])
-			if num == "" || secret && !password || shortPasswordKeyRegex.MatchString(key) {
+			if num == "" || secret && !password || len(num) <= 3 && shortPasswordKeyRegex.MatchString(key) {
 				continue
 			}
 			b.WriteString(s[prev:at])
@@ -470,6 +471,14 @@ func maskPersonalAttrs(s string) string {
 	}
 	b.WriteString(s[prev:])
 	return b.String()
+}
+
+// maskPasswordAttrs masks pass=4711 and password="...".
+func maskPasswordAttrs(s string) string {
+	return passwordAttrRegex.ReplaceAllStringFunc(s, func(m string) string {
+		g := passwordAttrRegex.FindStringSubmatch(m)
+		return g[1] + g[3] + maskSecretValue(g[2], g[4]+g[5])
+	})
 }
 
 // maskPersonalElements masks <firstName>Kim</firstName> and its entity forms.
@@ -631,7 +640,7 @@ func scrubUserInfo(s string) string {
 	if !userInfoHint.MatchString(s) {
 		return s
 	}
-	return maskPersonalElements(maskPersonalAttrs(maskUserDocuments(s)))
+	return maskPersonalElements(maskPasswordAttrs(maskPersonalAttrs(maskUserDocuments(s))))
 }
 
 // musicServices are the sources whose account is a person's login. Local

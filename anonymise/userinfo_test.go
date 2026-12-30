@@ -395,3 +395,27 @@ func TestAccountNumbersInBracketsAndHarmlessValues(t *testing.T) {
 		}
 	}
 }
+
+// Wi-Fi keys and PINs are often nothing but digits.
+func TestAPasswordOfDigitsIsMasked(t *testing.T) {
+	for _, key := range []string{"pass", "pwd", "password", "passwd"} {
+		for _, v := range []string{"123", "4711", "98765432"} {
+			for _, in := range []string{
+				`{"` + key + `":"` + v + `"}`, `{"log":"{\"` + key + `\":\"` + v + `\"}"}`,
+				`<a><` + key + `>` + v + `</` + key + `></a>`,
+				key + "=" + v, key + `="` + v + `" next=1`, `{"log":"` + key + `=\"` + v + `\" x"}`,
+			} {
+				checkClean(t, "digits", in, ScrubPII(in), []string{v})
+			}
+		}
+		for _, v := range []string{"4711", "98765432"} {
+			in := `{"` + key + `":` + v + `}`
+			checkClean(t, "number", in, ScrubPII(in), []string{v})
+		}
+	}
+	for _, in := range []string{`{"pass":3,"fail":0}`, `{"pass":123}`, `{"pwd":"/mnt"}`, "<a><pwd>/mnt/nv</pwd></a>", "pass=/mnt/nv", "bypass=12 password_length=37"} {
+		if got := ScrubPII(in); got != in {
+			t.Errorf("%q became %q", in, got)
+		}
+	}
+}
