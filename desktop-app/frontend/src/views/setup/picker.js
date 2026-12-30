@@ -89,7 +89,7 @@ export function renderSetupTargetPicker() {
       if (match) state.setupTarget = { kind: match.kind, box: match };
     }
     if (!state.setupTarget && stockBoxes.length > 0) {
-      state.setupTarget = { kind: 'stock', box: stockBoxes[0] };
+      state.setupTarget = { kind: 'stock', box: stockBoxes.find(b => !b.offline) || stockBoxes[0] };
     }
     if (!state.setupTarget && strBoxes.length > 0) {
       state.setupTarget = { kind: 'str', box: strBoxes[0] };
@@ -161,7 +161,10 @@ export function renderSetupTargetPicker() {
     // discovery (its agent is not answering yet), but it is not a first
     // install, and saying so is what invites the very click the install guard
     // refuses (field case 2026-10-30). Its card says what is going on instead.
-    const card = stockCardText(holdFor(state.installHolds, b.host));
+    // A speaker that answers nothing right now is no first install either.
+    const hold = holdFor(state.installHolds, b.host);
+    const card = stockCardText(hold);
+    if (b.offline && !hold) card.badge = t('ui2.pill.offline');
     cards += cardHTML('stock', b.host, label,
       boxIdentLine(b, card.kind),
       card.badge, '');

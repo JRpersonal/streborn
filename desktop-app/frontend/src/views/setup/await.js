@@ -215,7 +215,8 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
     // speaker as the target, i.e. wantedHost matches it.)
     const cand = wantedHost
       ? list.find(b => b && b.host === wantedHost)
-      : list.find(b => b && b.host && b.kind === 'stock');
+      : (list.find(b => b && b.host && b.kind === 'stock' && !b.offline)
+        || list.find(b => b && b.host && b.kind === 'stock'));
 
     // Wrong/multiple speakers: a target was pinned but is not online while other
     // speakers are. Never lock onto a different unit.

@@ -1,8 +1,10 @@
 package main
 
 import (
+	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func journalLines(host string, events ...string) string {
@@ -29,6 +31,23 @@ func TestJournalRestartPending(t *testing.T) {
 		"installed later": {journalLines(host,
 			"install: FAILED step=reboot code=agent-not-up", "install: confirmed late - the agent answered"), false},
 		"never restarted": {journalLines(host, "install: FAILED step=preflight code=not-reachable"), false},
+		"update the speaker did not come back from, install tried since": {journalLines(host,
+			"before the push the speaker reports version v1.5.5 build 1a2b3c4 running 0123456789ab",
+			"upload ok via http: 9800000 of 9800000 bytes in 20.0s, 490 kB/s",
+			"outcome: upload accepted; success is decided by the version poll (a later outcome line records its verdict)",
+			unreachableVerdictLine(false, "context deadline exceeded"),
+			"install: started (model=SoundTouch Portable)", "install: FAILED step=preflight code=not-reachable"), true},
+		"the same on a coprocessor speaker": {journalLines(host, unreachableVerdictLine(true, "context deadline exceeded")), true},
+		"update confirmed late": {journalLines(host, unreachableVerdictLine(false, "x"),
+			"outcome: confirmed late by discovery - box is on build b2"), false},
+		"updated successfully afterwards": {journalLines(host, unreachableVerdictLine(false, "x"),
+			"before the push the speaker reports version v1.5.5", "outcome: confirmed"), false},
+		"seen again on the old version": {journalLines(host, unreachableVerdictLine(false, "x"),
+			"outcome: seen again by discovery 9m0s after the verify window ended unreachable - box runs version v1.5.5"), false},
+		"only STR missing after the update": {journalLines(host, unreachableVerdictLine(false, "x"),
+			"outcome: NOT CONFIRMED - the speaker is up and answering its Bose web API on :8090, but STR's agent is not running on it"), false},
+		"this PC had no network": {journalLines(host,
+			"outcome: NOT CONFIRMED - this computer had no network connection when the verify window ended"), false},
 		"another speaker": {journalLines("192.0.2.10", "install: FAILED step=reboot code=agent-not-up"), false},
 		"no journal":      {"", false},
 	} {
@@ -51,6 +70,89 @@ func TestHoursAdviceDaysAfterTheInstallThatHungTheSpeaker(t *testing.T) {
 	}
 	r.Facts.PingAlive = false
 	if tail := adviceTail(t, r); strings.Contains(tail, hoursSentence) {
-		t.Errorf("without a ping reply the speaker may simply be unplugged:\n%s", tail)
+		t.Errorf("without a sign of the speaker it may simply be unplugged:\n%s", tail)
+	}
+	// A hung Portable did not answer every ping.
+	for name, sign := range map[string]func(*installFacts){
+		"ARP entry":         func(f *installFacts) { f.MACPrefix = "aa-bb-cc-xx-xx-xx" },
+		"mDNS announcement": func(f *installFacts) { f.TargetAnnounced = true },
+	} {
+		s := r
+		sign(&s.Facts)
+		if tail := adviceTail(t, s); !strings.Contains(tail, hoursSentence) {
+			t.Errorf("%s: the speaker is still on the network, so it hangs:\n%s", name, tail)
+		}
+	}
+}
+
+// ownJournal points the update journal at a directory of the test's own.
+func ownJournal(t *testing.T) {
+	t.Helper()
+	prev := otaJournalDir
+	otaJournalDir = t.TempDir()
+	t.Cleanup(func() { otaJournalDir = prev })
+}
+
+// announcedAnswers decides for the test which speakers accept a connection.
+func announcedAnswers(t *testing.T, answers map[string]bool) {
+	t.Helper()
+	prev := announcedAnswersFn
+	announcedAnswersFn = func(host string) bool { return answers[host] }
+	t.Cleanup(func() { announcedAnswersFn = prev })
+}
+
+// The field case of December 2026: an update the speaker never came back from,
+// an app that was restarted since, no ping reply, and an mDNS announcement now
+// and then.
+func TestHungSinceUpdateWithoutAPingReply(t *testing.T) {
+	const host = "192.0.2.61"
+	ownJournal(t)
+	answers := map[string]bool{}
+	announcedAnswers(t, answers)
+	a := testApp()
+	a.recordOTA(host, unreachableVerdictLine(false, "context deadline exceeded"))
+	a.noteSilentAnnouncements(time.Now(), nil, map[string]BoxInfo{host: {Host: host, Kind: "stock", DeviceID: "DEV61"}})
+	if !a.hungSinceInstallRestart(host) {
+		t.Fatal("announced, silent on every port and not back since the update: it hangs")
+	}
+	answers[host] = true
+	if a.hungSinceInstallRestart(host) {
+		t.Fatal("a speaker that accepts a connection does not hang")
+	}
+}
+
+func TestSpeakerThatAnswersAgainEndsThePendingRestart(t *testing.T) {
+	const host = "192.0.2.61"
+	ownJournal(t)
+	a := testApp()
+	pending := func() bool { return journalRestartPending(a.otaHistoryTail(host, journalRestartLines), host) }
+	a.recordOTA(host, "install: FAILED step=preflight code=restarting-after-unlock")
+
+	// The restart went out a moment ago and the speaker still answers.
+	a.mergeDiscoveryCacheWith(map[string]BoxInfo{host: {Host: host, Kind: "stock"}}, nil)
+	if !pending() {
+		t.Fatal("a speaker about to go down for the restart has not come back from it")
+	}
+
+	// Days later. An announcement is no answer.
+	old := journalLines(host, unreachableVerdictLine(false, "x"))
+	old = strings.ReplaceAll(old, "2026-12-17", "2020-12-17") + "\n"
+	if err := os.WriteFile(otaJournalPath(), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	silent := map[string]BoxInfo{host: {Host: host, Kind: "stock"}}
+	a.noteSilentAnnouncements(time.Now(), nil, silent)
+	a.mergeDiscoveryCacheWith(map[string]BoxInfo{}, nil)
+	if !pending() {
+		t.Fatal("an announcement alone must not end the pending restart")
+	}
+	a.mergeDiscoveryCacheWith(map[string]BoxInfo{host: {Host: host, Kind: "stock"}}, map[string]bool{host: true})
+	if pending() {
+		t.Fatal("the speaker answers again, so it does not hang any more")
+	}
+	before := a.otaHistoryTail(host, 100)
+	a.mergeDiscoveryCacheWith(map[string]BoxInfo{host: {Host: host, Kind: "stock"}}, nil)
+	if after := a.otaHistoryTail(host, 100); after != before {
+		t.Fatalf("one line is enough:\n%s", after)
 	}
 }

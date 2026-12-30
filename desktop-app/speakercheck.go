@@ -49,6 +49,10 @@ const (
 	// An ARP entry alone does not count: the PC keeps a speaker's hardware
 	// address for a while after it left.
 	checkHung = "hung"
+	// checkRestartHung: an install or update restarted the speaker, it has not
+	// answered since, and something still shows it on the network
+	// (hungafterrestart.go). A short restart does not free it.
+	checkRestartHung = "restart-hung"
 	// checkOtherNetwork: nothing answers and the address is outside every
 	// network this PC is on.
 	checkOtherNetwork = "other-network"
@@ -71,6 +75,7 @@ var speakerCheckAdviceKeys = map[string]string{
 	checkSTRSilent:    "speakerCheck.lead.strSilent",
 	checkPCOffline:    "speakerCheck.lead.pcOffline",
 	checkHung:         "speakerCheck.lead.hung",
+	checkRestartHung:  "speakerCheck.lead.restartHung",
 	checkOtherNetwork: "speakerCheck.lead.otherNetwork",
 	checkOffNetwork:   "speakerCheck.lead.offNetwork",
 	checkNoAnswer:     "speakerCheck.lead.noAnswer",
@@ -83,6 +88,7 @@ var speakerCheckWords = map[string]string{
 	checkSTRSilent:    "the Bose firmware answers, STR does not",
 	checkPCOffline:    "this PC has no network address",
 	checkHung:         "something is at the address, but the Bose firmware does not answer",
+	checkRestartHung:  "the speaker has not answered since STR restarted it for an install or update",
 	checkOtherNetwork: "nothing answers, and the address is in a different network than this PC",
 	checkOffNetwork:   "nothing answers at the address, not even at the network layer",
 	checkNoAnswer:     "nothing answers, the network layer could not be ruled out",
@@ -222,6 +228,10 @@ func speakerCheckResult(f installFacts) SpeakerCheck {
 //     case in which installing STR again can be the fix.
 //  3. This PC has no network address at all: nothing about the speaker can
 //     be known, and the PC is what to fix.
+//     Then, for a speaker STR restarted for an install or update and that has
+//     not answered since: no port accepts a connection, but a ping, an ARP
+//     entry or an mDNS announcement still shows it. It hangs in its start, and
+//     the ten-second restart of rule 4 does not free it.
 //  4. Something answers live at the address (ping reply, a port that refused
 //     or opened): the speaker is on the network, its firmware is not
 //     answering. A hung speaker; a restart is the fix.
@@ -245,6 +255,9 @@ func classifySpeakerCheck(f installFacts) string {
 	life := signOfLife(f)
 	if !life && !pcHasAddress(f) {
 		return checkPCOffline
+	}
+	if f.RestartPending && !anyPortOpen(f) && stillOnTheNetwork(f) {
+		return checkRestartHung
 	}
 	if life {
 		return checkHung
@@ -301,6 +314,16 @@ func signOfLife(f installFacts) bool {
 	}
 	for _, p := range f.Ports {
 		if p.Result == "open" || strings.HasPrefix(p.Result, "connection refused") {
+			return true
+		}
+	}
+	return false
+}
+
+// anyPortOpen: one of the probed ports accepted a connection.
+func anyPortOpen(f installFacts) bool {
+	for _, p := range f.Ports {
+		if p.Result == "open" {
 			return true
 		}
 	}

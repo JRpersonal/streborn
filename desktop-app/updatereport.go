@@ -530,6 +530,7 @@ var backMarkers = []string{
 	"install: OK",
 	"install: confirmed late",
 	"outcome: confirmed",
+	"outcome: seen again by discovery",
 }
 
 // lineIsAboutHost reports whether a log line names host as its host field. The
@@ -619,8 +620,8 @@ func restartKnownAndNotBack(r failureReport) bool {
 		return true
 	}
 	// An app that was restarted since has a fresh log; the journal still
-	// knows the install the speaker hung after (hungafterrestart.go).
-	return r.Facts.PingRan && r.Facts.PingAlive && journalRestartPending(r.History, r.Host)
+	// knows the install or update the speaker hung after (hungafterrestart.go).
+	return stillOnTheNetwork(r.Facts) && journalRestartPending(r.History, r.Host)
 }
 
 // hasAdvice reports whether one of the collected paragraphs is (or starts

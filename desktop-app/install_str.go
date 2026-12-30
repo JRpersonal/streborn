@@ -607,12 +607,12 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 			"host", host, "since", since.Round(time.Second), "unlock", unlockOutcome)
 	} else if a.hungSinceInstallRestart(host) {
 		// The same, days later and from an app that was restarted since:
-		// the journal has the install, and the speaker answers a ping and
-		// nothing else (hungafterrestart.go).
+		// the journal has the install or update, and the speaker is still
+		// seen on the network with every port closed (hungafterrestart.go).
 		res.Code = "not-back-after-restart"
-		res.Message = withFW("An earlier install attempt restarted this speaker, and it has not finished starting since: it answers a ping, and nothing else.") +
+		res.Message = withFW("An earlier install or update restarted this speaker, and it has not finished starting since: it still shows up on the network, but nothing on it answers.") +
 			"\n\n" + restartedNotBackAdvice
-		a.logger.Warn("install_str: preflight, speaker hung since an earlier install's restart; not blaming the network",
+		a.logger.Warn("install_str: preflight, speaker hung since the restart of an earlier install or update; not blaming the network",
 			"host", host, "unlock", unlockOutcome)
 	} else {
 		res.Code = "not-reachable"

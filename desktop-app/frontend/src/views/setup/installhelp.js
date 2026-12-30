@@ -8,6 +8,7 @@ import { $, escapeHtml, confirmWarn, isSoundTouch300 } from '../../utils.js';
 import { t } from '../../i18n/index.js';
 import { firmwareGuideMount, firmwareGuideNeeded, wireFirmwareGuides } from '../../fwguide.js';
 import { firmwareLadderDeps } from '../../fwladderdeps.js';
+import { checkSteps } from '../../speakercheck.js';
 import {
   darkChecklistApplies,
   darkChecklistHtml,
@@ -257,6 +258,11 @@ export function wireInstallDarkChecklist() {
   wireDarkChecklist($('setupResult'), { openURL: BrowserOpenURL });
 }
 
+// NOT_BACK_CODE: an earlier install or update restarted the speaker and it has
+// not answered since (hungafterrestart.go). The network steps would send its
+// owner looking in the wrong place; it takes hours without power.
+const NOT_BACK_CODE = 'not-back-after-restart';
+
 // INSTALL_FAIL_TEXT names the failure codes whose result message is replaced
 // on screen by a sentence from the language bundle. The install's own message
 // (install_str.go) is English only: an ST10 owner on 9.0.41 with the German
@@ -271,16 +277,19 @@ const INSTALL_FAIL_TEXT = {
   'speaker-starting': 'setup.fail.speakerStarting',
   'speaker-not-set-up': 'setup.fail.speakerNotSetUp',
   'speaker-setup-wifi': 'setup.fail.speakerSetupWifi',
+  // The speaker check's own words: it finds the same speaker (speakercheck.js).
+  [NOT_BACK_CODE]: 'speakerCheck.lead.restartHung',
 };
 
 // installFailureText is the localized sentence for a failed install's result
 // (InstallResult: code, firmware), or '' when the code has none and the
-// English message stays the headline.
-export function installFailureText(result) {
+// English message stays the headline. box is the speaker, for its name.
+export function installFailureText(result, box) {
   const r = result || {};
   const key = INSTALL_FAIL_TEXT[r.code];
   if (!key) return '';
-  return t(key, { version: r.firmware || '?' });
+  const b = box || {};
+  return t(key, { version: r.firmware || '?', name: b.friendlyName || b.name || b.model || b.host || 'SoundTouch' });
 }
 
 // installHelpHtml renders the localized help checklist for a failure code.
@@ -300,6 +309,12 @@ export function installHelpHtml(code, isNetwork, box) {
     const only = `<li>${escapeHtml(t('setup.help.' + (isNetwork ? 'netLogs' : 'logs')))}</li>`;
     return `<div class="setup-help"><b>${escapeHtml(t('setup.helpTitle'))}</b><ul>${only}</ul>`
       + `<p class="small">${escapeHtml(t('setup.helpLogsInstruction'))}</p></div>`;
+  }
+  if (code === NOT_BACK_CODE) {
+    const keys = [...checkSteps({ verdict: 'restart-hung' }, box), 'setup.help.' + (isNetwork ? 'netLogs' : 'logs')];
+    return `<div class="setup-help"><b>${escapeHtml(t('setup.helpTitle'))}</b><ul>`
+      + keys.map((k) => `<li>${escapeHtml(t(k))}</li>`).join('')
+      + `</ul><p class="small">${escapeHtml(t('setup.helpLogsInstruction'))}</p></div>`;
   }
   const steps = isNetwork
     ? (INSTALL_HELP_STEPS_NET[code] || NET_HELP_DEFAULT)

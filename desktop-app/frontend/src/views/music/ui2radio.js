@@ -1299,7 +1299,7 @@ function fillUi2RadioState() {
   if (!slot || !on()) return;
   const boxes = (state.boxes || []).filter((b) => b && b.host);
   let html = '';
-  if (boxes.length && boxes.every((b) => b.kind === 'stock')) {
+  if (boxes.some((b) => !b.offline) && boxes.every((b) => b.kind === 'stock')) {
     html = noSpeakersState('none', {
       id: 'ui2RadioStateCard', title: t('speaker.stockConfirmTitle'), body: t('speaker.stockTooltip'), actions: ['setup'], level: 2,
     });

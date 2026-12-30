@@ -17,6 +17,16 @@ import { holdFor } from '../../installhold.js';
 // need an injected helper for it.
 export const isMacOS = typeof navigator !== 'undefined' && /Mac OS X|Macintosh/.test(navigator.userAgent);
 
+// currentHeroSilent is the speaker the network-install card is for when it
+// answers nothing right now (BoxInfo.offline), or null. Read from the live list:
+// setupTarget keeps the record from the moment it was picked.
+export function currentHeroSilent() {
+  const sel = state.setupTarget;
+  if (!sel || sel.kind !== 'stock' || !sel.box) return null;
+  const live = (state.boxes || []).find((b) => b && b.host === sel.box.host);
+  return live && live.offline ? live : null;
+}
+
 // currentHeroHold is the hold on the speaker the network-install card is for,
 // or null.
 export function currentHeroHold() {

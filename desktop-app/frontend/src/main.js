@@ -2570,7 +2570,7 @@ async function checkBoxUpdate() {
 function updateBoxUiVisibility() {
   const hasBox = !!state.currentBox;
   const hasSTR = state.boxes.some(b => b.kind !== 'stock');
-  const stockOnly = !hasSTR && (state.boxes || []).some(b => b && b.kind === 'stock');
+  const stockOnly = !hasSTR && (state.boxes || []).some(b => b && b.kind === 'stock' && !b.offline);
   $('boxControls').classList.toggle('hidden', !hasBox);
   // UI 2.0 preview: the persistent player and the sidebar speaker list follow the
   // same selection (no-ops with the preview off). Here, not at the end of

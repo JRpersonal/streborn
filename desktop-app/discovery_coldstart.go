@@ -178,7 +178,7 @@ func (a *App) distributeKnownSpeakers() {
 		// Offline speakers are not seeded: an agent counts a seed as a live
 		// sighting (it un-dims the entry), and the app vouching for a speaker
 		// it cannot currently reach would be false evidence.
-		if b.Host == "" || b.Kind == "stock" || b.Offline {
+		if b.Host == "" || b.Kind == "stock" || b.Offline || e.neverAnswered {
 			continue
 		}
 		port := b.Port

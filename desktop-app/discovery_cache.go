@@ -107,6 +107,7 @@ func (a *App) mergeDiscoveryCacheWith(seen map[string]BoxInfo, presenceOnly map[
 	a.dropResetSpeakersLocked(now, seen, presenceOnly)
 	a.discMu.Unlock()
 	a.confirmLateOTA(seen, presenceOnly)
+	a.noteHungSpeakersBack(seen)
 	a.discMu.Lock()
 	defer a.discMu.Unlock()
 	a.mergeDiscoveryCacheLocked(now, seen, presenceOnly)
@@ -292,7 +293,13 @@ func (a *App) readdOrEvictLocked(now time.Time, seen map[string]BoxInfo, freshDe
 			// install" (#108).
 			ttl = discoverySTRStickyTTL
 		}
-		if e.firstMiss.IsZero() {
+		if e.neverAnswered && now.Sub(e.firstMiss) <= discoveryOfflineRetention {
+			// Announced, but it has not answered once: not reachable from the
+			// start. No "last seen" age, it was heard a moment ago.
+			b := servedUnreachable(e.box)
+			b.Offline = true
+			seen[key] = b
+		} else if e.firstMiss.IsZero() {
 			// First miss of a streak: start the grace window NOW. Basing it on
 			// `seen` instead evicted a rebooting speaker on the very first
 			// failed cycle whenever no discovery had run for a while (the
@@ -405,6 +412,8 @@ func (a *App) applyOTAPinsLocked(now time.Time, seen map[string]BoxInfo, freshDe
 		if !synthesized || b.DeviceID != "" {
 			cached := b
 			cached.Unreachable = false
+			cached.Offline = false
+			cached.OfflineSinceSec = 0
 			a.discCache[host] = discEntry{box: cached, seen: now}
 		}
 		b.OTAPending = true
@@ -478,7 +487,7 @@ func (a *App) recordSTRIdentityLocked(now time.Time, seen map[string]BoxInfo, pr
 	// excluded: they prove the box is on the LAN, not that STR still runs on
 	// it, and counting them kept a genuinely reverted box labelled STR forever.
 	for key, b := range seen {
-		if presenceOnly[key] {
+		if presenceOnly[key] || a.discCache[key].neverAnswered {
 			continue
 		}
 		if b.Kind == "str" && b.DeviceID != "" {
@@ -526,7 +535,16 @@ func (a *App) reconcileSTRIdentityLocked(now time.Time, seen map[string]BoxInfo)
 			}
 		}
 		seen[key] = relabelled
-		a.discCache[key] = discEntry{box: relabelled, seen: now}
+		entry := discEntry{box: relabelled, seen: now}
+		if e := a.discCache[key]; e.neverAnswered {
+			// Relabelled from an announcement alone: still not reachable.
+			entry.firstMiss, entry.announced, entry.neverAnswered = e.firstMiss, e.announced, true
+			relabelled.Unreachable, relabelled.Offline = true, true
+			seen[key] = relabelled
+			entry.box.Unreachable, entry.box.Offline = false, false
+			relabelled = entry.box
+		}
+		a.discCache[key] = entry
 		// Update the memory's box record (live host/port) but keep its ORIGINAL
 		// timestamp: the relabel itself is not an STR confirmation, and stamping
 		// it fresh here meant the strKnownTTL escape hatch ("a box genuinely
@@ -934,6 +952,12 @@ func (a *App) RefreshKnownBoxes() ([]BoxInfo, error) {
 			bosePortOpen := false
 			if !probeOK {
 				bosePortOpen = open(kb.Host, 8090, 1200)
+				if !bosePortOpen && kb.Kind == "stock" {
+					// A speaker whose install access is open can be set up,
+					// whatever its Bose API does. The full search counts :22
+					// as an answer as well (discovery_silent.go).
+					bosePortOpen = open(kb.Host, 22, 1200)
+				}
 			}
 			b, live, strConfirmed := classifyKnownBox(kb, probed, probeOK, bosePortOpen)
 			b = a.enrichBoxWithStockInfo(ctx, b)

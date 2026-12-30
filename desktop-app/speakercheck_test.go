@@ -122,6 +122,36 @@ func TestClassifySpeakerCheck(t *testing.T) {
 			want: checkSTRSilent,
 		},
 		{
+			name: "hung since the restart of an update: refusing ports and a ping",
+			f: installFacts{Host: "192.0.2.20", Ifaces: homeIface, SubnetKnown: true, SameSubnet: true, PingRan: true, PingAlive: true, RestartPending: true,
+				Ports: checkPorts(map[int]portAnswer{8090: {Result: refused}})},
+			want: checkRestartHung,
+		},
+		{
+			name: "hung since the restart of an update: no ping, only announced",
+			f: installFacts{Host: "192.0.2.20", Ifaces: homeIface, SubnetKnown: true, SameSubnet: true, PingRan: true, RestartPending: true, TargetAnnounced: true,
+				Ports: checkPorts(nil)},
+			want: checkRestartHung,
+		},
+		{
+			name: "restart pending, but nothing shows the speaker: it may be unplugged",
+			f: installFacts{Host: "192.0.2.20", Ifaces: homeIface, SubnetKnown: true, SameSubnet: true, PingRan: true, RestartPending: true,
+				Ports: checkPorts(nil)},
+			want: checkOffNetwork,
+		},
+		{
+			name: "restart pending, but the Bose firmware answers",
+			f: installFacts{Host: "192.0.2.20", Ifaces: homeIface, SubnetKnown: true, SameSubnet: true, PingRan: true, PingAlive: true, RestartPending: true,
+				Ports: checkPorts(map[int]portAnswer{8090: {Result: "open", Detail: "HTTP 200 OK"}})},
+			want: checkSTRSilent,
+		},
+		{
+			name: "announced only, no restart pending",
+			f: installFacts{Host: "192.0.2.20", Ifaces: homeIface, SubnetKnown: true, SameSubnet: true, PingRan: true, TargetAnnounced: true, MACPrefix: "aa:bb:cc:xx:xx:xx",
+				Ports: checkPorts(nil)},
+			want: checkNoAnswer,
+		},
+		{
 			name: "this PC has no address",
 			f: installFacts{Host: "192.0.2.20", Ifaces: []localIface{{Name: "WLAN", Up: true}}, PingRan: true,
 				Ports: checkPorts(map[int]portAnswer{8090: {Result: "network unreachable (this PC is not on that network at all)"}})},
@@ -196,7 +226,7 @@ func TestSpeakerCheckAgreesWithTheReport(t *testing.T) {
 	}
 }
 func TestEveryVerdictHasKeyAndWords(t *testing.T) {
-	for _, v := range []string{checkOK, checkSTRSilent, checkPCOffline, checkHung, checkOtherNetwork, checkOffNetwork, checkNoAnswer} {
+	for _, v := range []string{checkOK, checkSTRSilent, checkPCOffline, checkHung, checkRestartHung, checkOtherNetwork, checkOffNetwork, checkNoAnswer} {
 		if speakerCheckAdviceKeys[v] == "" || speakerCheckWords[v] == "" {
 			t.Errorf("verdict %q lacks an advice key or its words", v)
 		}

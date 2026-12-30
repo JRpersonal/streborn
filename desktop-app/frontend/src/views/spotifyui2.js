@@ -148,7 +148,7 @@ function keysHTML(m) {
     // Phase 5: no speaker yet (Add speaker), or speakers but none chosen.
     const has = strBoxes(state.boxes).some((b) => b.host);
     const st = listStateNow();
-    const stock = (state.boxes || []).some((b) => b && b.kind === 'stock');
+    const stock = (state.boxes || []).some((b) => b && b.kind === 'stock' && !b.offline);
     let card;
     if (has) card = noSpeakersState('noneChosen', { id: 'sp2KeysState', body: t('ui2.spotify.noSpeaker'), level: 5 });
     else if (stock) card = noSpeakersState('none', { id: 'sp2KeysState', title: t('ui2.state.noStrTitle'), body: t('speaker.stockTooltip'), actions: ['setup'], level: 5 });

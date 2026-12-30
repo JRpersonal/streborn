@@ -92,7 +92,7 @@ describe('the setup picker card of a held speaker', () => {
   it('is what renderSetupTargetPicker draws for a stock speaker', () => {
     const picker = srcOf('renderSetupTargetPicker');
     const stockLoop = picker.slice(picker.indexOf('for (const b of stockBoxes)'));
-    expect(stockLoop).toContain('stockCardText(holdFor(state.installHolds, b.host))');
+    expect(stockLoop).toContain('const hold = holdFor(state.installHolds, b.host);');
     expect(stockLoop).toContain('boxIdentLine(b, card.kind)');
     expect(stockLoop).toContain('card.badge');
     // The old hard-wired stock wording is gone from the card: it comes only
@@ -122,10 +122,10 @@ describe('the network install card of a held speaker', () => {
 
     const sync = srcOf('syncHeroInstallHold');
     expect(sync).toContain('heldInstallNote(hold)');
-    expect(sync).toContain('note.hidden = !hold');
+    expect(sync).toContain('note.hidden = !hold && !silent');
     // heroGateBusy: a press waiting for the firmware gate's answer
     // (installfwgate.js) holds the button too.
-    expect(sync).toContain('btn.disabled = networkInstallRunning || installWaitPanelLive || heroGateBusy || !!hold');
+    expect(sync).toContain('btn.disabled = networkInstallRunning || installWaitPanelLive || heroGateBusy || !!hold || !!silent');
   });
 
   it('is not re-enabled under the hold when an install run ends', () => {
