@@ -2361,6 +2361,7 @@
   "presets.keyCopyNothing": "{{target}}: yhdessäkään valitussa painikkeessa ei ole mitään kopioitavaa.",
   "group.label": "Luo ryhmä kaiuttimien kanssa:",
   "group.memberOf": "Osa kaiuttimen {{name}} ryhmää",
+  "group.consoleHint": "CineMaten konsoli voi jumiutua DOWNLOAD-näyttöön, kun se liittyy ryhmään. Jos niin käy, irrota konsolin ja sovittimen virtajohdot minuutiksi.",
   "group.addTitle": "Lisää {{name}} ryhmään",
   "group.removeTitle": "Poista {{name}} ryhmästä",
   "group.volumeLabel": "Ryhmän äänenvoimakkuus",

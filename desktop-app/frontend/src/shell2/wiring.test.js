@@ -257,7 +257,7 @@ describe('UI 2.0 sidebar speaker list', () => {
   it('keeps the Music view markup as it was without the player slot', () => {
     const render = srcOf('renderGroupControl');
     expect(render).toContain("const slot = $('ui2GroupVolSlot');");
-    expect(render).toMatch(/\} else \{\s*cont\.innerHTML = `<span class="group-label muted small">\$\{escapeHtml\(t\('group\.label'\)\)\}<\/span>`\s*\+ memberNote\s*\+ `<div class="group-chips">\$\{chips\}<\/div>\$\{volRow\}`;/);
+    expect(render).toMatch(/\} else \{\s*cont\.innerHTML = `<span class="group-label muted small">\$\{escapeHtml\(t\('group\.label'\)\)\}<\/span>`\s*\+ memberNote\s*\+ `<div class="group-chips">\$\{chips\}<\/div>\$\{consoleHint\}\$\{volRow\}`;/);
     expect(render).toContain('groupCandidates(box, state.zoneLive, state.boxes)');
     expect(render).toContain('syncShellGroupPanel(slaves.length > 0)');
   });

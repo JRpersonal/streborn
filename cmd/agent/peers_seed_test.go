@@ -94,3 +94,27 @@ func newTestPeerRegistry(t *testing.T) *peerRegistry {
 	t.Helper()
 	return newPeerRegistry(filepath.Join(t.TempDir(), "peers.json"))
 }
+
+// The model reaches the phone page's speaker list and survives a restart, and
+// never passes to another speaker that takes over the address (#2755).
+func TestPeerModelIsListedKeptAndNotInherited(t *testing.T) {
+	r := newTestPeerRegistry(t)
+	r.seedPeers([]webui.PeerSeed{{Name: "TV", Host: "192.0.2.9", Port: 8888, DeviceID: "AABBCCDDEEFF", Model: "Cinemate"}}, slog.Default())
+	// A seed of an older app names no model: the known one stays.
+	r.seedPeers([]webui.PeerSeed{{Name: "TV", Host: "192.0.2.9", Port: 8888, DeviceID: "AABBCCDDEEFF"}}, slog.Default())
+	if links := r.cachedPeerLinks(); len(links) != 1 || links[0].Model != "Cinemate" {
+		t.Fatalf("the list must carry the model: %+v", links)
+	}
+
+	restored := newPeerRegistry(r.storePath)
+	restored.loadPersistedPeers(slog.Default())
+	restored.mu.Lock()
+	defer restored.mu.Unlock()
+	e := restored.byIP["192.0.2.9"]
+	if e == nil || e.model != "Cinemate" {
+		t.Fatalf("the model was not restored: %+v", e)
+	}
+	if e = restored.adoptPeerEntryLocked("192.0.2.9", "112233445566", ""); e.model != "" {
+		t.Fatalf("another speaker at the address inherited the model %q", e.model)
+	}
+}

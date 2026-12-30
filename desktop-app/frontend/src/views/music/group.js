@@ -24,6 +24,7 @@ import { isSwitchedOffError } from '../../switchedoff.js';
 import { deps } from './deps.js';
 // The stored display name of a stereo pair, for its one group chip.
 import { pairDisplayName } from '../../stereoNames.js';
+import { consoleHintDue, noteConsoleGroup } from '../../consolehint.js';
 import { groupVolumeRowHTML, GROUP_VOLUME_VALUE_ID } from '../../groupvolrow.js';
 import {
   GROUP_MUTE_ID,
@@ -529,6 +530,7 @@ async function runGroupMemberToggle(edits, masterHost, report) {
       // Same rule as the group frame's x: a refusal from the speaker must not
       // come out as a green tick, or the group the user is looking at keeps
       // playing while the app says it is gone.
+      noteConsoleGroup(box.host, []);
       const res = await DissolveZone(box.host, box.port);
       if (res && res.ok === false) {
         say(dissolveIncompleteMessage(res), 'warn', { kind: 'partial', removed: targets.map((x) => x.host) });
@@ -618,6 +620,7 @@ async function runGroupMemberToggle(edits, masterHost, report) {
           return;
         }
       }
+      noteConsoleGroup(box.host, [box, ...next.map(m => m.box)]);
       const res = await FormZone(box.host, box.port, {
         master: { deviceID: box.deviceID, ip: box.host },
         slaves: next.map(m => ({ deviceID: m.deviceID, ip: m.ip })),
@@ -827,10 +830,15 @@ export function renderGroupControl() {
   const memberNote = isMember
     ? `<div class="group-member-note muted small">${escapeHtml(t('group.memberOf', { name: getBoxLabel(box) }))}</div>`
     : '';
+  // A CineMate in the group (consolehint.js). The note's class hides it in the
+  // UI 2.0 Levels panel together with the chips: there the sidebar says it.
+  const consoleHint = consoleHintDue(box.host, [box, ...slaves])
+    ? `<div class="group-member-note muted small">${escapeHtml(t('group.consoleHint'))}</div>`
+    : '';
   // Rebuild only when the panel would actually look different, and never while
   // the user is touching it. Everything below re-binds handlers to elements the
   // rebuild creates, so skipping here keeps the live ones and their state.
-  const signature = JSON.stringify([box.host, isMember, others.map(b => b.host), slaves.map(b => b.host)]);
+  const signature = JSON.stringify([box.host, isMember, others.map(b => b.host), slaves.map(b => b.host), !!consoleHint]);
   // The panel is whole when its chips are drawn and, with the player's slot,
   // the group slider sits in the slot whenever there is a group.
   const drawn = !!cont.querySelector('.group-chips')
@@ -848,11 +856,11 @@ export function renderGroupControl() {
     slot.innerHTML = groupVolRow;
     cont.innerHTML = `<span class="group-label muted small">${escapeHtml(t('group.label'))}</span>`
       + memberNote
-      + `<div class="group-chips">${chips}</div>${memberVols}`;
+      + `<div class="group-chips">${chips}</div>${consoleHint}${memberVols}`;
   } else {
     cont.innerHTML = `<span class="group-label muted small">${escapeHtml(t('group.label'))}</span>`
       + memberNote
-      + `<div class="group-chips">${chips}</div>${volRow}`;
+      + `<div class="group-chips">${chips}</div>${consoleHint}${volRow}`;
   }
   cont.querySelectorAll('.group-chip').forEach(chip => {
     chip.onclick = () => toggleGroupMember(chip.dataset.host, parseInt(chip.dataset.port, 10));

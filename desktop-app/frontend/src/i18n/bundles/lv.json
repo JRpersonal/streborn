@@ -2361,6 +2361,7 @@
   "presets.keyCopyNothing": "{{target}}: izvēlētajās pogās nav nekā, ko kopēt.",
   "group.label": "Izveidot grupu ar:",
   "group.memberOf": "{{name}} grupas dalībnieks",
+  "group.consoleHint": "Kad CineMate pievienojas grupai, tā konsole var iestrēgt pie DOWNLOAD. Tādā gadījumā uz minūti atvienojiet konsoli un adapteri no strāvas.",
   "group.addTitle": "Pievienot {{name}} grupai",
   "group.removeTitle": "Noņemt {{name}} no grupas",
   "group.volumeLabel": "Grupas skaļums",

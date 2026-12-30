@@ -42,6 +42,7 @@ function liftFormZone(formZone) {
     pairUnitBox,
     boxUnreachable,
     setZoneMsg: (html) => { state.zoneMsg = html; },
+    noteConsoleGroup: () => {},
     escapeHtml: (s) => String(s),
     t,
     renderMultiroom: () => {},

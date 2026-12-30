@@ -2361,6 +2361,7 @@
   "presets.keyCopyNothing": "{{target}}: none of the chosen keys holds anything to copy.",
   "group.label": "Create group with:",
   "group.memberOf": "Part of {{name}}'s group",
+  "group.consoleHint": "The CineMate's console can hang on DOWNLOAD when it joins a group. If that happens, unplug console and adapter for a minute.",
   "group.addTitle": "Add {{name}} to the group",
   "group.removeTitle": "Remove {{name}} from the group",
   "group.volumeLabel": "Group volume",

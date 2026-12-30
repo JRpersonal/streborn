@@ -10,6 +10,7 @@ import { speakerIconHTML } from '../speakericon.js';
 import { up } from '../boxes.js';
 import { $, escapeHtml, escapeAttr, getBoxLabel, balanceLabel, groupFollowerNames, STEREO_ICON, GROUP_ICON } from '../utils.js';
 import { t, getLocale } from '../i18n/index.js';
+import { hasConsoleGroup, noteConsoleGroup } from '../consolehint.js';
 import { FormZone, RunSavedGroup, SetSavedGroupAutostart, DissolveZone, ForgetPermanentGroup, RemoveGroupMember, DissolveStereoPair, PushStereoPairNameToBox, WakeBox, BrowserOpenURL, readBoxBalance, GetGroupKeys, SaveGroupKeys, GetWebhooks, GetKeyActions } from '../api.js';
 // Group keys (#863): a saved group on a thumbs key of one speaker's remote.
 // The pure document helpers live in groupkeys.js; this view only paints and
@@ -557,6 +558,12 @@ export function renderMultiroom(fetchLive) {
     ? `<div class="setup-warn small zone-create-why">${escapeHtml(t(createBlock.key, createBlock.params))}</div>`
     : '';
 
+  // A CineMate among the picked speakers or as their main one (consolehint.js).
+  const pickedBoxes = memberBoxes.filter(b => b.deviceID !== state.zoneMaster && state.zoneSlaves[b.deviceID]);
+  const consoleHint = hasConsoleGroup([zoneMasterBox, ...pickedBoxes])
+    ? `<div class="zone-console-note muted small">${escapeHtml(t('group.consoleHint'))}</div>`
+    : '';
+
   // Summary line: the group that is LIVE on the speakers, not the group the
   // card selection would make. It used to read state.zoneMaster only, which is
   // the star the user last tapped and defaults to the first speaker in the
@@ -756,6 +763,7 @@ export function renderMultiroom(fetchLive) {
          </span>
        </label>
        <div class="zone-name-note muted small">${escapeHtml(t('multiroom.groupNameNote'))}</div>
+       ${consoleHint}
        <div class="zone-actions">
          <button id="zoneCreate" class="btn"${createDis}>${escapeHtml(t(state.zonePermanent ? 'multiroom.createPermanentBtn' : 'multiroom.createBtn'))}</button>
          <button id="zoneUngroup" class="btn btn-mini"${dis}>${escapeHtml(t('multiroom.ungroupBtn'))}</button>
@@ -1494,6 +1502,7 @@ async function doFormZone(strBoxes) {
       finishAction();
       return;
     }
+    noteConsoleGroup(master.host, [master, ...slaveBoxes.filter(b => slaves.some(s => s.ip === b.host))]);
     const res = await FormZone(master.host, master.port, {
       master: { deviceID: master.deviceID, ip: master.host },
       slaves, stereo: false, mode,

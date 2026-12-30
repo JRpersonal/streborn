@@ -2361,6 +2361,7 @@
   "presets.keyCopyNothing": "{{target}}: na wybranych przyciskach nie ma nic do skopiowania.",
   "group.label": "Utwórz grupę z:",
   "group.memberOf": "Część grupy {{name}}",
+  "group.consoleHint": "Konsola CineMate może zawiesić się na DOWNLOAD po dołączeniu do grupy. W takim przypadku odłącz konsolę i adapter od prądu na minutę.",
   "group.addTitle": "Dodaj {{name}} do grupy",
   "group.removeTitle": "Usuń {{name}} z grupy",
   "group.volumeLabel": "Głośność grupy",

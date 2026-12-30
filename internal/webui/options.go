@@ -256,6 +256,9 @@ type PeerLink struct {
 	// lists it (tap to control it) but never offers to group it with this
 	// speaker: a Pi has no multiroom support.
 	PiSpeaker bool `json:"piSpeaker,omitempty"`
+	// Model is the speaker's model as it announces it ("Cinemate"), empty while
+	// unknown. The phone page shows its CineMate group hint on it (#2755).
+	Model string `json:"model,omitempty"`
 }
 
 // WithPeers registers the resolver that lists the other STR speakers on the
@@ -278,6 +281,8 @@ type PeerSeed struct {
 	// PiSpeaker marks a Raspberry Pi speaker seed, so the receiving agent
 	// knows not to offer it for grouping.
 	PiSpeaker bool `json:"piSpeaker,omitempty"`
+	// Model is the seeded speaker's model. Optional like DeviceID.
+	Model string `json:"model,omitempty"`
 }
 
 // WithCachedPeers registers a reader of the peer list as the agent already

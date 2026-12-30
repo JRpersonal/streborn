@@ -500,6 +500,23 @@ checked when the fault list is read. It is a notice, not an error: the group
 plays on. Nothing of its own is read or written: the syslog reader and the
 gabbo zone frame already deliver both halves.
 
+## A CineMate that joins a group can hang on DOWNLOAD
+
+On a SoundTouch 120 / CineMate 120 (`/info` type `Cinemate`, `sm2`, `lisa`)
+the firmware can start its own software update when it joins a multiroom group
+(#2755): about 1.3 s after `zoneUpdated` the source goes to `UPDATE`,
+`<SoftwareUpdateStatus>` reports the failure `authentication_error`, the group
+falls apart after 3 to 4 s, and the console shows DOWNLOAD with an empty bar
+until it is unplugged. The first owner saw the same with the original Bose app
+and no STR on the speaker; both owners known to have tried a group ran into it.
+Nothing on the adapter repairs it: unplug console and adapter for a minute.
+
+The app and the phone page say so while such a console is in the group being
+made and for five minutes after (`desktop-app/frontend/src/consolehint.js`,
+`paintConsoleNote` in the phone page); grouping is never blocked. In a
+diagnostic file, `software_update_events` carries `sinceZoneChangeMs`, the time
+from the last zone update to the failure.
+
 ## No battery-backed clock: TLS breaks after a cold boot
 
 SoundTouch speakers have no battery-backed RTC. On a cold boot the kernel

@@ -2361,6 +2361,7 @@
   "presets.keyCopyNothing": "{{target}}: 選んだキーにはコピーするものがありません。",
   "group.label": "グループを作成:",
   "group.memberOf": "{{name}} のグループの一部",
+  "group.consoleHint": "CineMateがグループに参加すると、コンソールの表示がDOWNLOADのまま止まることがあります。その場合は、コンソールとアダプターの電源を1分間抜いてください。",
   "group.addTitle": "{{name}} をグループに追加",
   "group.removeTitle": "{{name}} をグループから外す",
   "group.volumeLabel": "グループの音量",

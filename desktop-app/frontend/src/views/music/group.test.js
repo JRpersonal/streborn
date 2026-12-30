@@ -103,6 +103,20 @@ describe('group edits', () => {
     expect(ui.showToast).toHaveBeenCalledWith(en['group.editStale']);
   });
 
+  it('keeps the CineMate hint for a group sent with one, and drops it with the group (#2755)', async () => {
+    const { consoleHintDue } = await import('../../consolehint.js');
+    state.boxes = [A, { ...B, model: 'Cinemate' }, C, D];
+    group.toggleGroupMember(C.host, C.port);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(consoleHintDue(A.host, [A])).toBe(false);
+    group.toggleGroupMember(B.host, B.port);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(consoleHintDue(A.host, [A])).toBe(true);
+    group.toggleGroupMember(B.host, B.port);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(consoleHintDue(A.host, [A])).toBe(false);
+  });
+
   it('never sends the master as its own follower', async () => {
     group.toggleGroupMember(A.host, A.port);
     group.toggleGroupMember(B.host, B.port);
