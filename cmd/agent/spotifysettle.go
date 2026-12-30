@@ -53,7 +53,7 @@ func (h *presetWsHandler) settleAfterReject(slot int, standDown func() bool) set
 		// by itself (firstpressrescue.go): that is for the verify to repair.
 		since := opened.After(h.lastSourceRejectTime())
 		switch {
-		case read && np.ReallySpotify():
+		case read && (np.ReallySpotify() || attached && !audio.IsZero() && since && playsUnnamed(np)):
 			h.logger.Info("spotify recall: the speaker plays, its refusal was older than the stream", "slot", slot,
 				"waitedMs", time.Since(begin).Milliseconds())
 			return settlePlays
@@ -72,6 +72,14 @@ func (h *presetWsHandler) settleAfterReject(slot int, standDown func() bool) set
 		}
 		time.Sleep(rejectSettlePoll)
 	}
+}
+
+// playsUnnamed reports a speaker that plays a stream it does not name: right
+// after a refusal it can answer PLAY_STATE with the location "unplayable
+// location" for seconds while STR's stream is what it plays (live Portable,
+// 2026-12-30). The caller checks that it holds STR's stream.
+func playsUnnamed(np *boxapi.NowPlaying) bool {
+	return np.Source == "UPNP" && np.Location() == "unplayable location" && np.Status() == "PLAY_STATE"
 }
 
 // pickedSource reports a source the speaker is on because somebody picked it,
