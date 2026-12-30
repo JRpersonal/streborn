@@ -340,11 +340,6 @@ func replaceFold(s, old, new string) string {
 	}
 }
 
-// emailRegex catches an address anywhere in text. A mail address is a personal
-// identifier (CLAUDE.md) and it is also the commonest shape of a streaming
-// account id, so it is hashed as an account rather than as a device.
-var emailRegex = regexp.MustCompile(`(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b`)
-
 // spotifyUserRegex catches the account inside a Spotify URI. Seven of the 72
 // bundles in #971 carried a Spotify identity in clear, one of them a
 // spotify:user: URI in firstname.lastname shape, because the /sources pass that
@@ -884,12 +879,10 @@ func scrubAccounts(s string) string {
 		sub := spotifyUserRegex.FindStringSubmatch(m)
 		return sub[1] + maskAccountValue(sub[2])
 	})
-	s = emailRegex.ReplaceAllStringFunc(s, func(m string) string {
-		if isVendorBuildAddress(m) {
-			return m
-		}
-		return "ACCT#" + hashShort(strings.ToLower(m))
-	})
+	// A mail address is a personal identifier (CLAUDE.md) and the commonest
+	// shape of a streaming account id, so it is hashed as an account.
+	s = scrubMails(s)
+	s = scrubFirmwareAccounts(s)
 	s = maskAttrValues(s, accountLogKeyRegex, func(key, v string) string {
 		personal := AccountValueIsPersonal("account", v)
 		if keyIsProse(key) {
@@ -1009,6 +1002,8 @@ func scrubPII(s string) string {
 // further down. That is the hole the comment above scrubPII warns about, so
 // the fix is a shared pass rather than a second copy of the regex list.
 func scrubIdentities(s string) string {
+	// First, while a user document's values are still what the service sent.
+	s = scrubUserInfo(s)
 	s = macRegex.ReplaceAllStringFunc(s, func(m string) string { return "MAC#" + hashShort(m) })
 	s = scrubHexRuns(s)
 	s = nameTagRegex.ReplaceAllStringFunc(s, func(m string) string {
@@ -1252,7 +1247,14 @@ func DebugState(in map[string]any) map[string]any {
 			case namesAccount && strings.EqualFold(k, "displayName"):
 				out[k] = maskAccountValue(str)
 				continue
+			case personalKeyRegex.MatchString(k):
+				out[k] = maskPersonalValue(k, str)
+				continue
 			}
+		}
+		if _, ok := v.(float64); ok && personalKeyRegex.MatchString(k) {
+			out[k] = personalMark
+			continue
 		}
 		if f, ok := v.(float64); ok && IsAccountKey(k) {
 			out[k] = maskAccountValue(strconv.FormatFloat(f, 'f', -1, 64))

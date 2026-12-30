@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/JRpersonal/streborn/anonymise"
 )
 
 // Forensics: the firmware already logs why a stream did not start, when the
@@ -482,15 +484,10 @@ var bssidRe = regexp.MustCompile(`\b[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}\b`)
 // bundle (#2040, 2026-11-22) because pw: was missing from this list.
 var secretRe = regexp.MustCompile(`(?i)\b(passphrase|password|passwd|pwd|pass|pw|wpapsk|psk|access_token|refresh_token|token|secret|arl)(\s*[:=]\s*)\S.*$`)
 
-// emailRe matches an e-mail address, the shape a music-service account name
-// has (the Deezer and Pandora logins). The line keeps two characters and the
-// domain, enough to tell two accounts apart, as the stand-in's own masking
-// does (marge.maskAccount).
-var emailRe = regexp.MustCompile(`([A-Za-z0-9._%+-]{1,64})@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})`)
-
 // Redact replaces every SSID value and every MAC address with a hash tag,
 // drops every secret the line carries (Wi-Fi, account token, password), and
-// masks every e-mail address. The
+// masks the account data of a music service: mail addresses, account names and
+// the user document the firmware logs after a login (#2829). The
 // app's bundle anonymizer masks IPs and device ids on its own, but it cannot
 // recognise a bare network name in free text, so that happens here, on the
 // speaker.
@@ -499,14 +496,8 @@ func Redact(s string) string {
 		containsFoldASCII(s, "secret") || containsFoldASCII(s, "arl=") || containsFoldASCII(s, "arl:") {
 		s = secretRe.ReplaceAllString(s, "${1}${2}<secret-redacted>")
 	}
-	if strings.IndexByte(s, '@') >= 0 {
-		s = emailRe.ReplaceAllStringFunc(s, func(m string) string {
-			local, domain, _ := strings.Cut(m, "@")
-			if len(local) > 2 {
-				local = local[:2]
-			}
-			return local + "***@" + domain
-		})
+	if mayNameAccount(s) {
+		s = anonymise.MaskAccountDetails(s)
 	}
 	if containsFoldASCII(s, "ssid=") {
 		s = ssidRe.ReplaceAllStringFunc(s, func(m string) string {
@@ -532,6 +523,24 @@ func Redact(s string) string {
 		s = bssidRe.ReplaceAllStringFunc(s, func(m string) string { return "mac#" + HashTag(m)[5:] })
 	}
 	return s
+}
+
+// accountHints are the words a line with account data carries. A mail address
+// and a quoted field are looked for by their byte in mayNameAccount.
+var accountHints = []string{"usr:", "userinfo", "userlogininfo", "%40", "source name ", "persistence/", "pdo found", "stsipc(", "deezer", "firstname", "lastname", "first_name", "last_name", "birth", "mail"}
+
+// mayNameAccount is the cheap guard in front of the account pass, which is
+// several regular expressions and must not run on every line of the ring.
+func mayNameAccount(s string) bool {
+	if strings.IndexByte(s, '@') >= 0 || strings.Contains(s, `":`) || strings.Contains(s, `",`) {
+		return true
+	}
+	for _, h := range accountHints {
+		if containsFoldASCII(s, h) {
+			return true
+		}
+	}
+	return false
 }
 
 // countByte counts b in s, stopping as soon as it has seen enough for the
