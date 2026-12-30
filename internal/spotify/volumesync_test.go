@@ -281,7 +281,7 @@ func TestBoxVolumeWriteHookIsToldBeforeTheWrite(t *testing.T) {
 		boxAtNote = append(boxAtNote, len(r.boxVals()))
 		mu.Unlock()
 	})
-	m.applySpotifyVolumeToBox(42)
+	m.applySpotifyVolume(42, "test", -1, 0)
 	mu.Lock()
 	defer mu.Unlock()
 	if len(noted) != 1 || noted[0] != 42 {

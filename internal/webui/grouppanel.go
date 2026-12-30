@@ -324,7 +324,7 @@ func (s *Server) sendGroupPanel(ctx context.Context, ip string, body []byte) boo
 	if !isLANPeer(ip) {
 		return false
 	}
-	for _, port := range []string{"17008", "8888"} {
+	for _, port := range s.agentPorts(ip) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 			"http://"+net.JoinHostPort(ip, port)+"/api/group/now-playing", strings.NewReader(string(body)))
 		if err != nil {
@@ -338,6 +338,7 @@ func (s *Server) sendGroupPanel(ctx context.Context, ip string, body []byte) boo
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
 		resp.Body.Close()
 		if resp.StatusCode == http.StatusOK {
+			s.noteAgentPort(ip, port)
 			return true
 		}
 	}

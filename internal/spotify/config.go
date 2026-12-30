@@ -53,12 +53,11 @@ func (m *Manager) configYAML(name string, initialVol int) string {
 	// Connect volume changes as /events instead of applying them; the manager
 	// mirrors those onto the box and back (with echo dedup, see volumesync.go).
 	// volume_steps 100 makes the value a percent. initial_volume is written
-	// with the box's real level, but go-librespot IGNORES it under
-	// external_volume (daemon/player.go skips its initialVolumeOnce block and
-	// initState announces the device at 100 %). The real level therefore
-	// reaches the Connect state through /player/volume at the engine's
-	// playback_ready event (seedEngineVolume); the key stays for an engine that
-	// honours it.
+	// with the box's real level. An older engine IGNORES it under
+	// external_volume and announces the device at 100 %; the current one
+	// starts a session from it (daemon/player_state.go initState). Either way
+	// the real level reaches the Connect state through /player/volume at the
+	// engine's playback_ready event (seedEngineVolume).
 	b.WriteString("external_volume: true\n")
 	b.WriteString("volume_steps: 100\n")
 	fmt.Fprintf(&b, "initial_volume: %d\n", initialVol)
@@ -173,11 +172,20 @@ func primaryZeroconfIface() string {
 	return ""
 }
 
+// unknownSpeakerVolume is the level the engine is started with while the
+// speaker does not say how loud it is (config.yml is written at agent start,
+// usually before the speaker's own API answers). It used to be 100, which an
+// engine that honours initial_volume announces to the Spotify app: a volume
+// key pressed on the phone before the real level arrived then stepped down
+// from 100. Quiet on purpose; the seed replaces it once the speaker answers.
+const unknownSpeakerVolume = 10
+
 // boxNameAndVolume reads the speaker's friendly name and current volume from
-// the Bose REST API. It returns the fallback name and volume 100 when the box
-// is not reachable yet (cold boot), so config writing never blocks on it.
+// the Bose REST API. It returns the fallback name and unknownSpeakerVolume
+// when the box is not reachable yet (cold boot), so config writing never
+// blocks on it.
 func (m *Manager) boxNameAndVolume(ctx context.Context) (name string, vol int) {
-	name, vol = m.fallback, 100
+	name, vol = m.fallback, unknownSpeakerVolume
 	if m.box == nil {
 		return name, vol
 	}
@@ -254,7 +262,7 @@ func (m *Manager) refreshVolumeConfigOnce(ctx context.Context) {
 		}
 		vol := st.Volume.Actual
 		if vol < 0 || vol > 100 {
-			vol = 100
+			vol = unknownSpeakerVolume
 		}
 		m.mu.Lock()
 		nameChanged := name != m.name
