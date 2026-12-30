@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -387,16 +388,21 @@ func TestTheMainSpeakerLeavesASwitchedOffMemberOut(t *testing.T) {
 		status, asks int
 		join         bool
 		err          error
+		sent         bool
 	}{
-		{http.StatusConflict, 1, false, nil},
-		{http.StatusOK, 1, true, nil},
-		{http.StatusBadGateway, 2, true, nil},
-		{0, 2, true, errors.New("connection refused")},
-		{0, 1, true, context.DeadlineExceeded}, // it may still be waking
+		{http.StatusConflict, 1, false, nil, true},
+		{http.StatusOK, 1, true, nil, true},
+		{http.StatusBadGateway, 2, true, nil, true},
+		{0, 2, true, errors.New("connection refused"), false},
+		{0, 1, true, context.DeadlineExceeded, true},  // it may still be waking
+		{0, 2, true, context.DeadlineExceeded, false}, // the port is dropped, nobody was asked
 	} {
 		asks := 0
-		client := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
+		client := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 			asks++
+			if trace := httptrace.ContextClientTrace(r.Context()); tc.sent && trace != nil {
+				trace.WroteRequest(httptrace.WroteRequestInfo{})
+			}
 			if tc.err != nil {
 				return nil, tc.err
 			}

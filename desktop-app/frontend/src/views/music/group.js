@@ -607,7 +607,7 @@ async function runGroupMemberToggle(edits, masterHost, report) {
         if (!next.length && removed.length) {
           // Nobody is left to form a group with, and somebody was to leave
           // it: take the whole group apart.
-          await runGroupMemberToggle(members.map(m => [m.box.host, m.box.port]), masterHost, report);
+          await runGroupMemberToggle(members.filter(m => m.box).map(m => [m.box.host, m.box.port]), masterHost, report);
           sayLeftOut();
           return;
         }

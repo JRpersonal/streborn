@@ -25,9 +25,11 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
@@ -200,7 +202,9 @@ func (s *Server) rejoinSelfDeviceID(ctx context.Context) string {
 // tried; waking an already-awake box is a fast no-op on the member side.
 // Returns false only when the member's agent says it was switched off while it
 // woke (409, handleBoxWake). The other port is not asked then, nor after a
-// timeout: it leads to the same agent, and a second request would be a new wake.
+// timeout once the request went out: it leads to the same agent, and a second
+// request would be a new wake. A port that never took the connection (a
+// SoundTouch 10 may drop :17008) was not asked, so the other one still is.
 func wakeMemberAgentAt(ctx context.Context, client *http.Client, ip string, logger *slog.Logger, path string) bool {
 	start := time.Now()
 	for _, port := range []string{"17008", "8888"} {
@@ -212,13 +216,15 @@ func wakeMemberAgentAt(ctx context.Context, client *http.Client, ip string, logg
 		// already playing would be muted and stopped by its own re-form. An
 		// agent that does not know this key does the plain wake instead.
 		//
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		var asked atomic.Bool
+		trace := &httptrace.ClientTrace{WroteRequest: func(httptrace.WroteRequestInfo) { asked.Store(true) }}
+		req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, trace), http.MethodPost,
 			"http://"+net.JoinHostPort(ip, port)+path, nil)
 		if err != nil {
 			continue
 		}
 		resp, err := client.Do(req)
-		if ne := net.Error(nil); errors.As(err, &ne) && ne.Timeout() {
+		if ne := net.Error(nil); errors.As(err, &ne) && ne.Timeout() && asked.Load() {
 			break // the agent may still be waking the speaker
 		}
 		if err != nil {
