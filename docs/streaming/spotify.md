@@ -1453,12 +1453,13 @@ the desktop app and rolled out to every speaker on the LAN.
 
 ## The constraint (why the old path is dead)
 
-The SoundTouch firmware's built-in Spotify Connect hung off Bose-issued
-Spotify partner credentials baked into the cloud. With the cloud gone and
-the OEM agreement ended, the speaker's native Spotify source no longer
-authenticates and cannot be revived. Playback therefore has to come from
-a Spotify Connect implementation STR controls, not the speaker's dead
-built-in source. See #78 for the longer history.
+Dead is the account-linked path only: the Bose cloud brokered the login and
+kept the account on the speaker, and Spotify presets hung off that account.
+The speaker's native Spotify Connect entry itself still works over zeroconf,
+see "Why native Spotify works without the Bose cloud". (This section used to
+call the native source dead as a whole; that was wrong.) STR cannot start
+playback or fill a preset key through the native entry, so those features need
+a Spotify Connect implementation STR controls. See #78 for the longer history.
 
 ## How Spotify Connect actually works
 
@@ -2064,8 +2065,9 @@ PC-on caveat for B).
 
 ## Falsified / non-options
 
-- Reviving the speaker's native Spotify source: impossible without Bose
-  partner credentials.
+- Reviving the account-linked login of the native Spotify source (a stored
+  account and presets on it): impossible without Bose's cloud broker. The
+  native Connect entry works without it.
 - 30-second Web API previews: useless for real playback.
 - Importing go-librespot into STR's Go modules: license-incompatible
   (GPL-3.0 vs Apache-2.0). Sidecar only.
