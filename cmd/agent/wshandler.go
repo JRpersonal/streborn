@@ -59,7 +59,10 @@ type presetWsHandler struct {
 	// first-press rescue can tell a press the firmware never acted on. nil
 	// means "never seen".
 	stationActivity func() time.Time
-	spotify         *spotify.Manager
+	// clipHeldSince reports whether an announcement or the game had the speaker
+	// after t (webui.ClipHeldSince); the first press rescue stands down then.
+	clipHeldSince func(t time.Time) bool
+	spotify       *spotify.Manager
 	// onUserStop is invoked when the box reports a deliberate playback stop
 	// over gabbo (STOP_STATE). Wired to webui.NoteUserStop so the auto-re-push
 	// does not fight a wanted stop. nil-safe.

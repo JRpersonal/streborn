@@ -204,6 +204,10 @@ func (s *Server) kickMirrorAfterPlay() {
 	if s.zones == nil || s.mirrorKick == nil {
 		return
 	}
+	// Nor does an announcement on a silent speaker start its group (clipkick.go).
+	if s.playKickWaitsForClip() {
+		return
+	}
 	// An alarm is per speaker: it wakes the bedroom, not the house. The hush is
 	// checked here rather than at the send because BOTH kick paths funnel
 	// through this one function - this in-process call from setLastPlay, and
@@ -266,6 +270,9 @@ func (s *Server) kickDefaultGroupOnPlayEdge() {
 	z, ok := s.zones.Get()
 	if !ok || z.Stereo || z.Mirror() || !z.Permanent {
 		s.kickMirrorAfterPlay()
+		return
+	}
+	if s.playKickWaitsForClip() {
 		return
 	}
 	if s.groupFormHushed() {

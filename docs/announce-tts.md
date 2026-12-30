@@ -60,7 +60,8 @@ Order and resume rules (`runAnnouncement`, #1359):
   the previous source off and the speaker's transport untouched; only the volume
   goes back. The echo of STR's own `/select` and a webhook-only key do not
   count. On a speaker woken for the clip only a play from outside the speaker
-  counts, because its firmware reports its own power-on resume like a key press.
+  counts, or a key pressed once the clip plays, because its firmware reports its
+  own power-on resume like a key press.
 - **Switched off during the clip stays off.** Two standby reads in a row after
   the clip: only the volume goes back (a write does not wake the speaker).
 - **A failed read is not standby.** The speaker's state and volume are read up
@@ -68,6 +69,11 @@ Order and resume rules (`runAnnouncement`, #1359):
   resumed and no power toggle is sent (it would switch a playing speaker off).
   If the volume stays unreadable, it is not changed.
 - A speaker that was in standby is woken for the clip and put back to standby.
+- **A permanent group stays as it is.** On a speaker that was not playing, the
+  starts the clip causes (its own, and the last station the firmware brings back
+  on the wake) do not form the speaker's permanent group. A play somebody starts
+  meanwhile forms it once the clip has let go (`internal/webui/clipkick.go`).
+  The power-on resume and the first press rescue stand down too.
 
 Silent lead-in (#826): the speaker opens its amplifier a few hundred
 milliseconds after a UPnP clip starts (it did the same with Bose's cloud-era

@@ -233,6 +233,23 @@ func (f *firstPressRescue) cancel() {
 	f.epoch++
 }
 
+// activatedAt is when the last activation was noted, zero for none.
+func (f *firstPressRescue) activatedAt() time.Time {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.last.at
+}
+
+// forget drops the activation noted at at, so no later failure is blamed on
+// it. A newer press stays.
+func (f *firstPressRescue) forget(at time.Time) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.last.at.Equal(at) {
+		f.last = nativeActivation{}
+	}
+}
+
 // currentEpoch returns the cancel count (see cancel).
 func (f *firstPressRescue) currentEpoch() uint64 {
 	f.mu.Lock()
@@ -326,9 +343,20 @@ func (h *presetWsHandler) OnSourceChanged(_ context.Context, from, to string) {
 // the input the failed press left (BLUETOOTH, AUX), or empty: audio on that
 // input is the very thing the user pressed the key to leave, so it does not
 // count as the speaker having found its feet.
+//
+// An announcement that wakes the speaker makes its firmware start the last
+// station, which looks like a press and may fail like one. Nobody pressed, and
+// a press sent once a short clip is over would switch the speaker on again
+// (#2389).
 func (h *presetWsHandler) rescueFirstPress(slot int, origin string) {
 	epoch := h.firstPress.currentEpoch()
+	activated := h.firstPress.activatedAt()
 	time.Sleep(firstPressSettle)
+	if h.clipHeldSince != nil && h.clipHeldSince(activated) {
+		h.firstPress.forget(activated)
+		h.logger.Info("first press rescue: an announcement or the game had the speaker, standing down", "slot", slot)
+		return
+	}
 	if h.firstPress.currentEpoch() != epoch {
 		h.logger.Info("first press rescue: a newer choice took over (second preset row), standing down", "slot", slot)
 		return

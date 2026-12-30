@@ -620,6 +620,8 @@ type Server struct {
 	// clipHolds counts the announcements and game rounds that have the speaker
 	// right now (cliphold.go).
 	clipHolds atomic.Int32
+	// clipEndedAt is when the last of them let go of the speaker.
+	clipEndedAt atomic.Pointer[time.Time]
 	// spotifyInfo answers GET /spotify/info with the live Spotify state
 	// (ready, measured bitrate, device name) the UI reads to show the real
 	// stream bitrate on a Spotify preset tile. nil when not configured.
@@ -814,6 +816,8 @@ type Server struct {
 	// announcePowerFn sends the power toggle that puts a speaker woken for an
 	// announcement back to standby; nil = the TAP CLI.
 	announcePowerFn func(ctx context.Context) error
+	// announceWakeFn seams the wake before an announcement; nil = the TAP CLI.
+	announceWakeFn func(ctx context.Context) error
 	// announcePushFn replaces the push of a group announcement's clip to
 	// another speaker's agent (announce_group.go), for the tests. nil = the
 	// real POST /api/announce/clip on either agent port.
@@ -922,6 +926,11 @@ type Server struct {
 	// speaker and must not wake the rest of the house. See hushGroupForm in
 	// zones_default_group.go.
 	groupFormHushUntil atomic.Int64
+	// clipKick holds the play-triggered re-form while an announcement or the
+	// game has a speaker that was not playing (clipkick.go).
+	clipKick clipKick
+	// defaultFormRound counts the play-triggered rounds (putWokenMembersBack).
+	defaultFormRound atomic.Uint64
 	// defaultFormMu/lastDefaultFormAt rate-limit the play-triggered re-form of
 	// the persisted default group (zones_default_group.go), so preset zapping
 	// does not drive the firmware with back-to-back setZone rounds.
