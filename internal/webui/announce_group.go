@@ -355,7 +355,7 @@ func (s *Server) pushAnnounceClip(ctx context.Context, ip string, clip announceC
 		q.Set("group", "1")
 	}
 	var lastErr error
-	for _, port := range []string{"17008", "8888"} {
+	for _, port := range s.agentPorts(ip) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 			"http://"+net.JoinHostPort(ip, port)+"/api/announce/clip?"+q.Encode(), bytes.NewReader(clip.audio))
 		if err != nil {
@@ -374,6 +374,9 @@ func (s *Server) pushAnnounceClip(ctx context.Context, ip string, clip announceC
 		resp.Body.Close()
 		out := map[string]any{}
 		_ = json.Unmarshal(b, &out)
+		if resp.StatusCode == http.StatusOK {
+			s.noteAgentPort(ip, port)
+		}
 		return announcePushResult{status: resp.StatusCode, body: out}
 	}
 	if lastErr == nil {

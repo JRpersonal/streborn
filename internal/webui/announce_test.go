@@ -484,6 +484,9 @@ func TestAnnounceStoppedByTheListenerBringsNothingBack(t *testing.T) {
 	s := newAnnounceServer(t, b)
 	s.announceSetVolumeFn = func(ctx context.Context, v int) error {
 		if v == 20 {
+			// Windows' clock moves in steps, so without the pause the stop can
+			// carry the very time the announcement began at.
+			time.Sleep(20 * time.Millisecond)
 			s.NoteExplicitStop() // what POST /api/stop and /api/pause record
 		}
 		return b.setVolume(ctx, v)

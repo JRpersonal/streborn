@@ -36,6 +36,7 @@ package webui
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -71,7 +72,20 @@ func (s *Server) setMemberVolume(ctx context.Context, addr netip.Addr, pct int) 
 	if s.setMemberVolumeFn != nil {
 		return s.setMemberVolumeFn(ctx, addr, pct)
 	}
-	return setJoinerVolume(ctx, addr, pct)
+	return s.setJoinerVolume(ctx, addr, pct)
+}
+
+// writeFollower is setMemberVolume for the group volume (groupvolumefollow.go).
+// peer names the origin to the member's agent, and took is the level the
+// member really went to: its own volume ceiling can stop it below pct.
+func (s *Server) writeFollower(ctx context.Context, addr netip.Addr, pct int, peer string) (took int, err error) {
+	if s.writeFollowerFn != nil {
+		return s.writeFollowerFn(ctx, addr, pct, peer)
+	}
+	if s.setMemberVolumeFn != nil {
+		return pct, s.setMemberVolumeFn(ctx, addr, pct)
+	}
+	return s.setPeerVolume(ctx, addr, pct, peer)
 }
 
 // lanPeerAddr parses a member address from the request body and returns it ONLY
@@ -103,7 +117,7 @@ func lanPeerAddr(host string) (netip.Addr, bool) {
 // joinVolumeMu serializes appliers. Two overlapping group edits (the chips
 // coalesce, and a second edit can arrive while the first applier is still in
 // its settle) could otherwise deliver an old level after a newer one, which is
-// the hazard spotify's serial volume worker exists to prevent.
+// the hazard the per-member writer in groupvolumefollow.go exists to prevent.
 var joinVolumeMu sync.Mutex
 
 // newlyJoinedMembers returns the requested slaves that were not already in the
@@ -181,51 +195,70 @@ func dropMembers(members []boxapi.ZoneMember, ids []string) []boxapi.ZoneMember 
 }
 
 // setJoinerVolume writes one member's volume, preferring that member's STR
-// agent over its Bose port for the reason in the file header. Copied in shape
-// from internal/spotify/volume.go setFollowerVolume, which solved the same
-// problem for the same firmware flaw.
-func setJoinerVolume(ctx context.Context, addr netip.Addr, pct int) error {
+// agent over its Bose port for the reason in the file header.
+func (s *Server) setJoinerVolume(ctx context.Context, addr netip.Addr, pct int) error {
+	_, err := s.setPeerVolume(ctx, addr, pct, "group")
+	return err
+}
+
+// setPeerVolume is setJoinerVolume with the origin (peer, a value of
+// stationVolumePeerHeader) and the level the member went to.
+func (s *Server) setPeerVolume(ctx context.Context, addr netip.Addr, pct int, peer string) (int, error) {
 	// Second gate, on purpose. The caller already filtered the list, but this
 	// function is reachable from anywhere in the package and the address it
 	// dials comes from a request body, so it re-checks rather than trusting
 	// that every future caller will remember.
 	if !addr.IsValid() {
-		return fmt.Errorf("refusing to set the volume on an invalid address")
+		return 0, fmt.Errorf("refusing to set the volume on an invalid address")
 	}
 	host := addr.String()
 	body := fmt.Sprintf(`{"value":%d}`, pct)
 	var lastErr error
-	for _, port := range []string{"17008", "8888"} {
+	for _, port := range s.agentPorts(host) {
 		rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		req, err := http.NewRequestWithContext(rctx, http.MethodPut,
 			"http://"+net.JoinHostPort(host, port)+"/api/box/volume", strings.NewReader(body))
 		if err != nil {
 			cancel()
-			return err
+			return 0, err
 		}
 		req.Header.Set("Content-Type", "application/json")
 		// A group's level, not a person's correction of the member's
 		// station (stationvolume.go).
-		req.Header.Set(stationVolumePeerHeader, "group")
-		resp, err := http.DefaultClient.Do(req)
-		cancel()
+		req.Header.Set(stationVolumePeerHeader, peer)
+		resp, err := s.peerVolumeClient().Do(req)
 		if err != nil {
+			cancel()
 			lastErr = err
 			continue
 		}
-		_, _ = io.Copy(io.Discard, resp.Body)
+		answer, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		_ = resp.Body.Close()
+		cancel()
 		if resp.StatusCode < 300 {
-			return nil
+			s.noteAgentPort(host, port)
+			return levelTaken(answer, pct), nil
 		}
 		lastErr = fmt.Errorf("agent volume PUT %s: status %d", port, resp.StatusCode)
 	}
 	// No reachable STR agent on the member (a stock speaker, or one still
 	// starting): drive the Bose port directly rather than give up.
 	if err := boxapi.New(host).SetVolume(ctx, pct); err != nil {
-		return fmt.Errorf("%w (agent fallback: %w)", err, lastErr)
+		return 0, fmt.Errorf("%w (agent fallback: %w)", err, lastErr)
 	}
-	return nil
+	return pct, nil
+}
+
+// levelTaken reads the level a member's agent answered a volume write with.
+// An answer without one (an older STR version) means the level asked for.
+func levelTaken(answer []byte, asked int) int {
+	var a struct {
+		Value *int `json:"value"`
+	}
+	if json.Unmarshal(answer, &a) != nil || a.Value == nil || *a.Value < 0 || *a.Value > asked {
+		return asked
+	}
+	return *a.Value
 }
 
 // joinVolumeRaiseCeiling is the highest level the join match raises a speaker
