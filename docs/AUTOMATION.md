@@ -26,7 +26,7 @@ scripts.
 | Windows | `winget install JRpersonal.strctl`, or `strctl-windows-amd64.exe` from the [latest release](https://github.com/JRpersonal/streborn/releases/latest), signed like the app | winget: on the PATH, in winget's package folder; the download: wherever you save it |
 | macOS | `brew install --cask jrpersonal/tap/st-reborn` | on the PATH; the binary is `ST Reborn.app/Contents/MacOS/strctl`, signed and notarized with the app |
 | Linux | `STR-Linux-x64.deb` / `.rpm` (or arm64) from the latest release | `/usr/bin/strctl` |
-| Linux, tool only | `strctl-linux-amd64` or `strctl-linux-arm64` from the latest release | wherever you save it; no WebKitGTK needed |
+| Linux, tool only | `strctl-linux-amd64`, `strctl-linux-arm64` or, for a 32-bit Raspberry Pi, `strctl-linux-armv6` from the latest release ([which one](#linux-the-tool-on-its-own)) | wherever you save it; no WebKitGTK needed |
 
 Every file is in `SHA256SUMS` and the release's Sigstore provenance (see the
 Verify section on [st-reborn.de](https://st-reborn.de)).
@@ -197,6 +197,48 @@ the SHA256 check covers it):
 
 On Linux the app later starts from the applications menu (ST Reborn) or
 with `st-reborn`.
+
+#### Linux, the tool on its own
+
+For a computer without a desktop, and for every Raspberry Pi with a 32-bit
+system (there is no app for those, only `strctl`). The file goes by what
+`uname -m` prints:
+
+| `uname -m` | File |
+|---|---|
+| `x86_64` | `strctl-linux-amd64` |
+| `aarch64` | `strctl-linux-arm64` |
+| `armv7l` (Pi 2 and newer, 32-bit system) | `strctl-linux-armv6` |
+| `armv6l` (Pi 1, Zero, Zero W) | `strctl-linux-armv6` |
+
+A 32-bit Raspberry Pi OS can run on a 64-bit kernel and then reports `aarch64`
+as well. `getconf LONG_BIT` prints `32` there (and `dpkg --print-architecture`
+prints `armhf`): take `strctl-linux-armv6`. That file is part of every release
+after v1.26.3.
+
+This block picks the file, checks it against `SHA256SUMS`, saves it as
+`strctl` in the current folder and lists the speakers. It installs nothing:
+
+```sh
+(
+  case "$(uname -m)" in
+    x86_64) arch=amd64 ;;
+    aarch64) arch=arm64; [ "$(getconf LONG_BIT)" = 32 ] && arch=armv6 ;;
+    armv6l|armv7l|armv8l) arch=armv6 ;;
+    *) echo "Stopped: there is no strctl for $(uname -m)."; exit 1 ;;
+  esac
+  file=strctl-linux-$arch
+  base=https://github.com/JRpersonal/streborn/releases/latest/download
+  tmp=$(mktemp -d) || exit 1
+  curl -fsSL -o "$tmp/$file" "$base/$file" && curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS" &&
+    (cd "$tmp" && sha256sum --check --ignore-missing SHA256SUMS) &&
+    install -m 755 "$tmp/$file" ./strctl ||
+    { echo "Stopped: download or checksum failed. Nothing was changed on any speaker."; exit 1; }
+  ./strctl discover
+)
+```
+
+Go on with [The order](#the-order), with `./strctl` in place of `strctl`.
 
 **What you see.** `discover` lists each speaker with its address, name,
 model and `stock` or `STR <version>`. The plan follows, then the question.

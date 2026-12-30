@@ -1140,6 +1140,18 @@ jobs:
           sha256sum "STR-Linux-x64.tar.gz" > "STR-Linux-x64.tar.gz.sha256"
           cat "STR-Linux-x64.tar.gz.sha256"
 
+      # strctl for 32-bit Raspberry Pis (discussion #742), cross-compiled here:
+      # it needs no cgo, so no ARM runner. The script starts it once under qemu.
+      - name: Build strctl (Linux ARMv6 and ARMv7, 32-bit)
+        env:
+          VERSION: ${{ needs.build-agent.outputs.version }}
+          BUILD_STAMP: ${{ needs.build-agent.outputs.build_stamp }}
+        run: |
+          .github/scripts/build-strctl-armv6.sh "${VERSION}" "${BUILD_STAMP}" release-out/strctl-linux-armv6
+          cd release-out
+          sha256sum strctl-linux-armv6 > strctl-linux-armv6.sha256
+          cat strctl-linux-armv6.sha256
+
       # The same binary as a .deb: a double click on Debian, Ubuntu, Mint or
       # Raspberry Pi OS installs it with its runtime libraries. Installed here
       # once and checked for missing libraries, so a broken package fails the
@@ -1205,6 +1217,7 @@ jobs:
             release-out/STR-Linux-x64.deb
             release-out/STR-Linux-x64.rpm
             release-out/strctl-linux-amd64
+            release-out/strctl-linux-armv6
 
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1219,6 +1232,8 @@ jobs:
             release-out/STR-Linux-x64.rpm.sha256
             release-out/strctl-linux-amd64
             release-out/strctl-linux-amd64.sha256
+            release-out/strctl-linux-armv6
+            release-out/strctl-linux-armv6.sha256
           if-no-files-found: error
           retention-days: 90
 
@@ -2638,6 +2653,7 @@ jobs:
             dist/strctl-windows-amd64.exe
             dist/strctl-linux-amd64
             dist/strctl-linux-arm64
+            dist/strctl-linux-armv6
             dist/streborn-armv7l
             dist/streborn-arm64
             dist/streborn-amd64
