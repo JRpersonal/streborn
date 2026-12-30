@@ -265,13 +265,64 @@ func TestLateKeyFrameDoesNotEndTheSilence(t *testing.T) {
 	s.NoteBoxVolumeLevel(21)
 	s.NoteBoxVolumeLevel(0)
 	fl.wantLevels(t, 0, 0)
-	s.NoteBoxVolumeLevel(1) // still too soon to tell
-	fl.wantLevels(t, 0, 0)
 	s.groupFollow.mu.Lock()
 	s.groupFollow.zeroAt = time.Now().Add(-4 * time.Second)
 	s.groupFollow.mu.Unlock()
-	s.NoteBoxVolumeLevel(2)
-	fl.wantLevels(t, 0, 12)
+	s.NoteBoxVolumeLevel(1)
+	fl.wantLevels(t, 0, 11)
+}
+
+// Volume up right after Spotify's 0 can be an older press for 3 s. Then the
+// members come back with their distance and do not wait for another press. A
+// frame that really was from before the 0 leaves them silent.
+func TestKeysRightAfterZeroCountOnceItIsSure(t *testing.T) {
+	for _, tc := range []struct{ main, kitchen, bath int }{{15, 5, 25}, {0, 0, 0}} {
+		synctest.Test(t, func(t *testing.T) {
+			s, fl := followServer(t, followGroup(true, false))
+			s.groupFollowT = nil // the real waits
+			s.NoteBoxVolumeLevel(20)
+			s.NoteOwnVolumeWrite(0)
+			s.SpotifyVolumeStep(20, 0)
+			s.NoteBoxVolumeLevel(0)
+			time.Sleep(500 * time.Millisecond)
+			for v := 1; v <= 15; v++ {
+				s.NoteBoxVolumeLevel(v)
+				time.Sleep(50 * time.Millisecond)
+			}
+			fl.person(followMasterIP, tc.main)
+			if k, b := fl.level(followKitchen), fl.level(followBath); k != 0 || b != 0 {
+				t.Fatalf("members at %d and %d right after the 0, want silence", k, b)
+			}
+			time.Sleep(3 * time.Second)
+			if k, b := fl.level(followKitchen), fl.level(followBath); k != tc.kitchen || b != tc.bath {
+				t.Fatalf("main speaker at %d: members at %d and %d, want %d and %d", tc.main, k, b, tc.kitchen, tc.bath)
+			}
+			time.Sleep(time.Minute)
+		})
+	}
+}
+
+// After 0 the main speaker alone is turned up past the level it had before.
+// The members come back as if the 0 had not been: from 10 and 30 by the one
+// step the Spotify app makes, not to their distance from the new level.
+func TestRiseOfTheMainSpeakerAloneAfterZeroIsNotTheMembers(t *testing.T) {
+	for _, how := range []string{"slider", "keys"} {
+		s, fl := followServer(t, followGroup(false, false))
+		s.NoteBoxVolumeLevel(20)
+		s.NoteOwnVolumeWrite(0)
+		s.SpotifyVolumeStep(20, 0)
+		s.NoteBoxVolumeLevel(0)
+		fl.wantLevels(t, 0, 0)
+		if how == "slider" {
+			s.noteOwnVolumeWrite(50)
+		}
+		s.NoteBoxVolumeLevel(50)
+		s.SpotifyVolumeStep(50, 49)
+		fl.wantLevels(t, 0, 0)
+		endGesture(s)
+		s.SpotifyVolumeStep(49, 51)
+		fl.wantLevels(t, 11, 31)
+	}
 }
 
 // After 0 the main speaker is turned up in STR, which moves it alone. The next

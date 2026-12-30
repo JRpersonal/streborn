@@ -38,6 +38,7 @@ type volWorld struct {
 	unseen, unseenDown, owedDown int
 	zero                         bool // Spotify's 0 may still be on its way
 	member                       map[string]*volBound
+	flying                       map[int]int // key frames on their way, by level
 	// known is where STR last had each member, passed when it wrote over which
 	// level.
 	passed map[string]map[int]time.Time
@@ -57,8 +58,16 @@ type volBound struct {
 	floor int
 	// silenced: Spotify had the group at 0. dist is the most the member may
 	// be above the main speaker on the way back.
-	silenced      bool
-	dist, topMain int
+	silenced bool
+	dist     int
+	// before is the main speaker's highest level with the member, before the
+	// 0. solo is what it was turned up on its own above that: not the
+	// member's. back is the level all this allows on the way back.
+	before, solo, back int
+	// rising: the group was turned up again, the write can still be on its way.
+	rising bool
+	// peak is the main speaker's highest level while the member was heard.
+	peak int
 	// hidden is the distance a hand on a silent member replaced, and when.
 	hidden   int
 	hiddenAt time.Time
@@ -76,7 +85,7 @@ func (w *volWorld) limit(ip string) int {
 	b := w.member[ip]
 	l := max(b.floor, b.ref+b.top-b.from)
 	if b.silenced {
-		l = max(l, b.dist+b.topMain)
+		l = max(l, b.back)
 	}
 	return l + w.lost
 }
@@ -85,11 +94,13 @@ func (w *volWorld) setMain(level, up, down int) {
 	if level == w.main && w.rng.IntN(2) == 0 {
 		return // the firmware need not report a level it already had
 	}
-	w.main = level
 	fate := w.rng.IntN(12)
 	w.mu.Lock()
-	for _, b := range w.member {
-		b.topMain = max(b.topMain, level)
+	w.main = level
+	for ip, b := range w.member {
+		if !b.silenced || b.rising || w.fl.level(ip) > 0 {
+			b.peak = max(b.peak, level)
+		}
 	}
 	w.unseenDown += down
 	down += w.owedDown
@@ -99,6 +110,9 @@ func (w *volWorld) setMain(level, up, down int) {
 		w.lost++          // a key press can then count for one step more, later
 	} else {
 		w.unseen += up
+	}
+	if fate != 0 && up+down > 0 {
+		w.flying[level]++
 	}
 	w.mu.Unlock()
 	switch fate {
@@ -119,6 +133,12 @@ func (w *volWorld) step(by int) {
 	w.steps += by
 	for _, b := range w.member {
 		b.top = max(b.top, w.steps)
+		if b.silenced && by > 0 {
+			b.rising = true
+			b.solo += max(0, w.main-b.before-b.solo)
+			b.before += max(0, w.main+by-b.before-b.solo)
+			b.back = max(b.back, b.dist-b.solo+w.main+by)
+		}
 	}
 }
 
@@ -126,7 +146,7 @@ func (w *volWorld) refer(ip string, level int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	was := *w.member[ip]
-	*w.member[ip] = volBound{ref: level, from: w.steps - w.unseen, top: w.steps}
+	*w.member[ip] = volBound{ref: level, from: w.steps - w.unseen, top: w.steps, peak: w.main + w.unseenDown}
 	if w.zero {
 		// The 0 is still on its way to this member. It silences this level
 		// too, and leads back to it.
@@ -135,7 +155,7 @@ func (w *volWorld) refer(ip string, level int) {
 		if w.lost > 0 {
 			main = 0 // it can still wait for the frame of the 0
 		}
-		b.silenced, b.dist, b.topMain = true, level-main, w.main
+		b.silenced, b.dist, b.before = true, level-main, b.peak
 	}
 	b := w.member[ip]
 	b.hidden, b.hiddenAt = was.hidden, was.hiddenAt
@@ -148,7 +168,7 @@ func (w *volWorld) refer(ip string, level int) {
 	if level == 0 && time.Since(b.hiddenAt) < 4*time.Second {
 		// Turned up and back to 0 before STR could look: still the silence
 		// from before.
-		b.silenced, b.dist, b.topMain = true, max(b.dist, b.hidden), max(b.topMain, was.topMain)
+		b.silenced, b.dist, b.before, b.back = true, max(b.dist, b.hidden), max(b.before, was.before), max(b.back, was.back)
 	}
 }
 
@@ -172,6 +192,7 @@ func (w *volWorld) miss() {
 	w.lost += w.unseenDown
 	for _, b := range w.member {
 		b.dist += w.unseenDown // it comes back from a silence that much higher
+		b.back += w.unseenDown
 	}
 }
 
@@ -181,8 +202,10 @@ func (w *volWorld) miss() {
 func (w *volWorld) alone(by int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	for _, b := range w.member {
-		b.dist += max(0, -by)
+	for ip, b := range w.member {
+		if !b.silenced || b.rising || w.fl.level(ip) > 0 {
+			b.dist += max(0, -by)
+		}
 	}
 }
 
@@ -193,7 +216,8 @@ func (w *volWorld) settled() {
 	w.s.groupFollow.mu.Unlock()
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.lost = max(0, w.main-last)
+	// A step that went missing before a silence is still in the distance.
+	w.lost = max(min(w.lost, 1), w.main-last)
 	for ip := range w.member {
 		w.known[ip] = w.fl.level(ip)
 	}
@@ -209,9 +233,9 @@ func (w *volWorld) spotify(to int) {
 		for _, b := range w.member {
 			dist := max(b.floor, b.ref+b.top-b.from) + w.lost - from
 			if !b.silenced {
-				b.dist, b.silenced, b.topMain = dist, true, 0
+				b.dist, b.silenced, b.before = dist, true, b.peak
 			}
-			b.dist = max(b.dist, dist)
+			b.dist, b.before, b.rising = max(b.dist, dist), max(b.before, b.peak), false
 		}
 		w.mu.Unlock()
 	}
@@ -223,6 +247,15 @@ func (w *volWorld) spotify(to int) {
 		time.Sleep(time.Duration(w.rng.IntN(80)) * time.Millisecond)
 	}
 	w.s.SpotifyVolumeStep(from, to)
+}
+
+// keyInFlight reports whether the frame of a key press at this level is still
+// on its way. STR writing the same level then takes that frame for its own:
+// they look the same, and nothing here can tell them apart.
+func (w *volWorld) keyInFlight(level int) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.flying[level] > 0
 }
 
 func (w *volWorld) act() {
@@ -243,11 +276,16 @@ func (w *volWorld) act() {
 			time.Sleep(time.Duration(w.rng.IntN(60)) * time.Millisecond)
 		}
 	case 3, 4, 5, 6:
-		w.spotify(min(100, max(0, w.main-15+w.rng.IntN(31))))
+		if to := min(100, max(0, w.main-15+w.rng.IntN(31))); to == w.main || !w.keyInFlight(to) {
+			w.spotify(to)
+		}
 	case 7:
 		w.spotify(0)
 	case 8:
 		v := w.rng.IntN(101)
+		if w.keyInFlight(v) {
+			return
+		}
 		w.note("slider in STR %d -> %d", w.main, v)
 		w.miss()
 		w.alone(v - w.main)
@@ -283,7 +321,7 @@ func newVolWorld(t *testing.T, seed uint64) *volWorld {
 	s, fl := followServer(t, followGroup(seed%2 == 0, false))
 	s.groupFollowT = nil // the real waits
 	w := &volWorld{t: t, rng: rand.New(rand.NewPCG(seed, 2929)), s: s, fl: fl, main: 20, permanent: seed%2 == 0,
-		frames: make(chan volFrame, 1000), member: map[string]*volBound{followKitchen: {}, followBath: {}},
+		frames: make(chan volFrame, 1000), flying: map[int]int{}, member: map[string]*volBound{followKitchen: {}, followBath: {}},
 		known:  map[string]int{followKitchen: 10, followBath: 30},
 		passed: map[string]map[int]time.Time{followKitchen: {}, followBath: {}}}
 	// The speakers answer on their own goroutines: their dice are their own.
@@ -306,6 +344,11 @@ func newVolWorld(t *testing.T, seed uint64) *volWorld {
 	}
 	read, zone := s.readMemberVolumeFn, s.rejoinLiveZoneFn
 	s.readMemberVolumeFn = func(ctx context.Context, host string) (boxapi.Volume, error) {
+		if host == followMasterIP {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			return boxapi.Volume{Target: w.main}, nil
+		}
 		if err := hang(ctx, 1000); err != nil {
 			return boxapi.Volume{}, err
 		}
@@ -340,6 +383,9 @@ func newVolWorld(t *testing.T, seed uint64) *volWorld {
 			time.Sleep(time.Duration(roll(250)) * time.Millisecond)
 			w.note("frame %d", fr.level)
 			w.mu.Lock()
+			if fr.up+fr.down > 0 {
+				w.flying[fr.level]--
+			}
 			w.unseen -= fr.up
 			w.unseenDown -= fr.down
 			w.mu.Unlock()

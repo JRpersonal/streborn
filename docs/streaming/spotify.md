@@ -1126,8 +1126,9 @@ are skipped during a drag cost no distance, because each write is worked out
 from the level the member had when the drag began. A member that reached 0 or
 100 gets its distance back within the drag, 0 silences the whole group until
 the slider goes up again (each member's distance is kept as long as it is
-silent, and a volume key in the first 3 s does not end the silence, because its
-frame can be from before the 0), the other half of a stereo pair gets the main
+silent, less what the main speaker was turned up on its own meanwhile above its
+old level; a volume key in the first 3 s ends the silence only once they are
+over, because its frame can be from before the 0), the other half of a stereo pair gets the main
 speaker's level, and a level somebody gives a member meanwhile is where that
 member goes on from. When the main speaker's level is not known, or STR is
 holding it for a muted wake, the members keep theirs; only 0 is always passed

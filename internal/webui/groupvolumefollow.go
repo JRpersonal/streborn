@@ -229,6 +229,8 @@ type groupFollowMember struct {
 	// start is the member's level when the gesture took it, and mainAt the
 	// main speaker's level at that moment, for the safety net (limitRise).
 	start, mainAt int
+	// mainTop is the main speaker's highest level since then.
+	mainTop int
 	// resumed: the member is at 0 because the Spotify app silenced the group,
 	// and its way up leads back to its old distance (groupFollowState.quiet).
 	resumed bool
@@ -242,6 +244,11 @@ type groupFollowMember struct {
 type groupFollowGesture struct {
 	// from is the main speaker's level before the first step, level its newest.
 	from, level int
+	// stepLevel is the level its last step ended at.
+	stepLevel int
+	// riseFrom is where its steps began after the main speaker was last moved
+	// on its own. A silent member comes back only above that.
+	riseFrom int
 	// keySteps and appSteps are the steps to pass on, summed up: from the
 	// volume keys, and from the Spotify app. A change nobody asked to pass on
 	// is in neither, so it cannot reach a member.
@@ -268,6 +275,24 @@ type groupFollowGesture struct {
 	// zeroed: the Spotify app asked for 0 since the members were last given
 	// their levels. A member somebody turned up meanwhile is silenced too.
 	zeroed bool
+	// checking: afterZero is waiting to look whether the silence is over.
+	checking bool
+}
+
+// quietDistance is where a silenced member stood: how far above the main
+// speaker, and the highest level that one had with it.
+type quietDistance struct{ dist, main int }
+
+// quietStepLocked keeps the distances for a step of the group. When the main
+// speaker stands above the level it had with a member, it was turned up on its
+// own meanwhile: that part is not the member's, or it would come back far
+// louder than it was. Caller holds f.mu.
+func (f *groupFollowState) quietStepLocked(from, to int) {
+	for addr, q := range f.quiet {
+		q.dist -= max(0, from-q.main)
+		q.main = max(q.main, from, to)
+		f.quiet[addr] = q
+	}
 }
 
 // off is the number of steps the member has to make.
@@ -285,7 +310,7 @@ func (g *groupFollowGesture) off(m *groupFollowMember) int {
 func (g *groupFollowGesture) moveBase(m *groupFollowMember, level int) {
 	m.base = level - max(m.peak, g.off(m))
 	m.sent, m.tried = level, level
-	m.start, m.mainAt = level, g.level
+	m.start, m.mainAt, m.mainTop = level, g.level, g.level
 }
 
 // expired reports whether the gesture is over, so the next step begins a new
@@ -305,9 +330,9 @@ func (f *groupFollowState) keepDistanceLocked(g *groupFollowGesture, m *groupFol
 		return
 	}
 	if f.quiet == nil {
-		f.quiet = map[netip.Addr]int{}
+		f.quiet = map[netip.Addr]quietDistance{}
 	}
-	f.quiet[m.addr] = m.base + g.off(m) - g.level
+	f.quiet[m.addr] = quietDistance{dist: m.base + g.off(m) - g.level, main: m.mainTop}
 }
 
 // wantedLocked is the level a member should have now. Caller holds f.mu.
@@ -329,7 +354,7 @@ func (s *Server) wantedLocked(g *groupFollowGesture, m *groupFollowMember) int {
 // of the gesture; the line carries every input.
 func (s *Server) limitRise(g *groupFollowGesture, m *groupFollowMember, want int) int {
 	limit := max(m.start+max(0, g.level-m.mainAt), m.sent)
-	if m.resumed && g.level <= m.mainAt {
+	if m.resumed && g.stepLevel <= g.riseFrom {
 		limit = m.sent // not yet on the way up: it stays silent
 	}
 	if want <= limit {
@@ -370,7 +395,7 @@ type groupFollowState struct {
 	steadyKnown bool
 	// quiet is each member's distance to the main speaker, kept while the
 	// Spotify app has the group at 0.
-	quiet map[netip.Addr]int
+	quiet map[netip.Addr]quietDistance
 	// zeroAt is when the Spotify app turned the group to 0, zero again when it
 	// has turned it up since.
 	zeroAt time.Time
@@ -774,10 +799,14 @@ func (s *Server) userActivityAgoMs(now time.Time) int64 {
 // once f.mu is released. Caller holds f.mu.
 func (s *Server) acceptStepLocked(step, level int, app bool, how string, now time.Time) *groupFollowGesture {
 	f := &s.groupFollow
+	f.quietStepLocked(level-step, level)
 	g := f.gesture
 	if g == nil || g.expired(now) {
 		g = &groupFollowGesture{from: level - step}
 		f.gesture = g
+		g.riseFrom = g.from
+	} else if g.level != g.stepLevel {
+		g.riseFrom = level - step
 	}
 	if app {
 		g.appSteps += step
@@ -792,9 +821,15 @@ func (s *Server) acceptStepLocked(step, level int, app bool, how string, now tim
 		s.noteSingleLevel(s.boxHost, level)
 		// A frame this soon after the 0 can be a key press from before it. Its
 		// step counts, the silence stays.
-		g.silent = now.Sub(f.zeroAt) < ownVolumeEchoWindow || g.silent && (level == 0 || g.flat)
+		// afterZero looks again when that time is over.
+		fresh := now.Sub(f.zeroAt) < ownVolumeEchoWindow
+		g.silent = fresh || g.silent && (level == 0 || g.flat)
+		if fresh && level > 0 && !g.checking {
+			g.checking = true
+			time.AfterFunc(ownVolumeEchoWindow-now.Sub(f.zeroAt), func() { s.afterZero(g) })
+		}
 	}
-	g.level, g.lastAt, g.how, g.lastApp = level, now, how, app
+	g.level, g.stepLevel, g.lastAt, g.how, g.lastApp = level, level, now, how, app
 	g.appPeak = max(g.appPeak, g.appSteps)
 	g.allPeak = max(g.allPeak, g.appSteps+g.keySteps)
 	if g.ready {
@@ -808,11 +843,36 @@ func (s *Server) acceptStepLocked(step, level int, app bool, how string, now tim
 	return g
 }
 
+// afterZero ends the silence of the Spotify app's 0 for volume keys pressed
+// right after it: the members then take the steps made meanwhile. The main
+// speaker is asked for its level, because a key frame from before the 0 looks
+// the same and leaves it at 0.
+func (s *Server) afterZero(g *groupFollowGesture) {
+	ctx, cancel := context.WithTimeout(context.Background(), groupFollowReadBudget)
+	v, err := s.readMemberVolume(ctx, s.boxHost)
+	cancel()
+	f := &s.groupFollow
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	g.checking = false
+	if err != nil || v.Target == 0 || f.gesture != g || !g.silent || g.flat || g.level == 0 {
+		return
+	}
+	if left := ownVolumeEchoWindow - time.Since(f.zeroAt); left > 0 {
+		g.checking = true // there was another 0
+		time.AfterFunc(left, func() { s.afterZero(g) })
+		return
+	}
+	g.silent = false
+	s.applyGestureLocked(g)
+}
+
 // applyGestureLocked sets every member's wanted level from the steps so far
 // and starts a writer for each member that has none running. Caller holds f.mu.
 func (s *Server) applyGestureLocked(g *groupFollowGesture) {
 	for _, m := range g.members {
 		m.peak = max(m.peak, g.off(m))
+		m.mainTop = max(m.mainTop, g.level)
 		m.want = s.wantedLocked(g, m)
 		if g.zeroed && g.silent {
 			s.groupFollow.keepDistanceLocked(g, m)
@@ -892,7 +952,7 @@ func (s *Server) groupFollowLoad(g *groupFollowGesture) {
 			// level reports steps in between as the actual one.
 			lv := rd.v.Target
 			members = append(members, &groupFollowMember{name: lm.name, addr: lm.addr, keys: keyAddrs[lm.addr],
-				base: lv, want: lv, sent: lv, tried: lv, start: lv, mainAt: g.from})
+				base: lv, want: lv, sent: lv, tried: lv, start: lv, mainAt: g.from, mainTop: g.from})
 			early[lm.addr] = early[lm.addr] && rd.took <= t.slowRead
 		}
 	}
@@ -939,7 +999,7 @@ func (s *Server) groupFollowLoad(g *groupFollowGesture) {
 		switch {
 		case quiet && m.sent == 0:
 			// Silenced by the Spotify app: the way up leads to its distance.
-			m.base = back + g.from
+			m.base = back.dist + g.stepLevel - g.off(m)
 			m.start, m.resumed = m.base, true
 		case !early[m.addr]:
 			// Read too late to know which steps its level already has.
