@@ -161,6 +161,7 @@ type dropRig struct {
 func newDropRig(t *testing.T) *dropRig {
 	t.Helper()
 	d := &dropRig{box: newDropSpeaker(t), g: newReonboardRig(t)}
+	keepLateAccountRead(t)
 	fetchBoxPresetsFullFn = fetchBoxPresetsFull // the rig above stubs it
 	d.g.now = time.Now()
 	d.g.assertedAgo(4*time.Minute, time.Second)

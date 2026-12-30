@@ -15,6 +15,10 @@
 // while alone, a write that names the other source switches the speaker to it,
 // and any write in the first seconds of a start breaks the start.
 //
+// An account read the firmware makes long after the boot drops the keys the
+// same way (accountresync.go: a music server added on another speaker of the
+// home), so keys lost to one are written back under the same conditions.
+//
 // So these writes are a small pass of their own and not the reconcile's full
 // one, which falls back to the UPnP form in three places (a fresh readiness
 // probe, a refused native write, a native write that did not stick). Here a
@@ -58,14 +62,21 @@ func boxNativeStation(boxHost string) (location string, ok bool) {
 	return np.Location(), true
 }
 
-// reassertDropPending reports whether STR's last account re-assert may have
-// dropped keys nothing has written back since. Memory only. The settle window
-// after the POST is left out: the speaker is still re-reading its account.
-func (r *reconciler) reassertDropPending() (sent time.Time, pending bool) {
-	sent, _ = lastAccountPostFn()
-	pending = !sent.IsZero() && !sent.Equal(r.dropSettled) &&
-		r.fullPresetWriteAt.Load() <= sent.Unix() && accountReonboarding() <= 0
-	return sent, pending
+// keyDropPending reports whether STR's last account re-assert, or a later
+// account read of the speaker, may have dropped keys nothing has written back
+// since, and when that was. Memory only. The settle time after either is left
+// out: the speaker may still be re-reading its account.
+func (r *reconciler) keyDropPending() (at time.Time, pending bool) {
+	at, _ = lastAccountPostFn()
+	if read := lastLateAccountRead(); read.After(at) {
+		at = read
+		if reonboardNow().Sub(read) < accountResyncDelay {
+			return at, false
+		}
+	}
+	pending = !at.IsZero() && !at.Equal(r.dropSettled) &&
+		r.fullPresetWriteAt.Load() <= at.Unix() && accountReonboarding() <= 0
+	return at, pending
 }
 
 // noteNativePlay keeps nativePlay, the station the held pass has seen running
@@ -77,7 +88,7 @@ func (r *reconciler) noteNativePlay(src string, playing, playKnown bool) {
 	if src != "LOCAL_INTERNET_RADIO" || !playing || !playKnown {
 		return
 	}
-	if _, pending := r.reassertDropPending(); !pending {
+	if _, pending := r.keyDropPending(); !pending {
 		return
 	}
 	changes := r.asks.sourceChanges.Load()
@@ -99,7 +110,7 @@ func (r *reconciler) stillOnNativePlay() bool {
 	return ok && loc == r.nativePlay.location && r.asks.sourceChanges.Load() == r.nativePlay.changes
 }
 
-// writeDroppedKeys writes the keys the re-assert dropped back into the running
+// writeDroppedKeys writes the keys an account read dropped back into the running
 // station when that is known to leave it alone. True means every missing key
 // is on the speaker again and the held pass is answered; false leaves the hold
 // as it is. The cheap conditions come first, and the speaker's list is read
@@ -111,7 +122,7 @@ func (r *reconciler) writeDroppedKeys(src string) bool {
 	if r.userPlayIsFresh() {
 		return false
 	}
-	sent, pending := r.reassertDropPending()
+	dropped, pending := r.keyDropPending()
 	if !pending {
 		return false
 	}
@@ -127,7 +138,7 @@ func (r *reconciler) writeDroppedKeys(src string) bool {
 		return false
 	}
 	if len(missing) == 0 {
-		r.dropSettled = sent
+		r.dropSettled = dropped
 		return false
 	}
 	if r.forceKeysDead && len(missing) < len(keys) {
@@ -162,7 +173,7 @@ func (r *reconciler) writeDroppedKeys(src string) bool {
 		if !r.stillOnNativePlay() {
 			disturbed := i > 0 && r.writesDisturbedStation()
 			if disturbed {
-				r.dropSettled = sent
+				r.dropSettled = dropped
 			}
 			r.logger.Info("preset reconcile: the station the dropped keys were written into no longer plays, the rest waits",
 				"written", i, "missing", missing, "earlyWritesOver", disturbed)
@@ -174,14 +185,14 @@ func (r *reconciler) writeDroppedKeys(src string) bool {
 		cancel()
 		if err != nil {
 			// No UPnP form here: it would take the speaker off the station.
-			r.dropSettled = sent
+			r.dropSettled = dropped
 			r.logger.Warn("preset reconcile: the speaker refused a dropped key while a station plays, the forced pass waits as usual",
 				"slot", slot, "err", err)
 			return false
 		}
 	}
 	if left, err := r.keysMissing(); err != nil || len(left) > 0 {
-		r.dropSettled = sent
+		r.dropSettled = dropped
 		r.logger.Warn("preset reconcile: not every dropped key is on the speaker after the writes, the forced pass waits as usual",
 			"missing", left, "err", err)
 		return false
@@ -192,7 +203,7 @@ func (r *reconciler) writeDroppedKeys(src string) bool {
 	r.fullDone = true
 	noteNativeWriteLanded()
 	noteKeysRestored(len(missing))
-	r.logger.Info("preset reconcile: wrote the keys STR's account re-assert had dropped back into the running station",
+	r.logger.Info("preset reconcile: wrote the keys the speaker dropped with its account read back into the running station",
 		"slots", missing, "playingFor", reonboardNow().Sub(r.nativePlay.since).Round(time.Second).String())
 	return true
 }

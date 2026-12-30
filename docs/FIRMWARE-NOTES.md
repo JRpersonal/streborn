@@ -238,6 +238,22 @@ does not write every slot a second time behind the reconcile's pass. A
 second account read of the same boot can wipe the keys again; the
 account-read recheck (`accountresync.go`) writes them back after it.
 
+### A change on one speaker makes the others drop their keys
+
+STR gives every speaker the same account id (`stick@local`). When the
+account changes on one of them, the firmware of all the others reads its
+own account document again, and drops its preset list with it. Seen on
+three ST10 (firmware 27.0.6, field bundle 2026-12-30): a music server was
+added or removed 21 times on one speaker, and each time both others sent
+`GET .../account/stick@local/full` within 0.4 s of it. STR sends the other
+speakers nothing; how the firmware tells them is not known. A preset write
+does not trigger such a read.
+
+So any account read, at any time, is followed by one key check. A speaker
+that is awake gets its keys back within about 20 s (at most one check a
+minute), one that plays a native station once that has settled (next
+section), and a sleeping one when it wakes.
+
 ### What a preset write does to a speaker that plays
 
 Read from the agent logs of field bundles (2026-09-08 to 2026-12-30): the
@@ -258,9 +274,9 @@ yet: taigan, an all-native write on mojo, and a speaker leading a group.
 No row says what a listener hears; an open stream connection and an
 unchanged source are what the logs can show.
 
-STR uses the first row once (`cmd/agent/reassertdrop.go`, #2829): keys its
-own re-assert dropped while the speaker slept are written back about 30 s
-into the native station that woke it, when every key is a radio station
+STR uses the first row once (`cmd/agent/reassertdrop.go`, #2829): keys
+dropped by its own re-assert or by a later account read are written back
+about 30 s into the native station that plays, when every key is a radio station
 and the speaker is in no group. Those writes use the native form or
 nothing, each after a `now_playing` read that still shows the station.
 Every other write into STR's own playback waits for
@@ -639,6 +655,13 @@ countdown was pinned down via #119 (ST30 fleet bundles, 2026-07-26):
   sleeping entirely (`/proc/uptime` spanning days). v0.9.21 removes the
   reconnect churn and skips the forced re-sync while a box demonstrably
   idles in standby.
+
+- **The maintenance pass wrote into sleeping speakers too.** Until the
+  account-read check above, a key list that had gone empty was refilled
+  every five minutes whatever the speaker did: the write ledgers of two
+  sleeping ST10 read `addpreset@STANDBY=20` for one hour (2026-12-30).
+  Lost keys now wait for the wake, except in the first ten minutes after
+  the agent start, when a freshly booted speaker reads `STANDBY` as well.
 
 Standing rule for all future work: any feature that would add periodic
 box-API writes must be checked against this countdown first. Keep-awake
