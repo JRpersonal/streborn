@@ -50,6 +50,9 @@ func (s *Server) VolumeHeld() bool {
 // silence of a group needs no distance. It never blocks. It returns the number
 // of members it moves, -1 while they are still being looked up.
 func (s *Server) SpotifyVolumeStep(from, to int) int {
+	// The phone's group slider may have moved the group moments ago: its next
+	// step starts from here. groupFollowWrite tells it about the members.
+	s.noteSingleLevel(s.boxHost, to)
 	if !s.hasStoredGroup() || (from < 0 && to != 0) {
 		return 0
 	}

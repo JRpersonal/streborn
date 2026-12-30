@@ -789,6 +789,7 @@ func (s *Server) acceptStepLocked(step, level int, app bool, how string, now tim
 		}
 	} else {
 		g.keySteps += step
+		s.noteSingleLevel(s.boxHost, level)
 		// A frame this soon after the 0 can be a key press from before it. Its
 		// step counts, the silence stays.
 		g.silent = now.Sub(f.zeroAt) < ownVolumeEchoWindow || g.silent && (level == 0 || g.flat)
@@ -1031,6 +1032,7 @@ func (s *Server) groupFollowWrite(g *groupFollowGesture, m *groupFollowMember) {
 		}
 		if err == nil {
 			f.passed++
+			s.noteSingleLevel(m.addr.String(), took)
 			m.own = append(pruneOwnVolumeMarks(m.own, now), ownVolumeMark{level: m.sent, at: now})
 			m.sent = took
 			if took > 0 && !g.silent {

@@ -509,3 +509,29 @@ func TestLevelTaken(t *testing.T) {
 		}
 	}
 }
+
+// The phone's group slider steps from the levels its last step wrote. What the
+// Spotify app or a volume key did to the group since has to be in there, for
+// the main speaker and for the members: from 30, turned down to 5, one step up
+// is 6 and not 31.
+func TestGroupStepStartsFromWhatSpotifyAndTheKeysSet(t *testing.T) {
+	s, fl := followServer(t, followGroup(true, false))
+	want := func(master, kitchen, bath int) {
+		t.Helper()
+		fl.wantLevels(t, kitchen, bath)
+		fresh, levels := s.groupStepLevels()
+		if !fresh || levels[s.boxHost] != master || levels[followKitchen] != kitchen || levels[followBath] != bath {
+			t.Fatalf("the next group step starts from %v (fresh %v), want %d, %d and %d", levels, fresh, master, kitchen, bath)
+		}
+	}
+	fl.person(followKitchen, 30)
+	fl.person(followBath, 40)
+	s.NoteBoxVolumeLevel(50)
+	s.noteGroupStep(map[string]int{s.boxHost: 50, followKitchen: 30, followBath: 40}, false)
+	s.NoteOwnVolumeWrite(25)
+	s.SpotifyVolumeStep(50, 25)
+	s.NoteBoxVolumeLevel(25)
+	want(25, 5, 15)
+	s.NoteBoxVolumeLevel(24)
+	want(24, 4, 14)
+}
