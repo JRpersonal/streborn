@@ -45,7 +45,9 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          # Newest patch release: the code generator needs a newer one than go.mod names.
+          go-version: '1.25'
+          check-latest: true
           cache: false
 
       - name: Install dependencies
