@@ -37,7 +37,13 @@ func (s *Server) noteHealthStart(url string) {
 	}
 	s.healthMu.Lock()
 	defer s.healthMu.Unlock()
-	if url != s.healthURL {
+	if s.relaying == nil {
+		s.relaying = make(map[string]int)
+	}
+	s.relaying[url]++
+	newPlay := !s.stoppedAt.IsZero() && time.Since(s.stoppedAt) > healthRefetchGrace
+	s.stoppedAt = time.Time{}
+	if url != s.healthURL || newPlay {
 		s.healthURL = url
 		s.forwardedBytes = 0
 		s.reconnectCount = 0
@@ -57,6 +63,31 @@ func (s *Server) noteHealthStart(url string) {
 		s.playingSince = time.Now()
 	}
 	noteDeliveryStart(url)
+}
+
+// healthRefetchGrace is how long the speaker may stay away from the current
+// station before its next fetch counts as a new play. A re-fetch after a display
+// push or a brief flap comes back within seconds.
+const healthRefetchGrace = time.Minute
+
+// noteHealthEnd is the other half of noteHealthStart: one speaker connection of
+// url closed. When it was the last one of the current station, the time played
+// stops there. It used to run on, so a speaker in standby reported a station
+// playing for hours.
+func (s *Server) noteHealthEnd(url string) {
+	if url == "" {
+		return
+	}
+	s.healthMu.Lock()
+	defer s.healthMu.Unlock()
+	if s.relaying[url] > 1 {
+		s.relaying[url]--
+		return
+	}
+	delete(s.relaying, url)
+	if url == s.healthURL {
+		s.stoppedAt = time.Now()
+	}
 }
 
 // The url here is the STATION, the same identity noteHealthStart records. It
@@ -146,7 +177,12 @@ func (s *Server) HealthSnapshot() any {
 	out["everDelivered"] = s.deliveredAny
 	if !s.playingSince.IsZero() {
 		out["startedAt"] = s.playingSince.UTC().Format(time.RFC3339)
-		secs := int(time.Since(s.playingSince).Seconds())
+		until := time.Now()
+		if !s.stoppedAt.IsZero() {
+			until = s.stoppedAt
+			out["stoppedAt"] = until.UTC().Format(time.RFC3339)
+		}
+		secs := int(until.Sub(s.playingSince).Seconds())
 		if s.deliveredAny {
 			out["playingSince"] = s.playingSince.UTC().Format(time.RFC3339)
 			out["playingForSec"] = secs

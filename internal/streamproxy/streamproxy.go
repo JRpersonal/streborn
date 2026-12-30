@@ -246,7 +246,12 @@ type Server struct {
 	// playingSince is when the current station started through the proxy, so a
 	// bundle can say "playing for three hours without a drop" instead of
 	// showing an empty section for a stream that is perfectly fine.
-	playingSince   time.Time
+	playingSince time.Time
+	// relaying counts the open speaker connections per station, and stoppedAt
+	// is when the last one of the current station closed (zero while one is
+	// open), so a stopped stream does not go on counting as playing.
+	relaying       map[string]int
+	stoppedAt      time.Time
 	forwardedBytes int64
 	// deliveredAny records whether ONE byte of this station has ever reached
 	// the speaker. Without it playingSince is a measure of how long the box
