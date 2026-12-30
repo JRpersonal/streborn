@@ -46,9 +46,9 @@ Scripts and AI agents install and update STR without the window through **`strct
 
 Install stops because the speaker was reset and never set up again, or it still carries a previous owner's setup? [`docs/RESET-AND-SETUP.md`](./docs/RESET-AND-SETUP.md) walks through a factory reset and one setup in the Bose SoundTouch app.
 
-## ST Reborn app (beta)
+## ST Reborn app for iPhone and Android
 
-STR's own app for iPhone and Android is in a public beta: it finds your speakers on its own and opens their remote, with presets, groups and Spotify, like the phone page in your browser, but as a real app. How to join (TestFlight on the iPhone, a tester group and Google Play on Android) is on **[st-reborn.de/app](https://st-reborn.de/app)**, and once the beta is open the desktop app and the phone page show it too. The tester guide, with how to report a bug: [`docs/MOBILE-BETA.md`](./docs/MOBILE-BETA.md).
+STR's own app finds your speakers on its own and opens their remote, with presets, groups and Spotify, like the phone page in your browser, but as a real app. On the iPhone and iPad it is in the **[App Store](https://apps.apple.com/app/id6851684276)**. On Android it is in a public beta; how to join (a tester group, then Google Play) is on **[st-reborn.de/app](https://st-reborn.de/app)**, and the desktop app and the phone page show it too. Requirements, the Android beta and how to report a bug: [`docs/MOBILE-BETA.md`](./docs/MOBILE-BETA.md).
 
 ## Community apps
 
