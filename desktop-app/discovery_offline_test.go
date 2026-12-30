@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http"
 	"testing"
 	"time"
 )
@@ -112,5 +113,25 @@ func TestUpdatedSpeakerKeepsTheRestartGraceAfterItsPin(t *testing.T) {
 	}
 	if b := missAt(a, end.Add(discoveryRestartGrace+time.Minute), host); !b.Offline {
 		t.Error("a speaker that never came back has to turn offline")
+	}
+}
+
+// A slow upload can outlast the update's pin. The restart that follows the push
+// is known all the same.
+func TestPushedUpdateCountsAsARestart(t *testing.T) {
+	useTempJournal(t)
+	never := func(int32) bool { return false }
+	a, host, port, _ := busySpeaker(t, false, never, http.StatusOK)
+	p := &agentPush{a: a, host: host, port: port, bin: []byte("agent"), before: map[string]string{"version": "v1.0.1"}}
+	if err := p.uploadOrSSH(); err != nil {
+		t.Fatal(err)
+	}
+	if a.restartRequestedAt(host).IsZero() {
+		t.Error("the restart after the push was not noted")
+	}
+	a, host, port, _ = busySpeaker(t, false, func(int32) bool { return true }, http.StatusOK)
+	p = &agentPush{a: a, host: host, port: port, bin: []byte("agent"), before: map[string]string{"version": "v1.0.1"}}
+	if err := p.uploadOrSSH(); err == nil || !a.restartRequestedAt(host).IsZero() {
+		t.Errorf("err = %v; a refused push restarts nothing", err)
 	}
 }

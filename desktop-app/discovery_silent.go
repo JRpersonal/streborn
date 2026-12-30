@@ -100,6 +100,7 @@ func (a *App) noteSilentAnnouncements(now time.Time, seen, silent map[string]Box
 			a.discCache[other] = e
 			continue
 		}
+		b = a.fillFromRememberedLocked(b)
 		a.discCache[key] = discEntry{box: b, seen: now, firstMiss: now, announced: now, neverAnswered: true}
 		if a.logger != nil {
 			a.logger.Info("discovery: speaker announces itself but answers on no port; listed as not reachable",

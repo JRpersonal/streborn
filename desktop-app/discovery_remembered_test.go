@@ -1,8 +1,12 @@
 package main
 
 import (
+	"context"
+	"log/slog"
 	"testing"
 	"time"
+
+	"github.com/JRpersonal/streborn/discovery"
 )
 
 const (
@@ -106,6 +110,24 @@ func TestRememberedSpeakerIsNotListedElsewhere(t *testing.T) {
 			t.Errorf("list = %+v", got)
 		}
 	})
+	t.Run("the household answers, but this computer is not in its network", func(t *testing.T) {
+		rememberedHousehold(t)
+		onNetworks(t, "198.51.100.")
+		if got := search(restarted(), time.Now(), strAt(homeA, homeAID, "Kitchen")); len(got) != 1 {
+			t.Errorf("list = %+v", got)
+		}
+	})
+	t.Run("a new speaker answers first, then the household does", func(t *testing.T) {
+		rememberedHousehold(t)
+		a := restarted()
+		bought := strAt("192.0.2.50", "DEV-NEW", "New")
+		if got := search(a, time.Now(), bought); len(got) != 1 {
+			t.Errorf("list = %+v", got)
+		}
+		if b := search(a, time.Now(), bought, strAt(homeA, homeAID, "Kitchen"))[homeB]; !b.Offline {
+			t.Errorf("the missing one was forgotten: %+v", b)
+		}
+	})
 	t.Run("nobody answers, then the household does", func(t *testing.T) {
 		rememberedHousehold(t)
 		a := restarted()
@@ -168,5 +190,112 @@ func TestRememberedSpeakerWithoutNameIsNotListed(t *testing.T) {
 	}
 	if got := search(restarted(), time.Now(), strAt(homeA, homeAID, "Kitchen")); len(got) != 1 {
 		t.Errorf("list = %+v", got)
+	}
+}
+
+// A remembered STR speaker that hangs may still announce itself with the stock
+// Bose service. That must not turn it into a Bose original, in the list or in
+// the file.
+func TestHungRememberedSpeakerStaysAnSTRSpeaker(t *testing.T) {
+	rememberedHousehold(t)
+	announcedAnswers(t, nil)
+	const moved = "192.0.2.78"
+	for name, host := range map[string]string{"at its address": homeB, "at a new address": moved} {
+		t.Run(name, func(t *testing.T) {
+			rememberedHousehold(t)
+			a := restarted()
+			seen := map[string]BoxInfo{homeA: strAt(homeA, homeAID, "Kitchen")}
+			silent := map[string]BoxInfo{host: {Host: host, Port: 8090, Kind: "stock", DeviceID: homeBID, Name: "SoundTouch"}}
+			now := time.Now()
+			a.noteSilentAnnouncements(now, seen, silent)
+			a.joinRememberedSpeakers(now, seen)
+			a.mergeDiscoveryCacheWith(seen, nil)
+			b := seen[host]
+			if b.Kind != "str" || !b.Offline || b.FriendlyName != "Porch" || b.Port != 8888 || b.Host != host || len(seen) != 2 {
+				t.Fatalf("list = %+v", seen)
+			}
+			if !a.announcedSilently(host) {
+				t.Error("the announcement is lost")
+			}
+			a.writeKnownSpeakers(false)
+			list, _ := readKnownSpeakersFile(t)
+			for _, k := range list {
+				if k.DeviceID == homeBID && (k.Kind != "str" || k.Name != "Porch") {
+					t.Errorf("saved as %+v", k)
+				}
+			}
+			if _, confirmed := a.strKnown[homeBID]; confirmed {
+				t.Error("an announcement confirms no STR")
+			}
+		})
+	}
+}
+
+// missingInFile waits for the write in the background and says whether the file
+// has the speaker as missing.
+func missingInFile(t *testing.T, id string, want bool) bool {
+	t.Helper()
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		list, _ := readKnownSpeakersFile(t)
+		for _, k := range list {
+			if k.DeviceID == id && (k.MissingSince != nil) == want {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// The whole search and the refresh, not only their parts: the file is read
+// before the search rewrites it, the missing speaker is listed, and both write
+// down what they found.
+func TestSearchAndRefreshKeepTheRememberedList(t *testing.T) {
+	isolateConfigDir(t)
+	ownJournal(t)
+	onNetworks(t, "127.0.0.")
+	oldBrowse, oldSweep, oldKnown := browseFn, sweepSubnetsFn, probeKnownSpeakersFn
+	t.Cleanup(func() { browseFn, sweepSubnetsFn, probeKnownSpeakersFn = oldBrowse, oldSweep, oldKnown })
+	browseFn = func(context.Context, *slog.Logger) (<-chan discovery.Instance, error) {
+		ch := make(chan discovery.Instance)
+		close(ch)
+		return ch, nil
+	}
+	sweepSubnetsFn = func(context.Context, []string, func(string)) {}
+	here, gone := strAt("127.0.0.41", homeAID, "Kitchen"), strAt("127.0.0.42", homeBID, "Porch")
+	here.SerialNumber, gone.SerialNumber = "serial-a", "serial-b"
+	probeKnownSpeakersFn = func(_ context.Context, _ *slog.Logger, hits chan<- BoxInfo) {
+		hits <- here
+		close(hits)
+	}
+	if err := saveKnownSpeakersTo(configFile(t, "known-speakers.json"), []knownSpeaker{
+		rememberSpeaker(discEntry{box: here}), rememberSpeaker(discEntry{box: gone}),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	a := fastTestApp()
+	out, err := a.DiscoverBoxes(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 2 || out[0].Offline || out[1].Host != gone.Host || !out[1].Offline {
+		t.Fatalf("list after the search = %+v", out)
+	}
+	if !missingInFile(t, homeBID, true) {
+		t.Error("the search did not write down who is missing")
+	}
+
+	a.portOpenFn = func(string, int, int) bool { return false }
+	a.probeSTRFn = func(_ context.Context, host string) (BoxInfo, bool) {
+		if host == gone.Host {
+			return gone, true
+		}
+		return here, host == here.Host
+	}
+	if _, err := a.RefreshKnownBoxes(); err != nil {
+		t.Fatal(err)
+	}
+	if !missingInFile(t, homeBID, false) {
+		t.Error("the refresh did not write down that the speaker is back")
 	}
 }

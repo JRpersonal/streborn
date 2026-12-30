@@ -15,6 +15,14 @@ import (
 
 // Speaker discovery, the scan side: DiscoverBoxes (mDNS + /24 sweep + SSDP + known-speaker probe), the :8090 enrichment, the manual add-by-IP path and the LAN sweeps. Split out of app_discovery.go.
 
+// The ways the search looks at the network, variables so a test can run the
+// whole search without one.
+var (
+	browseFn             = discovery.Browse
+	sweepSubnetsFn       = sweepSubnets
+	probeKnownSpeakersFn = probeKnownSpeakers
+)
+
 // DiscoverBoxes scans the LAN for sticks via mDNS. When mDNS
 // finds nothing (e.g. Windows Firewall blocks 5353, or the stock
 // firmware announces under a service name we do not know yet),
@@ -35,7 +43,7 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 	mdnsCtx, mdnsCancel := context.WithTimeout(ctx, mdnsBudget)
 	defer mdnsCancel()
 
-	results, err := discovery.Browse(mdnsCtx, a.logger)
+	results, err := browseFn(mdnsCtx, a.logger)
 	if err != nil {
 		return nil, fmt.Errorf("browse: %w", err)
 	}
@@ -53,7 +61,7 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 	// blind on this host and the subnet sweep runs out of budget.
 	a.loadRememberedSpeakers()
 	knownHits := make(chan BoxInfo, maxKnownSpeakers)
-	go probeKnownSpeakers(ctx, a.logger, knownHits)
+	go probeKnownSpeakersFn(ctx, a.logger, knownHits)
 
 	for inst := range results {
 		host := pickReachableIP(inst.IPv4)
@@ -522,7 +530,7 @@ func (a *App) probeLANForStock(ctx context.Context) []BoxInfo {
 	}
 
 	// Per-subnet parallel pools; see probeLANForSTR for why.
-	sweepSubnets(ctx, subnets, probeOne)
+	sweepSubnetsFn(ctx, subnets, probeOne)
 	close(hits)
 	collectWG.Wait()
 	return out
@@ -593,7 +601,7 @@ func (a *App) probeLANForSTR(ctx context.Context) []BoxInfo {
 	// Per-subnet parallel pools (sweepSubnets): a virtual adapter's dead /24
 	// used to starve the real LAN inside the shared discovery budget on a
 	// cold neighbor cache (every probe holds a worker for the full timeout).
-	sweepSubnets(ctx, subnets, func(ip string) {
+	sweepSubnetsFn(ctx, subnets, func(ip string) {
 		if b, ok := probeSTR(ctx, ip); ok {
 			hits <- b
 		}

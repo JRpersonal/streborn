@@ -72,7 +72,7 @@ func (a *App) loadRememberedSpeakers() {
 // joinRememberedSpeakers puts the missing speakers of the household into the
 // discovery cache, for the merge that follows to serve as not reachable. seen
 // is this search's genuine sightings. It acts once, on the first search that
-// finds a speaker.
+// finds the household: a new speaker that answers first does not end the wait.
 func (a *App) joinRememberedSpeakers(now time.Time, seen map[string]BoxInfo) {
 	if len(seen) == 0 {
 		return
@@ -80,7 +80,6 @@ func (a *App) joinRememberedSpeakers(now time.Time, seen map[string]BoxInfo) {
 	a.discMu.Lock()
 	defer a.discMu.Unlock()
 	remembered := a.remembered
-	a.remembered = nil
 	if len(remembered) == 0 {
 		return
 	}
@@ -95,6 +94,10 @@ func (a *App) joinRememberedSpeakers(now time.Time, seen map[string]BoxInfo) {
 			home[subnetOf(host)] = true
 		}
 	}
+	if len(home) == 0 {
+		return
+	}
+	a.remembered = nil
 	missing := map[string]BoxInfo{}
 	since := map[string]time.Time{}
 	for _, k := range remembered {
@@ -137,6 +140,25 @@ func (a *App) joinRememberedSpeakers(now time.Time, seen map[string]BoxInfo) {
 				"host", host, "deviceID", b.DeviceID, "missingSince", since[host].Format(time.RFC3339))
 		}
 	}
+}
+
+// fillFromRememberedLocked completes the record of a speaker that only announces
+// itself with what is remembered of it. One that hangs announces itself with
+// the stock Bose service, and would be listed and saved as a Bose original.
+// Caller holds discMu.
+func (a *App) fillFromRememberedLocked(b BoxInfo) BoxInfo {
+	for _, k := range a.remembered {
+		known := k.box()
+		if !boxIsDevice(known, b.DeviceID) && !boxIsDevice(known, b.BoxDeviceID) {
+			continue
+		}
+		out := mergeBoxInfo(known, b)
+		if k.Kind == "str" && k.Port != 0 {
+			out.Port = k.Port // the announcement carries the stock port
+		}
+		return out
+	}
+	return b
 }
 
 // dropRememberedLocked forgets remembered speakers that are not listed yet.
