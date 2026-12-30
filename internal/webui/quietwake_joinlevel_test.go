@@ -80,12 +80,18 @@ func newJoinLevelBox(t *testing.T, maxVol string) (*Server, *joinLevelBox) {
 		time.Sleep(1500 * time.Millisecond)
 		return nil
 	}
+	stop := make(chan struct{})
 	go func() {
-		for f := range b.loop {
-			f()
+		for {
+			select {
+			case f := <-b.loop:
+				f()
+			case <-stop:
+				return
+			}
 		}
 	}()
-	t.Cleanup(func() { close(b.loop) })
+	t.Cleanup(func() { close(stop) })
 	s.NoteBoxVolumeLevel(4) // the level it played at before standby
 	time.Sleep(time.Minute)
 	b.start = time.Now()
