@@ -38,7 +38,6 @@ type volWorld struct {
 	unseen, unseenDown, owedDown int
 	zero                         bool // Spotify's 0 may still be on its way
 	member                       map[string]*volBound
-	flying                       map[int]int // key frames on their way, by level
 	// known is where STR last had each member, passed when it wrote over which
 	// level.
 	passed map[string]map[int]time.Time
@@ -110,9 +109,6 @@ func (w *volWorld) setMain(level, up, down int) {
 		w.lost++          // a key press can then count for one step more, later
 	} else {
 		w.unseen += up
-	}
-	if fate != 0 && up+down > 0 {
-		w.flying[level]++
 	}
 	w.mu.Unlock()
 	switch fate {
@@ -249,15 +245,6 @@ func (w *volWorld) spotify(to int) {
 	w.s.SpotifyVolumeStep(from, to)
 }
 
-// keyInFlight reports whether the frame of a key press at this level is still
-// on its way. STR writing the same level then takes that frame for its own:
-// they look the same, and nothing here can tell them apart.
-func (w *volWorld) keyInFlight(level int) bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.flying[level] > 0
-}
-
 func (w *volWorld) act() {
 	ip := []string{followKitchen, followBath}[w.rng.IntN(2)]
 	switch w.rng.IntN(10) {
@@ -276,16 +263,11 @@ func (w *volWorld) act() {
 			time.Sleep(time.Duration(w.rng.IntN(60)) * time.Millisecond)
 		}
 	case 3, 4, 5, 6:
-		if to := min(100, max(0, w.main-15+w.rng.IntN(31))); to == w.main || !w.keyInFlight(to) {
-			w.spotify(to)
-		}
+		w.spotify(min(100, max(0, w.main-15+w.rng.IntN(31))))
 	case 7:
 		w.spotify(0)
 	case 8:
 		v := w.rng.IntN(101)
-		if w.keyInFlight(v) {
-			return
-		}
 		w.note("slider in STR %d -> %d", w.main, v)
 		w.miss()
 		w.alone(v - w.main)
@@ -321,7 +303,7 @@ func newVolWorld(t *testing.T, seed uint64) *volWorld {
 	s, fl := followServer(t, followGroup(seed%2 == 0, false))
 	s.groupFollowT = nil // the real waits
 	w := &volWorld{t: t, rng: rand.New(rand.NewPCG(seed, 2929)), s: s, fl: fl, main: 20, permanent: seed%2 == 0,
-		frames: make(chan volFrame, 1000), flying: map[int]int{}, member: map[string]*volBound{followKitchen: {}, followBath: {}},
+		frames: make(chan volFrame, 1000), member: map[string]*volBound{followKitchen: {}, followBath: {}},
 		known:  map[string]int{followKitchen: 10, followBath: 30},
 		passed: map[string]map[int]time.Time{followKitchen: {}, followBath: {}}}
 	// The speakers answer on their own goroutines: their dice are their own.
@@ -383,9 +365,6 @@ func newVolWorld(t *testing.T, seed uint64) *volWorld {
 			time.Sleep(time.Duration(roll(250)) * time.Millisecond)
 			w.note("frame %d", fr.level)
 			w.mu.Lock()
-			if fr.up+fr.down > 0 {
-				w.flying[fr.level]--
-			}
 			w.unseen -= fr.up
 			w.unseenDown -= fr.down
 			w.mu.Unlock()
@@ -399,7 +378,11 @@ func newVolWorld(t *testing.T, seed uint64) *volWorld {
 // Whatever happens in whatever order: no member gets louder than the main
 // speaker was turned up, and Spotify's 0 ends in silence.
 func TestGroupVolumeNeverLouderWhateverTheOrder(t *testing.T) {
+	seeds := []uint64{5520, 23230, 128438} // each found a mistake once
 	for seed := range uint64(250) {
+		seeds = append(seeds, seed)
+	}
+	for _, seed := range seeds {
 		synctest.Test(t, func(t *testing.T) {
 			w := newVolWorld(t, seed)
 			defer close(w.frames)

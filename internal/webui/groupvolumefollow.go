@@ -75,6 +75,7 @@ package webui
 import (
 	"context"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -110,6 +111,8 @@ const (
 	// not passed on, per reason: a slider drag or a held key produces a frame
 	// per step, and the NAND log must not carry one line for each.
 	groupFollowSkipLogEvery = 3 * time.Second
+	// keyFrameSteps is how many steps one frame of a volume key can stand for.
+	keyFrameSteps = 3
 	// maxUnconfirmedWrites bounds the list of own writes whose frame has not
 	// come, for a speaker whose frames do not arrive at all.
 	maxUnconfirmedWrites = 32
@@ -390,6 +393,8 @@ type groupFollowState struct {
 	lastKnown bool
 	writes    []ownVolumeMark
 	again     ownVolumeMark
+	// given are the levels STR wrote in the last moments, confirmed or not.
+	given []ownVolumeMark
 	// steady is the last level that was not STR's to hold for a wake.
 	steady      int
 	steadyKnown bool
@@ -452,6 +457,7 @@ func (s *Server) NoteOwnVolumeWrite(level int) {
 func (f *groupFollowState) noteWriteLocked(level int, now time.Time) {
 	// A step that still waits for its key was made before this write.
 	f.pending = nil
+	f.given = append(pruneOwnVolumeMarks(f.given, now), ownVolumeMark{level: level, at: now})
 	switch n := len(f.writes); {
 	case n > 0 && f.writes[n-1].level == level:
 		f.writes[n-1].at = now
@@ -671,6 +677,13 @@ func (s *Server) noteGroupFollowLevel(level int, held bool) (own bool) {
 		// Those whose frame can still come stay.
 		f.writes = pruneOwnVolumeMarks(f.writes, now)
 	}
+	if !own && !overtaken && max(level-prev, prev-level) > keyFrameSteps {
+		// Too far for a key, and to a level STR has just given: the late frame
+		// of a write that counted as confirmed, because a key press had passed
+		// the level of a newer one.
+		f.given = pruneOwnVolumeMarks(f.given, now)
+		overtaken = slices.ContainsFunc(f.given, func(w ownVolumeMark) bool { return w.level == raw })
+	}
 	skip := func(reason string, quiet bool) {
 		// A change that is not passed on still moved the main speaker. It is
 		// no step, so it never reaches a member, and the gesture is over: the
@@ -805,7 +818,7 @@ func (s *Server) acceptStepLocked(step, level int, app bool, how string, now tim
 		g = &groupFollowGesture{from: level - step}
 		f.gesture = g
 		g.riseFrom = g.from
-	} else if g.level != g.stepLevel {
+	} else if level-step != g.stepLevel {
 		g.riseFrom = level - step
 	}
 	if app {
