@@ -525,8 +525,9 @@ func formAnswer(b []byte) (bool, error) {
 // 200, which must not pass as a formed group.
 func okOrError(b []byte) error {
 	var r struct {
-		OK    *bool  `json:"ok"`
-		Error string `json:"error"`
+		OK          *bool  `json:"ok"`
+		Error       string `json:"error"`
+		SwitchedOff bool   `json:"switchedOff"`
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
 		return errors.New("the main speaker's agent gave an unexpected answer (older STR version?)")
@@ -536,6 +537,9 @@ func okOrError(b []byte) error {
 	}
 	if r.Error == "" {
 		r.Error = "the speaker reported failure"
+	}
+	if r.SwitchedOff {
+		return withKind(KindSwitchedOff, errors.New(r.Error))
 	}
 	return errors.New(r.Error)
 }

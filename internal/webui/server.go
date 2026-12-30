@@ -942,6 +942,9 @@ type Server struct {
 	// memberStartedAt is when each address last sent a start notice that
 	// asked for a round (zones_member_started.go). Guarded by zoneLossMu.
 	memberStartedAt map[string]time.Time
+	// memberSwitchedOffAt is when each address was switched off during a wake
+	// for the permanent group (memberStaysOff). Guarded by zoneLossMu.
+	memberSwitchedOffAt map[string]time.Time
 	// playEdgeKickPending is mirrorKickPending for the native permanent
 	// group's kick from the firmware's own play edge (KickDefaultGroup), which
 	// waits less than the app's kick (zoneTiming.playEdgeKickDelay).
@@ -1731,7 +1734,10 @@ func (s *Server) handleBoxWake(w http.ResponseWriter, r *http.Request) {
 	} else {
 		err = boxcli.WakeAndWaitAbort(ctx, s.boxHost, 8*time.Second, s.logger, func() bool { return s.switchedOffSince(since) })
 	}
-	if s.switchedOffSince(since) {
+	if s.switchedOffForGood(since) {
+		if !quiet {
+			s.standDownAfterWake(since)
+		}
 		s.logger.Info("wake: the speaker was switched off while it was being woken, leaving it off", "quiet", quiet)
 		http.Error(w, "wake stopped: "+errSwitchedOff.Error(), http.StatusConflict)
 		return
@@ -1838,7 +1844,7 @@ func (s *Server) quietWake(ctx context.Context, since time.Time) error {
 // (2026-11-26): 2.7 s of grace and 4.4 s of three STOPs the speaker ignored
 // while its station sat in BUFFERING_STATE, of a 9.7 s join.
 func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool, since time.Time) error {
-	if s.switchedOffSince(since) {
+	if s.switchedOffForGood(since) {
 		return errSwitchedOff
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), quietWakeBudget)
@@ -1886,9 +1892,16 @@ func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool, since time.
 	muteDone := s.setVolumeOnFirstLife(wakeCtx, 0)
 	err := s.quietWakeWake(wakeCtx, joinFollows, since)
 	if s.switchedOffSince(since) {
-		// The wake stood down before its toggle (no error then), or the
-		// speaker is on its way back to standby. Nothing below applies to it.
-		err = errSwitchedOff
+		if s.switchedOffForGood(since) {
+			// Usually the wake stood down before its toggle. A toggle that
+			// was already out brought the speaker up instead: back to standby
+			// before the level is restored below, or its last station would
+			// play on.
+			s.standDownAfterWake(since)
+			err = errSwitchedOff
+		} else if err == nil && s.quietWakeNowPlaying(ctx, s.boxHost).Source == "STANDBY" {
+			err = errors.New("the wake stood down for a standby request the speaker then refused")
+		}
 	}
 	wakeCancel()
 	<-muteDone
@@ -2260,7 +2273,7 @@ func (s *Server) ensureBoxReady(ctx context.Context) { _ = s.ensureBoxReadyErr(c
 // is when that group operation began: a speaker the user switched off after it
 // is not woken (errSwitchedOff). Zero for a play, which always wakes.
 func (s *Server) ensureBoxReadyErr(ctx context.Context, since time.Time) error {
-	if s.switchedOffSince(since) {
+	if s.switchedOffForGood(since) {
 		return errSwitchedOff
 	}
 	var wakeErr error
@@ -2284,6 +2297,10 @@ func (s *Server) ensureBoxReadyErr(ctx context.Context, since time.Time) error {
 			wakeErr = err
 		}
 		cancel()
+		if s.switchedOffSince(since) && s.switchedOffForGood(since) {
+			s.standDownAfterWake(since)
+			return errSwitchedOff
+		}
 	}
 	s.refreshPairingInBackground()
 	return wakeErr

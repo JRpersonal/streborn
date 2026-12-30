@@ -119,7 +119,7 @@ func (s *Server) zoneFormWakeMaster(run *zoneFormRun) *zoneFormAnswer {
 		if perr != nil {
 			s.logger.Warn("zone: the speaker leading the group is not answering at all, not sending setZone",
 				"wakeErr", err, "probeErr", perr, "master", master.DeviceID, "prevMembers", len(run.prevLive.Members))
-			s.restorePreviousZone(ctx, c, master, run.prevDoc, run.hadPrevDoc, run.prevLive)
+			s.restorePreviousZone(ctx, c, master, run.prevStored, run.prevLive)
 			return zoneFormRefusal(http.StatusBadGateway, "the speaker leading the group is not answering: "+perr.Error())
 		}
 		s.logger.Info("zone: the speaker did not report waking, but it is answering, so the group is formed anyway",
@@ -193,7 +193,7 @@ func (s *Server) zoneFormDriveNative(run *zoneFormRun) *zoneFormAnswer {
 			if ans := s.zoneFormSwitchedOff(run, "during setZone"); ans != nil {
 				return ans
 			}
-			s.restorePreviousZone(ctx, c, master, run.prevDoc, run.hadPrevDoc, run.prevLive)
+			s.restorePreviousZone(ctx, c, master, run.prevStored, run.prevLive)
 			return zoneFormRefusal(http.StatusBadGateway, "setZone: "+err.Error())
 		}
 	}
@@ -257,7 +257,7 @@ func (s *Server) zoneFormDriveNative(run *zoneFormRun) *zoneFormAnswer {
 			if ans := s.zoneFormSwitchedOff(run, "during the second setZone"); ans != nil {
 				return ans
 			}
-			s.restorePreviousZone(ctx, c, master, run.prevDoc, run.hadPrevDoc, run.prevLive)
+			s.restorePreviousZone(ctx, c, master, run.prevStored, run.prevLive)
 			return zoneFormRefusal(http.StatusBadGateway, "setZone: "+err.Error())
 		}
 		if z2, err = c.GetZone(ctx); err != nil {
@@ -542,8 +542,8 @@ func (s *Server) staysSilentVia(ctx context.Context, probe func(context.Context)
 // attempt says so in the log and the user is told to try again; hammering a box
 // that stopped answering is what turns one bad minute into several.
 func (s *Server) restorePreviousZone(ctx context.Context, c *boxapi.Client, master boxapi.ZoneMember,
-	prevDoc zones.Zone, hadPrevDoc bool, prevLive boxapi.Zone) {
-	s.restorePreviousZoneVia(ctx, c.GetZone, c.SetZone, master, prevDoc, hadPrevDoc, prevLive)
+	prevStored zones.Snapshot, prevLive boxapi.Zone) {
+	s.restorePreviousZoneVia(ctx, c.GetZone, c.SetZone, master, prevStored, prevLive)
 }
 
 // restorePreviousZoneVia is the body of restorePreviousZone with the two
@@ -552,8 +552,8 @@ func (s *Server) restorePreviousZone(ctx context.Context, c *boxapi.Client, mast
 func (s *Server) restorePreviousZoneVia(ctx context.Context,
 	getZone func(context.Context) (boxapi.Zone, error),
 	setZone func(context.Context, boxapi.ZoneMember, []boxapi.ZoneMember) error,
-	master boxapi.ZoneMember, prevDoc zones.Zone, hadPrevDoc bool, prevLive boxapi.Zone) {
-	s.restorePreviousZoneDoc(prevDoc, hadPrevDoc)
+	master boxapi.ZoneMember, prevStored zones.Snapshot, prevLive boxapi.Zone) {
+	s.restorePreviousZoneDoc(prevStored)
 
 	if len(prevLive.Members) == 0 {
 		return // there was no live group to lose
@@ -583,18 +583,12 @@ func (s *Server) restorePreviousZoneVia(ctx context.Context,
 }
 
 // restorePreviousZoneDoc puts the stored group document back to what it was
-// before the form.
-func (s *Server) restorePreviousZoneDoc(prevDoc zones.Zone, hadPrevDoc bool) {
+// before the form, a permanent group set aside behind it included.
+func (s *Server) restorePreviousZoneDoc(prevStored zones.Snapshot) {
 	if s.zones == nil {
 		return
 	}
-	var err error
-	if hadPrevDoc {
-		err = s.zones.Set(prevDoc)
-	} else {
-		err = s.zones.Clear()
-	}
-	if err != nil {
+	if err := s.zones.Restore(prevStored); err != nil {
 		s.logger.Warn("zone: could not put the previous group document back", "err", err)
 	}
 	s.forgetZoneDocDoubt()

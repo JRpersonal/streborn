@@ -262,8 +262,10 @@ func (s *Server) fireSleep(gen uint64) bool {
 	// flip it causes is classified as a spontaneous firmware drop and the
 	// recovery machinery switches the speaker back on (#419).
 	s.NoteUserStop()
-	s.standbyStop.noteSwitchedOff(time.Now())
-	if err := s.sleepStandby(ctx, s.boxHost); err != nil {
+	answered := s.standbyStop.beginSwitchOff(time.Now())
+	err := s.sleepStandby(ctx, s.boxHost)
+	answered(err == nil)
+	if err != nil {
 		s.logger.Warn("sleep timer: could not switch this speaker off", "err", err)
 	} else {
 		s.logger.Info("sleep timer fired, speaker off")

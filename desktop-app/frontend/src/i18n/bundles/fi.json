@@ -211,6 +211,8 @@
   "multiroom.formedNone": "Pääkaiutin hyväksyi pyynnön, mutta ei vielä ilmoita ryhmän jäseniä. Kokeile peilaustilaa, paina Päivitä tai päivitä kaiuttimet, ja lähetä sitten lokit.",
   "multiroom.formedPartial": "Ryhmä aktiivinen, mutta vain {{joined}}/{{total}} kaiutinta vahvisti liittyneensä. Tarkista, että muut ovat päällä ja tavoitettavissa, paina Päivitä tai kokeile peilaustilaa, ja lähetä sitten lokit.",
   "multiroom.notReady": "Nämä kaiuttimet olivat vielä käynnistymässä eivätkä liittyneet: {{names}}. Yritä ryhmittää ne hetken kuluttua uudelleen.",
+  "multiroom.mainSwitchedOff": "Pääkaiutin sammutettiin sillä välin, joten mitään ei ryhmitetty.",
+  "multiroom.memberSwitchedOff": "Sammutettiin sillä välin, joten jätettiin pois: {{names}}.",
   "multiroom.permanentLabel": "Pidä tämä ryhmä pysyvästi",
   "multiroom.permanentApplyHint": "Tulee voimaan, kun painat alla olevaa ”Luo pysyvä ryhmä”.",
   "multiroom.permanentSaved": "Pysyvä ryhmä tallennettu. Se muodostuu itsestään seuraavan kerran, kun {{master}} soittaa jotain.",

@@ -1917,6 +1917,8 @@
   "multiroom.formedPartial": "Grup etkin, ama {{total}} hoparlörden yalnızca {{joined}} tanesi katıldığını onayladı. Diğerlerinin açık ve erişilebilir olduğunu kontrol et, Yenile'ye bas ya da Ayna modunu dene, sonra bana logları gönder.",
   "multiroom.groupMasterTitle": "Grup ana hoparlörü (grubun çaldığı hoparlör)",
   "multiroom.notReady": "Bu hoparlörler hâlâ başlatılıyordu ve katılmadılar: {{names}}. Birazdan tekrar gruplamayı dene.",
+  "multiroom.mainSwitchedOff": "Ana hoparlör bu arada kapatıldı, bu yüzden gruplama yapılmadı.",
+  "multiroom.memberSwitchedOff": "Bu arada kapatıldığı için dahil edilmedi: {{names}}.",
   "multiroom.permanentLabel": "Bu grubu kalıcı tut",
   "multiroom.permanentApplyHint": "Aşağıdaki “Kalıcı grup oluştur” düğmesine bastığında geçerli olur.",
   "multiroom.permanentSaved": "Kalıcı grup kaydedildi. {{master}} bir sonraki çalışında kendiliğinden oluşur.",

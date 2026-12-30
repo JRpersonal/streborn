@@ -1917,6 +1917,8 @@
   "multiroom.formedPartial": "Groupe actif, mais seulement {{joined}} sur {{total}} enceintes ont confirmé leur participation. Vérifie que les autres sont allumées et joignables, appuie sur Actualiser ou essaie le mode Mirror, puis envoie-moi les journaux.",
   "multiroom.groupMasterTitle": "Enceinte principale du groupe (celle qui diffuse pour le groupe)",
   "multiroom.notReady": "Ces enceintes étaient encore en train de démarrer et n'ont pas rejoint : {{names}}. Réessaie de les grouper dans un instant.",
+  "multiroom.mainSwitchedOff": "L'enceinte principale a été éteinte entre-temps, rien n'a donc été groupé.",
+  "multiroom.memberSwitchedOff": "Éteint entre-temps et donc laissé de côté : {{names}}.",
   "multiroom.permanentLabel": "Conserver ce groupe en permanence",
   "multiroom.permanentApplyHint": "S’applique quand tu cliques sur « Créer le groupe permanent » ci-dessous.",
   "multiroom.permanentSaved": "Groupe permanent enregistré. Il se forme tout seul la prochaine fois que {{master}} joue quelque chose.",

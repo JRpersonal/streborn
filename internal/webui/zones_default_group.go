@@ -133,7 +133,9 @@ func (s *Server) rejoinWakeMember(ctx context.Context, ip string, logger *slog.L
 
 // wakeForRejoin wakes a sleeping member and says what to do with it then.
 func (s *Server) wakeForRejoin(ctx context.Context, ip string) rejoinAction {
-	if !s.rejoinWakeMember(ctx, ip, s.logger) {
+	woken := s.rejoinWakeMember(ctx, ip, s.logger)
+	s.noteMemberSwitchedOff(ip, !woken)
+	if !woken {
 		return rejoinSkipSwitchedOff
 	}
 	return rejoinJoin
@@ -653,6 +655,9 @@ func (s *Server) rejoinMissingMembers(ctx context.Context, z zones.Zone) bool {
 		mctx, mcancel := context.WithTimeout(ctx, 20*time.Second)
 		np := s.rejoinReadNowPlaying(mctx, m.IP)
 		act := classifyMemberForRejoin(np.Source, np.PlayStatus, s.rejoinReadZoneMaster(mctx, m.IP), z.Master, false)
+		if act == rejoinWake && s.memberStaysOff(m.IP) {
+			act = rejoinSkipSwitchedOff
+		}
 		if act == rejoinWake {
 			up := s.memberUptimeOrStartNotice(mctx, m.IP)
 			if up < 0 {
@@ -775,6 +780,9 @@ func (s *Server) reformAfterMemberReboot(ctx context.Context, z zones.Zone) bool
 		mctx, mcancel := context.WithTimeout(ctx, 20*time.Second)
 		np := s.rejoinReadNowPlaying(mctx, m.IP)
 		act := classifyMemberForRejoin(np.Source, np.PlayStatus, s.rejoinReadZoneMaster(mctx, m.IP), z.Master, false)
+		if act == rejoinWake && s.memberStaysOff(m.IP) {
+			act = rejoinSkipSwitchedOff
+		}
 		isFresh := false
 		if act == rejoinWake || act == rejoinJoin {
 			up := s.memberUptimeOrStartNotice(mctx, m.IP)

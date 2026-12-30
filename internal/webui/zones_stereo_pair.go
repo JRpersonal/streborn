@@ -483,6 +483,10 @@ func (s *Server) stereoPairAddGroup(run *stereoPairRun) *zoneFormAnswer {
 		// removeGroup and the retry would destroy the old pair without
 		// forming the new one.
 		if isGroupExistsErr(err) {
+			// Before the heal, not after it: that would leave neither pair.
+			if ans := s.stereoPairSwitchedOff(run, "before the stale pair is cleared"); ans != nil {
+				return ans
+			}
 			hctx, hcancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 			s.healStaleStereoGroups(hctx, c, partner)
 			err = c.AddGroup(hctx, name, master.DeviceID, members)

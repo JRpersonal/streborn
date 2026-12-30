@@ -181,8 +181,7 @@ type zoneFormRun struct {
 	mySeq uint64
 	// The before-picture: the stored document and the live zone as they
 	// stood before anything was changed, for the restore on failure.
-	prevDoc     zones.Zone
-	hadPrevDoc  bool
+	prevStored  zones.Snapshot
 	prevLive    boxapi.Zone
 	prevLiveErr error
 	// newlyJoined are the members actually joining, the only ones that get
@@ -485,6 +484,7 @@ func (s *Server) zoneFormBeforePicture(run *zoneFormRun) {
 	prevDoc, hadPrevDoc := zones.Zone{}, false
 	if s.zones != nil {
 		prevDoc, hadPrevDoc = s.zones.Get()
+		run.prevStored = s.zones.Snapshot()
 	}
 	prevLive, prevLiveErr := c.GetZone(ctx)
 	if prevLiveErr != nil {
@@ -516,7 +516,7 @@ func (s *Server) zoneFormBeforePicture(run *zoneFormRun) {
 		s.logger.Info("zone: no reliable before-picture of this group, leaving every member's volume alone")
 		newlyJoined = nil
 	}
-	run.prevDoc, run.hadPrevDoc, run.prevLive, run.prevLiveErr = prevDoc, hadPrevDoc, prevLive, prevLiveErr
+	run.prevLive, run.prevLiveErr = prevLive, prevLiveErr
 	run.newlyJoined = newlyJoined
 }
 

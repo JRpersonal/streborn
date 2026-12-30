@@ -27,6 +27,7 @@ import { rememberPairName, rememberedPairName } from '../pairnamememory.js';
 // A speaker stuck as half of an old stereo pair (see stalestereo.js).
 import { staleNoticeText } from '../stalestereo.js';
 import { stereoFormMessage } from '../stereoformmsg.js';
+import { isSwitchedOffError } from '../switchedoff.js';
 
 // Injected main.js helpers (see initMultiroomView).
 let deps = {
@@ -1258,7 +1259,7 @@ async function savedGroupAct(box, name, call) {
   renderMultiroom(false);
   try {
     const res = await call();
-    if (!res || res.ok !== true) gk.msg = `<div class="setup-err">${escapeHtml(t('multiroom.savedGroupFailed'))}</div>`;
+    if (!res || res.ok !== true) gk.msg = `<div class="setup-err">${escapeHtml(t(res && res.kind === 'switched-off' ? 'multiroom.mainSwitchedOff' : 'multiroom.savedGroupFailed'))}</div>`;
     else if (Array.isArray(res.templates) && gk.host === box.host && gk.doc) gk.doc = normalizeDoc({ ...gk.doc, templates: res.templates });
   } catch (e) {
     // An agent without these calls answers its index page or a 404.
@@ -1438,7 +1439,8 @@ async function doFormZone(strBoxes) {
     renderMultiroom(false);
     return;
   }
-  const slaves = slaveBoxes.map(b => ({ deviceID: b.deviceID, ip: b.host }));
+  let slaves = slaveBoxes.map(b => ({ deviceID: b.deviceID, ip: b.host }));
+  let stopped = '', leftOut = '';
   // The speakers this needs cannot be reached: say that, not "tap a speaker"
   // (the ticks of unreachable speakers were just dropped) and not the code
   // the create would come back with (#1741).
@@ -1476,7 +1478,21 @@ async function doFormZone(strBoxes) {
     // box forms it (waking the members) the next time the master plays, so the
     // boxes are left exactly as they are.
     if (!state.zonePermanent) {
-      await Promise.allSettled([master, ...slaveBoxes].map(b => WakeBox(b.host, b.port)));
+      const woken = await Promise.allSettled([master, ...slaveBoxes].map(b => WakeBox(b.host, b.port)));
+      // A speaker the user switched off while it was waking stays off: without
+      // the main speaker there is no group, and a member is left out.
+      const off = [master, ...slaveBoxes].filter((_, i) => woken[i].status === 'rejected' && isSwitchedOffError(woken[i].reason));
+      const members = slaveBoxes.filter(b => !off.includes(b));
+      if (off.includes(master)) stopped = t('multiroom.mainSwitchedOff');
+      else if (off.length) leftOut = t('multiroom.memberSwitchedOff', { names: off.map(zoneLabel).join(', ') });
+      if (!members.length) stopped = stopped || leftOut;
+      slaves = members.map(b => ({ deviceID: b.deviceID, ip: b.host }));
+    }
+    if (stopped) {
+      setZoneMsg(`<div class="setup-warn">${escapeHtml(stopped)}</div>`, { transient: false });
+      zoneFormBusy = false;
+      finishAction();
+      return;
     }
     const res = await FormZone(master.host, master.port, {
       master: { deviceID: master.deviceID, ip: master.host },
@@ -1502,6 +1518,8 @@ async function doFormZone(strBoxes) {
         : '';
       const msg = inPair
         ? t('multiroom.pairNotGroupable')
+        : res.switchedOff
+        ? t('multiroom.mainSwitchedOff')
         : notReadyOnly
           ? t('multiroom.notReady', { names: notReadyOnly })
           : ((res.error && String(res.error)) || t('multiroom.formedNone'));
@@ -1531,8 +1549,11 @@ async function doFormZone(strBoxes) {
         setZoneMsg(`<div class="setup-warn">${escapeHtml(t('multiroom.notReady', { names: notReadyNames }))}</div>`, { transient: false });
       } else if (verified <= 0) {
         setZoneMsg(`<div class="setup-warn">${escapeHtml(t('multiroom.formedNone'))}</div>`, { transient: false });
-      } else if (missing.length || notReady.length) {
-        let msg = t('multiroom.formedPartial', { joined: verified, total: slaves.length });
+      } else if (missing.length || notReady.length || leftOut) {
+        let msg = missing.length || notReady.length
+          ? t('multiroom.formedPartial', { joined: verified, total: slaves.length })
+          : t('multiroom.formedN', { n: verified });
+        if (leftOut) msg += ' ' + leftOut;
         if (notReady.length) msg += ' ' + t('multiroom.notReady', { names: notReadyNames });
         setZoneMsg(`<div class="setup-warn">${escapeHtml(msg)}</div>`, { transient: false });
       } else {

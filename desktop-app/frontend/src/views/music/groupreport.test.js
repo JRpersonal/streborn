@@ -134,3 +134,52 @@ describe('the group edit with a report callback', () => {
     expect(ui.showToast.mock.calls).toEqual([[added('Office')]]);
   });
 });
+
+// The agent answers 409 when a speaker was switched off while it was waking.
+// Asking again, or sending it along in the group, would switch it back on.
+describe('a speaker switched off while the group edit wakes it', () => {
+  const refuse = (host) => api.WakeBox.mockImplementation((h) => (h === host
+    ? Promise.reject(new Error('status 409: wake stopped')) : Promise.resolve({})));
+  const leftOut = (name) => en['multiroom.memberSwitchedOff'].replace('{{names}}', name);
+  const wakesOf = (host) => api.WakeBox.mock.calls.filter(([h]) => h === host).length;
+
+  it('is asked once and the group is left as it was when nobody else is to join', async () => {
+    refuse(B.host);
+    group.toggleGroupMember(B.host, B.port);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(wakesOf(B.host)).toBe(1);
+    expect(api.FormZone).not.toHaveBeenCalled();
+    expect(ui.showError.mock.calls).toEqual([[leftOut('Kitchen')]]);
+  });
+
+  it('is left out while the others join, each told in its own row', async () => {
+    refuse(B.host);
+    const report = vi.fn();
+    group.toggleGroupMember(B.host, B.port, A.host, report);
+    group.toggleGroupMember(C.host, C.port, A.host, report);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(wakesOf(B.host)).toBe(1);
+    expect(api.FormZone.mock.calls[0][2].slaves.map((s) => s.ip)).toEqual([C.host]);
+    const [ok, out] = report.mock.calls.map(([r]) => r);
+    expect(ok).toMatchObject({ tone: 'ok', added: [C.host], removed: [] });
+    expect(out).toMatchObject({ tone: 'error', text: leftOut('Kitchen'), hosts: [B.host], ports: { [B.host]: B.port } });
+  });
+
+  it('is not asked again while its first wake is still running', async () => {
+    api.WakeBox.mockImplementation(() => new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('status 409: wake stopped')), 6000);
+    }));
+    group.toggleGroupMember(B.host, B.port);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(wakesOf(B.host)).toBe(1);
+    expect(api.FormZone).not.toHaveBeenCalled();
+  });
+
+  it('a wake that failed for another reason is still sent once more', async () => {
+    api.WakeBox.mockRejectedValue(new Error('status 502: busy'));
+    group.toggleGroupMember(B.host, B.port);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(wakesOf(B.host)).toBe(2);
+    expect(api.FormZone).toHaveBeenCalledTimes(1);
+  });
+});

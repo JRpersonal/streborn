@@ -1917,6 +1917,8 @@
   "multiroom.formedPartial": "Grupa ir aktīva, taču tikai {{joined}} no {{total}} skaļruņiem apstiprināja pievienošanos. Pārbaudi, vai pārējie ir ieslēgti un sasniedzami, nospied Atsvaidzināt vai izmēģini Mirror režīmu, tad atsūti man žurnālus.",
   "multiroom.groupMasterTitle": "Grupas galvenais (skaļrunis, no kura atskaņo grupa)",
   "multiroom.notReady": "Šie skaļruņi vēl startēja un nepievienojās: {{names}}. Pamēģini tos sagrupēt vēlreiz pēc brīža.",
+  "multiroom.mainSwitchedOff": "Galvenais skaļrunis pa to laiku tika izslēgts, tāpēc nekas netika sagrupēts.",
+  "multiroom.memberSwitchedOff": "Pa to laiku izslēgts, tāpēc nav iekļauts: {{names}}.",
   "multiroom.permanentLabel": "Paturēt šo grupu pastāvīgi",
   "multiroom.permanentApplyHint": "Stājas spēkā, kad zemāk nospied “Izveidot pastāvīgu grupu”.",
   "multiroom.permanentSaved": "Pastāvīgā grupa saglabāta. Tā izveidosies pati, kad {{master}} nākamreiz kaut ko atskaņos.",

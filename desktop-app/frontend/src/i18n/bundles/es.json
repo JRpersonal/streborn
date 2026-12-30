@@ -1917,6 +1917,8 @@
   "multiroom.formedPartial": "Grupo activo, pero solo {{joined}} de {{total}} altavoces confirmaron que se unieron. Comprueba que los demás estén encendidos y accesibles, haz clic en Actualizar o prueba el modo Mirror, y luego envíame los registros.",
   "multiroom.groupMasterTitle": "Altavoz principal del grupo (desde el que suena el grupo)",
   "multiroom.notReady": "Estos altavoces aún se estaban iniciando y no se unieron: {{names}}. Vuelve a agruparlos en un momento.",
+  "multiroom.mainSwitchedOff": "El altavoz principal se apagó mientras tanto, así que no se agrupó nada.",
+  "multiroom.memberSwitchedOff": "Apagado mientras tanto y por eso no incluido: {{names}}.",
   "multiroom.permanentLabel": "Mantener este grupo de forma permanente",
   "multiroom.permanentApplyHint": "Se aplica al presionar «Crear grupo permanente» abajo.",
   "multiroom.permanentSaved": "Grupo permanente guardado. Se forma solo la próxima vez que {{master}} reproduzca algo.",

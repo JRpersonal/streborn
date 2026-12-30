@@ -211,6 +211,8 @@
   "multiroom.formedNone": "A caixa de som principal aceitou o pedido, mas ainda não informa nenhum membro do grupo. Tente o modo Espelho, clique em Atualizar ou atualize as caixas de som, e depois envie os logs.",
   "multiroom.formedPartial": "Grupo ativo, mas só {{joined}} de {{total}} caixas de som confirmaram que entraram. Confira se as outras estão ligadas e acessíveis, clique em Atualizar ou tente o modo Espelho, e depois envie os logs.",
   "multiroom.notReady": "Estas caixas de som ainda estavam iniciando e não entraram: {{names}}. Tente agrupá-las de novo daqui a pouco.",
+  "multiroom.mainSwitchedOff": "A caixa de som principal foi desligada nesse meio-tempo, então nada foi agrupado.",
+  "multiroom.memberSwitchedOff": "Desligado nesse meio-tempo e por isso deixado de fora: {{names}}.",
   "multiroom.permanentLabel": "Manter este grupo de forma permanente",
   "multiroom.permanentApplyHint": "Vale quando você apertar “Criar grupo permanente” abaixo.",
   "multiroom.permanentSaved": "Grupo permanente salvo. Ele se forma sozinho na próxima vez que {{master}} tocar algo.",

@@ -40,7 +40,7 @@ func TestAFailedFormPutsTheWorkingGroupBack(t *testing.T) {
 	if err := store.Set(zones.Zone{Master: "DEV#MASTER", Slaves: []zones.Member{{DeviceID: "DEV#ONE", IP: "192.0.2.11"}}}); err != nil {
 		t.Fatal(err)
 	}
-	prevDoc, had := store.Get()
+	prevStored := store.Snapshot()
 
 	var formed []boxapi.ZoneMember
 	// The firmware dissolved the group, which is the reported case.
@@ -51,7 +51,7 @@ func TestAFailedFormPutsTheWorkingGroupBack(t *testing.T) {
 	}
 
 	s.restorePreviousZoneVia(context.Background(), gone, record,
-		boxapi.ZoneMember{DeviceID: "DEV#MASTER"}, prevDoc, had, prev)
+		boxapi.ZoneMember{DeviceID: "DEV#MASTER"}, prevStored, prev)
 
 	if len(formed) != 1 || formed[0].DeviceID != "DEV#ONE" {
 		t.Fatalf("the group that was playing was not formed again: %+v", formed)
@@ -73,7 +73,7 @@ func TestAFailedFirstFormLeavesNoGroupOnRecord(t *testing.T) {
 	s.restorePreviousZoneVia(context.Background(),
 		func(context.Context) (boxapi.Zone, error) { return boxapi.Zone{}, nil },
 		func(context.Context, boxapi.ZoneMember, []boxapi.ZoneMember) error { return nil },
-		boxapi.ZoneMember{DeviceID: "DEV#MASTER"}, zones.Zone{}, false, boxapi.Zone{})
+		boxapi.ZoneMember{DeviceID: "DEV#MASTER"}, zones.Snapshot{}, boxapi.Zone{})
 
 	if z, ok := store.Get(); ok && len(z.Slaves) > 0 {
 		t.Errorf("a group that never formed stayed on record: %+v", z)
@@ -89,7 +89,7 @@ func TestAFailedFormLeavesAnIntactGroupAlone(t *testing.T) {
 	s.restorePreviousZoneVia(context.Background(),
 		func(context.Context) (boxapi.Zone, error) { return intact, nil },
 		func(context.Context, boxapi.ZoneMember, []boxapi.ZoneMember) error { calls++; return nil },
-		boxapi.ZoneMember{DeviceID: "DEV#MASTER"}, zones.Zone{}, false, intact)
+		boxapi.ZoneMember{DeviceID: "DEV#MASTER"}, zones.Snapshot{}, intact)
 	if calls != 0 {
 		t.Errorf("an intact group was re-formed anyway (%d calls)", calls)
 	}
@@ -103,7 +103,7 @@ func TestOnlyTheSpeakerThatLedTheGroupRebuildsIt(t *testing.T) {
 	s.restorePreviousZoneVia(context.Background(),
 		func(context.Context) (boxapi.Zone, error) { return boxapi.Zone{}, nil },
 		func(context.Context, boxapi.ZoneMember, []boxapi.ZoneMember) error { calls++; return nil },
-		boxapi.ZoneMember{DeviceID: "DEV#FOLLOWER"}, zones.Zone{}, false,
+		boxapi.ZoneMember{DeviceID: "DEV#FOLLOWER"}, zones.Snapshot{},
 		boxapi.Zone{Master: "DEV#SOMEONEELSE", Members: []boxapi.ZoneMember{{DeviceID: "DEV#ONE"}}})
 	if calls != 0 {
 		t.Errorf("a follower formed a group of its own (%d calls)", calls)
@@ -121,7 +121,7 @@ func TestTheRestoreIsAttemptedOnce(t *testing.T) {
 			calls++
 			return errors.New("no answer")
 		},
-		boxapi.ZoneMember{DeviceID: "DEV#MASTER"}, zones.Zone{}, false,
+		boxapi.ZoneMember{DeviceID: "DEV#MASTER"}, zones.Snapshot{},
 		boxapi.Zone{Master: "DEV#MASTER", Members: []boxapi.ZoneMember{{DeviceID: "DEV#ONE"}}})
 	if calls != 1 {
 		t.Errorf("expected exactly one attempt, got %d", calls)

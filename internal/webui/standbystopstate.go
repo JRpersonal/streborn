@@ -39,9 +39,11 @@ type standbyStopState struct {
 	// flapping source cannot stack resume goroutines. Guarded by mu.
 	lastSpontResume time.Time
 	// lastSwitchOff is when the user last switched this speaker off, zero when
-	// never or when something was started since (switchoffabort.go). Guarded
+	// never or when something was started since. switchOffsPending are the
+	// requests the speaker has not answered yet (switchoffabort.go). Guarded
 	// by mu.
-	lastSwitchOff time.Time
+	lastSwitchOff     time.Time
+	switchOffsPending []time.Time
 }
 
 // lastStandbyStop returns when STR last saw the UPnP source drop to STANDBY,
@@ -81,6 +83,7 @@ func (st *standbyStopState) noteUserPlay() {
 	st.lastUserPlayStart = time.Now()
 	st.lastStop = time.Time{}
 	st.lastSwitchOff = time.Time{}
+	st.switchOffsPending = nil
 }
 
 // userPlayStart returns when a user last explicitly asked for playback, zero

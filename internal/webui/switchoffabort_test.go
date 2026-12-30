@@ -2,6 +2,7 @@ package webui
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -18,6 +19,9 @@ import (
 // Switching the main speaker off while its group is being formed ends the form.
 // From a user's log (v1.26.2): "standby requested by the app or phone", and 4 s
 // later "wake phase: STANDBY, sending sys power" from the form.
+
+// switchOff is a standby request the speaker took.
+func switchOff(s *Server) { s.standbyStop.beginSwitchOff(time.Now())(true) }
 
 // sleepingMaster is a master in standby whose wakes are counted.
 func sleepingMaster(t *testing.T) (*Server, *int) {
@@ -47,13 +51,15 @@ func TestASwitchOffDuringTheFormIsNotUndoneByItsWake(t *testing.T) {
 	t.Parallel()
 	s, woken := sleepingMaster(t)
 	run := formRun(time.Now())
-	run.prevDoc = zones.Zone{Master: "MASTER", Slaves: []zones.Member{{DeviceID: "OLD", IP: "192.0.2.9"}}}
-	run.hadPrevDoc = true
+	if err := s.zones.Set(zones.Zone{Master: "MASTER", Slaves: []zones.Member{{DeviceID: "OLD", IP: "192.0.2.9"}}}); err != nil {
+		t.Fatal(err)
+	}
+	run.prevStored = s.zones.Snapshot()
 	if err := s.zones.Set(zones.Zone{Master: "MASTER", Slaves: []zones.Member{{DeviceID: "AAA", IP: "192.0.2.2"}}}); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(2 * time.Millisecond)
-	s.standbyStop.noteSwitchedOff(time.Now())
+	switchOff(s)
 
 	ans := s.zoneFormWakeMaster(run)
 	if *woken != 0 {
@@ -67,22 +73,209 @@ func TestASwitchOffDuringTheFormIsNotUndoneByItsWake(t *testing.T) {
 	}
 }
 
-// The app's own /standby handler is what stamps it.
+// standbyAnswers makes the speaker answer /standby with status. It replaces the
+// default transport, so its tests do not run in parallel.
+func standbyAnswers(t *testing.T, status int) {
+	t.Helper()
+	old := http.DefaultTransport
+	http.DefaultTransport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path != "/standby" {
+			return nil, errors.New("no speaker")
+		}
+		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(""))}, nil
+	})
+	t.Cleanup(func() { http.DefaultTransport = old })
+}
+
+// The app's own /standby handler is what records it, and only when the speaker
+// took it: one that refused stays on, so its group is formed.
 func TestAStandbyRequestEndsARunningForm(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		ends   bool
+	}{{http.StatusOK, true}, {http.StatusInternalServerError, false}} {
+		standbyAnswers(t, tc.status)
+		s, woken := sleepingMaster(t)
+		s.boxHost = "192.0.2.1"
+		run := formRun(time.Now())
+		time.Sleep(2 * time.Millisecond)
+		s.boxStandby(httptest.NewRequest(http.MethodPost, "/api/box/power", nil), "power")
+		ans := s.zoneFormWakeMaster(run)
+		if (ans != nil) != tc.ends || (*woken == 0) != tc.ends {
+			t.Errorf("standby answered %d: answer = %+v, wakes = %d; want the form ended: %v", tc.status, ans, *woken, tc.ends)
+		}
+	}
+}
+
+// The sleep timer: the same, through its own standby call.
+func TestASleepTimerThatCouldNotSwitchOffIsNoSwitchOff(t *testing.T) {
 	t.Parallel()
-	s, woken := sleepingMaster(t)
+	for _, failure := range []error{nil, errors.New("no answer")} {
+		s, _ := newPlayTestServer(t)
+		s.sleepReadSourceFn = func(context.Context, string) string { return "UPNP" }
+		s.sleepStandbyFn = func(context.Context, string) error { return failure }
+		since := time.Now()
+		time.Sleep(2 * time.Millisecond)
+		s.fireSleep(s.sleep.gen)
+		if got := s.switchedOffForGood(since); got != (failure == nil) {
+			t.Errorf("standby error %v: switched off = %v", failure, got)
+		}
+	}
+}
+
+// A refused request takes back only itself, not an older one the speaker took.
+func TestARefusedStandbyKeepsAnotherOne(t *testing.T) {
+	t.Parallel()
+	s := &Server{}
+	since := time.Now().Add(-time.Second)
+	refused := s.standbyStop.beginSwitchOff(time.Now())
+	s.standbyStop.beginSwitchOff(time.Now().Add(time.Millisecond))(true)
+	refused(false)
+	if !s.switchedOffForGood(since) {
+		t.Error("the switch-off the speaker took was lost")
+	}
+}
+
+// While the answer is out, the form waits for it instead of ending.
+func TestTheFormWaitsForTheStandbyAnswer(t *testing.T) {
+	t.Parallel()
+	s := &Server{}
+	since := time.Now().Add(-time.Second)
+	answered := s.standbyStop.beginSwitchOff(time.Now())
+	if !s.switchedOffSince(since) {
+		t.Error("a request on its way must already hold back the wake")
+	}
+	time.AfterFunc(50*time.Millisecond, func() { answered(false) })
+	if s.switchedOffForGood(since) {
+		t.Error("a standby the speaker refused ended the form")
+	}
+}
+
+// From the review: a quiet wake sends its own STOP key, the firmware echoes it
+// as user activity, rejects the source as not logged in and drops to STANDBY.
+// Nobody switched anything off, whatever the key adjacency says.
+func TestOwnKeyEchoWithALoginErrorDoesNotEndAForm(t *testing.T) {
+	t.Parallel()
+	for _, loginError := range []bool{true, false} {
+		s, _ := newPlayTestServer(t)
+		s.queue = newPlayQueue()
+		since := time.Now()
+		time.Sleep(2 * time.Millisecond)
+		key := time.Now()
+		s.userActivityFn = func() time.Time { return key }
+		if loginError {
+			s.loginErr.mu.Lock()
+			s.loginErr.last = time.Now()
+			s.loginErr.mu.Unlock()
+		}
+		s.HandleEnterStandby()
+		if s.switchedOffSince(since) {
+			t.Errorf("login error %v: a key echo next to a standby flip counts as a switch-off", loginError)
+		}
+	}
+}
+
+// A toggle already on its way brings the speaker up although it was switched
+// off: it goes back to standby before the level is restored.
+func TestASpeakerThatCameUpAnywayGoesBackToStandby(t *testing.T) {
+	t.Parallel()
+	s, _ := sleepingMaster(t)
+	source := "STANDBY"
+	s.quietWakeNowPlayingFn = func(context.Context, string) nowPlayingSnapshot { return nowPlayingSnapshot{Source: source} }
+	s.quietWakeWakeFn = func(context.Context, bool) error {
+		time.Sleep(2 * time.Millisecond)
+		switchOff(s)
+		source = "TUNEIN"
+		return nil
+	}
+	standbys := 0
+	s.pairStandbySendFn = func(context.Context, string) error { standbys++; source = "STANDBY"; return nil }
+	if err := s.quietWake(context.Background(), time.Now()); err != errSwitchedOff || standbys != 1 {
+		t.Fatalf("quiet wake = %v after %d standby call(s), want errSwitchedOff after 1", err, standbys)
+	}
+}
+
+// With a temporary group in front of a permanent one, an ended form that stored
+// a new permanent group leaves both records as they were.
+func TestAnEndedFormRestoresBothStoredGroups(t *testing.T) {
+	t.Parallel()
+	s, _ := sleepingMaster(t)
+	group := func(id string, permanent bool) zones.Zone {
+		return zones.Zone{Master: "MASTER", Permanent: permanent, Slaves: []zones.Member{{DeviceID: id, IP: "192.0.2.9"}}}
+	}
+	for _, z := range []zones.Zone{group("PERM", true), group("TEMP", false)} {
+		if err := s.zones.Set(z); err != nil {
+			t.Fatal(err)
+		}
+	}
 	run := formRun(time.Now())
+	run.prevStored = s.zones.Snapshot()
+	if err := s.zones.Set(group("CANCELLED", true)); err != nil {
+		t.Fatal(err)
+	}
 	time.Sleep(2 * time.Millisecond)
-	s.boxStandby(httptest.NewRequest(http.MethodPost, "/api/box/power", nil), "power")
-	if ans := s.zoneFormWakeMaster(run); ans == nil || *woken != 0 {
-		t.Fatalf("answer = %+v, wakes = %d; want the form ended without a wake", ans, *woken)
+	switchOff(s)
+	if s.zoneFormSwitchedOff(run, "test") == nil {
+		t.Fatal("the form was not ended")
+	}
+	now, _ := s.zones.Get()
+	standing, ok := s.zones.Standing()
+	if now.Slaves[0].DeviceID != "TEMP" || !ok || standing.Slaves[0].DeviceID != "PERM" {
+		t.Errorf("stored = %+v, set aside = %+v; want TEMP in front of PERM", now, standing)
+	}
+}
+
+// The rounds nobody asked for leave a member off that was switched off during
+// its wake; a wake it took, or the end of the window, forgets that.
+func TestTheTickLeavesASwitchedOffMemberOff(t *testing.T) {
+	t.Parallel()
+	z := zones.Zone{Master: "MASTER01", MasterIP: "10.0.0.1", Permanent: true,
+		Slaves: []zones.Member{{DeviceID: "KITCHEN", IP: "10.0.0.2"}}}
+	for name, round := range map[string]func(*Server) bool{
+		"rejoin": func(s *Server) bool { return s.rejoinMissingMembers(context.Background(), z) },
+		"reform": func(s *Server) bool { return s.reformAfterMemberReboot(context.Background(), z) },
+	} {
+		s := newRejoinServer()
+		s.rejoinReadNowPlayingFn = func(_ context.Context, ip string) nowPlayingSnapshot {
+			if ip == "10.0.0.1" {
+				return nowPlayingSnapshot{Source: "UPNP", PlayStatus: "PLAY_STATE"}
+			}
+			return nowPlayingSnapshot{Source: "STANDBY"}
+		}
+		s.rejoinReadZoneMasterFn = func(context.Context, string) string { return "" }
+		s.rejoinReadAgentUptimeFn = func(context.Context, string) int { return 60 }
+		s.rejoinSelfDeviceIDFn = func(context.Context) string { return "MASTER01" }
+		s.rejoinLiveZoneFn = func(context.Context, string) (boxapi.Zone, error) {
+			if name == "rejoin" {
+				return boxapi.Zone{Master: "MASTER01"}, nil
+			}
+			return boxapi.Zone{}, nil
+		}
+		s.noteZoneDissolved()
+		s.rejoinSetZoneFn = func(context.Context, string, boxapi.ZoneMember, []boxapi.ZoneMember) error { return nil }
+		wakes := 0
+		s.rejoinWakeMemberFn = func(context.Context, string, *slog.Logger) { wakes++ }
+
+		s.noteMemberSwitchedOff("10.0.0.2", true)
+		round(s)
+		if wakes != 0 {
+			t.Errorf("%s: the member was woken again right after it was switched off", name)
+		}
+		s.memberSwitchedOffAt["10.0.0.2"] = time.Now().Add(-rejoinFreshBootWindow - time.Second)
+		round(s)
+		if wakes == 0 {
+			t.Errorf("%s: the member is never woken again", name)
+		}
+		if _, kept := s.memberSwitchedOffAt["10.0.0.2"]; kept {
+			t.Errorf("%s: a wake the member took did not forget the switch-off", name)
+		}
 	}
 }
 
 func TestAFormAfterASwitchOffStillWakes(t *testing.T) {
 	t.Parallel()
 	s, woken := sleepingMaster(t)
-	s.standbyStop.noteSwitchedOff(time.Now())
+	switchOff(s)
 	time.Sleep(2 * time.Millisecond)
 	if ans := s.zoneFormWakeMaster(formRun(time.Now())); ans != nil {
 		t.Fatalf("a form started after the switch-off was refused: %+v", ans)
@@ -98,7 +291,7 @@ func TestAPlayAfterTheSwitchOffKeepsTheForm(t *testing.T) {
 	s, _ := sleepingMaster(t)
 	run := formRun(time.Now())
 	time.Sleep(2 * time.Millisecond)
-	s.standbyStop.noteSwitchedOff(time.Now())
+	switchOff(s)
 	s.NoteUserPlay()
 	if ans := s.zoneFormWakeMaster(run); ans != nil {
 		t.Fatalf("the form was ended although the user started something since: %+v", ans)
@@ -127,7 +320,7 @@ func TestASwitchOffDuringTheWakeSendsNoSecondWake(t *testing.T) {
 	s.quietWakeWakeFn = func(context.Context, bool) error {
 		*woken++
 		time.Sleep(2 * time.Millisecond)
-		s.standbyStop.noteSwitchedOff(time.Now())
+		switchOff(s)
 		return nil
 	}
 	if err := s.quietWake(context.Background(), since); err != errSwitchedOff {
@@ -143,7 +336,7 @@ func TestASwitchOffDuringAPairingIsNotUndone(t *testing.T) {
 	s, woken := sleepingMaster(t)
 	run := &stereoPairRun{startedAt: time.Now(), ctx: context.Background(), c: boxapi.New("127.0.0.1:1")}
 	time.Sleep(2 * time.Millisecond)
-	s.standbyStop.noteSwitchedOff(time.Now())
+	switchOff(s)
 	ans := s.stereoPairWake(run)
 	if *woken != 0 || ans == nil || ans.JSON["ok"] != false || ans.JSON["switchedOff"] != true {
 		t.Fatalf("answer = %+v, wakes = %d; want the pairing ended without a wake", ans, *woken)
@@ -157,7 +350,7 @@ func TestAMemberSwitchedOffWhileWakingSaysSo(t *testing.T) {
 		s, _ := sleepingMaster(t)
 		s.quietWakeWakeFn = func(context.Context, bool) error {
 			time.Sleep(2 * time.Millisecond)
-			s.standbyStop.noteSwitchedOff(time.Now())
+			switchOff(s)
 			return nil
 		}
 		w := httptest.NewRecorder()
@@ -208,7 +401,7 @@ func TestASwitchOffWhileMembersWakeStopsTheDefaultGroup(t *testing.T) {
 	s.rejoinWakeMemberFn = func(context.Context, string, *slog.Logger) {
 		time.Sleep(2 * time.Millisecond)
 		if off {
-			s.standbyStop.noteSwitchedOff(time.Now())
+			switchOff(s)
 		}
 	}
 	sets := 0
@@ -243,29 +436,29 @@ func TestTheMusicIsNotRestartedOnASwitchedOffSpeaker(t *testing.T) {
 	s.playStateFn = func() (bool, bool) { return true, false }
 	since := time.Now()
 	time.Sleep(2 * time.Millisecond)
-	s.standbyStop.noteSwitchedOff(time.Now())
+	switchOff(s)
 	s.resumeAfterZoneForm(zoneResume{push: lastPlayInfo{boxURL: "http://192.0.2.1:8888/stream/1"}, since: since})
 	if rec.count() != 0 {
 		t.Fatalf("pushed to a switched-off speaker: %v", rec.list())
 	}
 }
 
-// The power key counts as well, and only when it was pressed after the start.
-func TestThePowerKeyStampsASwitchOff(t *testing.T) {
+// 5510: the stale pair is not cleared for a pairing that will not follow.
+func TestASwitchOffBeforeTheStalePairIsClearedLeavesItAlone(t *testing.T) {
 	t.Parallel()
-	s, _ := newPlayTestServer(t)
-	s.queue = newPlayQueue()
-	before := time.Now()
-	time.Sleep(2 * time.Millisecond)
-	key := time.Now()
-	s.userActivityFn = func() time.Time { return key }
-	time.Sleep(2 * time.Millisecond)
-	after := time.Now()
-	s.HandleEnterStandby()
-	if !s.switchedOffSince(before) {
-		t.Error("a power key press after the form began was not seen")
-	}
-	if s.switchedOffSince(after) {
-		t.Error("a key press from before the form began would end it")
+	s, _ := sleepingMaster(t)
+	var paths []string
+	c := boxapi.New("192.0.2.1")
+	c.HTTP = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		paths = append(paths, r.URL.Path)
+		time.Sleep(2 * time.Millisecond)
+		switchOff(s)
+		body := `<errors deviceID="AABBCCDDEEFF"><error value="5510" name="GROUP_ALREADY_EXISTS" severity="Unknown">x</error></errors>`
+		return &http.Response{StatusCode: http.StatusInternalServerError, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+	run := &stereoPairRun{startedAt: time.Now(), ctx: context.Background(), c: c}
+	ans := s.stereoPairAddGroup(run)
+	if ans == nil || ans.JSON["switchedOff"] != true || len(paths) != 1 {
+		t.Fatalf("answer = %+v after %v, want the pairing ended after the one addGroup", ans, paths)
 	}
 }

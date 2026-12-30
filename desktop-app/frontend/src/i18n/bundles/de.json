@@ -211,6 +211,8 @@
   "multiroom.formedNone": "Der Hauptlautsprecher hat die Anfrage angenommen, meldet aber noch keine Gruppenmitglieder. Probier den Mirror-Modus, drück Aktualisieren oder update die Lautsprecher, und schick mir die Logs.",
   "multiroom.formedPartial": "Gruppe aktiv, aber nur {{joined}} von {{total}} Lautsprechern haben den Beitritt bestätigt. Prüfe, ob die anderen an und erreichbar sind, drück Aktualisieren oder probier den Mirror-Modus, und schick mir die Logs.",
   "multiroom.notReady": "Diese Lautsprecher waren noch am Starten und sind nicht beigetreten: {{names}}. Versuch es gleich noch einmal.",
+  "multiroom.mainSwitchedOff": "Der Hauptlautsprecher wurde zwischendurch ausgeschaltet, deshalb wurde nichts gruppiert.",
+  "multiroom.memberSwitchedOff": "Zwischendurch ausgeschaltet und deshalb nicht dabei: {{names}}.",
   "multiroom.permanentLabel": "Gruppe dauerhaft halten",
   "multiroom.permanentApplyHint": "Gilt erst, wenn du unten auf „Dauerhafte Gruppe erstellen“ klickst.",
   "multiroom.permanentSaved": "Dauergruppe gespeichert. Sie bildet sich von selbst, sobald {{master}} das nächste Mal etwas abspielt.",

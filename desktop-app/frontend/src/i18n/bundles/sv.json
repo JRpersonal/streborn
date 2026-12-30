@@ -211,6 +211,8 @@
   "multiroom.formedNone": "Huvudhögtalaren tog emot begäran men rapporterar inga gruppmedlemmar än. Prova speglingsläget, tryck på Uppdatera eller uppdatera högtalarna och skicka sedan loggar.",
   "multiroom.formedPartial": "Gruppen är aktiv, men bara {{joined}} av {{total}} högtalare bekräftade att de anslöt. Kontrollera att de andra är på och går att nå, tryck på Uppdatera eller prova speglingsläget och skicka sedan loggar.",
   "multiroom.notReady": "De här högtalarna höll fortfarande på att starta och anslöt inte: {{names}}. Försök gruppera dem igen om en stund.",
+  "multiroom.mainSwitchedOff": "Huvudhögtalaren stängdes av under tiden, så inget grupperades.",
+  "multiroom.memberSwitchedOff": "Avstängd under tiden och därför inte med: {{names}}.",
   "multiroom.permanentLabel": "Behåll den här gruppen permanent",
   "multiroom.permanentApplyHint": "Gäller när du trycker på ”Skapa permanent grupp” nedan.",
   "multiroom.permanentSaved": "Den permanenta gruppen är sparad. Den bildas av sig själv nästa gång {{master}} spelar något.",

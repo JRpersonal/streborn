@@ -991,7 +991,9 @@ func (s *Server) boxStandby(r *http.Request, route string) string {
 	}
 	s.logger.Info("standby requested by the app or phone", "route", route, "remote", from, "userAgent", ua)
 	s.NoteUserStop()
-	s.standbyStop.noteSwitchedOff(time.Now())
+	switchedOff := false
+	answered := s.standbyStop.beginSwitchOff(time.Now())
+	defer func() { answered(switchedOff) }()
 	s.tellSpotifyUserStopped("standby")
 	client := &http.Client{Timeout: 6 * time.Second}
 	resp, err := client.Get(fmt.Sprintf("http://%s:8090/standby", s.boxHost))
@@ -1003,6 +1005,7 @@ func (s *Server) boxStandby(r *http.Request, route string) string {
 		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
 		return "box error: " + string(respBody)
 	}
+	switchedOff = true
 	return ""
 }
 
