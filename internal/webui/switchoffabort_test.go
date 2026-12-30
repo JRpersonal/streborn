@@ -10,6 +10,7 @@ import (
 	"net/http/httptrace"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -167,14 +168,19 @@ func TestOwnKeyEchoWithALoginErrorDoesNotEndAForm(t *testing.T) {
 func TestASpeakerThatCameUpAnywayIsCleanedUpAndNotSwitchedOff(t *testing.T) {
 	t.Parallel()
 	s, _ := sleepingMaster(t)
-	source := "STANDBY"
+	// Read by the goroutine that sets the volume at the first sign of life, too.
+	var up atomic.Bool
 	s.quietWakeNowPlayingFn = func(context.Context, string) nowPlayingSnapshot {
+		source := "STANDBY"
+		if up.Load() {
+			source = "TUNEIN"
+		}
 		return nowPlayingSnapshot{Source: source, PlayStatus: "PLAY_STATE"}
 	}
 	s.quietWakeWakeFn = func(context.Context, bool) error {
 		time.Sleep(2 * time.Millisecond)
 		switchOff(s)
-		source = "TUNEIN"
+		up.Store(true)
 		return nil
 	}
 	stops := 0
