@@ -1366,8 +1366,8 @@ latched, and the plan remembered for the key's account. The `presets` section
 of `/api/debug/state` carries the same masked `account` per key, so a bundle
 shows which keys belong to which account without naming anyone.
 
-`/v1/me` is still the only source of the account's display name
-(`accountnames.go`). So when the engine reports the plan but no name is
+The account's display name (`accountnames.go`) comes from the profile view
+(next section) or from `/v1/me`. So when the engine reports the plan but no name is
 remembered for that account, the check makes one `/v1/me` call per
 engine process for the name alone (honouring the 429 quiet window). The
 `product` in that answer is ignored: the engine's report gates. Once the
@@ -1401,6 +1401,46 @@ once per engine process, ending at the first name or answer. Only if the burst
 ends without one does the schedule above take over. This is the one place the
 name is asked for without a `/spotify/info` read: the person who just
 connected the account is looking at the accounts card right then.
+
+### Where an account's name comes from without the Web API (`accountnameprofile.go`)
+
+Older accounts have a user name somebody chose, newer ones a random id. For
+those the apps need the display name, and `/v1/me` answers 429 for days. The
+agent therefore also reads Spotify's client service, with the engine's session
+token (`POST /token`, a Login5 token):
+
+`GET https://spclient.wg.spotify.com/user-profile-view/v3/profile/<id>?playlist_limit=0&artist_limit=0&episode_limit=0`
+
+The JSON answer has `uri` (`spotify:user:<id>`), `name`, `image_url`, counts and
+`is_current_user`. It names any account, so one token serves every login stored
+on the speaker, and it does not matter who is logged in when the answer comes.
+
+Evidence (read 2026-12-31; Spotify documents the endpoint nowhere):
+
+- librespot has it as `get_user_profile` (`core/src/spclient.rs`), sent with its
+  Login5 token, and says there that these endpoints work without a client token.
+- SpotOn (`API/SpClient.pm`, `getDisplayName`) sends a Login5 token of the
+  librespot client id and nothing else, which is what STR sends.
+- RyoTunes for Windows (`profile_name.go`) uses go-librespot and added it for this
+  very case, `/v1/me` answering 429. Boombrick and Spotimy use it on go-librespot
+  too, for the names of other people as well.
+- Without a token, or with a bad one, it answers 401; a made-up path answers 404.
+
+Not confirmed: an answer to a token of STR's own engine, a rate limit of its own,
+and whether `uri` always carries the id STR knows (the answer also has a
+`public_id`). The log says how it answered: `asked for an account's name`,
+`source=profile-view`, `answer=200`, `200, no name`, `200, not this account`,
+`profile-view-403`, or how the connection ended. `source=engine-token` means the
+engine handed out no token and Spotify was not asked. The line carries no
+account, name or address.
+
+When: in the plan round (`accountplanlearn.go`), a minute after the engine
+logged in or 5 s after a login was copied here, and before a due `/v1/me` retry.
+It waits while music starts. Each account without a name is asked once in six
+hours at most; a refusal other than 404 ends the round, because the next account
+would hear the same. A 429 here starts no quiet window for the Web API. An empty
+name, or one that only repeats the id, is not kept, and the apps go on showing
+"Account 316r7m…".
 
 ### Where a key's name and cover come from (`serve.go`, `webui/spotify_key_label.go`)
 

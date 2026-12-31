@@ -421,6 +421,9 @@ type Manager struct {
 	// planLearn is the background read of the stored accounts' plans
 	// (accountplanlearn.go).
 	planLearn planLearnState
+	// profileNameMu is held while the accounts' names are asked for
+	// (accountnameprofile.go).
+	profileNameMu sync.Mutex
 	// speakerAccounts asks the other STR speakers about their Spotify accounts
 	// (householdspeakers.go); nil without a peer list.
 	speakerAccounts func(ctx context.Context) SpeakerAccounts
