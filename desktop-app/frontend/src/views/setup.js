@@ -25,6 +25,7 @@
 
 import { $, escapeHtml, escapeAttr } from '../utils.js';
 import { REFRESH_ICON } from '../glyphs.js';
+import { showPasswordButtonHTML, wireShowPassword } from '../showpassword.js';
 import { t, getLocale } from '../i18n/index.js';
 import { COUNTRIES, optFlag } from '../localization.js';
 // langOptionsHtml + wireCombobox are exported by the settings view (the Bose
@@ -35,7 +36,6 @@ import { SuggestBoxLanguage } from '../api.js';
 import { deps, initSetupView } from './setup/deps.js';
 import { showAwaitBoxReadyPanel } from './setup/await.js';
 import {
-  togglePasswordVisibility,
   loadWifiProfiles,
   onWifiSelect,
   refreshDrives,
@@ -117,7 +117,7 @@ function mountSetupShell() {
       <input type="text" id="wlanSsid" placeholder="${escapeAttr(t('settingsView.wlanSsidPlaceholder'))}" />
       <div class="wlan-row">
         <input type="password" id="wlanPass" placeholder="${escapeAttr(t('setup.wlanPassPlaceholder'))}" />
-        <button class="btn btn-icon-sm" id="wlanShowPass" title="${escapeAttr(t('settingsView.wlanShowPass'))}">&#128065;</button>
+        ${showPasswordButtonHTML('wlanShowPass')}
       </div>
     </div>
     <div class="setup-section">
@@ -195,5 +195,5 @@ function mountSetupShell() {
     try { await loadWifiProfiles(); } finally { rb.classList.remove('spinning'); }
   };
   $('wlanSelect').onchange = onWifiSelect;
-  $('wlanShowPass').onclick = togglePasswordVisibility;
+  wireShowPassword($('wlanShowPass'), $('wlanPass'));
 }

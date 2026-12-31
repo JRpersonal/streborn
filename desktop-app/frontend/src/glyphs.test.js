@@ -101,11 +101,12 @@ describe('symbols a Debian desktop has no font for (#1948)', () => {
 // everywhere, so it is drawn in one place and is never an emoji.
 describe('one action, one drawing', () => {
   // Thumbs, magnifiers, hearts, wastebasket, star emoji, shuffle, repeat,
-  // speakers, the media keys, heavy plus and minus, the other crosses and
-  // refresh arrows. Not here: the repeat emoji as the mark of a permanent
+  // speakers, the media keys, heavy plus and minus, the other crosses, the
+  // refresh arrows and the eyes of a password field. Not here: the repeat emoji as the mark of a permanent
   // group (in the two files below), which is no repeat button.
   const EMOJI = [0x1F44D, 0x1F44E, 0x1F50D, 0x1F50E, 0x2764, 0x1F90D, 0x1F5D1, 0x2B50, 0x1F500, 0x1F501, 0x1F502,
-    0x1F507, 0x1F508, 0x1F509, 0x1F50A, 0x23E9, 0x23EA, 0x23ED, 0x23EE, 0x23EF, 0x23F8, 0x23F9, 0x25B6, 0x2795, 0x2796, 0x2715, 0x2716, 0x21BA, 0x21BB];
+    0x1F507, 0x1F508, 0x1F509, 0x1F50A, 0x23E9, 0x23EA, 0x23ED, 0x23EE, 0x23EF, 0x23F8, 0x23F9, 0x25B6, 0x2795, 0x2796, 0x2715, 0x2716, 0x274C, 0x21BA, 0x21BB,
+    0x27F3, 0x1F503, 0x1F504, 0x25BA, 0x1F440, 0x1F441];
   const PERMANENT_GROUP = ['views/boxpicker.js', 'views/multiroom.js'];
   // The confetti over the world map (main.js) is decoration.
   const CONFETTI = /const bits = \[/;
@@ -152,8 +153,9 @@ describe('one action, one drawing', () => {
   const ICONS = Object.entries(glyphs).filter(([name]) => name.endsWith('_ICON'));
   // A path by its data, any other shape by all its attributes.
   const shapes = (icon) => [...icon.matchAll(/<path [^>]*?(d="[^"]+")|<(?:rect|line|polyline|circle) ([^>]*[^>/])/g)].map((m) => m[1] || m[2]);
-  // The phone page has no refresh button and no circled i, and writes "+".
-  const DESKTOP_ONLY = ['REFRESH_ICON', 'INFO_ICON', 'PLUS_ICON'];
+  // The phone page has no refresh button, no circled i and no password field,
+  // writes "+", and has no wastebasket yet.
+  const DESKTOP_ONLY = ['REFRESH_ICON', 'INFO_ICON', 'PLUS_ICON', 'EYE_ICON', 'EYE_OFF_ICON', 'TRASH_ICON'];
 
   it('each drawing is written once, and is the phone page\'s', () => {
     const all = sourceFiles(SRC).filter((p) => !p.endsWith('.json')).map((p) => readFileSync(p, 'utf8')).join('\n');
@@ -167,6 +169,62 @@ describe('one action, one drawing', () => {
       }
     }
   }, 30_000);
+
+  // corners are the points of a path or polygon of straight lines, or null.
+  function corners(d) {
+    if (/[^MmLlHhVvZz\d\s,.+-]/.test(d)) return null;
+    const pts = [];
+    let [x, y] = [0, 0];
+    for (const [, cmd, args] of d.matchAll(/([MmLlHhVv])([^A-Za-z]*)/g)) {
+      const n = (args.match(/[+-]?(?:\d*\.\d+|\d+)/g) || []).map(Number);
+      const rel = cmd === cmd.toLowerCase();
+      for (let i = 0; i < n.length;) {
+        const c = cmd.toUpperCase();
+        if (c !== 'V') x = (rel ? x : 0) + n[i++];
+        if (c !== 'H') y = (rel ? y : 0) + n[i++];
+        pts.push([x, y]);
+      }
+    }
+    return pts.filter((p, i) => pts.findIndex((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.01) === i);
+  }
+  // A play triangle: an upright left edge and a tip to the right at its middle.
+  const isPlay = (d) => {
+    const p = corners(d);
+    if (!p || p.length !== 3) return false;
+    const [a, b, tip] = [...p].sort((m, n) => m[0] - n[0]);
+    const h = Math.abs(a[1] - b[1]);
+    return h > 0 && Math.abs(a[0] - b[0]) < h * 0.1 && tip[0] - b[0] > h * 0.3 && Math.abs(tip[1] - (a[1] + b[1]) / 2) < h * 0.1;
+  };
+  const drawn = (text) => [...text.matchAll(/\bd="([^"$]+)"/g)].filter((m) => /z\s*$/i.test(m[1]) || /fill="currentColor"/.test(text.slice(m.index, m.index + 200).split('>')[0]))
+    .concat([...text.matchAll(/<polygon[^>]*points="([^"$]+)"/g)].map((m) => [m[0], `M${m[1]}`])).map((m) => m[1]);
+
+  it('knows a play triangle however it is drawn', () => {
+    for (const s of ['<path d="M8 5.5v13l10.5-6.5z"/>', '<path d="M8 5v14l11-7z"/>', '<path d="M7,4 L7,20 L20,12 Z"/>', '<polygon points="6 4 20 12 6 20"/>',
+      '<path d="M5 3l14 9-14 9V3z"/>']) expect(drawn(s).some(isPlay), s).toBe(true);
+    // Back, a menu arrow, an open chevron, the next key's bar and triangle's mirror.
+    for (const s of ['<path d="M18 5.5v13L8.5 12z"/>', '<path d="M4 8h16l-8 9z"/>', '<path d="M9 5l7 7-7 7"/>', '<path d="M6 6h12v12H6z"/>']) expect(drawn(s).some(isPlay), s).toBe(false);
+  });
+
+  it('no file draws a play triangle of its own', () => {
+    const own = [];
+    for (const p of sourceFiles(SRC)) {
+      const rel = relative(SRC, p).replace(/\\/g, '/');
+      if (/\.json$/.test(rel) || rel === 'glyphs.js') continue;
+      for (const d of drawn(readFileSync(p, 'utf8'))) if (isPlay(d)) own.push(`${rel}: ${d}`);
+    }
+    expect(own).toEqual([]);
+    // glyphs.js has two: Play, and the one in Next.
+    expect(drawn(readFileSync(join(SRC, 'glyphs.js'), 'utf8')).filter(isPlay)).toHaveLength(2);
+  }, 30_000);
+
+  it('a button that says "Repeat" has the word in its name, in every language', () => {
+    for (const lang of readdirSync(join(SRC, 'i18n', 'bundles'))) {
+      const b = JSON.parse(readFileSync(join(SRC, 'i18n', 'bundles', lang), 'utf8'));
+      for (const k of ['All', 'Off', 'One']) {
+        expect(b[`ui2.library.repeat${k}`].toLowerCase(), lang).toContain(b['controls.repeat'].toLowerCase());
+      }
+    }
+  });
 
   it('"repeat one" is the loop with a 1 beside it, on the phone page too', () => {
     expect(glyphs.REPEAT_ONE_ICON).toContain(glyphs.REPEAT_ICON);

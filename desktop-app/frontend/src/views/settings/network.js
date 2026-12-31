@@ -4,6 +4,7 @@
 
 import { state, saveSearchCountry } from '../../state.js';
 import { REFRESH_ICON } from '../../glyphs.js';
+import { showPasswordButtonHTML, wireShowPassword } from '../../showpassword.js';
 import { $, escapeHtml, escapeAttr, showToast } from '../../utils.js';
 import { t } from '../../i18n/index.js';
 import { COUNTRIES, optFlag } from '../../localization.js';
@@ -95,7 +96,7 @@ export function renderNetworkSections(ctx) {
         <small class="muted small" style="display:block;margin-bottom:4px">${escapeHtml(t('settingsView.wlanHiddenHint'))}</small>
         <div class="wlan-row">
           <input type="password" id="boxWlanPass" placeholder="${escapeAttr(t('settingsView.wlanPassPlaceholder'))}" />
-          <button class="btn btn-icon-sm" id="boxWlanShowPass" title="${escapeAttr(t('settingsView.wlanShowPass'))}">&#128065;</button>
+          ${showPasswordButtonHTML('boxWlanShowPass')}
         </div>
         <div id="boxWlanForgetOthersRow">
           <label style="display:block;margin:4px 0 0"><input type="checkbox" id="boxWlanForgetOthers" checked /> ${escapeHtml(t('settingsView.wlanForgetOthersToggle'))}</label>
@@ -307,12 +308,7 @@ function wireWlanSwitch(box, currentSsid) {
       if (pw) $('boxWlanPass').value = pw;
     } catch {}
   };
-  $('boxWlanShowPass').onclick = () => {
-    const i = $('boxWlanPass');
-    const b = $('boxWlanShowPass');
-    if (i.type === 'password') { i.type = 'text'; b.innerHTML = '&#128064;'; }
-    else { i.type = 'password'; b.innerHTML = '&#128065;'; }
-  };
+  wireShowPassword($('boxWlanShowPass'), $('boxWlanPass'));
   // saveCopyOnly writes the owner's network as STR's copy, store-only, and
   // reports whether it handled the save. false means the agent is too old for
   // the store-only path (or this build lacks the binding): the caller then

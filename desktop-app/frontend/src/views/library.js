@@ -56,7 +56,7 @@ import { fadeOk } from '../shell2/feedback.js';
 import { firstSpeakersRescan, typingIn } from '../libraryrescan.js';
 import { nextRepeat, playModeInUse, shownRepeat } from '../playmodeinuse.js';
 import { folderStack, sharedAlbum, splitCardFolder } from '../shell2/gotosource.js';
-import { PLAY_ICON, PLUS_ICON, REFRESH_ICON, REPEAT_ICON, REPEAT_ONE_ICON, SHUFFLE_ICON } from '../glyphs.js';
+import { PLAY_ICON, PLUS_ICON, REFRESH_ICON, REPEAT_ICON, REPEAT_ONE_ICON, SHUFFLE_ICON, TRASH_ICON } from '../glyphs.js';
 
 // Injected main.js helpers (see initLibraryView). These stay in main.js because
 // they are shared across views; the library code calls them as deps.<name>.
@@ -2478,7 +2478,7 @@ function renderLibrary() {
     // Manually added servers (#341) get a remove control when selected.
     const cur = libState.servers.find(s => s.udn === libState.currentUDN);
     const removeBtn = cur && cur.manual
-      ? `<button class="btn btn-mini btn-secondary" id="libManualRemoveBtn" title="${escapeAttr(t('library.removeServerBtn'))}">&times;</button>`
+      ? `<button class="btn btn-mini btn-secondary" id="libManualRemoveBtn" title="${escapeAttr(t('library.removeServerBtn'))}" aria-label="${escapeAttr(t('library.removeServerBtn'))}">${TRASH_ICON}</button>`
       : '';
     // The entry that is open and did not answer gets the chip plus one plain
     // line. Without it the list showed a remembered server exactly like a live

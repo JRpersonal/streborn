@@ -18,7 +18,7 @@ import {
   exportText, exportCSV, exportLine, spotifySearchURL, fillState, PLAYLIST_SITE, PLAYLIST_SITE_ALT,
   PLAYLIST_SITE_NAME, PLAYLIST_SITE_ALT_NAME,
 } from './model.js';
-import { PLAY_ICON } from '../glyphs.js';
+import { PLAY_ICON, TRASH_ICON } from '../glyphs.js';
 import './savedsongs.css';
 
 const selected = new Set();
@@ -63,7 +63,7 @@ function rowHTML(s, i) {
     + `<div class="ss-acts">${play}`
     + `<button type="button" class="ss-act" data-act="spotify" data-i="${i}" aria-label="${escapeAttr(t('savedSongs.searchSpotify') + ': ' + label)}">${escapeHtml(t('savedSongs.searchSpotify'))}</button>`
     + `<button type="button" class="ss-act" data-act="copy" data-i="${i}" aria-label="${escapeAttr(t('savedSongs.copy') + ': ' + label)}">${escapeHtml(t('savedSongs.copy'))}</button>`
-    + `<button type="button" class="ss-act ss-remove" data-act="remove" data-i="${i}" aria-label="${escapeAttr(t('savedSongs.remove') + ': ' + label)}">${escapeHtml(t('savedSongs.remove'))}</button>`
+    + `<button type="button" class="ss-act ss-remove" data-act="remove" data-i="${i}" aria-label="${escapeAttr(t('savedSongs.remove') + ': ' + label)}">${TRASH_ICON} ${escapeHtml(t('savedSongs.remove'))}</button>`
     + `</div></li>`;
 }
 

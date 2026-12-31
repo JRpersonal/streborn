@@ -42,6 +42,16 @@ export const MUTED_ICON = svg(`${SPEAKER}<line x1="16" y1="9.5" x2="21" y2="14.5
 export const PLUS_ICON = svg('<path d="M12 5v14M5 12h14"/>', LINE.replace('1.8', '2.2'));
 export const REFRESH_ICON = svg('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4.2h-4.2"/>', LINE.replace('1.8', '2'));
 
+// TRASH_ICON takes an entry off a list or empties a key. A cross is not used
+// for that: it closes or puts away what is on screen, or takes a speaker out of
+// a group, and nothing saved is lost.
+export const TRASH_ICON = svg('<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>', LINE);
+
+// The eye shows a typed password, crossed out it hides it again.
+const EYE = '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+export const EYE_ICON = svg(EYE, LINE);
+export const EYE_OFF_ICON = svg(`${EYE}<line x1="4.5" y1="19.5" x2="19.5" y2="4.5"/>`, LINE);
+
 // The thumb saves a song; turned over it is the remote's other thumb key.
 const THUMB = '<path d="M7 10.5l4.1-7.3c1.7 0 2.8 1.3 2.5 3l-.6 3.3h5.4a2.2 2.2 0 0 1 2.2 2.6l-1.2 6.6a2.4 2.4 0 0 1-2.4 2H5a2 2 0 0 1-2-2v-6.2a2 2 0 0 1 2-2h2v10.2"/>';
 export const THUMB_ICON = svg(THUMB, LINE.replace('1.8', '2'));

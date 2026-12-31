@@ -232,7 +232,9 @@ export function renderQueueControls() {
     const mode = spotify ? buttonRepeatMode(pm.repeat) : shownRepeat(q.repeat, lone);
     repeatBtn.classList.toggle('active', mode !== 'off');
     // "Repeat one" has a 1 beside the loop, and the button's name says the mode.
-    repeatBtn.innerHTML = mode === 'one' ? REPEAT_ONE_ICON : REPEAT_ICON;
+    // Written only on a change: this runs on every status poll, and an icon
+    // swapped between mouse down and mouse up loses the press.
+    setHTMLIfChanged(repeatBtn, mode === 'one' ? REPEAT_ONE_ICON : REPEAT_ICON);
     repeatBtn.title = t(repeatLabelKey(mode));
     repeatBtn.setAttribute('aria-label', repeatBtn.title);
   }
