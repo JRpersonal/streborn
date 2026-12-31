@@ -914,11 +914,17 @@ the speaker may not have yet.
 | Write `.new` (unpacked), sync, verify | packed agent | packed agent, starts over |
 | Rename over itself, sync, reboot | new agent (or still the packed one) | new agent |
 
-Each change of that path is one rename of a synced and verified file. On a
+Each change of that path is one rename of a synced and verified file. Every
+upload writes a file of its own, and asking whether it is still the newest and
+renaming it are one step (`tempFile`), so two uploads at once cannot mix. On a
 speaker that reboots after an update a helper does the unpacking before
 the reboot, so it does not run into the boot watchdog; the boot does it
 only after a power cut. Started twice, the later script waits for the
-earlier. Without room for the unpacked agent it drops the engine, then
+earlier. It does so from a 4 KB copy of itself in `/dev/shm`, so that it does
+not hold the packed file on the flash, and under the agent's name, so that
+whoever stops the agent by name stops it too. The helper's unpacking gives up
+the wait once the file is unpacked, after two minutes at most, so the reboot
+always comes. Without room for the unpacked agent it drops the engine, then
 runs the agent from `/dev/shm/streborn-packed/` and stays in place for the
 next start. If the speaker's `sh`, `dd`, `gzip` and `sha256sum` do not
 pass the test, only the unpacked agent is ever written.
@@ -1228,6 +1234,8 @@ cut.
                               came up with no usable nameserver
 /tmp/streborn-agent-heartbeat.json, per-boot guard flags, trust-store overlays
 /dev/shm/streborn-ota.stage   OTA staging when NAND cannot hold two agent copies
+/dev/shm/streborn-wait.<pid>/ a second packed agent waiting for the first; the
+                              folder goes as soon as it runs
 /dev/shm/streborn-packed/     where a packed agent runs from when the flash has
                               no room to unpack it (internal/webui/ota_packed.go)
 /dev/shm/streborn-rescue/streborn-armv7l

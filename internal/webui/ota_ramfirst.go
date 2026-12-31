@@ -90,8 +90,11 @@ type ramFirstState struct {
 	// the only one, since a concurrent spill may be writing it.
 	receivesActive atomic.Int32
 	// tempOwner numbers the receives that write dst.new, which they all share.
-	// The newest one owns the file (takeTemp).
+	// The newest one owns the file (takeTemp). tempMu makes the question who
+	// owns it and what follows from the answer one step: only the owner creates,
+	// renames or removes the file, each under tempMu.
 	tempOwner atomic.Int64
+	tempMu    sync.Mutex
 	// swapArmed is set once a tier-3 swap helper has been started: from then on
 	// the shared swap stage belongs to that helper and this process neither
 	// removes nor replaces it.
@@ -112,6 +115,12 @@ var errReceiveSuperseded = errors.New("a newer upload of the update has taken ov
 // tempFile is one receive's hold on the shared dst.new. An upload that stalled
 // ends (uploadStallLimit) while its own retry, or the app's push over SSH,
 // already writes that file, so it must neither remove nor rename it then.
+//
+// Each receive writes a file of its own at that path (create), never into one
+// that is already there. So what the owner has verified stays what it is until
+// install puts it in place: a later upload can take the path from it, but not
+// change the bytes. Only a push over SSH, another process, could still open the
+// file and truncate it; install sees that by the length.
 type tempFile struct {
 	st   *ramFirstState
 	path string
@@ -124,13 +133,51 @@ func (st *ramFirstState) takeTemp(path string) tempFile {
 
 func (t tempFile) owned() bool { return t.st.tempOwner.Load() == t.id }
 
-// remove deletes the file unless somebody else writes it: a later receive, or,
-// seen by a length other than the written bytes, a push over SSH.
-func (t tempFile) remove(written int64) {
-	if fi, err := os.Stat(t.path); !t.owned() || err != nil || fi.Size() != written {
-		return
+// create opens a new, empty file at the path, in place of whatever is there.
+func (t tempFile) create() (*os.File, error) {
+	t.st.tempMu.Lock()
+	defer t.st.tempMu.Unlock()
+	if !t.owned() {
+		return nil, uploadReadError{errReceiveSuperseded}
 	}
 	_ = os.Remove(t.path)
+	return os.OpenFile(t.path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o755)
+}
+
+// is reports whether the file is still this receive's, whole: not taken by a
+// later one, and with the written bytes, which a push over SSH would change.
+// The caller holds tempMu.
+func (t tempFile) is(written int64) bool {
+	fi, err := os.Stat(t.path)
+	return t.owned() && err == nil && fi.Size() == written
+}
+
+// remove deletes the file unless somebody else writes it.
+func (t tempFile) remove(written int64) {
+	t.st.tempMu.Lock()
+	defer t.st.tempMu.Unlock()
+	if t.is(written) {
+		_ = os.Remove(t.path)
+	}
+}
+
+// discard deletes the file, whatever is in it, unless a later receive has it.
+func (t tempFile) discard() {
+	t.st.tempMu.Lock()
+	defer t.st.tempMu.Unlock()
+	if t.owned() {
+		_ = os.Remove(t.path)
+	}
+}
+
+// install renames the complete file over dst (finishBinaryWrite).
+func (t tempFile) install(dst string, written, need int64, st nandWriteState) error {
+	t.st.tempMu.Lock()
+	defer t.st.tempMu.Unlock()
+	if !t.is(written) {
+		return uploadReadError{errReceiveSuperseded}
+	}
+	return finishBinaryWrite(t.path, dst, filepath.Dir(dst), need, st)
 }
 
 // errSwapStageBusy answers an upload that needs the shared swap stage while
@@ -147,8 +194,8 @@ func (st *ramFirstState) claimSwapStage() bool {
 // releaseSwapStage gives the stage back after the holder removed it.
 func (st *ramFirstState) releaseSwapStage() { st.swapStageHeld.Store(false) }
 
-// copyStageToNAND copies the complete RAM stage onto the NAND temp file and
-// syncs it. Called through otaEffects.stageToNAND, so a test can make the NAND
+// copyStageToNAND copies the complete RAM stage into the NAND temp file out,
+// syncs and closes it. Called through otaEffects.stageToNAND, so a test can make the NAND
 // refuse the copy.
 //
 // The copy is written and synced in steps of nandCopyStep, and the pages of
@@ -158,21 +205,19 @@ func (st *ramFirstState) releaseSwapStage() { st.swapStageHeld.Store(false) }
 // went into the copy with about 16 MB left and restarted in the middle of it,
 // on their old version (#1798, #2821). A speaker with 17.6 MB left took 9.3 s
 // for a copy the others did in 4.5 s.
-func copyStageToNAND(stage, tmp string, buf []byte) error {
+func copyStageToNAND(stage string, out *os.File, buf []byte) error {
 	in, err := os.Open(stage)
 	if err != nil {
+		_ = out.Close()
 		return fmt.Errorf("open RAM stage: %w", err)
 	}
 	defer func() { _ = in.Close() }()
-	return writeNANDSteps(in, tmp, buf)
+	return writeNANDSteps(in, out, buf)
 }
 
 // writeNANDSteps is copyStageToNAND's write.
-func writeNANDSteps(in io.Reader, tmp string, buf []byte) error {
-	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
-	if err != nil {
-		return fmt.Errorf("open tmp: %w", err)
-	}
+func writeNANDSteps(in io.Reader, out *os.File, buf []byte) error {
+	var err error
 	for err == nil {
 		var n int64
 		// The struct hides ReadFrom, so the bytes go through buf and the step
@@ -371,7 +416,7 @@ func (s *Server) receiveRAMFirst(tmp, dst, dir string, src io.Reader, h hash.Has
 	}
 	n, err := streamIntoRAMStage(stage, src, h, buf, maxSize)
 	if err == nil && p != nil {
-		if err = unpackToNAND(stage, "", p, buf); err != nil {
+		if err = unpackToNAND(stage, nil, p, buf); err != nil {
 			err = uploadReadError{err}
 		}
 	}
@@ -411,28 +456,30 @@ func (s *Server) receiveRAMFirst(tmp, dst, dir string, src io.Reader, h hash.Has
 		tries = 2
 	}
 	var werr error
+	temp := ota.takeTemp(tmp) // an upload still streaming into the file stops there
 	for ; tries > 0; tries-- {
-		temp := ota.takeTemp(tmp) // an upload still streaming into the file stops there
-		sum := got.sum
-		if asIs {
-			werr = fx.stageToNAND(stage, tmp, buf)
+		sum, size := got.sum, n
+		var out *os.File
+		out, werr = temp.create()
+		if werr == nil && asIs {
+			werr = fx.stageToNAND(stage, out, buf)
+		} else if werr == nil {
+			sum, size = p.sum, p.size
+			werr = fx.unpackToNAND(stage, out, p, buf)
+		}
+		if werr == nil && p != nil && temp.owned() {
+			werr = fx.verifyTemp(tmp, sum) // nothing unproven replaces the agent
+		}
+		if werr == nil {
+			werr = temp.install(dst, size, n, st)
 		} else {
-			sum = p.sum
-			werr = fx.unpackToNAND(stage, tmp, p, buf)
-		}
-		if !temp.owned() {
-			// A newer upload writes the file now: renaming it would install a mix.
-			ota.releaseRAMFirstStage(stage)
-			return receivedAgent{size: n}, uploadReadError{errReceiveSuperseded}
-		}
-		if werr == nil && p != nil {
-			werr = verifyBinaryOnFlash(tmp, sum) // nothing unproven replaces the agent
-		}
-		if werr != nil {
-			_ = os.Remove(tmp)
+			temp.discard()
 			werr = classifyNANDWriteErr("copy RAM stage", werr, dir, n, st.engineStopped, st.engineReclaim, st.predictedFull)
-		} else {
-			werr = finishBinaryWrite(tmp, dst, dir, n, st)
+		}
+		if errors.Is(werr, errReceiveSuperseded) || werr != nil && !temp.owned() {
+			// A newer upload has the file now, whatever went wrong with it here.
+			werr = uploadReadError{errReceiveSuperseded}
+			break
 		}
 		if werr == nil {
 			got.sum = sum
@@ -490,20 +537,19 @@ func (s *Server) handStageToSwap(stage string) error {
 func (s *Server) reinstallFromRAMFirstStage(stage, dst string) error {
 	tmp := dst + ".new"
 	temp := s.otaSt().takeTemp(tmp)
-	err := s.otaFx().stageToNAND(stage, tmp, make([]byte, 32*1024))
-	if !temp.owned() {
-		return errReceiveSuperseded
-	}
+	fi, err := os.Stat(stage)
 	if err != nil {
-		_ = os.Remove(tmp)
 		return err
 	}
-	if err := os.Rename(tmp, dst); err != nil {
-		_ = os.Remove(tmp)
+	out, err := temp.create()
+	if err != nil {
 		return err
 	}
-	syncDir(filepath.Dir(dst))
-	return nil
+	if err = s.otaFx().stageToNAND(stage, out, make([]byte, 32*1024)); err != nil {
+		temp.discard()
+		return err
+	}
+	return temp.install(dst, fi.Size(), fi.Size(), nandWriteState{})
 }
 
 // streamIntoRAMStage writes src into stage, hashing into h, and enforces the

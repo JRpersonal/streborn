@@ -61,24 +61,24 @@ func main() {
 type packedShell struct {
 	dir, bin, dst, ram, ran, calls, stubs string
 	body, file                            []byte
-	shell                                 []string // nil: by its #! line
 	env                                   []string
 }
 
-// eachShell runs f with the system sh and with BusyBox.
-func eachShell(t *testing.T, f func(t *testing.T, shell []string)) {
-	t.Run("sh", func(t *testing.T) { t.Parallel(); f(t, nil) })
+// eachShell runs f with the system sh and with BusyBox: the #! line names it, so
+// it is also the shell of every copy the script makes of itself.
+func eachShell(t *testing.T, f func(t *testing.T, shell string)) {
+	t.Run("sh", func(t *testing.T) { t.Parallel(); f(t, "/bin/sh") })
 	t.Run("busybox", func(t *testing.T) {
 		t.Parallel()
 		bb, err := exec.LookPath("busybox")
 		if err != nil {
 			t.Skip("no busybox")
 		}
-		f(t, []string{bb, "sh"})
+		f(t, bb+" sh")
 	})
 }
 
-func newPackedShell(t *testing.T, shell []string) *packedShell {
+func newPackedShell(t *testing.T, shell string) *packedShell {
 	t.Helper()
 	body, err := testAgent()
 	if err != nil {
@@ -87,7 +87,7 @@ func newPackedShell(t *testing.T, shell []string) *packedShell {
 	d := t.TempDir()
 	r := &packedShell{dir: d, bin: filepath.Join(d, "nv", "bin"), ram: filepath.Join(d, "shm"),
 		ran: filepath.Join(d, "ran"), calls: filepath.Join(d, "calls"), stubs: filepath.Join(d, "stubs"),
-		body: body, shell: shell}
+		body: body}
 	r.dst = filepath.Join(r.bin, "streborn-armv7l")
 	for _, p := range []string{r.bin, r.stubs, r.ram, filepath.Join(d, "lock")} {
 		if err := os.MkdirAll(p, 0o755); err != nil {
@@ -98,6 +98,7 @@ func newPackedShell(t *testing.T, shell []string) *packedShell {
 	// The speaker's fixed paths, moved into the temp dir.
 	h := strings.TrimRight(string(packedHeader(p.sum)), "\n") + "\n"
 	for from, to := range map[string]string{
+		"#!/bin/sh\n": "#!" + shell + "\n", "/dev/shm/streborn-wait": filepath.Join(d, "w", "wait"),
 		"/dev/shm/streborn-packed": filepath.Join(r.ram, "p"), "/tmp/streborn-unpack.pid": filepath.Join(d, "lock", "pid"),
 		"/proc/sys/vm/drop_caches": "/dev/null",
 	} {
@@ -117,9 +118,6 @@ func newPackedShell(t *testing.T, shell []string) *packedShell {
 func (r *packedShell) start(t *testing.T, env []string, args ...string) *exec.Cmd {
 	t.Helper()
 	argv := append([]string{r.dst}, args...)
-	if r.shell != nil && isPackedFile(r.dst) {
-		argv = append(append([]string{}, r.shell...), argv...)
-	}
 	for tries := 0; ; tries++ {
 		cmd := exec.Command(argv[0], argv[1:]...)
 		cmd.Env = append(append([]string{}, r.env...), env...)
@@ -159,7 +157,7 @@ func (r *packedShell) assertStarts(t *testing.T, when string) {
 }
 
 func TestPackedScriptUnpacksAndStarts(t *testing.T) {
-	eachShell(t, func(t *testing.T, shell []string) {
+	eachShell(t, func(t *testing.T, shell string) {
 		r := newPackedShell(t, shell)
 		if err := r.start(t, nil, "str-check").Wait(); err != nil {
 			t.Fatalf("str-check: %v", err)
@@ -193,7 +191,7 @@ func TestPackedScriptUnpacksAndStarts(t *testing.T) {
 }
 
 func TestPackedScriptRefusesADamagedCopy(t *testing.T) {
-	eachShell(t, func(t *testing.T, shell []string) {
+	eachShell(t, func(t *testing.T, shell string) {
 		r := newPackedShell(t, shell)
 		bad := append([]byte(nil), r.file...)
 		bad[len(bad)/2] ^= 1
@@ -211,7 +209,7 @@ func TestPackedScriptRefusesADamagedCopy(t *testing.T) {
 // the hash can tell.
 func TestPackedScriptChecksWhatTheFlashHolds(t *testing.T) {
 	t.Parallel()
-	r := newPackedShell(t, nil)
+	r := newPackedShell(t, "/bin/sh")
 	r.stub(t, fmt.Sprintf(`if [ $tool = gzip ] && [ $(grep -c gzip %s) -le 2 ]; then
   "$real" "$@" | tr '\000' '\377'; exit 0
 fi
@@ -228,7 +226,7 @@ exec "$real" "$@"`, r.calls))
 // Whatever an interrupted unpack left next to the packed file, the next start
 // clears it up.
 func TestPackedScriptStartsFromEveryLeftover(t *testing.T) {
-	eachShell(t, func(t *testing.T, shell []string) {
+	eachShell(t, func(t *testing.T, shell string) {
 		for name, left := range map[string]func(r *packedShell){
 			"empty":       func(r *packedShell) { mustWrite(t, r.dst+".new", nil, 0o644) },
 			"half":        func(r *packedShell) { mustWrite(t, r.dst+".new", r.body[:len(r.body)/2], 0o644) },
@@ -271,7 +269,7 @@ func TestPackedScriptPowerCutAtEveryStep(t *testing.T) {
 	for _, when := range []string{"before", "after", "half"} {
 		cuts := 0
 		for cut := 1; ; cut++ {
-			r := newPackedShell(t, nil)
+			r := newPackedShell(t, "/bin/sh")
 			snap := filepath.Join(r.dir, "synced")
 			r.stub(t, fmt.Sprintf(`if [ $n = %d ]; then
   case %s in
@@ -356,7 +354,7 @@ func TestPackedScriptOnAFullFlash(t *testing.T) {
 	t.Parallel()
 	for fails := 1; fails <= 3; fails++ {
 		for _, step := range []string{"gzip", "chmod", "sync", "mv"} {
-			r := newPackedShell(t, nil)
+			r := newPackedShell(t, "/bin/sh")
 			r.stub(t, fmt.Sprintf(`if [ $tool = %s ] && [ $(grep -c %s %s) -le %d ]; then
   [ $tool = gzip ] && "$real" "$@" | head -c 400000
   echo "No space left on device" >&2; exit 1
@@ -404,7 +402,7 @@ func TestPackedScriptOnReadOnlyFlash(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root writes anywhere")
 	}
-	r := newPackedShell(t, nil)
+	r := newPackedShell(t, "/bin/sh")
 	if err := os.Chmod(r.bin, 0o555); err != nil {
 		t.Fatal(err)
 	}
@@ -420,7 +418,7 @@ func TestPackedScriptOnReadOnlyFlash(t *testing.T) {
 // run.sh's boot watchdog starts a second agent when the first takes long. It
 // must wait, and take over when the first one ends.
 func TestPackedScriptStartedTwice(t *testing.T) {
-	eachShell(t, func(t *testing.T, shell []string) {
+	eachShell(t, func(t *testing.T, shell string) {
 		r := newPackedShell(t, shell)
 		stay := []string{"STAY=1"}
 		a := r.start(t, stay)
@@ -489,14 +487,14 @@ func TestPackedUpdatePowerCutWhileTheAgentWrites(t *testing.T) {
 			mustWrite(t, tmp, all, 0o755)
 			snap("written")
 		}
-		r.fx.stageToNAND = func(stage, tmp string, buf []byte) error {
-			err := copyStageToNAND(stage, tmp, buf)
-			half(tmp)
+		r.fx.stageToNAND = func(stage string, out *os.File, buf []byte) error {
+			err := copyStageToNAND(stage, out, buf)
+			half(out.Name())
 			return err
 		}
-		r.fx.unpackToNAND = func(stage, tmp string, p *packedAgent, buf []byte) error {
-			err := unpackToNAND(stage, tmp, p, buf)
-			half(tmp)
+		r.fx.unpackToNAND = func(stage string, out *os.File, p *packedAgent, buf []byte) error {
+			err := unpackToNAND(stage, out, p, buf)
+			half(out.Name())
 			return err
 		}
 		got, err := r.receive(bytes.NewReader(r.gz))
@@ -552,7 +550,7 @@ func inNamespace(t *testing.T) []string {
 func TestPackedScriptOnAVolumeThatIsFull(t *testing.T) {
 	t.Parallel()
 	ns := inNamespace(t)
-	r := newPackedShell(t, nil)
+	r := newPackedShell(t, "/bin/sh")
 	nv := filepath.Dir(r.bin)
 	// Room for the packed agent and most of the unpacked one; the rest has to
 	// come from the engine.
@@ -629,7 +627,18 @@ func TestTightVolumeInner(t *testing.T) {
 		if err := syscall.Mount("tmpfs", dir, "tmpfs", 0, fmt.Sprintf("size=%d", size)); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = syscall.Unmount(dir, 0) })
+		// Something can still hold the volume when the test ends (the sleep of
+		// the script's sync loop, a second long), as this handle does for sure.
+		held, err := os.Open(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = held.Close() })
+		t.Cleanup(func() {
+			if err := syscall.Unmount(dir, syscall.MNT_DETACH); err != nil {
+				t.Error(err)
+			}
+		})
 		mustWrite(t, r.dst, r.old, 0o755)
 		r.fx.packedRuns = packedRuns
 		r.fx.nandAvail = diskFree
@@ -700,7 +709,7 @@ func TestTightVolumeInner(t *testing.T) {
 // still waiting in memory: both are synced at once.
 func TestPackedScriptSyncsEveryChange(t *testing.T) {
 	t.Parallel()
-	r := newPackedShell(t, nil)
+	r := newPackedShell(t, "/bin/sh")
 	r.stub(t, `exec "$real" "$@"`)
 	if err := r.start(t, []string{"PATH=" + r.stubs + ":" + os.Getenv("PATH")}).Wait(); err != nil {
 		t.Fatal(err)
@@ -719,14 +728,10 @@ func TestPackedScriptSyncsEveryChange(t *testing.T) {
 // While a second copy waits, another update can have replaced its file. That
 // one is started as it is; the engine stays.
 func TestPackedScriptWaitsForAnotherUpdate(t *testing.T) {
-	eachShell(t, func(t *testing.T, shell []string) {
+	eachShell(t, func(t *testing.T, shell string) {
 		for _, mode := range []string{"plain", "packed"} {
 			r := newPackedShell(t, shell)
-			first := exec.Command("sleep", "60")
-			first.Args[0] = "streborn-armv7l" // what the script looks for
-			if err := first.Start(); err != nil {
-				t.Fatal(err)
-			}
+			first := startAgent(t, r.body)
 			mustWrite(t, filepath.Join(r.dir, "lock", "pid"), []byte(fmt.Sprintln(first.Process.Pid)), 0o644)
 			second := r.start(t, nil, "--x")
 			time.Sleep(300 * time.Millisecond)
@@ -742,8 +747,7 @@ func TestPackedScriptWaitsForAnotherUpdate(t *testing.T) {
 			if err := os.Rename(r.dst+".up", r.dst); err != nil {
 				t.Fatal(err)
 			}
-			_ = first.Process.Kill()
-			_ = first.Wait()
+			endAgent(first)
 			if err := second.Wait(); err != nil || len(r.runs()) != 1 {
 				t.Errorf("%s: %v, ran %q", mode, err, r.runs())
 			}
@@ -761,11 +765,194 @@ func TestPackedScriptWaitsForAnotherUpdate(t *testing.T) {
 // helper must not start it.
 func TestUnpackHelperLeavesAPlainAgentAlone(t *testing.T) {
 	t.Parallel()
-	r := newPackedShell(t, nil)
+	r := newPackedShell(t, "/bin/sh")
 	mustWrite(t, r.dst, r.body, 0o755)
 	cmd := exec.Command("sh", "-c", strings.ReplaceAll(unpackThenReboot(r.dst), "reboot", "echo rebooted"))
 	cmd.Env = r.env
 	if out, err := cmd.CombinedOutput(); err != nil || string(out) != "rebooted\n" || len(r.runs()) != 0 {
 		t.Errorf("%v %q, ran %q", err, out, r.runs())
+	}
+}
+
+// startAgent runs an agent of its own path, as an earlier copy of the script
+// that has become the agent.
+func startAgent(t *testing.T, body []byte) *exec.Cmd {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "streborn-armv7l")
+	mustWrite(t, p, body, 0o755)
+	for tries := 0; ; tries++ {
+		cmd := exec.Command(p)
+		cmd.Env = append(os.Environ(), "RAN=/dev/null", "STAY=1")
+		err := cmd.Start()
+		if errors.Is(err, syscall.ETXTBSY) && tries < 50 {
+			time.Sleep(20 * time.Millisecond)
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { endAgent(cmd) })
+		return cmd
+	}
+}
+
+func endAgent(cmd *exec.Cmd) {
+	_ = cmd.Process.Kill()
+	_ = cmd.Wait()
+}
+
+// eventually waits until ok, 20 s at most.
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for range 400 {
+		if ok() {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("%s: not after 20 s", what)
+}
+
+func openFiles(pid int) string {
+	d := fmt.Sprintf("/proc/%d/fd", pid)
+	ents, _ := os.ReadDir(d)
+	var s []string
+	for _, e := range ents {
+		l, _ := os.Readlink(filepath.Join(d, e.Name()))
+		s = append(s, l)
+	}
+	return strings.Join(s, " ")
+}
+
+// The later copies can wait as long as the speaker runs. They must not hold the
+// packed file, 8 MB of a small flash. Whoever stops the agent by its name must
+// find them. And one takes over when the running one ends, not two.
+func TestPackedScriptWaitsWithoutThePackedFile(t *testing.T) {
+	eachShell(t, func(t *testing.T, shell string) {
+		r := newPackedShell(t, shell)
+		a := startAgent(t, r.body)
+		mustWrite(t, filepath.Join(r.dir, "lock", "pid"), []byte(fmt.Sprintln(a.Process.Pid)), 0o644)
+		stay := []string{"STAY=1"}
+		waiting := func(c *exec.Cmd) func() bool {
+			return func() bool {
+				b, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", c.Process.Pid))
+				return bytes.Contains(b, []byte("str-wait"))
+			}
+		}
+		start := func() *exec.Cmd {
+			c := r.start(t, stay, "--x", "it's")
+			t.Cleanup(func() { _ = syscall.Kill(-c.Process.Pid, syscall.SIGKILL); _ = c.Wait() })
+			eventually(t, "a copy that waits in RAM", waiting(c))
+			return c
+		}
+		b := start()
+		c := start()
+		for _, w := range []*exec.Cmd{b, c} {
+			if open := openFiles(w.Process.Pid); strings.Contains(open, r.bin) {
+				t.Errorf("a waiting copy holds the packed file: %s", open)
+			}
+			if comm, _ := os.ReadFile(fmt.Sprintf("/proc/%d/comm", w.Process.Pid)); string(comm) != "streborn-armv7l\n" {
+				t.Errorf("killall and pidof look for streborn-armv7l, the waiting copy is %q", comm)
+			}
+		}
+		endAgent(a)
+		eventually(t, "the second takes over", func() bool { return len(r.runs()) == 1 })
+		time.Sleep(6 * time.Second) // longer than one round of the wait
+		if got := r.runs(); len(got) != 1 || !strings.HasPrefix(got[0], fmt.Sprintf("%d|%s|--x_it's|", b.Process.Pid, r.dst)) {
+			t.Fatalf("want the second alone, with its PID and flags, got %q", got)
+		}
+		if on, _ := os.ReadFile(r.dst); !bytes.Equal(on, r.body) || !waiting(c)() {
+			t.Error("the second must unpack, the third must go on waiting")
+		}
+		endAgent(b)
+		eventually(t, "the third takes over", func() bool { return len(r.runs()) == 2 })
+		if ents, _ := os.ReadDir(filepath.Join(r.dir, "w")); len(ents) != 0 {
+			t.Errorf("left in RAM: %v", ents)
+		}
+	})
+}
+
+// The helper's str-unpack is followed by the reboot. When another copy was
+// first and has become the agent, there is nothing left to wait for: that
+// agent runs until the reboot.
+func TestPackedUnpackEndsWhenAnotherCopyWasFirst(t *testing.T) {
+	eachShell(t, func(t *testing.T, shell string) {
+		for _, plainOnly := range []bool{false, true} { // an older agent does not know str-unpack and would start
+			r := newPackedShell(t, shell)
+			a := startAgent(t, r.body)
+			mustWrite(t, filepath.Join(r.dir, "lock", "pid"), []byte(fmt.Sprintln(a.Process.Pid)), 0o644)
+			b := r.start(t, nil, "str-unpack")
+			time.Sleep(300 * time.Millisecond)
+			mustWrite(t, r.dst+".up", r.body, 0o755)
+			if err := os.Rename(r.dst+".up", r.dst); err != nil {
+				t.Fatal(err)
+			}
+			if plainOnly {
+				endAgent(a)
+			}
+			ended := make(chan struct{})
+			go func() { _ = b.Wait(); close(ended) }()
+			select {
+			case <-ended:
+			case <-time.After(15 * time.Second):
+				_ = syscall.Kill(-b.Process.Pid, syscall.SIGKILL)
+				<-ended
+				t.Error("str-unpack goes on waiting, the reboot never comes")
+			}
+			if len(r.runs()) != 0 {
+				t.Errorf("str-unpack started an agent: %q", r.runs())
+			}
+		}
+	})
+}
+
+// The first copy found no room and runs the agent from RAM: the packed file
+// stays as it is, so only the time ends the wait.
+func TestPackedUnpackDoesNotWaitForever(t *testing.T) {
+	t.Parallel()
+	r := newPackedShell(t, "/bin/sh")
+	a := startAgent(t, r.body)
+	mustWrite(t, filepath.Join(r.dir, "lock", "pid"), []byte(fmt.Sprintln(a.Process.Pid)), 0o644)
+	slept := filepath.Join(r.dir, "slept")
+	mustWrite(t, filepath.Join(r.stubs, "sleep"), []byte("#!/bin/sh\necho $1 >> "+slept+"\n"), 0o755)
+	b := r.start(t, []string{"PATH=" + r.stubs + ":" + os.Getenv("PATH")}, "str-unpack")
+	ended := make(chan struct{})
+	go func() { _ = b.Wait(); close(ended) }()
+	select {
+	case <-ended:
+	case <-time.After(20 * time.Second):
+		_ = syscall.Kill(-b.Process.Pid, syscall.SIGKILL)
+		<-ended
+		t.Fatal("str-unpack waits forever")
+	}
+	if n, _ := os.ReadFile(slept); string(n) != strings.Repeat("5\n", 24) {
+		t.Errorf("want two minutes of waiting, slept %q", n)
+	}
+	if on, _ := os.ReadFile(r.dst); !bytes.Equal(on, r.file) || len(r.runs()) != 0 {
+		t.Error("the packed agent must stay for the next start")
+	}
+}
+
+// A speaker whose shell does not get out of the script's wait must fail
+// str-check: BusyBox 1.19.0 loops forever in "while a && b". A grep that finds
+// the agent everywhere stands in for it.
+func TestPackedCheckGoesThroughTheWait(t *testing.T) {
+	t.Parallel()
+	r := newPackedShell(t, "/bin/sh")
+	mustWrite(t, filepath.Join(r.stubs, "grep"), []byte("#!/bin/sh\nexit 0\n"), 0o755)
+	b := r.start(t, []string{"PATH=" + r.stubs + ":" + os.Getenv("PATH")}, "str-check")
+	ended := make(chan error, 1)
+	go func() { ended <- b.Wait() }()
+	select {
+	case err := <-ended:
+		t.Errorf("str-check ended with %v and never saw the wait", err)
+	case <-time.After(4 * time.Second):
+		_ = syscall.Kill(-b.Process.Pid, syscall.SIGKILL)
+		<-ended
+	}
+	for _, l := range strings.Split(string(packedHeader(strings.Repeat("a", 64))), "\n") {
+		if f := strings.Fields(l); len(f) > 0 && f[0] == "while" && strings.Contains(l[:strings.Index(l+"; do", "; do")], "&&") {
+			t.Errorf("BusyBox 1.19.0 never leaves this loop: %s", l)
+		}
 	}
 }

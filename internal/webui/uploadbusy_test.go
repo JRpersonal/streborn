@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -189,9 +191,14 @@ func TestARAMFirstCopyIsNotInstalledOnceTheFileIsTaken(t *testing.T) {
 	t.Parallel()
 	body := patternBytes(5 << 20)
 	rig := newRAMFirstRig(t, 60<<20, 60<<10)
-	rig.fx.stageToNAND = func(_, tmp string, _ []byte) error {
-		rig.s.otaSt().takeTemp(tmp)
-		mustWrite(t, tmp, []byte("newer"), 0o755)
+	rig.fx.stageToNAND = func(_ string, out *os.File, _ []byte) error {
+		_ = out.Close()
+		newer, err := rig.s.otaSt().takeTemp(out.Name()).create()
+		if err != nil {
+			t.Error(err)
+		}
+		_, _ = newer.WriteString("newer")
+		_ = newer.Close()
 		return nil
 	}
 	_, err := rig.s.receiveAgentBinary(rig.dst, bytes.NewReader(body), int64(len(body)), 30<<20)
@@ -202,6 +209,109 @@ func TestARAMFirstCopyIsNotInstalledOnceTheFileIsTaken(t *testing.T) {
 	assertNoRAMFirstStages(t, rig.stageDir)
 	if b, _ := os.ReadFile(rig.dst + ".new"); string(b) != "newer" {
 		t.Errorf("the newer upload's file holds %q", b)
+	}
+}
+
+// The owner check and the rename are one step, and so are the owner check and
+// the new file: whoever takes the file while the lock is held is seen.
+func TestTheTempFileIsCheckedAndRenamedInOneStep(t *testing.T) {
+	t.Parallel()
+	for _, op := range []string{"install", "create"} {
+		dst := filepath.Join(t.TempDir(), "agent")
+		mustWrite(t, dst, []byte("old"), 0o755)
+		st := &ramFirstState{}
+		first := st.takeTemp(dst + ".new")
+		mustWrite(t, first.path, []byte("first"), 0o755)
+		st.tempMu.Lock()
+		res := make(chan error, 1)
+		go func() {
+			if op == "install" {
+				res <- first.install(dst, 5, 5, nandWriteState{})
+				return
+			}
+			f, err := first.create()
+			if err == nil {
+				_ = f.Close()
+			}
+			res <- err
+		}()
+		time.Sleep(100 * time.Millisecond)
+		st.takeTemp(dst + ".new")
+		st.tempMu.Unlock()
+		if err := <-res; !errors.Is(err, errReceiveSuperseded) {
+			t.Errorf("%s: err = %v, want errReceiveSuperseded", op, err)
+		}
+		if b, _ := os.ReadFile(dst); string(b) != "old" {
+			t.Errorf("%s: dst holds %q", op, b)
+		}
+		if b, _ := os.ReadFile(first.path); string(b) != "first" {
+			t.Errorf("%s: the file holds %q", op, b)
+		}
+	}
+}
+
+// Many uploads at once, each writing in small steps: whatever is at dst is
+// always one upload's whole file.
+func TestUploadsAtOnceNeverMix(t *testing.T) {
+	t.Parallel()
+	dst := filepath.Join(t.TempDir(), "agent")
+	st := &ramFirstState{}
+	const size, step, writers = 64 << 10, 4 << 10, 8
+	check := func() {
+		b, err := os.ReadFile(dst)
+		if err != nil {
+			return // nobody installed yet
+		}
+		if len(b) != size || !bytes.Equal(b, bytes.Repeat(b[:1], size)) {
+			t.Errorf("dst is a mix or a part, %d bytes", len(b))
+		}
+	}
+	var wg sync.WaitGroup
+	var installed atomic.Int32
+	for w := range writers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 40 {
+				temp := st.takeTemp(dst + ".new")
+				f, err := temp.create()
+				if err != nil {
+					continue
+				}
+				for range size / step {
+					_, _ = f.Write(bytes.Repeat([]byte{byte('a' + w)}, step))
+				}
+				_ = f.Close()
+				if temp.install(dst, size, size, nandWriteState{}) == nil {
+					installed.Add(1)
+				}
+				check()
+			}
+		}()
+	}
+	wg.Wait()
+	check()
+	if installed.Load() == 0 {
+		t.Error("nothing was installed")
+	}
+}
+
+// A push over SSH is another process: it opens the file by its name and
+// truncates it. Such a file is not installed and not removed.
+func TestAFileAnotherProcessWritesIsNotInstalled(t *testing.T) {
+	t.Parallel()
+	dst := filepath.Join(t.TempDir(), "agent")
+	mustWrite(t, dst, []byte("old"), 0o755)
+	temp := (&ramFirstState{}).takeTemp(dst + ".new")
+	mustWrite(t, temp.path, []byte("ssh"), 0o755)
+	if err := temp.install(dst, 5, 5, nandWriteState{}); !errors.Is(err, errReceiveSuperseded) {
+		t.Errorf("err = %v", err)
+	}
+	if b, _ := os.ReadFile(dst); string(b) != "old" {
+		t.Errorf("dst holds %q", b)
+	}
+	if b, _ := os.ReadFile(temp.path); string(b) != "ssh" {
+		t.Errorf("the other one's file holds %q", b)
 	}
 }
 

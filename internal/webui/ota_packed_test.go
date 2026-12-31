@@ -308,19 +308,21 @@ func TestPackedFlashFaults(t *testing.T) {
 					t.Error("the old agent was touched before a new one was proven")
 				}
 			}
-			r.fx.stageToNAND = func(stage, tmp string, buf []byte) error {
+			r.fx.stageToNAND = func(stage string, out *os.File, buf []byte) error {
 				dstAlways()
 				if c.packed != nil {
-					return c.packed(tmp)
+					_ = out.Close()
+					return c.packed(out.Name())
 				}
-				return copyStageToNAND(stage, tmp, buf)
+				return copyStageToNAND(stage, out, buf)
 			}
-			r.fx.unpackToNAND = func(stage, tmp string, p *packedAgent, buf []byte) error {
+			r.fx.unpackToNAND = func(stage string, out *os.File, p *packedAgent, buf []byte) error {
 				dstAlways()
 				if c.elf != nil {
-					return c.elf(tmp)
+					_ = out.Close()
+					return c.elf(out.Name())
 				}
-				return unpackToNAND(stage, tmp, p, buf)
+				return unpackToNAND(stage, out, p, buf)
 			}
 			got, err := r.receive(bytes.NewReader(r.gz))
 			switch {
@@ -372,6 +374,37 @@ func TestPackedTwoUploadsAtOnce(t *testing.T) {
 	on, _ := os.ReadFile(r.dst)
 	if !bytes.Equal(on, wantPackedFile(r.gz, r.p)) && !bytes.Equal(on, r.body) {
 		t.Fatal("dst is a mix")
+	}
+}
+
+// A later upload takes dst.new after the first one's has been proven: what the
+// later one has written so far must not become the agent.
+func TestAnUploadThatTakesTheFileAfterTheProofIsNotInstalled(t *testing.T) {
+	t.Parallel()
+	for _, avail := range []int64{roomyAvail, tightAvail} {
+		r := newPackedRig(t, avail, true)
+		proofs := 0
+		r.fx.verifyTemp = func(path, sum string) error {
+			err := verifyBinaryOnFlash(path, sum)
+			proofs++
+			later, cerr := r.s.ota.takeTemp(path).create()
+			if cerr != nil {
+				t.Error(cerr)
+				return err
+			}
+			_, _ = later.WriteString("the first bytes of the later one")
+			_ = later.Close()
+			return err
+		}
+		_, err := r.receive(bytes.NewReader(r.gz))
+		if !errors.Is(err, errReceiveSuperseded) || proofs != 1 {
+			t.Errorf("avail %d: err = %v after %d proofs, want errReceiveSuperseded", avail, err, proofs)
+		}
+		r.assertDst(t, r.old)
+		assertNoRAMFirstStages(t, r.stageDir)
+		if b, _ := os.ReadFile(r.dst + ".new"); string(b) != "the first bytes of the later one" {
+			t.Errorf("avail %d: the later one's file holds %d other bytes", avail, len(b))
+		}
 	}
 }
 
