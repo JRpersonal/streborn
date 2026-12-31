@@ -3,7 +3,7 @@
 // fitLine measures them and hides what would be cut;
 // the layout itself is covered by e2e/specs/desktop-player-bitrate.spec.mjs.
 import { describe, it, expect } from 'vitest';
-import { BITRATE_SEL, CUT_CLASS, KEY_SEL, MEASURE_CLASS, SPARE_CLASS, STATE_SEL, fitLine, ownToggle, watchLineFit } from './bitratefit.js';
+import { BITRATE_SEL, BRIEF_CLASS, CUT_CLASS, KEY_SEL, LINK_SEL, MEASURE_CLASS, SPARE_CLASS, STACKED_CLASS, STATE_SEL, fitLine, ownToggle, watchLineFit } from './bitratefit.js';
 
 function classes(initial = []) {
   const set = new Set(initial);
@@ -142,6 +142,12 @@ describe('fitLine with the state word (#1587)', () => {
     fitLine(zone);
     expect(cut()).toEqual(['key']);
   });
+  it('hides "stream starting" where it is cut even without the key, and keeps the key', () => {
+    const { zone, cut } = lineWith(80, { word: 90, key: 45, rate: 60 }, false);
+    zone.querySelector(STATE_SEL).classList.add(BRIEF_CLASS);
+    fitLine(zone);
+    expect(cut()).toEqual(['word', 'rate']);
+  });
   it('brings the key back once there is room again', () => {
     const wide = lineWith(300, { word: 90, key: 45, rate: 60 }, false);
     wide.zone.querySelector(KEY_SEL).classList.add(CUT_CLASS);
@@ -153,6 +159,53 @@ describe('fitLine with the state word (#1587)', () => {
     fitLine(zone);
     fitLine(zone);
     expect(cut()).toEqual(['rate']);
+  });
+});
+
+// The player around the line: beside the buttons it has room px, stacked above
+// them 700.
+describe('fitLine in the player (#1587)', () => {
+  const inPlayer = (room, link) => {
+    const el = (cls, words) => ({
+      classList: classes([cls]),
+      textContent: cls,
+      getBoundingClientRect() {
+        if (this.classList.contains(CUT_CLASS)) return { width: 0 };
+        return { width: this.classList.contains(MEASURE_CLASS) ? words : Math.min(words, player.classList.contains(STACKED_CLASS) ? 700 : room) };
+      },
+    });
+    const player = { classList: classes(), clientWidth: 770, parentElement: { clientHeight: 412 } };
+    const text = el('link', link);
+    const zone = {
+      hidden: false,
+      get clientWidth() { return player.classList.contains(STACKED_CLASS) ? 700 : 260; },
+      closest: (sel) => (sel === '.ui2-player' ? player : null),
+      querySelector: (sel) => (sel === LINK_SEL ? text : null),
+    };
+    return { zone, player, stacked: () => player.classList.contains(STACKED_CLASS), text };
+  };
+  it('leaves a line that fits beside the buttons', () => {
+    const p = inPlayer(120, 90);
+    fitLine(p.zone);
+    expect(p.stacked()).toBe(false);
+  });
+  it('gives a line whose link would be cut the whole width', () => {
+    const p = inPlayer(40, 90);
+    fitLine(p.zone);
+    expect(p.stacked()).toBe(true);
+    expect(p.text.classList.contains(CUT_CLASS)).toBe(false);
+  });
+  it('keeps it there until the window or the link changes', () => {
+    const p = inPlayer(40, 90);
+    fitLine(p.zone);
+    const short = inPlayer(40, 30).zone.querySelector(LINK_SEL);
+    short.textContent = 'link';
+    p.zone.querySelector = (sel) => (sel === LINK_SEL ? short : null);
+    fitLine(p.zone);
+    expect(p.stacked()).toBe(true);
+    p.player.clientWidth = 1200;
+    fitLine(p.zone);
+    expect(p.stacked()).toBe(false);
   });
 });
 

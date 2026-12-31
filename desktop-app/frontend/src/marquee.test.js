@@ -120,6 +120,11 @@ describe('marqueeKeyframes', () => {
     expect(frame(timing.to)).toBe(' left: -347px; animation-timing-function: linear; ');
     expect(frame(100)).toBe(' left: -347px; ');
   });
+  it('moves the other way where the line reads right to left', () => {
+    expect(marqueeKeyframes(timing, { rtl: true })).toContain('left: 347px;');
+    expect(marqueeKeyframes(timing, { rtl: true })).not.toContain('-347px');
+    expect(marqueeKeyframes(timing, { rtl: true, transform: true })).toContain('translateX(347px)');
+  });
   it('animates left, never transform, and needs no linear() easing', () => {
     expect(css).not.toContain('transform');
     expect(css).not.toContain('linear(');

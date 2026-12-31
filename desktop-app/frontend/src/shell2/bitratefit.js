@@ -1,5 +1,5 @@
-// shell2/bitratefit.js: the bitrate and the state word on the player's second
-// line are whole or not there at all (#2513, #1587).
+// shell2/bitratefit.js: everything on the player's second line is whole or not
+// there at all, and the player makes room where it would not fit (#2513, #1587).
 //
 // The line under the title holds "playing", the key, the bitrate, the time with
 // its bar and the link to the source, in one grid (shell2.css). Where the line
@@ -12,9 +12,16 @@
 // the same way: "pla…" says no more than a cut number does, and other languages
 // have longer words (#1587). The bitrate goes first, so the word stays where it
 // fits without it. Then "playing" goes, which the glyph and the edge say too
-// (.is-spare, nowplaying.js). A word that is news ("stream starting", "Music
-// server not responding") stays: the key makes room for it, and only a line too
-// short even for the word alone still ends it in an ellipsis.
+// (.is-spare, nowplaying.js). For a word that is news ("stream starting", "Music
+// server not responding") the key makes room. "Stream starting" lasts seconds
+// (.is-brief): where it does not fit even so, it goes and the key stays.
+//
+// The key, the time and the link to the source never give way. Where they do
+// not fit whole (a large text size in a small window, long words, a wide font),
+// the link showed as "Music servi…" and the transport buttons lay on it (#1587).
+// Then the line gets the player's whole width, above the buttons
+// (.is-stacked on the player, shell2.css). It stays there until the window, the
+// text size or the link changes, so pausing does not move the pause button.
 //
 // The measure is in fractions of a pixel. scrollWidth and clientWidth are
 // whole pixels, and a bitrate 0.3px short of its words ("320 kbit/s" needing
@@ -30,9 +37,14 @@
 export const BITRATE_SEL = '.status-main > small.now-bitrate';
 export const STATE_SEL = '.status-main > small.now-state';
 export const KEY_SEL = '.status-main > small.now-key';
+export const LINK_SEL = '.ui2-go-source-text';
 export const SPARE_CLASS = 'is-spare';
+export const BRIEF_CLASS = 'is-brief';
 export const CUT_CLASS = 'is-cut';
 export const MEASURE_CLASS = 'is-measuring';
+export const STACKED_CLASS = 'is-stacked';
+// Under this many CSS pixels a title is a handful of letters.
+export const MIN_ZONE_W = 180;
 
 function width(el) {
   return typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect().width : 0;
@@ -49,25 +61,65 @@ function isCut(el) {
   return words > width(el) + 0.01;
 }
 
-// fitLine shows the bitrate and the state word in the zone and hides what does
-// not fit whole: the bitrate as soon as either of them is cut, then, if the word
-// is still cut without it, a spare word itself or the key beside any other. Every state is measured in the same task, so
-// neither the measuring nor the cut one is ever painted.
+// leavesZone reports whether the link's button reaches past the zone: a line
+// whose columns are all at their smallest runs on under the transport buttons.
+function leavesZone(zone, link) {
+  const btn = link && typeof link.closest === 'function' ? link.closest('button') : null;
+  if (!btn || btn.hidden) return false;
+  const [b, z] = [btn.getBoundingClientRect(), zone.getBoundingClientRect()];
+  return b.right > z.right + 0.5 || b.left < z.left - 0.5;
+}
+
+// fitPieces hides what gives way on the line until the rest fits whole, and
+// reports whether it does.
+function fitPieces(zone) {
+  const [br, word, key, link] = [BITRATE_SEL, STATE_SEL, KEY_SEL, LINK_SEL].map((sel) => zone.querySelector(sel));
+  const set = (el, cut) => { if (el) el.classList[cut ? 'add' : 'remove'](CUT_CLASS); };
+  for (const el of [br, word, key]) set(el, false);
+  const fits = () => ![br, word, key, link].some((el) => el && !el.classList.contains(CUT_CLASS) && isCut(el)) && !leavesZone(zone, link);
+  if (fits()) return true;
+  set(br, true);
+  if (!word) return fits();
+  if (word.classList.contains(SPARE_CLASS)) {
+    if (fits()) return true;
+    set(word, true);
+    return fits();
+  }
+  if (fits()) return true;
+  set(key, true);
+  if (fits() || !word.classList.contains(BRIEF_CLASS)) return fits();
+  set(word, true);
+  set(key, false);
+  return fits();
+}
+
+// What the stacked layout was chosen for, per player.
+const stackedFor = new WeakMap();
+
+// fitLine fits the zone's line, and gives it the player's whole width when it
+// does not fit beside the buttons. Every state is measured in the same task,
+// so neither the measuring nor the cut one is ever painted.
 export function fitLine(zone) {
   if (!zone || typeof zone.querySelector !== 'function') return;
-  const [br, word, key] = [BITRATE_SEL, STATE_SEL, KEY_SEL].map((sel) => zone.querySelector(sel));
-  for (const el of [br, word, key]) if (el) el.classList.remove(CUT_CLASS);
-  if (br && [br, word].some((el) => el && isCut(el))) br.classList.add(CUT_CLASS);
-  if (!word || !isCut(word)) return;
-  const gives = word.classList.contains(SPARE_CLASS) ? word : key;
-  if (gives) gives.classList.add(CUT_CLASS);
+  const player = typeof zone.closest === 'function' ? zone.closest('.ui2-player') : null;
+  if (!player || zone.hidden) { fitPieces(zone); return; }
+  const shell = player.parentElement;
+  const link = zone.querySelector(LINK_SEL);
+  const now = [player.clientWidth, shell ? shell.clientHeight : 0, link ? link.textContent : '', player.classList.contains('is-grouped')].join('|');
+  const stacked = player.classList.contains(STACKED_CLASS);
+  if (stacked && stackedFor.get(player) === now) { fitPieces(zone); return; }
+  if (stacked) player.classList.remove(STACKED_CLASS);
+  if (fitPieces(zone) && zone.clientWidth >= MIN_ZONE_W) return;
+  stackedFor.set(player, now);
+  player.classList.add(STACKED_CLASS);
+  fitPieces(zone);
 }
 
 // ownToggle reports whether a batch of mutations is only fitLine's own
 // class change on its pieces, which must not start another fit.
 export function ownToggle(records) {
   return records.length > 0 && records.every((r) => r.type === 'attributes'
-    && r.target && r.target.classList && ['now-bitrate', 'now-state', 'now-key'].some((c) => r.target.classList.contains(c)));
+    && r.target && r.target.classList && ['now-bitrate', 'now-state', 'now-key', 'ui2-go-source-text'].some((c) => r.target.classList.contains(c)));
 }
 
 // watchLineFit fits the line now, again whenever anything on its line
@@ -86,9 +138,13 @@ export function watchLineFit(zone, win = globalThis) {
   }
   if (typeof win.ResizeObserver !== 'function') return;
   let queued = false;
-  new win.ResizeObserver(() => {
+  const ro = new win.ResizeObserver(() => {
     if (queued) return;
     queued = true;
     win.requestAnimationFrame(() => { queued = false; fitLine(zone); });
-  }).observe(zone);
+  });
+  ro.observe(zone);
+  // Stacked, the zone keeps its width while the window gets higher.
+  const shell = typeof zone.closest === 'function' ? zone.closest('.ui2-shell') : null;
+  if (shell) ro.observe(shell);
 }

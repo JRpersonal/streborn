@@ -500,8 +500,9 @@ export function renderNowPlayingBar() {
     : '';
   // "playing" and "active" only repeat the glyph and the bar's edge, so UI 2.0
   // may leave them out where they do not fit (.is-spare, shell2/bitratefit.js).
-  // Any other word ("stream starting", "Music server not responding") is news.
-  const wordAttrs = stateClass === 'play' ? 'class="now-state is-spare"' : `class="now-state" title="${escapeHtml(stateLabel)}"`;
+  // Any other word ("Music server not responding") is news; "stream starting"
+  // is too, but for seconds only (.is-brief).
+  const wordAttrs = stateClass === 'play' ? 'class="now-state is-spare"' : `class="now-state${stateClass === 'buf' ? ' is-brief' : ''}" title="${escapeHtml(stateLabel)}"`;
   let statusHTML;
   if (displayName) {
     // displayName sits in a .track-inner so a too-long "Station: ... · track"

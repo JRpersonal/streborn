@@ -1492,6 +1492,8 @@ html.ui2 .ui2-player .ui2-go-source {
 html.ui2 .ui2-player .ui2-go-source:hover { background: transparent; color: var(--u-accent); }
 html.ui2 .ui2-go-source[hidden] { display: none; }
 html.ui2 .ui2-go-source-text {
+  /* Room for the underline inside the box that clips the words. */
+  padding-block: 3px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1927,13 +1929,14 @@ html.ui2 .ui2-shell:has(.ui2-spk-row.is-current .u-pill[data-kind="standby"]) .u
    with the play-state edge, so it keeps its box) and the link outside it: the
    bar takes the grid's tracks as a subgrid, the plain wrappers around them
    step aside (display: contents), and every piece is put in its cell. Row 2's
-   columns: up to three words, the time (it gives way first), the link right
-   after it (at most 40% of the zone), and the rest of the line empty. The
+   columns: up to three words, the time, the link right after it (always whole:
+   where it does not fit, shell2/bitratefit.js makes room, #1587), and the rest
+   of the line empty. The
    gaps are margins because an empty track would still keep its gap. */
 @supports (grid-template-columns: subgrid) {
   html.ui2 .ui2-now-row {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, auto)) minmax(min-content, max-content) fit-content(40%) minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, auto)) minmax(min-content, max-content) max-content minmax(0, 1fr);
     grid-template-rows: auto auto;
     align-items: center;
     gap: 0;
@@ -1963,14 +1966,13 @@ html.ui2 .ui2-shell:has(.ui2-spk-row.is-current .u-pill[data-kind="standby"]) .u
   html.ui2 .ui2-player .status-main > small { grid-row: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* The first thing on the second line keeps a little room from the
      play-state edge, as the title's glyph does above it. */
-  html.ui2 .ui2-player .status-main > :not(small) + small { margin-left: var(--u-space-1); }
+  html.ui2 .ui2-player .status-main > :not(small) + small { margin-inline-start: var(--u-space-1); }
   html.ui2 .ui2-player .track-progress { grid-row: 2; grid-column: 4; min-width: 0; margin-inline-start: var(--u-space-3); }
   html.ui2 .ui2-player .status-main:not(:has(> small)) + .track-progress { margin-inline-start: var(--u-space-1); }
   /* The bar of a song with a length gives up width before the line runs out
      of the zone (grouped Spotify in the smallest window): 96px where there
      is room, never under 24px; the clock stays whole. */
   html.ui2 .ui2-player .track-progress .track-bar { flex: 0 1 96px; width: 96px; min-width: 24px; }
-  /* Its words give way first; the arrow and the 40px target stay. */
   html.ui2 .ui2-player .ui2-go-source {
     grid-row: 2;
     grid-column: 5;
@@ -1991,14 +1993,16 @@ html.ui2 .ui2-player-now { container: ui2np / inline-size; }
 /* Above that the bitrate and the state word are measured
    (shell2/bitratefit.js): whole, or not there. Where the bitrate would be cut
    ("156 kbit/…") it steps aside (#2513), then "playing" ("pla…", #1587),
-   or the key where the word is news, such as "stream starting". A screen reader
+   or the key where the word is news, and "stream starting" itself where even
+   that is not enough. A screen reader
    still gets a hidden word: the line is the player's live region. */
 html.ui2 .ui2-player .status-main > small.now-bitrate { white-space: nowrap; }
 html.ui2 .ui2-player .status-main > small:is(.now-bitrate, .now-key).is-cut { display: none; }
 html.ui2 .ui2-player .status-main > small.now-state.is-cut { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
-html.ui2 .ui2-player .status-main > small.now-state.is-cut + small { margin-left: var(--u-space-1); }
+html.ui2 .ui2-player .status-main > small.now-state.is-cut + small { margin-inline-start: var(--u-space-1); }
 /* For one measure, never painted: a piece at the width of its words. */
-html.ui2 .ui2-player .status-main > small.is-measuring { width: max-content; min-width: max-content; max-width: none; }
+html.ui2 .ui2-player .status-main > small.is-measuring,
+html.ui2 .ui2-player .ui2-go-source-text.is-measuring { flex: none; width: max-content; min-width: max-content; max-width: none; }
 html.ui2 .ui2-player .status-bar:has(.now-cover:not(.hidden)) { padding-inline-start: 58px; min-height: 48px; }
 /* In the smallest window the words need the room more. */
 @container ui2np (width < 320px) {
@@ -2008,15 +2012,41 @@ html.ui2 .ui2-player .status-bar:has(.now-cover:not(.hidden)) { padding-inline-s
 @container ui2np (width < 380px) {
   html.ui2 .ui2-player .status-main > small.now-bitrate { display: none; }
   html.ui2 .ui2-player .status-play:has(.track-bar:not(.hidden)) .status-main > small.now-state { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
-  html.ui2 .ui2-player .status-play:has(.track-bar:not(.hidden)) .status-main > small.now-state + small { margin-left: var(--u-space-1); }
+  html.ui2 .ui2-player .status-play:has(.track-bar:not(.hidden)) .status-main > small.now-state + small { margin-inline-start: var(--u-space-1); }
   html.ui2 .ui2-player .track-progress .track-bar { flex-basis: 40px; width: 40px; }
-  /* The link's words give way before the key's: it takes what the line
-     leaves, never less than its arrow and 40px target. */
-  @supports (grid-template-columns: subgrid) {
-    html.ui2 .ui2-now-row {
-      grid-template-columns: repeat(3, minmax(0, auto)) minmax(min-content, max-content) minmax(var(--u-target), 1fr) 0;
-    }
+}
+/* The smallest window at the normal text size: the controls stand closer, which
+   gives the line under the title about 50px more. */
+@container ui2shell (1000px <= width < 1100px) {
+  html.ui2 .ui2-player { column-gap: var(--u-space-1); padding-inline: var(--u-space-3); }
+  html.ui2 :is(.ui2-player-side, .ui2-player-sound, .ui2-player .controls, .ui2-player .volume-control) { gap: var(--u-space-1); }
+}
+
+/* What plays over the whole width of the player, above the buttons, where its
+   second line does not fit beside them (shell2/bitratefit.js, #1587): a large
+   text size in a small window, long words. Title, words, time and link share
+   one line there, so the player grows by that line only. */
+html.ui2 .ui2-player.is-stacked { grid-template-columns: auto minmax(min-content, 1fr); row-gap: 0; }
+html.ui2 .ui2-player.is-stacked .ui2-player-now { grid-column: 1 / -1; }
+@supports (grid-template-columns: subgrid) {
+  html.ui2 .ui2-player.is-stacked .ui2-now-row {
+    grid-template-columns: minmax(0, max-content) repeat(3, minmax(0, auto)) minmax(min-content, max-content) max-content minmax(0, 1fr);
+    grid-template-rows: auto;
   }
+  html.ui2 .ui2-player.is-stacked .status-bar { grid-row: 1; min-height: var(--u-target); }
+  html.ui2 .ui2-player.is-stacked .status-main > :not(small) { grid-column: 1; }
+  html.ui2 .ui2-player.is-stacked .status-main > small { grid-row: 1; }
+  html.ui2 .ui2-player.is-stacked .status-main > :not(small) + small { margin-inline-start: var(--u-space-3); }
+  html.ui2 .ui2-player.is-stacked .track-progress { grid-row: 1; grid-column: 5; }
+  html.ui2 .ui2-player.is-stacked .ui2-go-source { grid-row: 1; grid-column: 6; }
+  html.ui2 .ui2-player.is-stacked .status-bar .now:has(.now-link) { padding-block: 13px; margin-block: -13px; }
+  html.ui2 .ui2-player.is-stacked .now-link { padding-block: 13px; }
+}
+html.ui2 .ui2-player.is-stacked .status-bar:has(.now-cover:not(.hidden)) { padding-inline-start: 48px; }
+html.ui2 .ui2-player.is-stacked .now-cover { width: 36px; height: 36px; }
+@container ui2shell ((width < 1000px) and (height >= 560px)) or (width < 760px) {
+  html.ui2 .ui2-player.is-stacked { grid-template-columns: minmax(0, 1fr) auto; }
+  html.ui2 .ui2-player.is-stacked .ui2-player-transport { justify-self: start; }
 }
 
 /* The "still updating" strip (.ua-mini, style.css) floats at the bottom of the
