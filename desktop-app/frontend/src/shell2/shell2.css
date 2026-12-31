@@ -2002,7 +2002,7 @@ html.ui2 .ui2-player .status-main > small.now-state.is-cut { position: absolute;
 html.ui2 .ui2-player .status-main > small.now-state.is-cut + small { margin-inline-start: var(--u-space-1); }
 /* For one measure, never painted: a piece at the width of its words. */
 html.ui2 .ui2-player .status-main > small.is-measuring,
-html.ui2 .ui2-player .ui2-go-source-text.is-measuring { flex: none; width: max-content; min-width: max-content; max-width: none; }
+html.ui2 .ui2-player :is(.ui2-go-source-text, .group-vol-label).is-measuring { flex: none; width: max-content; min-width: max-content; max-width: none; }
 html.ui2 .ui2-player .status-bar:has(.now-cover:not(.hidden)) { padding-inline-start: 58px; min-height: 48px; }
 /* In the smallest window the words need the room more. */
 @container ui2np (width < 320px) {

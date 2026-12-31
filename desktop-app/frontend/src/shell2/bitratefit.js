@@ -109,7 +109,9 @@ export function fitLine(zone) {
   const stacked = player.classList.contains(STACKED_CLASS);
   if (stacked && stackedFor.get(player) === now) { fitPieces(zone); return; }
   if (stacked) player.classList.remove(STACKED_CLASS);
-  if (fitPieces(zone) && zone.clientWidth >= MIN_ZONE_W) return;
+  // Grouped, the slider beside the buttons may be too short for its own name.
+  const name = typeof player.querySelector === 'function' ? player.querySelector('.group-vol-label') : null;
+  if (fitPieces(zone) && zone.clientWidth >= MIN_ZONE_W && !(name && isCut(name))) return;
   stackedFor.set(player, now);
   player.classList.add(STACKED_CLASS);
   fitPieces(zone);

@@ -120,7 +120,7 @@ export function auditNow(rootSel) {
       if (x > 0.5 && y > 0.5) out.overlap.push(`${a.label} x ${b.label} (${Math.round(x)}x${Math.round(y)})`);
     }
   }
-  for (const el of [...q('.status-main > small'), ...q('.ui2-go-source-text'), ...q('.track-time'), ...q('.status-main > .muted')]) {
+  for (const el of [...q('.status-main > small'), ...q('.ui2-go-source-text'), ...q('.track-time'), ...q('.status-main > .muted'), ...q('.ui2-player-groupvol .group-vol-label')]) {
     if (!seen(el) && !el.matches('.ui2-go-source-text')) continue;
     if (el.closest('[hidden]')) continue;
     const room = el.getBoundingClientRect().width;

@@ -13,6 +13,7 @@ import { test, expect } from '../fixtures.mjs';
 import { settle, runFor } from '../helpers/clock.mjs';
 import { KILL_ANIM } from '../helpers/a11y.mjs';
 import { bundle } from '../helpers/i18n.mjs';
+import { ROSTER } from '../../testkit/demo-data.mjs';
 import { NOW, PANDORA_READY, auditNow, fromKey, play } from '../helpers/nowplaying.mjs';
 
 const SHOTS = process.env.E2E_SHOTS || '';
@@ -86,5 +87,26 @@ test.describe('now playing over the whole width', () => {
     expect(await page.locator('#pauseBtn').boundingBox()).toEqual(before);
     await page.setViewportSize({ width: 1500, height: 800 });
     await expect.poll(async () => { await runFor(page, 50); return player.getAttribute('class'); }).not.toContain('is-stacked');
+  });
+});
+
+test.describe('now playing in a group, Ukrainian, Extra large text', () => {
+  const LR = ROSTER.livingRoom;
+  const members = [LR, ROSTER.bedroom].map((b) => ({ deviceID: b.deviceID, ip: b.host }));
+  const group = { master: LR.deviceID, senderIP: LR.host, members };
+  test.use({
+    ui2: true, fakeClock: true, appLocale: 'uk', scale: '3', viewport: { width: 1000, height: 536 },
+    scenario: { playing: { livingRoom: 'PLAY_STATE', bedroom: 'PLAY_STATE' }, zones: { livingRoom: group, bedroom: group } },
+  });
+
+  test('the group slider keeps its whole name', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 20_000);
+    await page.addStyleTag({ content: KILL_ANIM });
+    await play(page, 'radio playing');
+    await runFor(page, 33_000);
+    await expect(page.locator('#ui2Player')).toHaveClass(/\bis-grouped\b/);
+    const a = await page.evaluate(auditNow, '#ui2Player');
+    expect([a.overlap, a.cut, a.outside]).toEqual([[], [], []]);
   });
 });
