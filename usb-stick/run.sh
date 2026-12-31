@@ -1456,18 +1456,24 @@ fi
 VARIANT=$(cat /proc/variant 2>/dev/null | tr -d '\n\r ' | head -c 32)
 HOSTID=$(uname -n 2>/dev/null | tr -d '\n\r ' | head -c 32)
 
+# An EMPTY str-shim.so counts as "not there", here and in every check below:
+# the repository tracks only an empty stub, which the release build fills. A
+# stick written by an unfilled developer build must not replace a good copy.
 sync_shim_to_nand() {
-    if [ -r "$STICK_SHIM" ]; then
+    if [ -e "$STICK_SHIM" ] && [ ! -s "$STICK_SHIM" ]; then
+        setup_log "shim deploy: $STICK_SHIM is empty, treating it as missing"
+    fi
+    if [ -r "$STICK_SHIM" ] && [ -s "$STICK_SHIM" ]; then
         STICK_SHIM_SIZE=$(wc -c < "$STICK_SHIM" 2>/dev/null || echo "?")
         if cp "$STICK_SHIM" "$NAND_SHIM.new" 2>/dev/null && \
            mv "$NAND_SHIM.new" "$NAND_SHIM" 2>/dev/null; then
             chmod 644 "$NAND_SHIM" 2>/dev/null
             setup_log "shim deploy: synced stick -> NAND (stick=${STICK_SHIM_SIZE}B nand=$(wc -c < "$NAND_SHIM" 2>/dev/null)B at $NAND_SHIM)"
         else
-            setup_log "shim deploy: cp/mv stick -> NAND FAILED, keeping previous NAND copy (nand_existed=$([ -r "$NAND_SHIM" ] && echo yes || echo no))"
+            setup_log "shim deploy: cp/mv stick -> NAND FAILED, keeping previous NAND copy (nand_existed=$([ -s "$NAND_SHIM" ] && echo yes || echo no))"
             rm -f "$NAND_SHIM.new" 2>/dev/null
         fi
-    elif [ ! -r "$NAND_SHIM" ]; then
+    elif [ ! -s "$NAND_SHIM" ]; then
         setup_log "shim deploy: stick has no $STICK_SHIM and NAND has no $NAND_SHIM — hijack permanently disabled this boot"
     else
         setup_log "shim deploy: stick has no $STICK_SHIM, reusing NAND copy ($(wc -c < "$NAND_SHIM" 2>/dev/null)B at $NAND_SHIM)"
@@ -1541,8 +1547,8 @@ shim_stage_wrapper() {
         setup_log "shim stage: BAIL — disabled via $SHIM_DISABLE marker"
         return 0
     fi
-    if [ ! -r "$NAND_SHIM" ]; then
-        setup_log "shim stage: BAIL — no shim .so at $NAND_SHIM (sync_shim_to_nand must have failed earlier)"
+    if [ ! -s "$NAND_SHIM" ]; then
+        setup_log "shim stage: BAIL — no shim .so at $NAND_SHIM, or an empty one (sync_shim_to_nand must have failed earlier)"
         return 0
     fi
     if [ ! -e /opt/Bose/SoftwareUpdate ]; then
@@ -1634,6 +1640,11 @@ shim_late_swap() {
     fi
     if [ -e "$SHIM_DISABLE" ]; then
         setup_log "shim late-swap: BAIL — $SHIM_DISABLE marker present"
+        return 0
+    fi
+    # Backup and wrapper can be left from an earlier boot, so check the .so too.
+    if [ ! -s "$NAND_SHIM" ]; then
+        setup_log "shim late-swap: BAIL — no shim .so at $NAND_SHIM, or an empty one"
         return 0
     fi
     if [ ! -x "$SHIM_BACKUP" ] || [ ! -x "$SHIM_WRAPPER" ]; then
@@ -5288,7 +5299,8 @@ shim_already_active() {
 # not the process identity — restarting with LD_PRELOAD keeps the
 # whitelist slot valid.
 hijack_softwareupdate() {
-    if [ ! -r "$NAND_SHIM" ]; then
+    if [ ! -s "$NAND_SHIM" ]; then
+        setup_log "shim: no shim .so at $NAND_SHIM, or an empty one, cannot hijack"
         return 1
     fi
     if [ ! -x /opt/Bose/SoftwareUpdate ]; then

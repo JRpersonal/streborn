@@ -15,6 +15,11 @@
 #                           checkout ships a 0-byte stub, so without this a
 #                           fleet roll from a dev build leaves boxes without
 #                           Spotify. Restore the stub before committing.
+#   make shim-embed         fill usb-stick/str-shim.so (tracked as an empty
+#                           stub): compiled with zig when it is installed,
+#                           otherwise downloaded from the latest release and
+#                           checked against its SHA256SUMS. The wails and
+#                           strctl targets run it.
 #   make wails-dev          run the desktop app in dev mode with the
 #                           embedded helpers freshly built. The one
 #                           command you run for everyday work.
@@ -102,9 +107,10 @@ export HOME USERPROFILE TMP TEMP APPDATA LOCALAPPDATA GOPATH GOMODCACHE GOCACHE 
 WINFORMAT_OUT := sticksetup/embedded/winformat.exe
 AGENT_EMBED_OUT := desktop-app/agentbin/streborn-armv7l
 ENGINE_EMBED_OUT := desktop-app/agentbin/go-librespot-armv7l
+SHIM_EMBED_OUT := usb-stick/str-shim.so
 
 .PHONY: all build build-arm build-arm64 build-all \
-        winformat-embed agent-embed engine-embed winres wails-dev wails-build strctl \
+        winformat-embed agent-embed engine-embed shim-embed shim-embed-try winres wails-dev wails-build strctl \
         share-targets display-font phone-page test vet tidy clean
 
 all: build
@@ -173,12 +179,23 @@ engine-embed:
 	gh release download "$$tag" --repo JRpersonal/streborn -p go-librespot-armv7l -D $(dir $(ENGINE_EMBED_OUT)) --clobber
 	@echo "embedded $$(stat -c %s $(ENGINE_EMBED_OUT) 2>/dev/null || stat -f %z $(ENGINE_EMBED_OUT)) bytes into $(ENGINE_EMBED_OUT) -- restore the stub with 'git checkout -- $(ENGINE_EMBED_OUT)' before committing"
 
+# Fill the tracked empty shim stub. Restore it with
+# `git checkout -- $(SHIM_EMBED_OUT)` before committing, like the other stubs.
+shim-embed:
+	@sh usb-stick/shim/embed.sh $(SHIM_EMBED_OUT)
+
+# The same for the builds below: without zig and without a network they still
+# go through. Such a build leaves the shim out and logs that.
+shim-embed-try:
+	@sh usb-stick/shim/embed.sh $(SHIM_EMBED_OUT) || \
+		echo "WARNING: no speaker shim in this build, it will be left out of sticks and installs"
+
 # Run the desktop app in dev mode with embedded helpers freshly
 # built so format and OTA features actually work locally. The
 # `-reloaddirs ..` flag makes wails dev rebuild the Go backend
 # when a file in the root module (discovery, internal, cmd)
 # changes — not just the desktop-app dir.
-wails-dev: winformat-embed agent-embed
+wails-dev: winformat-embed agent-embed shim-embed-try
 	cd desktop-app && wails dev \
 		$(WAILS_TAGFLAG) \
 		-ldflags "$(APP_LDFLAGS)" \
@@ -199,7 +216,7 @@ winres:
 
 # Production-style local build. Embed slots populated, version
 # stamps wired in. Outputs to desktop-app/build/bin/.
-wails-build: winformat-embed agent-embed winres
+wails-build: winformat-embed agent-embed shim-embed-try winres
 	cd desktop-app && wails build \
 		$(WAILS_TAGFLAG) \
 		-ldflags "$(APP_LDFLAGS)" \
@@ -210,11 +227,12 @@ wails-build: winformat-embed agent-embed winres
 
 # strctl, the command-line tool for AI agents and scripts (docs/AUTOMATION.md):
 # the desktop app's package built with -tags strctl, so it runs the very Go code
-# behind the app's install and update buttons. No embed slots, no frontend, no
-# cgo: it downloads its own release's agent and engine and verifies them before
+# behind the app's install and update buttons. Of the embeds it needs only the
+# stick files with the shim (a speaker update rewrites an inserted stick). No
+# frontend, no cgo: it downloads its own release's agent and engine and verifies them before
 # installing anything. Same version stamp as the app (APP_LDFLAGS).
 STRCTL_EXE := $(shell $(GO) env GOEXE)
-strctl:
+strctl: shim-embed-try
 	@mkdir -p $(BIN_DIR)
 	cd desktop-app && CGO_ENABLED=0 $(GO) build -tags strctl -trimpath \
 		-ldflags "$(APP_LDFLAGS)" -o ../$(BIN_DIR)/strctl$(STRCTL_EXE) .

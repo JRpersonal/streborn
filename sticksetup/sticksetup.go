@@ -227,6 +227,31 @@ type WLANConfig struct {
 	Password string `json:"password"`
 }
 
+// walkStickTemplates calls fn for every template file that belongs on a stick.
+// An unfilled shim (a developer build with only the tracked empty stub) is left
+// out, so it never lands beside or over a good one on a stick or a speaker.
+func walkStickTemplates(src fs.FS, fn func(name string, data []byte) error) error {
+	return fs.WalkDir(src, ".", func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		// files.go is Go code, not meant for the stick.
+		if d.IsDir() || strings.HasSuffix(path, ".go") {
+			return nil
+		}
+		data, err := fs.ReadFile(src, path)
+		if err != nil {
+			return err
+		}
+		if path == usbstick.ShimName && !usbstick.IsShim(data) {
+			Logger.Warn("this build has no speaker shim embedded, leaving the file out",
+				"file", path, "bytes", len(data), "fix", "make shim-embed")
+			return nil
+		}
+		return fn(path, data)
+	})
+}
+
 // WriteStickFiles provisions the given target with the embedded usb-stick
 // templates plus, optionally, the stick agent binary.
 //
@@ -251,22 +276,7 @@ func WriteStickFiles(targetPath string, binaryBytes, goLibrespotBytes []byte, st
 	written := []string{}
 
 	// Embed files
-	stickFS := usbstick.Files()
-	err = fs.WalkDir(stickFS, ".", func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if d.IsDir() {
-			return nil
-		}
-		// files.go is Go code, not meant for the stick.
-		if strings.HasSuffix(path, ".go") {
-			return nil
-		}
-		data, err := fs.ReadFile(stickFS, path)
-		if err != nil {
-			return err
-		}
+	err = walkStickTemplates(usbstick.Files(), func(path string, data []byte) error {
 		dst := filepath.Join(targetPath, path)
 		if err := writeFile(dst, data); err != nil {
 			return fmt.Errorf("write %s: %w", path, err)
@@ -331,18 +341,7 @@ func WriteStickFiles(targetPath string, binaryBytes, goLibrespotBytes []byte, st
 // in lock-step with WriteStickFiles so the SSH path installs the identical set.
 func StickFileSet(binaryBytes, goLibrespotBytes []byte, stickVersion string) (map[string][]byte, error) {
 	files := map[string][]byte{}
-	stickFS := usbstick.Files()
-	err := fs.WalkDir(stickFS, ".", func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if d.IsDir() || strings.HasSuffix(path, ".go") {
-			return nil
-		}
-		data, err := fs.ReadFile(stickFS, path)
-		if err != nil {
-			return err
-		}
+	err := walkStickTemplates(usbstick.Files(), func(path string, data []byte) error {
 		files[path] = data
 		return nil
 	})
