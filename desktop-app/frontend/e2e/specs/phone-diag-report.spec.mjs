@@ -92,3 +92,31 @@ test.describe('Report a problem, inside the store app', () => {
     expect(await page.evaluate(() => window.downloadsForTest)).toBe(0);
   });
 });
+
+// The app asks whether to save or share the file after the page has handed it
+// over, so the page must not say it is saved (#2962). On the narrowest phone.
+for (const [lang, says, never] of [
+  ['en', 'The file is ready.', 'saved'],
+  ['de', 'Die Datei ist fertig.', 'gespeichert'],
+]) {
+  test.describe(`Report a problem at 320 px, ${lang}`, () => {
+    test.use({ viewport: { width: 320, height: 640 }, phoneLang: lang });
+    test.use({ phoneOverrides: { '/api/debug/state': { body: { agent: { version: '1.3.2' } } } } });
+
+    test('says the file is ready and fits', async ({ phone }) => {
+      const { page } = phone;
+      await bootDone(page);
+      await page.locator('#tabMore').click();
+      await page.locator('#btnDiag').click();
+      const msg = page.locator('#diagMsg');
+      await expect(msg).toContainText(says);
+      await expect(msg).not.toContainText(never);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(wide).toBeLessThanOrEqual(0);
+      if (process.env.SHOOT_DIR) {
+        await msg.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${process.env.SHOOT_DIR}/phone-diag-320-${lang}.png` });
+      }
+    });
+  });
+}
