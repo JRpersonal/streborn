@@ -144,6 +144,23 @@ func TestSpotifyInfoShowsTheFinalRefusalAfterASwitch(t *testing.T) {
 	}
 }
 
+// A refusal reported in the clock tick the play began in is the play's: the
+// Windows clock ticks in steps of up to 16 ms.
+func TestARefusalInTheTickOfThePlayCounts(t *testing.T) {
+	now := time.Now()
+	for name, m := range map[string]*Manager{
+		"engine report": {engineKeyDeniedAt: now},
+		"gave up":       {keyRefusalGaveUpAt: now},
+	} {
+		if !m.refusedSinceLocked(now) {
+			t.Errorf("%s: not counted", name)
+		}
+		if m.refusedSinceLocked(now.Add(1)) {
+			t.Errorf("%s: counted for a later play", name)
+		}
+	}
+}
+
 // Without an account to switch to nothing is held back.
 func TestSpotifyInfoKeepsTheRefusalWhenTheKeyDoesNotSwitch(t *testing.T) {
 	m, seen := switchHoldWorld(t, nil, []string{loggedIn})
@@ -188,13 +205,28 @@ func TestTheRefusalHoldIsBoundedAndCalledOff(t *testing.T) {
 	}
 }
 
+// engineRefusals are the two ways an engine says why it refused a play.
+var engineRefusals = map[string]func(m *Manager){
+	"event": func(m *Manager) { m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel) },
+	"log line": func(m *Manager) {
+		m.noteLibrespotLine(`level=error msg="failed handling request play" error="failed retrieving aes key with code 1"`)
+	},
+}
+
 // failPlays puts a 503 in front of the engine's /player/play, the answer to a
 // play it cannot take yet.
 func failPlays(t *testing.T, m *Manager) {
 	t.Helper()
+	failPlaysSaying(t, m, func() {})
+}
+
+// failPlaysSaying is failPlays for an engine that says something first.
+func failPlaysSaying(t *testing.T, m *Manager, say func()) {
+	t.Helper()
 	engine := httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "http", Host: m.apiAddr})
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/player/play" {
+			say()
 			http.Error(w, "", http.StatusServiceUnavailable)
 			return
 		}
@@ -210,10 +242,19 @@ func failPlays(t *testing.T, m *Manager) {
 func TestSpotifyInfoShowsNoRefusalWhenThePlayAfterASwitchFailsOtherwise(t *testing.T) {
 	m, _ := switchHoldWorld(t, []string{keyOwner}, []string{loggedIn})
 	m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+	engineRefusals["log line"](m) // the refused account's, just as fresh
 	m.bg.Wait()
 	failPlays(t, m)
-	if err := m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{}); err == nil {
+	err := m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{})
+	if err == nil {
 		t.Fatal("the play went through")
+	}
+	if IsAudioKeyDenied(err) {
+		t.Errorf("the other account's refusal is taken for this play's: %v", err)
+	}
+	m.bg.Wait()
+	if isRefused(m, keyOwner) {
+		t.Error("the working account the key switched to is stored as refused")
 	}
 	if !m.recallRestartedRecently() || !m.AudioKeyRefused() {
 		t.Fatal("setup: no recent switch, or no refusal on record")
@@ -221,6 +262,122 @@ func TestSpotifyInfoShowsNoRefusalWhenThePlayAfterASwitchFailsOtherwise(t *testi
 	if got := refusalInfo(t, m); got.any() {
 		t.Errorf("the refusal of the account that was left is shown: %+v", got)
 	}
+}
+
+// A third account could play the key if Spotify refused the one it switched to:
+// the refusal of the account that was left stays back until the audio all the
+// same, and a play that fails otherwise does not show it either.
+func TestTheRefusalStaysHeldWhenAThirdAccountCouldPlayTheKey(t *testing.T) {
+	press := func(t *testing.T, fail bool) (*Manager, error) {
+		m, _ := switchHoldWorld(t, []string{keyOwner, thirdAcct}, []string{loggedIn})
+		m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+		m.bg.Wait()
+		if fail {
+			failPlays(t, m)
+		}
+		return m, m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{})
+	}
+	t.Run("until the audio", func(t *testing.T) {
+		m, err := press(t, false)
+		if err != nil {
+			t.Fatalf("PlayAccount: %v", err)
+		}
+		m.mu.Lock()
+		m.recallRestartAt = time.Now().Add(-11 * time.Second)
+		m.mu.Unlock()
+		if got := refusalInfo(t, m); got.any() {
+			t.Errorf("shown before the audio: %+v", got)
+		}
+		m.noteAccountStreamed()
+		if got := refusalInfo(t, m); got.any() || held(m, time.Now()) {
+			t.Errorf("after the audio: held=%v %+v", held(m, time.Now()), got)
+		}
+	})
+	t.Run("the play fails otherwise", func(t *testing.T) {
+		m, err := press(t, true)
+		if err == nil {
+			t.Fatal("the play went through")
+		}
+		if got := refusalInfo(t, m); got.any() {
+			t.Errorf("shown after a failure that is no refusal: %+v", got)
+		}
+	})
+}
+
+// The account the key switched to is refused as well, seconds after the one that
+// was left: stored for it too, however the engine says so.
+func TestARefusalRightAfterASwitchIsStoredForTheNewAccount(t *testing.T) {
+	for name, say := range engineRefusals {
+		t.Run(name, func(t *testing.T) {
+			m, _ := switchHoldWorld(t, []string{keyOwner}, []string{loggedIn})
+			m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+			m.bg.Wait()
+			failPlaysSaying(t, m, func() { say(m) })
+			if err := m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{}); !IsAudioKeyDenied(err) {
+				t.Errorf("PlayAccount = %v, want the refusal", err)
+			}
+			m.bg.Wait()
+			if !isRefused(m, keyOwner) {
+				t.Error("the refused account is not stored")
+			}
+		})
+	}
+}
+
+// The account the key switched to is refused and a third one plays the key: no
+// refusal shows at any step, the second one's included.
+func TestNoRefusalShowsWhileAThirdAccountTakesOver(t *testing.T) {
+	m, seen := switchHoldWorld(t, []string{keyOwner, thirdAcct}, []string{loggedIn, keyOwner})
+	if err := m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{}); err != nil {
+		t.Fatalf("PlayAccount: %v", err)
+	}
+	m.bg.Wait()
+	for _, s := range []string{"start", "play as " + keyOwner, "play as " + thirdAcct} {
+		if got, ok := seen[s]; !ok || got.any() {
+			t.Errorf("%s: asked=%v, shown: %+v", s, ok, got)
+		}
+	}
+}
+
+// A play on the account signed in by now, with a third one that could take
+// over: the second try after "not reachable yet", and any key on its own
+// account. An earlier refusal stays back until the audio, a new one shows.
+func TestTheHoldWithoutASwitchLastsUntilTheAudio(t *testing.T) {
+	press := func(t *testing.T) *Manager {
+		m, _ := switchHoldWorld(t, []string{keyOwner, thirdAcct}, []string{loggedIn})
+		m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+		m.bg.Wait()
+		// The first try switched and ended without a session.
+		first := m.beginRefusalHold()
+		if err := m.writeActiveCredential(storedCredential{Username: keyOwner, Data: []byte(keyOwner + "-login")}); err != nil {
+			t.Fatal(err)
+		}
+		m.noteEngineAccount(keyOwner)
+		m.endRefusalHold(context.Background(), first, ErrSpotifyNotReachable)
+		time.Sleep(20 * time.Millisecond) // the Windows clock ticks in steps
+		if err := m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{}); err != nil {
+			t.Fatalf("PlayAccount: %v", err)
+		}
+		if got := refusalInfo(t, m); got.any() {
+			t.Fatalf("shown before the audio: %+v", got)
+		}
+		return m
+	}
+	t.Run("audio", func(t *testing.T) {
+		m := press(t)
+		time.Sleep(20 * time.Millisecond)
+		m.noteAccountStreamed()
+		if got := refusalInfo(t, m); got.any() || held(m, time.Now()) {
+			t.Errorf("after the audio: held=%v %+v", held(m, time.Now()), got)
+		}
+	})
+	t.Run("refused after all", func(t *testing.T) {
+		m := press(t)
+		m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+		if got := refusalInfo(t, m); !got.AudioKeyRefused {
+			t.Errorf("the refusal is held back: %+v", got)
+		}
+	})
 }
 
 // heldSwitch is a speaker on which a key's play with another account than the
@@ -279,7 +436,7 @@ func TestAudioFromBeforeTheSwitchKeepsTheRefusalHold(t *testing.T) {
 		t.Fatal("over before the switch")
 	}
 	time.Sleep(20 * time.Millisecond) // the Windows clock ticks in steps
-	m.noteLastPlay(h)
+	m.noteHeldPlay(h, true)
 	if !held(m, time.Now()) {
 		t.Error("the audio from before the switch ended the hold")
 	}
