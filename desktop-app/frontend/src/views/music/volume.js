@@ -20,7 +20,7 @@ import { WHEEL_END, WHEEL_MIN_STEP_MS, WHEEL_START, steppedValue } from '../../s
 import { $ } from '../../utils.js';
 import { setHTMLIfChanged } from '../../domwrite.js';
 import { setSpeakerVolume } from '../../speakervolume.js';
-import { showVolumeValue, stepNeedsFreshRead } from './volumestep.js';
+import { createStepper, showVolumeValue, stepNeedsFreshRead } from './volumestep.js';
 import { scheduleWakeVolumeRereads } from './wakevolume.js';
 
 // Volume slider in the music tab. Uses SetBoxVolume, debounced so a
@@ -380,50 +380,35 @@ export function mountVolume() {
     // slider, so both layouts clamp and round a step the same way.
     //
     // A slider number older than a few seconds is read from the speaker first
-    // (musicVolSyncedAt). Notches that arrive during that read are added up and
-    // go out as one step from the fresh level.
-    let stepPending = 0;
-    let stepReading = false;
-    const stepVolume = async (delta) => {
-      const box = state.currentBox;
-      if (!box) return;
-      if (stepReading) {
-        stepPending += delta;
-        return;
-      }
+    // (musicVolSyncedAt, createStepper).
+    const stepVolume = createStepper({
+      target: () => state.currentBox,
       // While a level is on its way the slider is ahead of the speaker, and a
       // read would step from the level before it: one press of "-" after a drag
       // from 60 down to 20 sent 59 (#2929).
-      const askedAt = Date.now();
-      if (!setSpeakerVolume.touchedSince(askedAt - 1200) && stepNeedsFreshRead(askedAt, musicVolSyncedAt)) {
-        stepReading = true;
-        stepPending = delta;
-        try {
-          const r = await readMusicVolume(box);
-          const vol = sameBoxIdentity(state.currentBox, box) ? musicVolumeLevel(r) : null;
-          if (typeof vol === 'number' && !setSpeakerVolume.touchedSince(askedAt)) {
-            musicVolEl.value = String(vol);
-            showVolumeValue(musicVolValEl, String(vol), t);
-            musicVolSyncedAt = Date.now();
-          }
-        } catch {} finally {
-          stepReading = false;
-        }
-        delta = stepPending;
-        stepPending = 0;
-        if (!delta || !sameBoxIdentity(state.currentBox, box)) return;
-      }
-      const cur = parseInt(musicVolEl.value, 10) || 0;
-      const next = steppedValue(musicVolEl, delta);
-      if (next === cur) return;
-      liftMuteForVolumeGesture();
-      musicVolEl.value = String(next);
-      showVolumeValue(musicVolValEl, String(next), t);
-      musicVolBox = box;
-      state.musicVolBusy = false;
-      state.musicVolUntil = Date.now() + 1200;
-      sendMusicVolume(box, next);
-    };
+      needsRead: (now) => !setSpeakerVolume.touchedSince(now - 1200) && stepNeedsFreshRead(now, musicVolSyncedAt),
+      same: (box) => sameBoxIdentity(state.currentBox, box),
+      read: async (box, askedAt) => {
+        const r = await readMusicVolume(box);
+        const vol = sameBoxIdentity(state.currentBox, box) ? musicVolumeLevel(r) : null;
+        if (typeof vol !== 'number' || setSpeakerVolume.touchedSince(askedAt)) return;
+        musicVolEl.value = String(vol);
+        showVolumeValue(musicVolValEl, String(vol), t);
+        musicVolSyncedAt = Date.now();
+      },
+      move: (box, delta) => {
+        const cur = parseInt(musicVolEl.value, 10) || 0;
+        const next = steppedValue(musicVolEl, delta);
+        if (next === cur) return;
+        liftMuteForVolumeGesture();
+        musicVolEl.value = String(next);
+        showVolumeValue(musicVolValEl, String(next), t);
+        musicVolBox = box;
+        state.musicVolBusy = false;
+        state.musicVolUntil = Date.now() + 1200;
+        sendMusicVolume(box, next);
+      },
+    });
     const volDown = $('volDown');
     const volUp = $('volUp');
     // Focusing the slider on a button press also arms the wheel gesture below, so
