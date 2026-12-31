@@ -239,6 +239,25 @@ describe('fitLine in the player (#1587)', () => {
       expect(p.player.classList.contains(FITTING_CLASS)).toBe(false);
     }
   });
+  it('looks again when the window gets higher, the link changes or a group comes or goes', () => {
+    for (const [what, change] of [
+      ['height', (p) => { p.player.parentElement.clientHeight = 600; }],
+      ['link', (p) => { p.text.textContent = 'Radio'; }],
+      ['group', (p) => { p.player.classList.add('is-grouped'); }],
+    ]) {
+      let words = 90;
+      const p = inPlayer(40, 90);
+      const rect = p.text.getBoundingClientRect;
+      p.text.getBoundingClientRect = function r() { return words === 90 ? rect.call(this) : { width: words }; };
+      fitLine(p.zone);
+      words = 30;
+      fitLine(p.zone);
+      expect(p.stacked(), `${what} as before`).toBe(true);
+      change(p);
+      fitLine(p.zone);
+      expect(p.stacked(), what).toBe(false);
+    }
+  });
   it('keeps it there until the window or the link changes', () => {
     const p = inPlayer(40, 90);
     fitLine(p.zone);
@@ -314,6 +333,16 @@ describe('watchLineFit', () => {
     expect(tight.br.classList.contains(CUT_CLASS)).toBe(false);
     frames.shift()();
     expect(tight.br.classList.contains(CUT_CLASS)).toBe(true);
+  });
+
+  it('watches the height of the window too', () => {
+    const { zone } = zoneWith(40);
+    const shell = {};
+    const player = { classList: classes(), clientWidth: 770, parentElement: { clientHeight: 412 } };
+    zone.closest = (sel) => (sel === '.ui2-shell' ? shell : player);
+    const seen = [];
+    watchLineFit(zone, { ResizeObserver: class { observe(el) { seen.push(el); } } });
+    expect(seen).toEqual([zone, shell]);
   });
 
   it('runs without the observers an old engine may lack', () => {

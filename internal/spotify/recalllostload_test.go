@@ -23,12 +23,14 @@ import (
 type lostLoadEngine struct {
 	mu       sync.Mutex
 	m        *Manager
-	to       string        // where the session goes, "<unknown>" when empty
-	cluster  string        // /connect/devices once signed in
-	signIn   time.Duration // how long the engine has no session after the transfer
-	noReady  bool          // an engine without playback_ready
-	login    time.Duration // when /status names the user again, before the cluster is there
-	survives bool          // the load outlasts the transfer
+	to       string           // where the session goes, "<unknown>" when empty
+	cluster  string           // /connect/devices once signed in
+	signIn   time.Duration    // how long the engine has no session after the transfer
+	noReady  bool             // an engine without playback_ready
+	login    time.Duration    // when /status names the user again, before the cluster is there
+	survives bool             // the load outlasts the transfer
+	user     func() string    // who is logged in, "u" when nil
+	refuse   func(n int) bool // runs in play n, true refuses it
 	bodies   []map[string]any
 	playedAt []time.Time
 	movedAt  time.Time
@@ -90,7 +92,11 @@ func (e *lostLoadEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.URL.Path {
 	case "/status":
-		st := map[string]any{"username": "u", "paused": e.paused, "buffering": e.loading, "shuffle_context": false, "track": nil}
+		user := "u"
+		if e.user != nil {
+			user = e.user()
+		}
+		st := map[string]any{"username": user, "paused": e.paused, "buffering": e.loading, "shuffle_context": false, "track": nil}
 		if e.track != "" {
 			st["track"] = map[string]string{"uri": "spotify:track:" + e.track, "name": e.track}
 		}
@@ -104,6 +110,10 @@ func (e *lostLoadEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		e.bodies = append(e.bodies, body)
 		e.playedAt = append(e.playedAt, time.Now())
+		if e.refuse != nil && e.refuse(len(e.bodies)) {
+			http.Error(w, "", http.StatusInternalServerError)
+			return
+		}
 		e.loading, e.paused = true, true
 		if len(e.bodies) == 1 {
 			go e.moveAway()
