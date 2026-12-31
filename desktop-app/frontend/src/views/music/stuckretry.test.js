@@ -29,6 +29,8 @@ vi.mock('./nowplaying.js', () => ({
   renderNowPlayingBar: () => {},
   renderQueueControls: () => {},
   resetTrackProgress: () => {},
+  statusAsk: () => ({}),
+  takeStatusAnswer: () => true,
   trackPos: { key: '', at: 0 },
 }));
 vi.mock('./presets.js', () => ({ refreshPresetsIfChanged: () => {} }));
