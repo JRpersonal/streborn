@@ -395,7 +395,7 @@ function skipHtml() {
   const loc = getLocale();
   const today = todayISO(doc.zone);
   const chip = (label, from, to, inner, cls = '') =>
-    `<span class="alarms-chip${from !== to ? ' alarms-chip-run' : ''}${cls}">${inner || escapeHtml(label)}<button type="button" class="alarms-chip-x" data-skip-del="${escapeAttr(from)}" data-skip-del-to="${escapeAttr(to)}" aria-label="${escapeAttr(`${t('alarms.skipRemove')} ${label}`)}">${TRASH_ICON}</button></span>`;
+    `<span class="alarms-chip${from !== to ? ' alarms-chip-run' : ''}${cls}">${inner || escapeHtml(label)}<button type="button" class="alarms-chip-x" data-skip-del="${escapeAttr(from)}" data-skip-del-to="${escapeAttr(to)}" title="${escapeAttr(`${t('alarms.skipRemove')} ${label}`)}" aria-label="${escapeAttr(`${t('alarms.skipRemove')} ${label}`)}">${TRASH_ICON}</button></span>`;
   const chips = skipRuns(doc.skipDates).map((run) => {
     const label = runLabel(run, loc, t);
     if (run.from === run.to) return chip(label, run.from, run.to);

@@ -339,6 +339,7 @@ import { openLibrary, libraryAfterSpeakerSearch, initLibraryView, libraryNowPlay
 // getRoomNames are main.js-local helpers it reuses, injected below.
 import {
   renderSetupTargetPicker,
+  hideSetupPasswords,
   loadWifiProfiles,
   refreshDrives,
   initSetupView,
@@ -1069,6 +1070,7 @@ function switchView(view) {
     // (shorty310, discussion #852). The panel is cleared on every entry unless
     // an install is actually running, whose live status must stay visible.
     if (!installRunActive()) { const r = $('setupResult'); if (r) r.innerHTML = ''; }
+    hideSetupPasswords();
     refreshDrives();
     // Re-render the target picker on every entry into the Setup
     // tab. The list may have changed (newly powered speaker,
