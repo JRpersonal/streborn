@@ -33,7 +33,7 @@ import (
 // Two escapes count as label text too, so the part in front of one is not
 // left in clear: \uXXXX in raw JSON ("Alex's-iMac.local") and the \NNN
 // decimal escape DNS-SD writes for a space ("Alex\032MacBook._raop._tcp.local").
-var localHostRegex = regexp.MustCompile(`(?i)(?:[\p{L}\p{N}_'’-]|\\u[0-9a-f]{4}|\\[0-9]{3})+(?:\.(?:[\p{L}\p{N}_'’-]|\\u[0-9a-f]{4}|\\[0-9]{3})+)*\.local\.?`)
+var localHostRegex = byLine(`(?i)(?:[\p{L}\p{N}_'’-]|\\u[0-9a-f]{4}|\\[0-9]{3})+(?:\.(?:[\p{L}\p{N}_'’-]|\\u[0-9a-f]{4}|\\[0-9]{3})+)*\.local\.?`, 0, ".local")
 
 // keepLocalHosts are .local names that identify nobody: the boot script the
 // box runs (a FILE, /mnt/nv/rc.local, which the bundle is read for) and the
@@ -52,7 +52,7 @@ var keepLocalHosts = map[string]bool{
 // still caught syslog tags (wpa_supplicant[wlan0]), so the content also has to
 // look like a machine name; see looksLikeHost. Log lines that name a media
 // server under a key are handled more thoroughly by scrubMediaServerAttrs.
-var mediaServerNameRegex = regexp.MustCompile(`(\p{Lu}[\p{L}\p{N}_-]*)\[([\p{L}\p{N}_ .'’-]{4,80})\]`)
+var mediaServerNameRegex = byLine(`(\p{Lu}[\p{L}\p{N}_-]*)\[([\p{L}\p{N}_ .'’-]{4,80})\]`, 0, "[")
 
 // looksLikeHost is true for bracket content shaped like a machine name: a
 // hyphenated or dotted name (Alexs-MacBook-Pro, nas.local), one with an
@@ -144,7 +144,7 @@ func isFilePath(s string, start, end int) bool {
 // firmware host SoundTouch-NAME#..., Bose-SM2-DEV#...) has already been masked
 // by a pass that knows its shape and is left alone.
 func scrubLocalHosts(s string) string {
-	locs := localHostRegex.FindAllStringIndex(s, -1)
+	locs := localHostRegex.findAll(s)
 	if len(locs) == 0 {
 		return s
 	}
@@ -238,7 +238,7 @@ func scrubMediaServerNames(s string) string {
 // "library search" has no colon on purpose: the desktop's summary line of a
 // whole-library search is msg="library search", and its unanswered= list
 // carried the names of the #1705 reporter's PC and NAS in clear (2026-11-22).
-var mediaServerLineRegex = regexp.MustCompile(`(?m)^[^\n]*\bmsg="?(dlna:|library resolve:|library:|media server:|library search|library browse|folder card replay:|queue)[^\n]*`)
+var mediaServerLineRegex = byLine(`(?m)^[^\n]*\bmsg="?(dlna:|library resolve:|library:|media server:|library search|library browse|folder card replay:|queue)[^\n]*`, 0, "dlna:|library|media server:|folder card replay:|queue")
 
 // serverNameUnderName are the line prefixes whose "name" key is a server. On
 // the others (a queue preset save, a library key) it is the music.
@@ -371,7 +371,7 @@ func scrubMediaServerAttrs(s string) string {
 // on the "dlna: SSDP NOTIFY listener joined" line. The default names are kept,
 // anything else is hashed.
 var (
-	ifaceAttrRegex    = regexp.MustCompile(`(\biface=)(?:"((?:[^"\\\n]|\\.)*)"|([^\s"]+))`)
+	ifaceAttrRegex    = byLine(`(\biface=)(?:"((?:[^"\\\n]|\\.)*)"|([^\s"]+))`, 0, "iface=")
 	ifaceDefaultRegex = regexp.MustCompile(`(?i)^(?:(?:eth|wlan|wlp\w*|enp\w*|en|wl|lo|br|usb|rndis|bond|docker|veth|tun|tap|utun|bridge)\d*|(?:ethernet|wi-?fi|wlan|lan)(?: \d+)?|vethernet \([^)]*\)|loopback pseudo-interface \d+)$`)
 )
 

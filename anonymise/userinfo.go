@@ -72,7 +72,7 @@ var supportKeys = map[string]bool{
 // in quotes do not, Wi-Fi keys and PINs are often digits only.
 var (
 	shortPasswordKeyRegex = regexp.MustCompile(`(?i)^(?:pass|pwd)$`)
-	passwordAttrRegex     = regexp.MustCompile(`(?i)(\b(password|passwd|pass|pwd)=)(?:(\\*")([^"\\\n]*)|([^\s"'\\&,;)}\]<]+))`)
+	passwordAttrRegex     = byLine(`(?i)(\b(password|passwd|pass|pwd)=)(?:(\\*")([^"\\\n]*)|([^\s"'\\&,;)}\]<]+))`, 0, "pass|pwd")
 )
 
 // passwordKeyRegex are always masked, tokenKeyRegex only from eight characters
@@ -88,9 +88,9 @@ func normKey(k string) string {
 
 var (
 	// userInfoHint is the cheap first look; most text has none of it.
-	userInfoHint = regexp.MustCompile(`(?i)(?:first|last|given|family|sur|full)_?name|birth|mail|phone|(?:postal|zip)_?code|inscription|gender|userinfo|userlogininfo|token|secret|arl|pass|pwd|credential|picture_?(?:small|medium|big|xl)|tracklist|<username|lt;username|003cusername`)
+	userInfoHint = byLine(`(?i)(?:first|last|given|family|sur|full)_?name|birth|mail|phone|(?:postal|zip)_?code|inscription|gender|userinfo|userlogininfo|token|secret|arl|pass|pwd|credential|picture_?(?:small|medium|big|xl)|tracklist|<username|lt;username|003cusername`, 0, "name|birth|mail|phone|code|inscription|gender|userinfo|userlogininfo|token|secret|arl|pass|pwd|credential|picture|tracklist")
 
-	jsonKeyRegex = regexp.MustCompile(`(` + quoteToken + `)([A-Za-z_][A-Za-z0-9_-]*)` + quoteToken + `[ \t]*:[ \t]*`)
+	jsonKeyRegex = byLine(`(`+quoteToken+`)([A-Za-z_][A-Za-z0-9_-]*)`+quoteToken+`[ \t]*:[ \t]*`, 0, `":|;:|0022:| :|`+"\t:")
 	quoteAtStart = regexp.MustCompile(`^` + quoteToken)
 	quoteAny     = regexp.MustCompile(quoteToken)
 	bareNumber   = regexp.MustCompile(`^-?[0-9][0-9.eE+-]*`)
@@ -98,16 +98,16 @@ var (
 	// userInfoCallbackRegex is a traced firmware call about a user document,
 	// up to the bracket that opens its values: CDeezerClient logs
 	// UserLoginInfoCB(<signature>)(<document>).
-	userInfoCallbackRegex = regexp.MustCompile(`(?i)User(?:Login)?Info[A-Za-z]*\([^()\n]*\)[ \t]*\(`)
+	userInfoCallbackRegex = byLine(`(?i)User(?:Login)?Info[A-Za-z]*\([^()\n]*\)[ \t]*\(`, 0, "userinfo|userlogininfo")
 	callbackCodeRegex     = regexp.MustCompile(`^'?[0-9]{1,4}'?$`)
 
-	personalAttrRegex = regexp.MustCompile(`(?i)(?:\b|\\[nrt])(` + personalKeyNames + `)[ \t]*[:=][ \t]*`)
+	personalAttrRegex = byLine(`(?i)(?:\b|\\[nrt])(`+personalKeyNames+`)[ \t]*[:=][ \t]*`, 0, "first|last|given|family|sur|full|birth|mail|phone|postal|zip|inscription")
 
-	personalElementRegex = regexp.MustCompile(`(?i)` + tagOpen + `(?:[A-Za-z0-9]+:)?(` + personalKeyNames + `|gender|username|credential|password|passwd|pass|pwd|token|secret)(?:\s[^<>\n]*?)?` + tagClose)
+	personalElementRegex = byLine(`(?i)`+tagOpen+`(?:[A-Za-z0-9]+:)?(`+personalKeyNames+`|gender|username|credential|password|passwd|pass|pwd|token|secret)(?:\s[^<>\n]*?)?`+tagClose, 1, "first|last|given|family|sur|full|birth|mail|phone|postal|zip|inscription|gender|username|credential|pass|pwd|token|secret")
 	tagCloseLast         = regexp.MustCompile(`(?i)` + tagClose + `\s*$`)
 	tagOpenRegex         = regexp.MustCompile(`(?i)` + tagOpen)
 
-	firmwareLinePrefix = regexp.MustCompile(`:(?:VERBOSE|DEBUG|INFO|NOTICE|WARN|WARNING|ERROR|CRITICAL|FATAL)[\] ][ ]?`)
+	firmwareLinePrefix = byLine(`:(?:VERBOSE|DEBUG|INFO|NOTICE|WARN|WARNING|ERROR|CRITICAL|FATAL)[\] ][ ]?`, 0, ":V|:D|:I|:N|:W|:E|:C|:F")
 	// fragmentKeyRegex is the rest of a field name a line can start with, up to
 	// the field's value: `stname":` or, when only the colon is left, `:`.
 	fragmentKeyRegex   = regexp.MustCompile(`^(?:[A-Za-z0-9_]*` + quoteToken + `)?[ \t]*:[ \t]*`)
@@ -288,7 +288,7 @@ func documentAround(s string, pos int, q string) zone {
 // not a document are replaced here, since nothing says what they are; an error
 // code stays.
 func maskCallbacks(s string) (string, []zone) {
-	locs := userInfoCallbackRegex.FindAllStringIndex(s, -1)
+	locs := userInfoCallbackRegex.findAll(s)
 	if locs == nil {
 		return s, nil
 	}
@@ -372,7 +372,7 @@ func maskPersonalValue(key, v string) string {
 // maskUserDocuments masks the fields of user documents in s.
 func maskUserDocuments(s string) string {
 	s, zones := maskCallbacks(s)
-	keys := jsonKeyRegex.FindAllStringSubmatchIndex(s, -1)
+	keys := jsonKeyRegex.findAll(s)
 	if keys == nil {
 		return s
 	}
@@ -445,7 +445,7 @@ func maskUserDocuments(s string) string {
 func maskPersonalAttrs(s string) string {
 	var b strings.Builder
 	prev := 0
-	for _, k := range personalAttrRegex.FindAllStringSubmatchIndex(s, -1) {
+	for _, k := range personalAttrRegex.findAll(s) {
 		if k[0] < prev {
 			continue
 		}
@@ -487,7 +487,7 @@ func maskPasswordAttrs(s string) string {
 func maskPersonalElements(s string) string {
 	var b strings.Builder
 	prev := 0
-	for _, k := range personalElementRegex.FindAllStringSubmatchIndex(s, -1) {
+	for _, k := range personalElementRegex.findAll(s) {
 		if k[0] < prev {
 			continue
 		}
@@ -609,7 +609,7 @@ func textDepth(before string) int {
 func maskLogFragments(s string) string {
 	var b strings.Builder
 	prev := 0
-	for _, loc := range firmwareLinePrefix.FindAllStringIndex(s, -1) {
+	for _, loc := range firmwareLinePrefix.findAll(s) {
 		at := loc[1]
 		// A message cut at maxDocument can end inside the next prefix.
 		if loc[0] < prev || at == len(s) {
@@ -647,27 +647,30 @@ func scrubUserInfo(s string) string {
 // sources stay out: their "account" is a socket label or a media server.
 const musicServices = `(?:DEEZER|SPOTIFY|PANDORA|AMAZON|SIRIUSXM[A-Z_]*|IHEART[A-Z_]*|TUNEIN|RHAPSODY|NAPSTER|SOUNDCLOUD|TIDAL|QOBUZ|QQMUSIC|QPLAY[0-9]*)`
 
+// musicWords are the starts of musicServices.
+const musicWords = "DEEZER|SPOTIFY|PANDORA|AMAZON|SIRIUSXM|IHEART|TUNEIN|RHAPSODY|NAPSTER|SOUNDCLOUD|TIDAL|QOBUZ|QQMUSIC|QPLAY"
+
 // firmwareAccountRegexes are the places the firmware writes a music-service
 // account without naming it as one. An account can be a plain number or a
 // handle, so the mail pass alone does not cover them. Group 2 is the account.
-var firmwareAccountRegexes = []*regexp.Regexp{
-	regexp.MustCompile(`(\busr[ \t]*:[ \t]*)([^\s,)"\\]+)`),
-	regexp.MustCompile(`(\bAcceptAccount\([^"\\\n]{0,200}?\bdisplayName[ \t]*:[ \t]*)([^)"\\\n]+)`),
-	regexp.MustCompile(`(\bsource:` + musicServices + ` name:)([^"\\\n]{1,120}?)( secret|$)`),
-	regexp.MustCompile(`(\bSTSIPC\(` + musicServices + `, '?)([^')"\\\n]+)`),
+var firmwareAccountRegexes = []*lineRegexp{
+	byLine(`(\busr[ \t]*:[ \t]*)([^\s,)"\\]+)`, 0, "usr"),
+	byLine(`(\bAcceptAccount\([^"\\\n]{0,200}?\bdisplayName[ \t]*:[ \t]*)([^)"\\\n]+)`, 0, "AcceptAccount("),
+	byLine(`(\bsource:`+musicServices+` name:)([^"\\\n]{1,120}?)( secret|$)`, 0, "source:"),
+	byLine(`(\bSTSIPC\(`+musicServices+`, '?)([^')"\\\n]+)`, 0, "STSIPC("),
 	// The state machine of one account, DEEZER(<account>): Handle... or
 	// DEEZER(<account>)Hsm::Init(). Brackets anywhere else, or with words in
 	// them, hold a state; a long number is an account wherever it stands.
-	regexp.MustCompile(`(\b` + musicServices + `\()([^()"\\\s]+)(\)(?::|[ ]?Hsm\b))`),
-	regexp.MustCompile(`(\b` + musicServices + `\()([0-9]{5,})`),
-	regexp.MustCompile(`(\bShelby Source Name )([^"\\\n]{1,120}?)( to Marge)`),
-	regexp.MustCompile(`(\bBoseApp-Persistence/[0-9]+/)([0-9]{5,})`),
-	regexp.MustCompile(`(\bPDO found for name=)([0-9]{5,})`),
+	byLine(`(\b`+musicServices+`\()([^()"\\\s]+)(\)(?::|[ ]?Hsm\b))`, 0, musicWords),
+	byLine(`(\b`+musicServices+`\()([0-9]{5,})`, 0, musicWords),
+	byLine(`(\bShelby Source Name )([^"\\\n]{1,120}?)( to Marge)`, 0, "Shelby Source Name "),
+	byLine(`(\bBoseApp-Persistence/[0-9]+/)([0-9]{5,})`, 0, "BoseApp-Persistence/"),
+	byLine(`(\bPDO found for name=)([0-9]{5,})`, 0, "PDO found for name="),
 	// The user's part of a service's address: the photo under images/user/, and
 	// .../user/<id>/flow or .../profile/<id> (three digits and up: user/5.0 is a
 	// version). PHP writes the slashes escaped.
-	regexp.MustCompile(`(?i)(\bimages\\*/user\\*/)([^/\\\s"'<>?&]+)`),
-	regexp.MustCompile(`(?i)((?:\brun\\*/)?\b(?:user|profile)\\*/)([0-9]{3,}[A-Za-z0-9_-]*)`),
+	byLine(`(?i)(\bimages\\*/user\\*/)([^/\\\s"'<>?&]+)`, 0, "images"),
+	byLine(`(?i)((?:\brun\\*/)?\b(?:user|profile)\\*/)([0-9]{3,}[A-Za-z0-9_-]*)`, 0, "user|profile"),
 }
 
 // serviceNameRegex is a source's own name standing where an account could.
@@ -705,11 +708,11 @@ const mailAt = `(?:@|%(?:25)*40|&(?:amp;)*#(?:64|x40);|\\+u0040)`
 
 var (
 	// What follows the domain must not go on with it: live@128.mp3 is a file.
-	mailRegex = regexp.MustCompile(`(` + mailLocal + `)(` + mailAt + `)([\p{L}\p{N}.-]+\.\p{L}{2,})(?:[^\p{L}\p{N}]|$)`)
+	mailRegex = byLine(`(`+mailLocal+`)(`+mailAt+`)([\p{L}\p{N}.-]+\.\p{L}{2,})(?:[^\p{L}\p{N}]|$)`, 1, "@|%|&|u0040")
 	// cutMailRegex is an address the end of a shortened line runs through.
-	cutMailRegex     = regexp.MustCompile(`(` + mailLocal + `)(` + mailAt + `)([\p{L}\p{N}-]*(?:\.[\p{L}\p{N}-]+)*)(\.\.\.)`)
-	cutMailLastRegex = regexp.MustCompile(`(` + mailLocal + `)(` + mailAt + `)([\p{L}\p{N}.-]*)()$`)
-	mailHint         = regexp.MustCompile(`@|%40|%2540|%252540|#64;|#x40;|u0040`)
+	cutMailRegex     = byLine(`(`+mailLocal+`)(`+mailAt+`)([\p{L}\p{N}-]*(?:\.[\p{L}\p{N}-]+)*)(\.\.\.)`, 0, "@|%|&|u0040")
+	cutMailLastRegex = byLine(`(`+mailLocal+`)(`+mailAt+`)([\p{L}\p{N}.-]*)()$`, 0, "@|%|&|u0040")
+	mailHint         = byLine(`@|%40|%2540|%252540|#64;|#x40;|u0040`, 0, "@|%|#|u0040")
 	// encodedDelimiter is what precedes an address in a percent-encoded query.
 	encodedDelimiter = regexp.MustCompile(`(?i)%(?:25)*(?:3D|26|3F|2F|20|3A|2C|3B|22|3C|3E|0A|0D|09)`)
 	leadingEscape    = regexp.MustCompile(`^(?:u[0-9a-fA-F]{4}|[nrtbf])`)
@@ -725,10 +728,10 @@ func scrubMails(s string) string {
 	return replaceMails(replaceMails(s, mailRegex), cutMailRegex)
 }
 
-func replaceMails(s string, re *regexp.Regexp) string {
+func replaceMails(s string, re *lineRegexp) string {
 	var b strings.Builder
 	prev := 0
-	for _, m := range re.FindAllStringSubmatchIndex(s, -1) {
+	for _, m := range re.findAll(s) {
 		from := m[2]
 		local := s[from:m[3]]
 		// The n of a line break written as \n is not part of the address, and

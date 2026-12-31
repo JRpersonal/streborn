@@ -186,6 +186,7 @@ func (s *Server) handleDebugState(w http.ResponseWriter, r *http.Request) {
 		refuseLANOnly(w, r, "debug only from LAN")
 		return
 	}
+	started := time.Now()
 	const maxRead = 8 * 1024
 	readTail := func(path string) string {
 		b, err := os.ReadFile(path)
@@ -421,7 +422,11 @@ func (s *Server) handleDebugState(w http.ResponseWriter, r *http.Request) {
 	for k, v := range collectDebugSections(fns, debugSectionTimeout) {
 		state[k] = v
 	}
+	collected := time.Now()
 	s.writeDebugState(w, state, r.URL.Query().Get("raw") == "1")
+	// Where the time went, for the next file: masking once took two minutes on
+	// a speaker that was playing, and no log said so (#2962).
+	s.logger.Info("debug state answered", "collect", collected.Sub(started), "maskAndSend", time.Since(collected))
 }
 
 // writeDebugState writes the debug state, MASKED unless the caller explicitly
