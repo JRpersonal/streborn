@@ -981,6 +981,9 @@ img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:borde
 .fav-confirm .rec-q { flex:1 1 100%; text-align:start; overflow-wrap:anywhere; }
 .fav-confirm .rec-title { flex:1 1 100%; text-align:start; font-weight:600; overflow-wrap:anywhere; }
 .fav-confirm .rec-err { flex:1 1 100%; text-align:start; color:var(--muted); font-size:13px; }
+/* Why a tapped Recently played or Pandora row did not start (rowNote): a line
+   of its own at the end of that row. */
+.station .rec-err { flex:1 1 100%; margin-top:0; text-align:start; }
 .recent-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; padding-top:10px; border-top:1px solid var(--line); }
 .recent-foot:empty { display:none; }
 .recent-foot .btn { min-height:44px; padding:8px 12px; font-size:13px; }
@@ -10942,7 +10945,7 @@ function renderPandora() {
   pandoraStations.forEach(function (st) {
     var row = document.createElement('div'); row.className = 'station';
     row.appendChild(presetArtImg(presetArtCands({ art: st.art || '' }), st.name || st.itemName));
-    row.appendChild(rowName(st.name || st.itemName || st.location, function (btn) { startPandora(st, btn); }));
+    row.appendChild(rowName(st.name || st.itemName || st.location, function (btn) { return startPandora(st, btn); }));
     stationBtns(row).appendChild(pandoraStar(st, row));
     box.appendChild(row);
   });
@@ -11018,15 +11021,18 @@ async function loadPandora() {
 /* Shared by the Pandora list and a Pandora row in Recently played (#1101). */
 async function startPandora(st, btn) {
   press(btn);
-  var res = await postPlay('/api/pandora/play', { location: st.location, name: st.name || '', type: st.type || '' });
+  var name = st.name || st.itemName || '';
+  var res = await postPlay('/api/pandora/play', { location: st.location, name: name, type: st.type || '' });
   if (res.ok) {
     forgetStationPlay();
     showTab('Play');
-    setNow(T.starting + ' ' + (st.name || ''), T.pleaseWait);
+    setNow(T.starting + ' ' + name, T.pleaseWait);
     setTimeout(refreshStatus, 1500);
     setTimeout(refreshStatus, 3500);
-  } else if (!res.handled) {
-    searchMsg(findFail(res), true);
+  } else if (!isPairFollowerRefusal(res.data)) {
+    // That refusal opens the Listen tab with its own card; a broken pair's
+    // card stands there too, out of sight from a list on the Find tab.
+    rowNote(btn, res.handled ? T.pairBroken : findFail(res));
   }
 }
 
@@ -14556,13 +14562,41 @@ function rowName(text, play) {
     // fails axe's label-content-name-mismatch).
     var pw = document.createElement('span'); pw.className = 'vh'; pw.textContent = T.play + ': ';
     nm.appendChild(pw);
-    nm.addEventListener('click', function(){ play(nm); });
+    nm.addEventListener('click', function(){ startOnce(nm, play); });
   }
   var nmT = document.createElement('span');
   nmT.textContent = text;
   nmT.title = text;
   nm.appendChild(nmT);
   return nm;
+}
+// startOnce runs a row's start and ignores further taps on that row until it
+// has answered, so a double tap sends one start. The 600 ms (as long as press
+// shows) cover a second tap that comes after a quick answer; the 30 s free a
+// row whose answer never comes.
+// Another row stays free: a wrong tap is corrected at once.
+async function startOnce(btn, play) {
+  if (btn.starting) return;
+  btn.starting = true;
+  rowNote(btn, '');
+  var after = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
+  try { await Promise.all([Promise.race([play(btn), after(30000)]), after(600)]); }
+  finally { btn.starting = false; }
+}
+// rowNote says in the tapped row why it did not start, scrolled clear of the
+// tab bar; '' takes the line away. The message line at the top of the Find tab
+// is out of sight from a long list. A favourite has no room for a line in its
+// row, so that one still uses the line at the top, scrolled into view.
+function rowNote(btn, text) {
+  var row = btn && btn.closest('.station');
+  if (!row) { searchMsg(text, true); favReveal(document.getElementById('searchMsg')); return; }
+  var old = row.querySelector('.rec-err');
+  if (old) old.remove();
+  if (!text) return;
+  var m = document.createElement('div'); m.className = 'msg bad rec-err'; m.setAttribute('role', 'status');
+  row.appendChild(m);
+  m.textContent = text;
+  favReveal(m);
 }
 // recentRow draws one Recently played row: the name, the line under it and the
 // buttons. acct is what the row may print about the Spotify account, spSlot the
@@ -14631,9 +14665,9 @@ function recentRow(e, idx, acct, spSlot) {
 // by the speaker's own Pandora client, the same call the Pandora list makes
 // (#1101).
 function recentPlayFor(e, idx, spSlot) {
-  if (spSlot) return function(btn){ press(btn); playSlot(spSlot, null, e.cardName || ''); setTimeout(loadRecent, 4000); };
-  if (e.source === 'pandora' && e.cardURL) return function(btn){ startPandora({ location: e.cardURL, name: e.cardName || '', type: e.itemType || '' }, btn); setTimeout(loadRecent, 4000); };
-  if ((e.source === 'radio' || e.source === 'upnp') && e.cardURL && e.cardURL.indexOf('http') === 0) return function(btn){ playRecent(idx, btn); };
+  if (spSlot) return function(btn){ press(btn); setTimeout(loadRecent, 4000); return playSlot(spSlot, null, e.cardName || ''); };
+  if (e.source === 'pandora' && e.cardURL) return function(btn){ setTimeout(loadRecent, 4000); return startPandora({ location: e.cardURL, name: e.cardName || '', type: e.itemType || '' }, btn); };
+  if ((e.source === 'radio' || e.source === 'upnp') && e.cardURL && e.cardURL.indexOf('http') === 0) return function(btn){ return playRecent(idx, btn); };
   return null;
 }
 // favForRecent finds the favourite a Recently played card stands for. The

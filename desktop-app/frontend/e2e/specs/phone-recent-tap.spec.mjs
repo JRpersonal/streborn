@@ -15,6 +15,8 @@ const ROWS = '#recentList > .station';
 const plays = (handler, before) => handler.calls.slice(before)
   .filter((c) => c.method === 'POST' && new URL(c.url).pathname === '/api/play').length;
 
+const lastPlay = (handler) => JSON.parse(handler.calls.filter((c) => c.method === 'POST' && new URL(c.url).pathname === '/api/play').pop().body);
+
 async function ready(page) {
   await expect(page.locator(ROWS)).toHaveCount(3);
   await page.waitForLoadState('networkidle');
@@ -32,6 +34,19 @@ test('a tap on the name plays the row, and the row has no Play button any more',
   const before = handler.calls.length;
   await name.click();
   await expect.poll(() => plays(handler, before)).toBe(1);
+  expect(lastPlay(handler)).toMatchObject({ url: 'http://example.com/jazz24', title: 'Jazz24' });
+});
+
+test('a double tap plays the row once, and it can be tapped again', async ({ phone }) => {
+  const { page, handler } = phone;
+  await ready(page);
+  const name = page.locator(ROWS).filter({ hasText: 'Jazz24' }).locator('.rec-play');
+  const before = handler.calls.length;
+  await name.dblclick();
+  await expect.poll(() => name.evaluate((n) => n.starting)).toBe(false);
+  expect(plays(handler, before)).toBe(1);
+  await name.click();
+  await expect.poll(() => plays(handler, before)).toBe(2);
 });
 
 test('the keyboard plays the row too', async ({ phone }) => {
