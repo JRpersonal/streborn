@@ -2584,6 +2584,7 @@
   "settingsView.backupImportBtn": "Gendan backup",
   "settingsView.backupExportDone": "Sikkerhedskopieret: {{favs}} favoritter, {{presets}} forudindstillinger fra {{speakers}} højttalere, indstillingerne for {{settings}} højttalere.",
   "settingsView.backupNotReached": "Ikke med: {{names}}. Tænd disse højttalere, og prøv igen for dem.",
+  "settingsView.backupNoSpeakers": "Der blev ikke fundet nogen højttaler med ST Reborn, så denne sikkerhedskopi indeholder kun dine favoritter. Søg efter dine højttalere, og gem den så igen.",
   "settingsView.backupPrivateNote": "Denne fil indeholder også dine webhook-adresser. Hold den privat, og del den ikke.",
   "backup.restoreIntro": "Hver højttaler i backuppen gendannes på sig selv. Vil du flytte en over på en anden højttaler, for eksempel en erstatning, så vælg den højttaler.",
   "backup.fileFrom": "Backup fra {{date}}",

@@ -2584,6 +2584,7 @@
   "settingsView.backupImportBtn": "Restore backup",
   "settingsView.backupExportDone": "Backed up: {{favs}} favorites, {{presets}} presets from {{speakers}} speakers, the settings of {{settings}} speakers.",
   "settingsView.backupNotReached": "Not included: {{names}}. Switch these speakers on and try again for them.",
+  "settingsView.backupNoSpeakers": "No speaker with ST Reborn was found, so this backup holds only your favorites. Search for your speakers, then save it again.",
   "settingsView.backupPrivateNote": "This file also holds your webhook addresses. Keep it private and do not share it.",
   "backup.restoreIntro": "Each speaker in the backup goes back onto itself. To move one onto another speaker, for example a replacement, pick that speaker.",
   "backup.fileFrom": "Backup from {{date}}",

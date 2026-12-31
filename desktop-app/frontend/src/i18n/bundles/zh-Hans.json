@@ -2584,6 +2584,7 @@
   "settingsView.backupImportBtn": "恢复备份",
   "settingsView.backupExportDone": "已备份：{{favs}} 个收藏，来自 {{speakers}} 台音箱的 {{presets}} 个预设，{{settings}} 台音箱的设置。",
   "settingsView.backupNotReached": "未包含：{{names}}。请打开这些音箱，再为它们重试一次。",
+  "settingsView.backupNoSpeakers": "没有找到装有 ST Reborn 的音箱，所以这份备份只包含你的收藏。请先搜索你的音箱，然后再保存一次。",
   "settingsView.backupPrivateNote": "这个文件里还有你的 Webhook 地址。请妥善保管，不要分享。",
   "backup.restoreIntro": "备份里的每台音箱都会恢复到它自己身上。要把某台转移到另一台音箱上（比如替换机），请选择那台音箱。",
   "backup.fileFrom": "{{date}} 的备份",
