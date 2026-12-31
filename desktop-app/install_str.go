@@ -507,10 +507,17 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 		// connection broke before any "sys reboot" left the speaker running,
 		// so the reachability probes below are measuring it as it is.
 		rebootedByUs = tapRebootSentSince(host, unlockStart)
-		if rebootedByUs {
+		switch {
+		case errors.Is(unlockErr, errUnlockDidNotOpenSSHBoxUp):
+			// The only restart was the unlock's own, minutes ago; the recovery
+			// deliberately left the box running so a late cloud check can still
+			// open its access. So the box is up now, not booting.
+			unlockOutcome = "plain unlock ran but did not open SSH; stock URLs restored and the speaker left running"
+			a.logger.Info("install_str: :17000 plain stick-free unlock did not open SSH; restored stock URLs and left the speaker running", "host", host)
+		case rebootedByUs:
 			unlockOutcome = "unlock ran but did not open SSH; stock URLs restored and speaker restarted"
 			a.logger.Info("install_str: :17000 stick-free unlock did not open SSH; restored stock URLs and restarted the speaker", "host", host)
-		} else {
+		default:
 			unlockOutcome = "unlock ran but did not open SSH; no restart reached the speaker"
 			a.logger.Info("install_str: :17000 stick-free unlock did not open SSH and no restart reached the speaker", "host", host)
 		}
@@ -531,6 +538,21 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 	// releases, 2026-11-18 to 11-23): no firewall, no stick and no second press
 	// changes it, one setup in Bose's own SoundTouch app does. Checked before
 	// the generic restart advice, which would only send the owner round again.
+	// The plain stick-free unlock ran, the box came back from its unlock restart
+	// and is on the network, but it did not open its install access inside the
+	// watch window. ST Reborn did NOT restart it a second time (the plain
+	// injection is a harmless dead .invalid host), so it is up and answering now,
+	// not booting. Checked before the rebootedByUs blocks, whose "still booting"
+	// wording the unlock restart would otherwise trigger: that restart is minutes
+	// old and the box is long back. The box opens its access on its own clock, so
+	// the advice is to wait briefly and try again, with no stick or power cut.
+	if errors.Is(unlockErr, errUnlockDidNotOpenSSHBoxUp) {
+		res.Code = "install-access-late"
+		res.Message = withFW("The speaker at "+host+" came back on the network after ST Reborn opened its install access and restarted it, but it had not opened the access itself when ST Reborn stopped watching.") +
+			"\n\n" + installAccessLateAdvice
+		a.logger.Warn("install_str: plain unlock ran, box back on the network with SSH still closed; left it running (not restarted), advising a retry shortly", "host", host, "unlock", unlockOutcome)
+		return true
+	}
 	if rebootedByUs && errors.Is(unlockErr, errBootstrapAccountRefused) {
 		res.Code = "speaker-not-set-up"
 		res.Message = withFW("The speaker turned down ST Reborn's stand-in account itself (Bose error 1038) and never contacted this PC. "+
