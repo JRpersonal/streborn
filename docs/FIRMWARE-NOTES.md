@@ -238,6 +238,76 @@ does not write every slot a second time behind the reconcile's pass. A
 second account read of the same boot can wipe the keys again; the
 account-read recheck (`accountresync.go`) writes them back after it.
 
+### A change on one speaker makes the others drop their keys
+
+STR gives every speaker the same account id (`stick@local`). When the
+account changes on one of them, the firmware of all the others reads its
+own account document again, and drops its preset list with it. Seen on
+three ST10 (firmware 27.0.6, field bundle 2026-12-30): a music server was
+added or removed 21 times on one speaker, and each time both others sent
+`GET .../account/stick@local/full` within 0.4 s of it. STR sends the other
+speakers nothing; how the firmware tells them is not known. A preset write
+does not trigger such a read.
+
+So any account read, at any time, is followed by one key check. A speaker
+that is awake gets its keys back within about 20 s (at most one check a
+minute), one that plays a native station once that has settled (next
+section), and a sleeping one once the account has been quiet for two
+minutes (`asleepWriteQuiet`, see "Deep standby").
+
+A sleeping speaker cannot simply wait for its wake, because on some models
+a press on an empty key from standby is lost. Field logs, keys that did
+hold a station, 2026-12-27 to 2026-12-30:
+
+| Model | Key trace of a preset press |
+|---|---|
+| ST10 (rhino) | analytics line while awake (Bluetooth, AUX, radio); none for any of the 6 selections out of `STANDBY` on the same speaker |
+| Wave SoundTouch, CineMate (lisa, scm and sm2) | none, awake or asleep, although the trace level was accepted |
+| ST20 (spotty) | press and release, also out of `STANDBY` (not for every selection) |
+| Portable (taigan) | press and release, also in `STANDBY` (measured 2026-09-06) |
+
+An empty key sends no selection frame either, so on the first two rows STR
+never learns of the press. On the other two the dead-key path plays it, 4 s
+after the press plus the time of the wake.
+
+The write itself does not wake the speaker. The bundles of the same days hold
+41 key syncs into `STANDBY` after which `/now_playing` still said `STANDBY`
+seconds later and no stream was fetched: ST10 (19), ST20 sm2 (7), Portable
+(6), ST30 scm (3), Wave sm2 (3), CineMate (2), SoundTouch 300 (1). The source
+frame out of standby that often follows is not a wake. The three syncs that
+ended awake each had a play running at the same moment. Not logged: an ST20
+or a Wave of the scm generation. The one documented case where the write does
+start music is a speaker STR has just woken for a group (#900); there it
+waits.
+
+### What a preset write does to a speaker that plays
+
+Read from the agent logs of field bundles (2026-09-08 to 2026-12-30): the
+gabbo source frames and the stream proxy's connection in the 12 s after
+each full key write.
+
+| Speaker state at the write | Keys written | What happened | Seen on |
+|---|---|---|---|
+| native station (`LOCAL_INTERNET_RADIO`) playing for 34 s or more | all native | no source change, no stream drop, 6 of 6 | ST10 (rhino, 2; the keys were missing from its list), ST20 (spotty, 3), Wave SoundTouch III (scm lisa, 1) |
+| native station playing | mostly UPnP form (Spotify keys) | source goes to `UPNP` 0.3 s later | ST30 (sm2 mojo) |
+| `UPNP` | native | source goes to `LOCAL_INTERNET_RADIO` | ST10 |
+| native station started 1 to 4 s before | either | the start breaks off, the source flips several times | ST10, ST20, Wave |
+| `STANDBY` | either | a source frame out of standby within 0.1 to 1.2 s | ST10, ST20, ST30 |
+
+So a write takes the speaker to the source it names. It is harmless only
+when that is the source already playing and the start is over. Not seen
+yet: taigan, an all-native write on mojo, and a speaker leading a group.
+No row says what a listener hears; an open stream connection and an
+unchanged source are what the logs can show.
+
+STR uses the first row once (`cmd/agent/reassertdrop.go`, #2829): keys
+dropped by its own re-assert or by a later account read are written back
+about 30 s into the native station that plays, when every key is a radio station
+and the speaker is in no group. Those writes use the native form or
+nothing, each after a `now_playing` read that still shows the station.
+Every other write into STR's own playback waits for
+`forcedPlayHoldCeiling`.
+
 ## Reaching the agent on BCO speakers (chipset whitelist)
 
 On the newer "BCO" chassis (the Portable, and every `scm`-module
@@ -611,6 +681,15 @@ countdown was pinned down via #119 (ST30 fleet bundles, 2026-07-26):
   sleeping entirely (`/proc/uptime` spanning days). v0.9.21 removes the
   reconnect churn and skips the forced re-sync while a box demonstrably
   idles in standby.
+
+- **The maintenance pass wrote into sleeping speakers too.** Until the
+  account-read check above, a key list that had gone empty was refilled
+  every five minutes whatever the speaker did: the write ledgers of two
+  sleeping ST10 read `addpreset@STANDBY=20` for one hour (2026-12-30).
+  Lost keys are now written into a sleep once per loss, and again only
+  after another account read: at most three times, after 2 minutes, 30
+  minutes and 2 hours without an account read, and after that at the wake. The first ten minutes after the agent start are exempt: a
+  freshly booted speaker reads `STANDBY` as well.
 
 Standing rule for all future work: any feature that would add periodic
 box-API writes must be checked against this countdown first. Keep-awake

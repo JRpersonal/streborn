@@ -158,6 +158,8 @@ Privacy:
                        compared on them
     streaming accounts ACCT#<hash>, including mail addresses and a
                        Spotify account written anywhere in a log line
+    account details    names, birthday, country and pictures of a music
+                       service login replaced with ***
     Wi-Fi              network names and keys removed, not hashed
     this PC's account  replaced with <user>, in a path or anywhere else
   The hashes are salted with a value this installation keeps and never

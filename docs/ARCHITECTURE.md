@@ -1197,7 +1197,9 @@ once and lives on NAND from then on.
 The desktop app keeps its own per-speaker records under the OS
 user-config dir (`%AppData%\ST Reborn`, `~/Library/Application
 Support/ST Reborn`, `~/.config/ST Reborn`): `known-speakers.json`
-(last-seen hosts for the cold-start direct probe), `update-intent.json`
+(last-seen hosts for the cold-start direct probe, with name and model so
+a speaker that does not answer after a start is listed as offline:
+`desktop-app/discovery_remembered.go`), `update-intent.json`
 (what each speaker should be running, so an interrupted update is
 finished), `stereo-pair-names.json` (display names keyed on the pair's
 member deviceIDs), `app-state.json` (one-way flags, including the

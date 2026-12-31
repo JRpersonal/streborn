@@ -10,6 +10,9 @@
 // <title> line is stored, the rest is deflated, so the agent can stamp the
 // speaker's name into the head without compressing the page on the box.
 //
+// The comment lines of the page's scripts are left out, as empty lines
+// (internal/jscomments): they took a seventh of the compressed page.
+//
 // It leaves an up-to-date file alone, so the committed bytes only change when
 // the page does, not whenever a newer Go compresses a little differently.
 package main
@@ -22,6 +25,7 @@ import (
 	"os"
 
 	"github.com/JRpersonal/streborn/internal/gzsplice"
+	"github.com/JRpersonal/streborn/internal/jscomments"
 )
 
 const (
@@ -63,6 +67,11 @@ func main() {
 	page, err := os.ReadFile(src)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	page, err = jscomments.StripPage(page)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, src+":", err)
 		os.Exit(1)
 	}
 	split, err := splitPoint(page)

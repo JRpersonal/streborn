@@ -197,7 +197,7 @@ type holdSaver struct {
 	// deadKey reports whether a key STR's store holds is missing from the
 	// speaker's own list (deadKeyOnBox), playDeadKey plays it and asks for
 	// the key re-sync (presetWsHandler.playDeadKey). Either nil: off.
-	deadKey     func(slot int) deadKeyVerdict
+	deadKey     func(slot int, pressed time.Time) deadKeyVerdict
 	playDeadKey func(slot int, v deadKeyVerdict)
 	// masterNear reports whether the main speaker of this speaker's
 	// permanent group reported a remote press near a press here

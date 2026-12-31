@@ -34,7 +34,8 @@ var mobileBetaState struct {
 
 // MobileBeta returns the checked switch as strings: state ("off", "beta",
 // "store") and the links (ios, androidGroup, androidOptIn, feedback, iosStore,
-// androidStore), empty where there is none.
+// androidStore), empty where there is none. In state "beta" a store link stands
+// in for the beta links of its own platform (package mobilebeta).
 func (a *App) MobileBeta() map[string]string {
 	// Kill switch shared with the update check: a user who runs with the
 	// startup check off gets no website request from this either.

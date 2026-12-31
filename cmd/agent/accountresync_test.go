@@ -13,7 +13,7 @@ type fireLog struct {
 	at    []time.Time
 }
 
-func (f *fireLog) fire(reads int) {
+func (f *fireLog) fire(reads int, _ bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.fires = append(f.fires, reads)
@@ -84,37 +84,64 @@ func TestAccountResyncSeparateBurstsEachGetACheck(t *testing.T) {
 	}
 }
 
-// TestAccountResyncIgnoresReadsAfterTheBootWindow: past the boot window an
-// account read changes nothing, so it cannot become a source of extra reads
-// of the speaker's key list.
-func TestAccountResyncIgnoresReadsAfterTheBootWindow(t *testing.T) {
-	const delay = 10 * time.Millisecond
+// TestAccountResyncChecksReadsAfterTheBootWindow: a music server added on
+// another speaker of the home makes this one read its account hours after its
+// boot, and drops its keys. Such a read gets its check too, one per burst.
+func TestAccountResyncChecksReadsAfterTheBootWindow(t *testing.T) {
+	keepLateAccountRead(t)
 	var log fireLog
-	r := newAccountResync(time.Minute, delay, log.fire)
-	clock := r.start.Add(2 * time.Minute)
+	r := newAccountResync(time.Minute, 20*time.Millisecond, log.fire)
+	clock := r.start.Add(92 * time.Minute)
 	r.now = func() time.Time { return clock }
 
 	r.noteAccountRead()
-	time.Sleep(10 * delay)
-	if fires, _ := log.snapshot(); len(fires) != 0 {
-		t.Fatalf("checks = %v for a read after the boot window, want none", fires)
-	}
-
-	// Inside the window the same read arms a check.
-	clock = r.start.Add(30 * time.Second)
 	r.noteAccountRead()
-	if fires := log.waitFires(1, 2*time.Second); len(fires) != 1 {
-		t.Fatalf("checks = %v for a read inside the boot window, want one", fires)
+	if fires := log.waitFires(1, 2*time.Second); len(fires) != 1 || fires[0] != 2 {
+		t.Fatalf("checks = %v for two reads after the boot window, want one covering both", fires)
+	}
+	if got := lastLateAccountRead(); !got.Equal(clock) {
+		t.Errorf("late read noted at %v, want %v", got, clock)
 	}
 }
 
+// TestAccountResyncLateChecksKeepTheirDistance: somebody switching music
+// servers on and off costs one key write a minute at most, and the last change
+// is still checked.
+func TestAccountResyncLateChecksKeepTheirDistance(t *testing.T) {
+	keepLateAccountRead(t)
+	var log fireLog
+	r := newAccountResync(time.Millisecond, time.Millisecond, log.fire)
+	r.start = r.start.Add(-time.Hour)
+	r.gap = 300 * time.Millisecond
+
+	r.noteAccountRead()
+	log.waitFires(1, 2*time.Second)
+	r.noteAccountRead()
+	fires := log.waitFires(2, 2*time.Second)
+	if len(fires) != 2 {
+		t.Fatalf("checks = %v, want the second change checked too", fires)
+	}
+	if _, at := log.snapshot(); at[1].Sub(at[0]) < 250*time.Millisecond {
+		t.Errorf("the checks ran %v apart, want the gap kept", at[1].Sub(at[0]))
+	}
+}
+
+// keepLateAccountRead starts the test without a late account read and puts the
+// old value back.
+func keepLateAccountRead(t *testing.T) {
+	t.Helper()
+	old, gone := lateAccountRead.Swap(0), lateChecksGone.Swap(0)
+	t.Cleanup(func() { lateAccountRead.Store(old); lateChecksGone.Store(gone) })
+}
+
 // TestAccountResyncReportsLateReadsSparingly: a read after the boot window is
-// reported (it is the moment the keys go missing with nothing to recheck
-// them), but a firmware that reads its account every few minutes must not
+// reported (it is the moment the keys go missing), but a firmware that reads its account every few minutes must not
 // write a line each time.
 func TestAccountResyncReportsLateReadsSparingly(t *testing.T) {
+	keepLateAccountRead(t)
 	var log fireLog
-	r := newAccountResync(time.Minute, time.Millisecond, log.fire)
+	r := newAccountResync(time.Minute, time.Hour, log.fire)
+	t.Cleanup(func() { r.timer.Stop() })
 	clock := r.start.Add(2 * time.Minute)
 	r.now = func() time.Time { return clock }
 
@@ -144,11 +171,11 @@ func TestAccountResyncStaleTimerDoesNothing(t *testing.T) {
 	r := newAccountResync(time.Hour, time.Hour, log.fire)
 	r.noteAccountRead()
 	r.noteAccountRead()
-	r.expire(1) // the first arming's timer, superseded by the second read
+	r.expire(1, false) // the first arming's timer, superseded by the second read
 	if fires, _ := log.snapshot(); len(fires) != 0 {
 		t.Fatalf("a stale timer ran the check: %v", fires)
 	}
-	r.expire(2)
+	r.expire(2, false)
 	if fires, _ := log.snapshot(); len(fires) != 1 || fires[0] != 2 {
 		t.Fatalf("checks = %v, want one covering both reads", fires)
 	}
@@ -167,8 +194,40 @@ func TestAskPresetRecheckArmsTheOrdinaryPass(t *testing.T) {
 
 	// The action is handed no resync scheduler at all, so it has no way to
 	// arm the forced full re-sync: only the ordinary pass can come of it.
-	askPresetRecheckAfterAccountRead(nil)(2)
+	askPresetRecheckAfterAccountRead(nil)(2, false)
 	if !presetRecheckAsk.Load() {
 		t.Error("the recheck was not armed")
+	}
+}
+
+// TestAccountResyncBrakes: a firmware that keeps reading its account by itself
+// is checked less often after three checks that found the keys gone, and says
+// so once. A calm half hour ends it.
+func TestAccountResyncBrakes(t *testing.T) {
+	keepLateAccountRead(t)
+	var log fireLog
+	r := newAccountResync(time.Minute, time.Millisecond, log.fire)
+	clock := r.start.Add(time.Hour)
+	r.now = func() time.Time { return clock }
+	r.gap, r.brake = time.Millisecond, time.Hour
+
+	for n := 1; n <= lateGoneMax; n++ {
+		r.noteAccountRead()
+		if fires := log.waitFires(n, 2*time.Second); len(fires) != n || r.braked {
+			t.Fatalf("checks = %v, braked=%v, want check %d without a brake", fires, r.braked, n)
+		}
+		noteKeyCheck(true)
+		clock = clock.Add(time.Minute)
+	}
+	r.noteAccountRead()
+	time.Sleep(50 * time.Millisecond)
+	if fires, _ := log.snapshot(); len(fires) != lateGoneMax || !r.braked {
+		t.Fatalf("checks = %v, braked=%v, want the next one held back", fires, r.braked)
+	}
+
+	clock = clock.Add(2 * time.Hour)
+	r.noteAccountRead()
+	if fires := log.waitFires(lateGoneMax+1, 2*time.Second); len(fires) != lateGoneMax+1 || r.braked {
+		t.Errorf("checks = %v, braked=%v after a calm stretch", fires, r.braked)
 	}
 }

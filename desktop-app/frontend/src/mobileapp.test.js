@@ -4,7 +4,7 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import {
   normalizeMobileBeta, isOpen, mobileAppTabLabel, mobileAppViewHTML, mobileAppCardHTML, stepText,
-  cardWanted, cardClosed, closeCard, CARD_CLOSED_KEYS, DEFAULT_FEEDBACK, TESTFLIGHT_APP,
+  mobileAppNews, cardWanted, cardClosed, closeCard, CARD_CLOSED_KEYS, DEFAULT_FEEDBACK, TESTFLIGHT_APP,
 } from './mobileapp.js';
 import { t } from './i18n/index.js';
 import en from './i18n/bundles/en.json';
@@ -20,6 +20,8 @@ const FB = 'https://github.com/JRpersonal/streborn/discussions/9999';
 const IOS = 'https://apps.apple.com/app/id123456789';
 const PLAY = 'https://play.google.com/store/apps/details?id=de.streborn.app';
 
+const JOIN = (...keys) => keys.map((k) => t(`mobileApp.${k}`)).join(' ');
+
 const beta = { state: 'beta', ios: TF, androidGroup: GRP, androidOptIn: OPT, feedback: FB };
 
 describe('normalizeMobileBeta', () => {
@@ -29,8 +31,8 @@ describe('normalizeMobileBeta', () => {
     }
   });
 
-  it('keeps a beta with its links and drops store links', () => {
-    const c = normalizeMobileBeta({ ...beta, iosStore: IOS });
+  it('keeps a beta with its links', () => {
+    const c = normalizeMobileBeta(beta);
     expect(c).toEqual({ state: 'beta', ios: TF, androidGroup: GRP, androidOptIn: OPT, feedback: FB, iosStore: '', androidStore: '' });
     expect(isOpen(c)).toBe(true);
   });
@@ -61,6 +63,13 @@ describe('normalizeMobileBeta', () => {
     for (const feedback of ['', 'https://github.com/someone/else/discussions/1', 'https://github.com/JRpersonal/streborn-evil/issues/1']) {
       expect(normalizeMobileBeta({ ...beta, feedback }).feedback).toBe(DEFAULT_FEEDBACK);
     }
+  });
+
+  it('during the beta moves only the platform with a store link to its store', () => {
+    expect(normalizeMobileBeta({ ...beta, iosStore: IOS })).toEqual({ state: 'beta', ios: '', androidGroup: GRP, androidOptIn: OPT, feedback: FB, iosStore: IOS, androidStore: '' });
+    expect(normalizeMobileBeta({ ...beta, androidStore: PLAY })).toEqual({ state: 'beta', ios: TF, androidGroup: '', androidOptIn: '', feedback: FB, iosStore: '', androidStore: PLAY });
+    expect(normalizeMobileBeta({ ...beta, iosStore: IOS, androidStore: PLAY })).toMatchObject({ state: 'store', ios: '', androidGroup: '' });
+    expect(normalizeMobileBeta({ ...beta, iosStore: 'https://evil.example/app/id1' })).toMatchObject({ state: 'beta', ios: TF, iosStore: '' });
   });
 
   it('in the store, shows the store links and no beta link', () => {
@@ -112,6 +121,33 @@ describe('the tab', () => {
     expect(html.match(/<svg /g)).toHaveLength(2);
   });
 
+  it('with only the iPhone app in the store shows the App Store and the Android beta', () => {
+    const c = normalizeMobileBeta({ ...beta, iosStore: IOS });
+    expect(mobileAppTabLabel(c)).toBe(t('mobileApp.tabStore'));
+    const html = mobileAppViewHTML(c);
+    expect(html).toContain(JOIN('iosStoreNow', 'alsoAndroidBeta', 'whatItDoes'));
+    expect(html).toContain(t('mobileApp.storeIphoneSteps'));
+    expect(html).toContain('iOS 15+');
+    expect(html).not.toMatch(/TestFlight|iOS 16/);
+    expect(html).toContain(t('mobileApp.androidStay'));
+    for (const url of [IOS, GRP, OPT]) expect(html).toContain(`data-mapp-url="${url}"`);
+    expect(html.match(/<svg /g)).toHaveLength(3);
+    const card = mobileAppCardHTML(c);
+    expect(card).toContain(JOIN('iosStoreNow', 'alsoAndroidBeta'));
+    expect(card).toContain(t('mobileApp.cardOpenStore'));
+  });
+
+  it('with only the Android app in the store shows Google Play and the iPhone beta', () => {
+    const c = normalizeMobileBeta({ ...beta, androidStore: PLAY });
+    const html = mobileAppViewHTML(c);
+    expect(html).toContain(JOIN('androidStoreNow', 'alsoIosBeta', 'whatItDoes'));
+    expect(html).toContain('iOS 16+');
+    expect(html).not.toContain(t('mobileApp.androidStay'));
+    for (const url of [TESTFLIGHT_APP, TF, PLAY]) expect(html).toContain(`data-mapp-url="${url}"`);
+    expect(html.match(/<svg /g)).toHaveLength(3);
+    expect(mobileAppCardHTML(c)).toContain(JOIN('androidStoreNow', 'alsoIosBeta'));
+  });
+
   it('keeps a step whose link is not there yet, without a button or code', () => {
     const html = mobileAppViewHTML(normalizeMobileBeta({ state: 'beta', ios: TF }));
     expect(html).toContain(`data-mapp-url="${TF}"`);
@@ -159,6 +195,17 @@ describe('the one-time card', () => {
   it('comes once more when the app reaches the stores', () => {
     closeCard('beta');
     expect(cardClosed('store')).toBe(false);
+  });
+
+  it('comes once for each platform that reaches its store', () => {
+    closeCard('beta');
+    const mixed = mobileAppNews(normalizeMobileBeta({ ...beta, iosStore: IOS }));
+    expect(mixed).toBe('iosStore');
+    expect(cardClosed(mixed)).toBe(false);
+    closeCard(mixed);
+    expect(cardClosed(mixed)).toBe(true);
+    expect(mobileAppNews(normalizeMobileBeta({ ...beta, androidStore: PLAY }))).toBe('androidStore');
+    expect(cardClosed(mobileAppNews(normalizeMobileBeta({ ...beta, iosStore: IOS, androidStore: PLAY })))).toBe(false);
   });
 
   it('counts as closed when nothing can be stored', () => {
