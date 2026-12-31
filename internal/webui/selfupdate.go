@@ -619,6 +619,12 @@ func (s *Server) installLatest(again *selfUpdatePending) {
 		return
 	}
 	agent := ix.Files[updatesig.AgentFile]
+	// Packed where the release has it (ota_packed.go), the plain file otherwise
+	// and when the packed one does not go in.
+	name := updatesig.AgentFile
+	if _, ok := ix.Files[updatesig.PackedFile]; ok {
+		name = updatesig.PackedFile
+	}
 	p := selfUpdatePending{Version: ix.Version, From: from, Base: base, At: time.Now().UTC()}
 	if e, ok := ix.Files[updatesig.EngineFile]; ok {
 		p.Engine = &e
@@ -634,13 +640,18 @@ func (s *Server) installLatest(again *selfUpdatePending) {
 		return
 	}
 	if again == nil {
-		s.restartForMemory(p, agent.Size)
+		s.restartForMemory(p, agent.Size, ix.Files[name].Size)
 	}
 	enginePresent, _ := goLibrespotStamp()
-	s.logger.Info("self-update: installing", "from", from, "to", ix.Version, "bytes", agent.Size)
+	s.logger.Info("self-update: installing", "from", from, "to", ix.Version, "file", name)
 	s.selfUpd.set("downloading", "agent")
-	code, body, err := s.installDownloaded(base+"download/"+ix.Version+"/"+updatesig.AgentFile, agent,
-		s.installAgentFromDownload)
+	dir := base + "download/" + ix.Version + "/"
+	code, body, err := s.installAgentFile(dir, name, ix)
+	if name == updatesig.PackedFile && plainAfterPacked(code, err) {
+		s.logger.Warn("self-update: the packed update did not go in, taking the plain one", "code", code, "body", body, "err", err)
+		name = updatesig.AgentFile
+		code, body, err = s.installAgentFile(dir, name, ix)
+	}
 	// A download the network cut off is tried again once it is back
 	// (selfupdate_netretry.go). The phase tells the phone it is waiting.
 	for attempt := 0; err != nil && isNetworkError(err) && attempt < len(selfUpdateNetRetry); attempt++ {
@@ -649,8 +660,7 @@ func (s *Server) installLatest(again *selfUpdatePending) {
 		s.selfUpd.set("downloading", "network")
 		time.Sleep(selfUpdateNetRetry[attempt])
 		s.selfUpd.set("downloading", "agent")
-		code, body, err = s.installDownloaded(base+"download/"+ix.Version+"/"+updatesig.AgentFile, agent,
-			s.installAgentFromDownload)
+		code, body, err = s.installAgentFile(dir, name, ix)
 	}
 	if err != nil && isNetworkError(err) {
 		err = fmt.Errorf("the speaker could not reach the internet: %w", err)
@@ -831,6 +841,26 @@ func (s *Server) ensureEngine(base, version string, want updatesig.File) error {
 	}
 	s.logger.Info("self-update: Spotify engine installed", "version", version, "bytes", want.Size)
 	return nil
+}
+
+// plainAfterPacked reports whether the plain file follows a packed one that did
+// not go in: always, a 507 for the storage included, but not when the network
+// is gone or another update has the speaker.
+func plainAfterPacked(code int, err error) bool {
+	return code != http.StatusOK && !isNetworkError(err) &&
+		code != http.StatusServiceUnavailable && code != http.StatusConflict
+}
+
+// installAgentFile downloads and installs the agent as the release's file name,
+// which is the plain or the packed one.
+func (s *Server) installAgentFile(dir, name string, ix *updatesig.Index) (int, string, error) {
+	f, agent := ix.Files[name], ix.Files[updatesig.AgentFile]
+	return s.installDownloaded(dir+name, f, func(up upload) *uploadRefusal {
+		if name == updatesig.PackedFile {
+			up.Packed = &packedAgent{gzSum: f.SHA256, sum: agent.SHA256, gzSize: f.Size, size: agent.Size}
+		}
+		return s.installAgentFromDownload(up)
+	})
 }
 
 // installDownloaded streams url into install as an upload of exactly want.Size

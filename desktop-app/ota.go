@@ -161,7 +161,19 @@ const agentUploadAttempts = 3
 // uploadAgentWithRetries pushes the agent over HTTP, retrying a server-side
 // failure. Returns whether the whole body reached the box on the last attempt.
 func (a *App) uploadAgentWithRetries(host string, port int, bin []byte) (bodySent bool, err error) {
+	packed := a.packForSpeaker(host, port, bin)
 	for attempt := 1; ; attempt++ {
+		if packed != nil {
+			bodySent, err = a.updateAgentPacked(host, port, packed)
+			if err == nil || errors.Is(err, errSpeakerBusy) || !isCleanHTTPReject(err) {
+				return bodySent, err
+			}
+			// Whatever the speaker did not like about it, the plain binary is
+			// the way every agent knows.
+			a.recordOTA(host, fmt.Sprintf("the speaker did not take the packed update (%v), sending it unpacked", err))
+			a.logger.Info("update agent: packed upload refused, sending the plain binary", "host", host, "err", err)
+			packed = nil
+		}
 		bodySent, err = a.updateAgentViaHTTP(host, port, bin)
 		if err == nil || attempt >= agentUploadAttempts || errors.Is(err, errSpeakerBusy) || !isRetryableAgentWriteErr(err) {
 			return bodySent, err
@@ -1866,7 +1878,16 @@ func (a *App) preflightSettleRetry(host string, port int, perr error) error {
 }
 
 func (a *App) updateAgentViaHTTP(host string, port int, bin []byte) (bodySent bool, err error) {
-	body, sent, err := a.streamPostBinary(host, port, "/api/agent/update", bin)
+	return a.postAgent(host, port, bin, nil)
+}
+
+// updateAgentPacked is updateAgentViaHTTP for a packed update (otapacked.go).
+func (a *App) updateAgentPacked(host string, port int, p *packedAgent) (bodySent bool, err error) {
+	return a.postAgent(host, port, p.gz, p.header)
+}
+
+func (a *App) postAgent(host string, port int, bin []byte, header http.Header) (bodySent bool, err error) {
+	body, sent, err := a.streamPost(host, port, "/api/agent/update", bin, header)
 	if err != nil {
 		return sent, err
 	}
@@ -1887,6 +1908,11 @@ func (a *App) updateAgentViaHTTP(host string, port int, bin []byte) (bodySent bo
 // post-upload reply window. Shared by the agent-binary update and the
 // go-librespot sidecar push so they cannot drift on transfer behavior.
 func (a *App) streamPostBinary(host string, port int, path string, bin []byte) (reply string, bodySent bool, err error) {
+	return a.streamPost(host, port, path, bin, nil)
+}
+
+// streamPost is streamPostBinary with extra request headers.
+func (a *App) streamPost(host string, port int, path string, bin []byte, header http.Header) (reply string, bodySent bool, err error) {
 	url := a.baseURL(host, port) + path
 	// No total-transfer deadline. Streaming the ~10 MB agent to a busy box over slow
 	// Wi-Fi can legitimately take minutes, and the old fixed 240 s cap killed
@@ -1933,6 +1959,9 @@ func (a *App) streamPostBinary(host string, port int, path string, bin []byte) (
 		return "", false, err
 	}
 	req.Header.Set("Content-Type", "application/octet-stream")
+	for k := range header {
+		req.Header.Set(k, header.Get(k))
+	}
 	req.ContentLength = total
 
 	// Upload-stall watchdog. Two shapes of a dead transfer, both paid for:

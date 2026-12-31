@@ -112,6 +112,10 @@ func TestPackedFromRequest(t *testing.T) {
 		return r
 	}
 	h := strings.Repeat("ab", 32)
+	// The app spells these out (desktop-app/otapacked.go).
+	if packedShaHeader != "X-STR-Packed-Sha256" || packedElfSha != "X-STR-Agent-Sha256" || packedElfSize != "X-STR-Agent-Size" {
+		t.Error("the header names are a contract with every app version")
+	}
 	if p, ok := packedFromRequest(req("", "", "", 5)); p != nil || !ok {
 		t.Error("an upload without the headers is a plain one")
 	}

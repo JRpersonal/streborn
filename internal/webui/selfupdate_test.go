@@ -247,3 +247,73 @@ func TestPhoneCardFollowsAnUpdateItDidNotSeeEnd(t *testing.T) {
 		t.Error("a silent speaker that last said it lost the internet does not keep the no-internet line")
 	}
 }
+
+func TestPlainAfterPacked(t *testing.T) {
+	for code, want := range map[int]bool{200: false, 400: true, 413: true, 500: true, 507: true, 503: false, 409: false} {
+		if plainAfterPacked(code, nil) != want {
+			t.Errorf("%d: want %v", code, want)
+		}
+	}
+	if !plainAfterPacked(0, errors.New("download streborn-armv7l.gz: HTTP 404")) || plainAfterPacked(0, errDownloadStalled) {
+		t.Error("a missing file means the plain one, a lost network does not")
+	}
+}
+
+// A release that lists the packed agent is fetched packed; when that does not
+// go in (here nothing does, there is no speaker storage), the plain file
+// follows, unless another update is the reason. A release without it is fetched
+// plain, once.
+func TestSelfUpdateTakesThePackedFileFirst(t *testing.T) {
+	origVer := agentVersion
+	t.Cleanup(func() { agentVersion = origVer })
+	SetAgentVersion("v1.0.12")
+	for _, c := range []struct {
+		listed, busy bool
+		want         string
+	}{
+		{true, false, updatesig.PackedFile + " " + updatesig.AgentFile},
+		{true, true, updatesig.PackedFile},
+		{false, false, updatesig.AgentFile},
+	} {
+		listed := c.listed
+		agent := bytes.Repeat([]byte("agent"), 1000)
+		gz, _ := gzPack(t, agent)
+		s, _ := selfUpdateFixture(t, "v1.0.13", agent, []byte("engine-binary"), nil)
+		pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+		ix := updatesig.Index{Version: "v1.0.13", Files: map[string]updatesig.File{updatesig.AgentFile: fileOf(agent)}}
+		if listed {
+			ix.Files[updatesig.PackedFile] = fileOf(gz)
+		}
+		payload, _ := json.Marshal(ix)
+		var fetched []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch name := lastPathPart(r.URL.Path); name {
+			case updatesig.IndexName:
+				_, _ = w.Write(payload)
+			case updatesig.SigName:
+				_, _ = io.WriteString(w, updatesig.Sign(priv, payload))
+			default:
+				fetched = append(fetched, name)
+				if name == updatesig.PackedFile {
+					_, _ = w.Write(gz)
+				} else {
+					_, _ = w.Write(agent)
+				}
+			}
+		}))
+		src, _ := json.Marshal(selfUpdateSource{Base: srv.URL + "/", Keys: []string{base64.StdEncoding.EncodeToString(pub)}})
+		if err := os.WriteFile(selfUpdateSourcePath, src, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		s.otaSt().rescueWriting.Store(c.busy)
+		s.selfUpd.claim()
+		s.runSelfUpdate()
+		srv.Close()
+		if got := strings.Join(fetched, " "); got != c.want {
+			t.Errorf("listed=%v busy=%v: fetched %q, want %q", listed, c.busy, got, c.want)
+		}
+		if st := s.selfUpdateStatus(); st.State != "failed" {
+			t.Errorf("listed=%v: state %q", listed, st.State)
+		}
+	}
+}

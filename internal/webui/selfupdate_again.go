@@ -48,18 +48,18 @@ var (
 	updateAgainNow = time.Now
 )
 
-// restartForMemory restarts the speaker when the update of size bytes, waiting
-// in memory, would leave it short. The restart ends this process, so when it
+// restartForMemory restarts the speaker when the update, waiting in memory with
+// staged bytes (fewer than its size when it is packed), would leave it short. The restart ends this process, so when it
 // returns the update goes on without one. The marker p makes the speaker carry
 // on after the restart. A coprocessor Wi-Fi speaker is never restarted for
 // this: it may stay dark until it is unplugged (otarestart.go). Neither is one
 // whose agent exists only in memory (ota_rescue.go): this update is what puts
 // it on the storage.
-func (s *Server) restartForMemory(p selfUpdatePending, size int64) {
+func (s *Server) restartForMemory(p selfUpdatePending, size, staged int64) {
 	fx := s.otaFx()
 	planned := p
 	memKB := fx.memAvailableKB()
-	if memKB < 0 || memKB*1024-size >= updateRoomyRAM {
+	if memKB < 0 || memKB*1024-staged >= updateRoomyRAM {
 		return
 	}
 	if fx.nandHasRoom(filepath.Dir(agentBinNANDPath), size) {
@@ -86,7 +86,7 @@ func (s *Server) restartForMemory(p selfUpdatePending, size int64) {
 	if err := os.WriteFile(otaRebootMarkerPath, []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o644); err != nil {
 		s.logger.Warn("could not write OTA-reboot marker; the power-on resume may fire", "err", err)
 	}
-	s.logger.Info("self-update: short of memory for this update, restarting the speaker first", "memAvailableKB", memKB, "bytes", size)
+	s.logger.Info("self-update: short of memory for this update, restarting the speaker first", "memAvailableKB", memKB, "bytes", staged)
 	s.selfUpd.set("rebooting", "")
 	fx.sleep(4 * time.Second) // lets the phone read "rebooting" and the marker reach the flash
 	err := fx.reboot()

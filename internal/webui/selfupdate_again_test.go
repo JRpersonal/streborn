@@ -195,7 +195,7 @@ func TestUpdateRestartsFirstWhenMemoryIsShort(t *testing.T) {
 				return nil
 			}
 			s.otaEffects = &fx
-			s.restartForMemory(pendingOf(time.Now()), size)
+			s.restartForMemory(pendingOf(time.Now()), size, size)
 			if (reboots == 1) != c.restart {
 				t.Fatalf("reboots %d, want restart %v", reboots, c.restart)
 			}
@@ -226,7 +226,7 @@ func TestUpdateGoesOnWhenTheRestartNeverComes(t *testing.T) {
 	fx.sleep = func(d time.Duration) { slept += d }
 	fx.reboot = func() error { return nil }
 	s.otaEffects = &fx
-	s.restartForMemory(pendingOf(time.Now()), size)
+	s.restartForMemory(pendingOf(time.Now()), size, size)
 	if slept < otaRebootGrace {
 		t.Errorf("gave the restart %v, want at least %v", slept, otaRebootGrace)
 	}

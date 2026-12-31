@@ -43,6 +43,9 @@ const (
 const (
 	AgentFile  = "streborn-armv7l"
 	EngineFile = "go-librespot-armv7l"
+	// PackedFile is AgentFile gzip-packed. A release from before it, or an
+	// agent that does not know it, does with AgentFile alone.
+	PackedFile = AgentFile + ".gz"
 )
 
 // PublicKeys are the release signing keys the agent trusts, base64 encoded.
