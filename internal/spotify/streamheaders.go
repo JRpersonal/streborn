@@ -81,15 +81,27 @@ func (m *Manager) noAudioYet(sink io.Writer) bool {
 // speaker's own log names a decoded buffer of 352800 bytes, 2 s of 16 bit stereo
 // at 44.1 kHz, and a minimum depth of 1.5, read here as seconds: 2 s fill it.
 // Such a lead does not outlast a 2 s batch, so until the speaker has its whole
-// lead (oggLeadCapSec) the batches are fillFlushAge old at most.
+// lead (oggLeadCapSec) the batches are fillFlushAge old at most. An engine that
+// never gets ahead ends that after fillMax: no small writes for a whole song.
 const (
 	openingLead  = 2 * vorbisRate
 	fillFlushAge = 500 * time.Millisecond
+	fillMax      = 30 * time.Second
 )
+
+// firstAudioTo notes that sink is being sent its first audio.
+func (d *oggDrain) firstAudioTo(sink io.Writer) {
+	if d.leadCapSec > 0 {
+		d.fillSink, d.fillUntil = sink, time.Now().Add(fillMax)
+	}
+	if d.start.opening && d.start.sink == sink {
+		d.start.until = d.now().Add(openingKeep)
+	}
+}
 
 // flushAge is how old a batch for sink may get.
 func (d *oggDrain) flushAge(sink io.Writer) time.Duration {
-	if d.fillSink == sink {
+	if d.fillSink == sink && time.Now().Before(d.fillUntil) {
 		return fillFlushAge
 	}
 	return maxFlushAge
@@ -100,8 +112,12 @@ func (d *oggDrain) flushAge(sink io.Writer) time.Duration {
 // and the usual batches begin. advance
 // is the page in hand, counted as delivered but not in the batch yet.
 func (d *oggDrain) flushOpening(sink io.Writer, advance int64) {
-	if d.hdrSink != sink || d.fillSink != sink && !d.m.noAudioYet(sink) {
+	first := d.m.noAudioYet(sink)
+	if d.hdrSink != sink || d.fillSink != sink && !first {
 		return
+	}
+	if first {
+		d.firstAudioTo(sink)
 	}
 	d.fillSink = nil
 	if len(d.pending) > 0 {

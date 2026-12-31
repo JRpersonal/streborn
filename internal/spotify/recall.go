@@ -939,7 +939,9 @@ func (m *Manager) recallStoppedSince(seq uint64, since time.Time) bool {
 
 // recallYielded reports whether the newest recall left its session to another
 // device that still plays the account, or may: who plays is asked again, since
-// that device may have been paused meanwhile.
+// that device may have been paused meanwhile. One that holds the session without
+// playing may be a speaker whose key is still loading, so it gets the time to
+// start that recallReclaim gives it.
 func (m *Manager) recallYielded(ctx context.Context) bool {
 	m.mu.Lock()
 	yielded := m.busy.yieldedSeq != 0 && m.busy.yieldedSeq == m.recallSeq
@@ -948,7 +950,16 @@ func (m *Manager) recallYielded(ctx context.Context) bool {
 	if !yielded {
 		return false
 	}
-	ans := m.accountBusyElsewhere(ctx, account, m.activeAccount(), true)
+	var ans busyAnswer
+	for asked := time.Now(); ; time.Sleep(min(500*time.Millisecond, recallReclaimStarting)) {
+		ans = m.accountBusyElsewhere(ctx, account, m.activeAccount(), true)
+		if ctx.Err() != nil || m.startOvertaken(ctx) {
+			return true
+		}
+		if !ans.loaded || time.Since(asked) >= recallReclaimStarting {
+			break
+		}
+	}
 	m.logger.Info("spotify: this start left the session to another device; asked again who plays the account",
 		"verdict", ans.verdict.String(), "why", ans.why)
 	return ans.verdict != busyNo

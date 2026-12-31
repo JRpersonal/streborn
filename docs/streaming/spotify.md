@@ -932,17 +932,21 @@ drain also paused the engine for want of a speaker; in one of the four skips
 the resume came 3.3 s after the new connection was open.
 
 The drain now keeps a copy of a skipped-to song from its BOS on, for 5 s or
-256 KB. The pages still go their normal way, so a speaker that is not
+256 KB. The first song on a connection is kept too, a key's included, until 3 s
+after that connection's first audio (`openingKeep`): the connection gets a lead of
+10 s at once, and a speaker that replaces it directly would hear the song from
+there. The pages still go their normal way, so a speaker that is not
 re-pointed (the re-point is debounced) sees no difference. The first other
 connection inside the window gets the copy ahead of the live pages, once,
 without the header pages when `ServeOgg` has sent it that song's set already.
 At the byte bound the drain stops reading until the connection opens or the
 window ends, so no page falls between the copy and the live audio. The engine
-is not paused while the window is open. A recall, STR's pause, another skip, a
-seek and the next song end the keep.
+is not paused while the window is open. A recall (for a skip's keep), STR's pause,
+another skip, a seek and the next song end the keep. A connection that replaces
+another one later than that goes on where the engine is, with a lead of its own.
 
-In a bundle: `spotify: the speaker fetched the stream again after the skip,
-handed it the new song from its start`, with `keptKB` and `keptSec`, right
+In a bundle: `spotify: the speaker fetched the stream again at the
+start of a song, handed it the song from its first page`, with `keptKB` and `keptSec`, right
 behind `box attached to Ogg stream`. `keptSec` is what the room would have
 missed. Not measured on a speaker yet.
 
@@ -2080,7 +2084,8 @@ taken back from is otherwise unchanged (`reclaimIsSafe`). A key, a stop, another
 source or an input chosen since the transfer ends the take-back, and also going
 on with another account. The last repeat of a start the speaker did not play
 (`recallintent.WithLastResort`) asks once more who plays when the start left its
-session to another device, and stands down unless nothing plays there any more.
+session to another device, and stands down unless nothing plays there any more. A
+device that holds the session without playing gets up to 10 s to start, as above.
 It keeps its caller's deadline: the app path holds the lock of every other
 command to the speaker meanwhile.
 
@@ -2109,8 +2114,8 @@ audio 10 s after the attach. Its log names a decoded buffer of 352800 bytes (2 s
 of 16 bit stereo at 44.1 kHz) and `minBufferDepth` 1.5, taken to be seconds (`capSize`
 is 384000 on another speaker, 2 s at 48 kHz). Until
 the speaker has its whole lead (`oggLeadCapSec`), batches are 0.5 s old at most
-(`fillFlushAge`), so a small first batch is not followed by a 2 s gap; after that
-they are as before.
+(`fillFlushAge`), so a small first batch is not followed by a 2 s gap; after that,
+or after 30 s with an engine that never gets ahead, they are as before.
 
 The other speaker's side: its power key pauses the engine there, and a paused
 engine stays the account's active device until another one takes over. The

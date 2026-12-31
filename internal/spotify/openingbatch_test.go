@@ -149,3 +149,91 @@ func TestASlowEnginesFirstAudioIsNotHeldBack(t *testing.T) {
 		})
 	}
 }
+
+// A second connection replaces the first one directly, during its first batch or
+// a while after its first audio. It never runs dry, and up to openingKeep after
+// that audio it gets the song from its first page.
+func TestAConnectionThatReplacesTheFirstOneGetsItsLead(t *testing.T) {
+	for _, c := range []struct {
+		after     time.Duration // from the first audio; 0: the first batch is not out yet
+		fromStart bool
+	}{{0, true}, {200 * time.Millisecond, true}, {time.Second, true}, {2700 * time.Millisecond, true}, {3500 * time.Millisecond, false}} {
+		t.Run(c.after.String(), func(t *testing.T) {
+			t.Parallel()
+			m, d, _ := newWaitingSpeaker(t, oggLeadCapSec)
+			m.mu.Lock()
+			m.recallUntil = time.Now().Add(time.Hour) // a key's start
+			m.mu.Unlock()
+			song := realisticTrack(0xA, 1000)
+			h := headerPageCount(song)
+			feed(d, song[:h+3])
+			rest := song[h+3:]
+			second := &timedSink{}
+			attach := func() {
+				m.mu.Lock()
+				defer m.mu.Unlock()
+				m.attachSinkLocked(second, time.Now())
+			}
+			start := time.Now()
+			if c.after == 0 {
+				attach()
+			} else {
+				// On its own, as in the field: the drain may be waiting then.
+				defer time.AfterFunc(c.after, attach).Stop()
+			}
+			for len(rest) > 0 && time.Since(start) < c.after+2500*time.Millisecond {
+				feed(d, rest[:1])
+				rest = rest[1:]
+			}
+			if len(second.at) == 0 {
+				t.Fatal("the second connection got no audio")
+			}
+			wire := second.buf.Bytes()
+			if got := sinkHas(&second.fakeSink, song[h]); got != c.fromStart {
+				t.Fatalf("the song's first audio page was sent: %v, want %v", got, c.fromStart)
+			}
+			if n := bytes.Count(wire, song[2]); n != 1 {
+				t.Fatalf("the song's codebooks went out %d times", n)
+			}
+			first := int64(0)
+			for b := wire; len(b) > 0; b = b[oggPageLen(b):] {
+				if first = oggGranule(b); first > 0 {
+					break
+				}
+			}
+			for i := range second.at {
+				played, sent := time.Duration(0), time.Duration(0)
+				if i > 0 {
+					played, sent = second.at[i].Sub(second.at[0]), granDuration(second.aud[i-1]-first)
+				}
+				if sent < played {
+					t.Fatalf("ran dry %v after its first audio, had got %v", played, sent)
+				}
+			}
+			if lead := granDuration(second.aud[len(second.aud)-1] - first); lead < 5*time.Second {
+				t.Fatalf("got only %v of lead", lead)
+			}
+		})
+	}
+}
+
+// An engine that never gets ahead does not keep the speaker on small writes.
+func TestTheSmallBatchesEndWithoutALead(t *testing.T) {
+	_, d, fs := newWaitingSpeaker(t, oggLeadCapSec)
+	song := realisticTrack(0xA, 100)
+	i := 0
+	for ; !oggCarriesAudio(fs.buf.Bytes()); i++ {
+		feed(d, song[i:i+1])
+	}
+	if d.flushAge(fs) != fillFlushAge {
+		t.Fatal("no small batches while the lead fills")
+	}
+	d.fillUntil = d.fillUntil.Add(-fillMax)
+	n := fs.buf.Len()
+	feed(d, song[i:i+1])
+	time.Sleep(fillFlushAge + 100*time.Millisecond)
+	feed(d, song[i+1:i+2])
+	if fs.buf.Len() != n {
+		t.Fatal("still small batches after fillMax")
+	}
+}

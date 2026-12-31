@@ -342,6 +342,7 @@ func TestTheLastRepeatLeavesAYieldedSessionAlone(t *testing.T) {
 // The device the start left the session to was paused since: the key plays. An
 // answer that cannot be had leaves the session where it is.
 func TestTheLastRepeatAsksAgainWhoPlays(t *testing.T) {
+	shortStarting(t)
 	for cluster, want := range map[string]int{phonePaused: 2, "": 1} {
 		e := &lostLoadEngine{cluster: phonePlaying, signIn: 100 * time.Millisecond}
 		logBuf := startLostLoad(t, e)
@@ -355,6 +356,45 @@ func TestTheLastRepeatAsksAgainWhoPlays(t *testing.T) {
 		if plays, _, _ := e.state(); plays != want || errors.Is(err, ErrStartSuperseded) != (want == 1) {
 			t.Fatalf("cluster %q: plays=%d err=%v, want %d plays\n%s", cluster, plays, err, want, logBuf)
 		}
+	}
+}
+
+func shortStarting(t *testing.T) {
+	s := recallReclaimStarting
+	recallReclaimStarting = 1500 * time.Millisecond
+	t.Cleanup(func() { recallReclaimStarting = s })
+}
+
+// The other device holds the session and does not play yet: a speaker whose key
+// was pressed later is loading. It gets the time to start.
+func TestTheLastRepeatWaitsForASpeakerThatIsStarting(t *testing.T) {
+	shortStarting(t)
+	e := &lostLoadEngine{cluster: phonePlaying, signIn: 100 * time.Millisecond}
+	logBuf := startLostLoad(t, e)
+	if err := e.m.Play(context.Background(), publicList, PlayOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	set := func(c string) { e.mu.Lock(); e.cluster = c; e.mu.Unlock() }
+	set(phonePaused)
+	time.AfterFunc(700*time.Millisecond, func() { set(phonePlaying) })
+	err := e.m.PlayAccount(recallintent.WithLastResort(context.Background()), publicList, "", PlayOptions{})
+	if plays, _, _ := e.state(); plays != 1 || !errors.Is(err, ErrStartSuperseded) {
+		t.Fatalf("plays=%d err=%v, want the starting speaker left alone\n%s", plays, err, logBuf)
+	}
+	// Nor does a repeat whose time runs out meanwhile take it.
+	set(phonePaused)
+	ctx, cancel := context.WithTimeout(recallintent.WithLastResort(context.Background()), 300*time.Millisecond)
+	defer cancel()
+	_ = e.m.PlayAccount(ctx, publicList, "", PlayOptions{})
+	if plays, _, _ := e.state(); plays != 1 {
+		t.Fatalf("plays=%d after the repeat's time was up\n%s", plays, logBuf)
+	}
+	// Another choice ends the wait at once.
+	time.AfterFunc(200*time.Millisecond, func() { e.m.SwitchedAway(context.Background()) })
+	start := time.Now()
+	err = e.m.PlayAccount(recallintent.WithLastResort(context.Background()), publicList, "", PlayOptions{})
+	if took := time.Since(start); !errors.Is(err, ErrStartSuperseded) || took > 1200*time.Millisecond {
+		t.Fatalf("err=%v after %v, want the radio key to end the wait\n%s", err, took, logBuf)
 	}
 }
 
