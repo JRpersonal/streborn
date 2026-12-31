@@ -75,6 +75,9 @@ func (m *Manager) takeNameRetryDue(now time.Time) bool {
 // minute cache, which would otherwise answer from the engine's plan and ask
 // Spotify nothing.
 func (m *Manager) retryAccountName(ctx context.Context, meURL string) {
+	if !m.musicStarting() {
+		m.learnProfileNames() // a name found there ends the question
+	}
 	m.accountProductRead(ctx, meURL, readNameRetry)
 }
 
