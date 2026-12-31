@@ -300,7 +300,9 @@ test.describe('UI 2.0 one speaker page', () => {
   });
 
   test.describe('a speaker that does not answer', () => {
-    test.use({ scenario: mergeScenario(speakersScenario(), { bindings: { BoxSettings: { byHost: { [OFFICE.host]: { error: 'down' } } } } }) });
+    // Nor does it answer a status question: an answer would prove it is back.
+    const down = { byHost: { [OFFICE.host]: { error: 'down' } } };
+    test.use({ scenario: mergeScenario(speakersScenario(), { bindings: { BoxSettings: down, Status: down } }) });
 
     test('6. explains itself in the open tab, with nothing of the previous speaker left', async ({ app }) => {
       const { page } = app;
