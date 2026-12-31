@@ -70,13 +70,15 @@ LDFLAGS     := -s -w -X main.version=$(VERSION) -X main.buildStamp=$(BUILD_STAMP
 # build loudly rather than silently growing the binary.
 AGENT_GOEXPERIMENT := nojsonv2
 # The agent's two largest packages are compiled without inlining, which makes
-# the armv7l agent about 410 KB smaller on flash. They hold handlers and
-# decisions that run at human speed. Everything that works through audio or data
-# byte by byte lives in other packages (internal/streamproxy, internal/spotify,
-# internal/oled, the standard library) and keeps inlining, so do not widen this
-# to "all" or to the whole module without measuring. Behaviour, function names
-# and line numbers in a stack trace are unaffected. Keep in sync with build.yml
-# and release.yml (agent builds).
+# the armv7l agent about 410 KB smaller on flash. They hold mostly handlers and
+# decisions. A few loops over single bytes or samples are among them too
+# (naturalLess in librarysort.go, batteryChime, mp3length.go), short enough not
+# to matter. The packages that work through audio all the time
+# (internal/streamproxy, internal/spotify, internal/oled) and the standard
+# library keep inlining, so do not widen this to "all" or to the whole module
+# without measuring. Behaviour, function names and line numbers in a stack trace
+# are unaffected. Keep in sync with build.yml and release.yml (agent builds);
+# cmd/inlinecheck fails there when the flags had no effect.
 AGENT_GCFLAGS := -gcflags=github.com/JRpersonal/streborn/cmd/agent=-l -gcflags=github.com/JRpersonal/streborn/internal/webui=-l
 # Do not try to keep symbols in the desktop app by removing -s -w here: Wails
 # appends its own "-w -s" after ours whenever it builds in production mode

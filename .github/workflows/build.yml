@@ -649,6 +649,11 @@ jobs:
           sha256sum "dist/streborn-${{ matrix.suffix }}" \
             > "dist/streborn-${{ matrix.suffix }}.sha256"
 
+      # A -gcflags pattern that matches no package is silent, and the size guard
+      # has room enough to miss the 410 KB.
+      - name: Verify the agent was built without inlining
+        run: go run ./cmd/inlinecheck "dist/streborn-${{ matrix.suffix }}"
+
       # Size guard for the binary that actually ships to speakers. v1.17.0
       # broke Spotify on models with 27 MB of NAND because the agent plus the
       # engine no longer fit. It measures what the agent takes on flash, not
