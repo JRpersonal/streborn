@@ -159,6 +159,9 @@ type App struct {
 	// the next cycle re-finds it. See mergeDiscoveryCache.
 	discMu    sync.Mutex
 	discCache map[string]discEntry
+	// libraryAskTurn counts the Library scans that asked the speakers for
+	// music servers (speakersToAsk). Guarded by discMu.
+	libraryAskTurn int
 	// knownSpeakersWritten fingerprints the last-persisted known-speakers
 	// set, so unchanged discovery cycles do not send it to the speakers again;
 	// knownSpeakersSaved fingerprints the whole file, so they skip the write.

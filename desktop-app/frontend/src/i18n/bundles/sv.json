@@ -2584,6 +2584,7 @@
   "settingsView.backupImportBtn": "Återställ säkerhetskopia",
   "settingsView.backupExportDone": "Säkerhetskopierat: {{favs}} favoriter, {{presets}} förval från {{speakers}} högtalare, inställningarna för {{settings}} högtalare.",
   "settingsView.backupNotReached": "Inte med: {{names}}. Slå på de här högtalarna och försök igen för dem.",
+  "settingsView.backupNoSpeakers": "Ingen högtalare med ST Reborn hittades, så den här säkerhetskopian innehåller bara dina favoriter. Sök efter dina högtalare och spara den sedan igen.",
   "settingsView.backupPrivateNote": "Den här filen innehåller också dina webhook-adresser. Håll den privat och dela den inte.",
   "backup.restoreIntro": "Varje högtalare i säkerhetskopian återställs på sig själv. Om du vill flytta en till en annan högtalare, till exempel en ersättare, väljer du den högtalaren.",
   "backup.fileFrom": "Säkerhetskopia från {{date}}",

@@ -151,37 +151,59 @@ func (a *App) serversSeenBySpeakers(ctx context.Context, othersDone <-chan struc
 
 // speakersToAsk picks the speakers to ask, no more than speakerServersMaxAsked:
 // the ones that answered last time first, then the ones that miss probes since
-// a moment ago, and none that counts as off. It reads the cache entries
-// themselves, because a cached record carries no Offline mark. The order is
-// fixed, so the same home gives the same result every time. The STR Raspberry
-// Pi speaker has no such list.
+// a moment ago, then the ones that have not answered in this run of the app,
+// since the first search may have missed one that is there. None that went
+// silent for longer is asked. It reads the cache entries themselves, because a
+// cached record carries no Offline mark. The STR Raspberry Pi speaker has no
+// such list.
+//
+// With more speakers than that, each scan starts further along, so it is not
+// always the same ones that are left out.
 func (a *App) speakersToAsk(now time.Time) []BoxInfo {
 	a.discMu.Lock()
-	var entries []discEntry
+	defer a.discMu.Unlock()
+	var groups [3][]BoxInfo
 	for _, e := range a.discCache {
 		b := e.box
-		if b.Kind == "stock" || b.PiSpeaker || b.Host == "" || b.Port == 0 || e.offlineAt(now) {
+		if b.Kind == "stock" || b.PiSpeaker || b.Host == "" || b.Port == 0 {
 			continue
 		}
-		entries = append(entries, e)
+		switch {
+		case e.neverAnswered:
+			groups[2] = append(groups[2], b)
+		case e.offlineAt(now):
+		case !e.firstMiss.IsZero():
+			groups[1] = append(groups[1], b)
+		default:
+			groups[0] = append(groups[0], b)
+		}
 	}
-	a.discMu.Unlock()
-	sort.Slice(entries, func(i, j int) bool {
-		x, y := entries[i], entries[j]
-		if x.firstMiss.IsZero() != y.firstMiss.IsZero() {
-			return x.firstMiss.IsZero()
+	turn := a.libraryAskTurn
+	a.libraryAskTurn++
+	var boxes []BoxInfo
+	for _, g := range groups {
+		sort.Slice(g, func(i, j int) bool {
+			if g[i].Host != g[j].Host {
+				return g[i].Host < g[j].Host
+			}
+			return g[i].Port < g[j].Port
+		})
+		room := speakerServersMaxAsked - len(boxes)
+		if len(g) > room {
+			g = nextInTurn(g, room, turn)
 		}
-		if x.box.Host != y.box.Host {
-			return x.box.Host < y.box.Host
-		}
-		return x.box.Port < y.box.Port
-	})
-	entries = entries[:min(len(entries), speakerServersMaxAsked)]
-	boxes := make([]BoxInfo, 0, len(entries))
-	for _, e := range entries {
-		boxes = append(boxes, e.box)
+		boxes = append(boxes, g...)
 	}
 	return boxes
+}
+
+// nextInTurn is the n speakers of g whose turn it is, going round.
+func nextInTurn(g []BoxInfo, n, turn int) []BoxInfo {
+	out := make([]BoxInfo, 0, n)
+	for i := range n {
+		out = append(out, g[(turn*n+i)%len(g)])
+	}
+	return out
 }
 
 // fetchSpeakerServerLocations reads the description addresses one speaker

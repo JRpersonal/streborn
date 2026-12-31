@@ -1144,6 +1144,22 @@ writes, so STR can tell its own keys from a person's. Measured on an ST10
 (rhino, 27.0.6) on 2026-10-10 with keys sent over `/key`; a key sent that way
 produces no analytics line at all.
 
+On sm2 the analytics line of a HOLD does not mark the key going down. In an
+ST10 field log (27.0.6, 2026-12-30) the firmware's own store of a held key
+reached marge 0.7 s before the press line on an otherwise idle speaker, and
+0.2 to 0.4 s before it in two of three holds while a Spotify key was loading.
+A store needs the key down for 1.5 s, so the line trails the key-down of a hold
+by more than that, while the line of a tap is there within about half a second.
+STR therefore takes the store, when there is one, as the latest moment the key
+can have gone down (`keyDownBy` in `cmd/agent/tapholdsave.go`). How far the line
+can trail the store is not known, so STR remembers a store it refused and gives
+it to the key's next line. Opening a Spotify stream does not delay the hold: on
+an ST10, 6 of 6 holds on a Spotify key, sent over the network, were recognised
+about 2 to 2.6 s after the key went down, while the press age STR logged
+scattered between 0.7 and 2.4 s. Not measured: a physical key, and whether its
+line is written at the release. After STR's own stream (Spotify, library) the
+firmware sends no store, so there nothing dates the hold.
+
 ### A key pressed twice: one selection frame per press, except in a group
 
 STR's second preset row (slots 7 to 12, #1110) is reached by pressing a key

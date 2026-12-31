@@ -112,6 +112,24 @@ func TestCheckControlURLLooksAHostNameUp(t *testing.T) {
 	}
 }
 
+// A NAS often has a public IPv6 address under its name next to the private one.
+func TestOneAllowedAddressBehindANameIsEnough(t *testing.T) {
+	addrs := func(list ...string) (out []net.IPAddr) {
+		for _, s := range list {
+			out = append(out, net.IPAddr{IP: net.ParseIP(s)})
+		}
+		return out
+	}
+	if err := checkAddresses(addrs("2001:db8::1", "10.0.0.1"), net.IP.IsPrivate); err != nil {
+		t.Errorf("a private address among others: %v", err)
+	}
+	for _, list := range [][]net.IPAddr{addrs("2001:db8::1", "192.0.2.1"), nil} {
+		if err := checkAddresses(list, net.IP.IsPrivate); !errors.Is(err, ErrLocationRefused) {
+			t.Errorf("%v: %v", list, err)
+		}
+	}
+}
+
 // Every scan meets the stale entries in the speakers' lists again: they must
 // not write a warning each time.
 func TestAStaleListedLocationWarnsNever(t *testing.T) {

@@ -13,6 +13,7 @@ package main
 // RestoreBackup writes what the user confirmed and reports every setting.
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -423,6 +424,11 @@ func (a *App) OpenBackup() (map[string]any, error) {
 	if path == "" {
 		return map[string]any{"canceled": true}, nil
 	}
+	return a.openBackupFile(path)
+}
+
+// openBackupFile is OpenBackup without the file dialog.
+func (a *App) openBackupFile(path string) (map[string]any, error) {
 	fi, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -446,10 +452,13 @@ func (a *App) OpenBackup() (map[string]any, error) {
 }
 
 // restoreRow is one line of the user's restore choice: which backed-up speaker
-// goes onto which speaker, and what of it.
+// goes onto which speaker, and what of it. DeviceID is the id of the speaker
+// the user picked, empty when it has none: the address alone may belong to
+// another speaker by the time the user presses Restore.
 type restoreRow struct {
 	Index    int    `json:"index"`
 	Host     string `json:"host"`
+	DeviceID string `json:"deviceId"`
 	Presets  bool   `json:"presets"`
 	Settings bool   `json:"settings"`
 	Name     bool   `json:"name"`
@@ -477,6 +486,61 @@ type restoreDeps struct {
 	maxSlot      func(b BoxInfo) int
 	writePresets func(b BoxInfo, ps []Preset) (int, error)
 	io           func(b BoxInfo) settingsIO
+	// speakerID asks the speaker at host for its id, "" when it gives none.
+	speakerID func(host string) string
+	// refresh asks the known speakers where they are now.
+	refresh func() []BoxInfo
+}
+
+// The reasons restoreBackup gives when it wrote nothing to a speaker.
+const (
+	restoreNotFound = "not found"
+	restoreOffline  = "offline"
+)
+
+// readSpeakerID reads the id from the speaker's own firmware, twice when the
+// first try gets no answer. A variable so a test can stand in for it.
+var readSpeakerID = func(ctx context.Context, host string) string {
+	for range 2 {
+		if b, ok := probeStock(ctx, host); ok && b.DeviceID != "" {
+			return b.DeviceID
+		}
+	}
+	return ""
+}
+
+// restoreTarget finds the speaker a row names among boxes and asks it who it
+// is, so that nothing is written onto the speaker that has its address now. A
+// row without an id, for a speaker that has none, goes by the address alone.
+func restoreTarget(r restoreRow, boxes []BoxInfo, speakerID func(host string) string) (*BoxInfo, string) {
+	if r.DeviceID == "" {
+		for i := range boxes {
+			if boxes[i].Host == r.Host {
+				return &boxes[i], ""
+			}
+		}
+		return nil, restoreNotFound
+	}
+	var target *BoxInfo
+	for i := range boxes {
+		if boxIsDevice(boxes[i], r.DeviceID) && (target == nil || boxes[i].Host == r.Host) {
+			target = &boxes[i]
+		}
+	}
+	if target == nil {
+		return nil, restoreNotFound
+	}
+	if target.Offline {
+		return target, restoreOffline
+	}
+	switch id := speakerID(target.Host); {
+	case id == "" && target.BoxDeviceID != "":
+		// It has told its id before, so this address cannot be trusted now.
+		return target, restoreOffline
+	case id != "" && !boxIsDevice(*target, id):
+		return target, restoreNotFound
+	}
+	return target, ""
 }
 
 // validateRestoreRows refuses a choice that would write two backed-up
@@ -500,35 +564,46 @@ func validateRestoreRows(rows []restoreRow, doc backupFile) error {
 
 // restoreBackup writes the chosen rows. Presets first (alarms need their
 // keys), then the settings; every speaker reports on its own, and one that
-// is offline or gone is reported, not guessed at.
+// is offline or gone is reported, not guessed at. A speaker that is not where
+// the list has it is looked for once more after a refresh of the list.
 func restoreBackup(doc backupFile, rows []restoreRow, boxes []BoxInfo, deps restoreDeps) []speakerRestoreResult {
 	var out []speakerRestoreResult
+	refreshed := false
+	used := map[string]bool{}
 	for _, r := range rows {
 		if r.Host == "" || (!r.Presets && !r.Settings && !r.Name) {
 			continue
 		}
 		src := doc.Speakers[r.Index]
 		res := speakerRestoreResult{Source: src.Name, SourceModel: src.Model, Settings: []settingOutcome{}}
-		var target *BoxInfo
-		for i := range boxes {
-			if boxes[i].Host == r.Host {
-				target = &boxes[i]
-				break
-			}
+		target, why := restoreTarget(r, boxes, deps.speakerID)
+		if why == restoreNotFound && r.DeviceID != "" && !refreshed {
+			refreshed = true
+			boxes = deps.refresh()
+			target, why = restoreTarget(r, boxes, deps.speakerID)
 		}
 		if target == nil {
-			res.Target, res.Error = r.Host, "not found"
+			res.Target, res.Error = r.Host, restoreNotFound
 			out = append(out, res)
 			continue
+		}
+		// Two rows never share an address (validateRestoreRows), but one that
+		// moved may have ended up on the address another row went by.
+		if why == "" && used[target.Host] {
+			why = restoreNotFound
 		}
 		res.Target, res.TargetModel = boxLabel(*target), target.Model
 		res.Transfer = src.DeviceID == "" || !strings.EqualFold(src.DeviceID, target.DeviceID)
 		res.ModelDiffers = src.Model != "" && target.Model != "" && !strings.EqualFold(src.Model, target.Model)
-		if target.Offline {
-			res.Error = "offline"
+		if why == "" && target.Offline {
+			why = restoreOffline
+		}
+		if why != "" {
+			res.Error = why
 			out = append(out, res)
 			continue
 		}
+		used[target.Host] = true
 		if r.Presets && len(src.Presets) > 0 {
 			all := presetsUpTo(src.Presets, presetRowSize*2)
 			fit := presetsUpTo(src.Presets, deps.maxSlot(*target))
@@ -591,7 +666,15 @@ func (a *App) RestoreBackup(rowsJSON string) (map[string]any, error) {
 			}
 			return wrote, slotErr
 		},
-		io: func(b BoxInfo) settingsIO { return appSettingsIO{a: a, host: b.Host, port: b.Port} },
+		io:        func(b BoxInfo) settingsIO { return appSettingsIO{a: a, host: b.Host, port: b.Port} },
+		speakerID: func(host string) string { return readSpeakerID(a.appCtx(), host) },
+		refresh: func() []BoxInfo {
+			a.logger.Info("backup: a speaker chosen for the restore is not at its address any more, asking the known speakers again")
+			if _, err := a.RefreshKnownBoxes(); err != nil {
+				a.logger.Warn("backup: asking the speakers again failed", "err", err)
+			}
+			return a.backupBoxes()
+		},
 	}
 	results := restoreBackup(*doc, rows, a.currentBackupBoxes(), deps)
 	for _, r := range results {

@@ -2584,6 +2584,7 @@
   "settingsView.backupImportBtn": "Atkurti kopiją",
   "settingsView.backupExportDone": "Įrašyta: {{favs}} mėgstamiausių, {{presets}} nustatymų iš {{speakers}} garsiakalbių, {{settings}} garsiakalbių nustatymai.",
   "settingsView.backupNotReached": "Neįtraukta: {{names}}. Įjunkite šiuos garsiakalbius ir bandykite dar kartą.",
+  "settingsView.backupNoSpeakers": "Nerasta nė vieno garsiakalbio su ST Reborn, todėl šioje atsarginėje kopijoje yra tik jūsų mėgstamiausi. Suraskite garsiakalbius ir išsaugokite ją dar kartą.",
   "settingsView.backupPrivateNote": "Šiame faile yra ir jūsų webhook adresai. Laikykite jį privačiai ir niekam neperduokite.",
   "backup.restoreIntro": "Kiekvienas kopijos garsiakalbis grįžta į save. Norėdami perkelti vieną į kitą garsiakalbį, pavyzdžiui, pakaitinį, pasirinkite tą garsiakalbį.",
   "backup.fileFrom": "Kopija iš {{date}}",

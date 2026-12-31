@@ -266,6 +266,9 @@ type presetWsHandler struct {
 	// handed to a goroutine, so a stale recall goroutine can recognise that a
 	// newer press exists even before either has reached noteLastPlay.
 	pressSeq atomic.Uint64
+	// keyRecall is the Spotify key recall that is loading right now
+	// (keyrecall.go). Zero value ready.
+	keyRecall keyRecallState
 	// Wedge detection hooks (webui.NoteRecallExhausted / NoteBoxHealthy): the
 	// hardware recall path reports exhausted/successful verifies so the
 	// power-cycle hint also fires when the user only uses the preset keys.
@@ -1785,6 +1788,7 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 	// manager, no stored account/URI on the preset, or go-librespot not ready.
 	h.logger.Info("spotify preset recall start", "slot", slot,
 		"hasURI", p.URI != "", "account", anonymise.MaskAccount(p.Account), "type", p.Type, "spotifyMgr", h.spotify != nil)
+	defer h.keyRecall.begin(slot, seq)()
 	if h.spotify == nil {
 		h.logger.Warn("spotify preset recall: no Spotify manager on this box", "slot", slot)
 		return
@@ -1920,6 +1924,7 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 			return
 		}
 		gen = h.noteLastPlay(slotURL, p.Name, p.Art, "audio/ogg")
+		h.keyRecall.setGen(seq, gen)
 	}
 	// The box answers a Spotify key with its own self-activation, which it
 	// refuses (1036) and tears down to INVALID_SOURCE, taking the push above

@@ -153,6 +153,10 @@ type KeyEvent struct {
 	// timestamps have one-second resolution and the line arrives within
 	// milliseconds of the press anyway.
 	At time.Time `json:"at"`
+	// Stamp is the time of day the ring itself put on the line (HH:MM:SS),
+	// "" when unknown. Next to At it says whether a late line was written
+	// late by the firmware or read late by STR.
+	Stamp string `json:"stamp,omitempty"`
 }
 
 // Pressed reports whether this is the initial press of a physical key.

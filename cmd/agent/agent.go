@@ -1823,6 +1823,7 @@ func (a *agent) buildBoxLink() error {
 		tracePresses: func(key int, since time.Time) int {
 			return keyTrace.PhysicalPressesSince(fmt.Sprintf("PRESET_%d", key), since)
 		},
+		loading: wsHandler.keyRecallLoading,
 	}
 	heldGestureSaver.Store(holdSave)
 	keyTrace.SetPresetGestureHandler(holdSave.NoteGesture)
