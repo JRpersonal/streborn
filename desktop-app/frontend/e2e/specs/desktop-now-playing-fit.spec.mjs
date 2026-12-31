@@ -156,16 +156,21 @@ test.describe('the time passes ten minutes', () => {
       await runFor(page, 60);
       return page.evaluate(() => [document.querySelector('#trackElapsed').textContent.length, Math.round(document.querySelector('#pauseBtn').getBoundingClientRect().left)]);
     };
+    // Through when the page has told its observers about the new size.
+    const resize = async (width) => {
+      await page.setViewportSize({ width, height: 640 });
+      await page.evaluate(() => new Promise((done) => {
+        new ResizeObserver((_, o) => { o.disconnect(); done(); }).observe(document.querySelector('#ui2Player'));
+      }));
+    };
     const moved = [];
     const places = new Set();
     for (let width = 1048; width <= 1088; width += 4) {
       await time(560);
       await runFor(page, 6_000);
-      await page.setViewportSize({ width: 1600, height: 640 });
-      await page.waitForTimeout(40);
+      await resize(1600);
       await runFor(page, 60);
-      await page.setViewportSize({ width, height: 640 });
-      await page.waitForTimeout(40);
+      await resize(width);
       const [short, before] = await at();
       await time(605);
       await runFor(page, 6_500);
