@@ -25,6 +25,7 @@ type joinLevelBox struct {
 	level  int
 	loud   []levelSpan // every level the speaker played at, in order
 	writes []int
+	reads  int
 	// latency of the next API call; the zone join makes it slow.
 	latency time.Duration
 }
@@ -57,6 +58,7 @@ func newJoinLevelBox(t *testing.T, maxVol string) (*Server, *joinLevelBox) {
 		time.Sleep(b.delay())
 		b.mu.Lock()
 		defer b.mu.Unlock()
+		b.reads++
 		return boxapi.Volume{Target: b.level, Actual: b.level}, nil
 	}
 	s.ownLevelSetFn = func(_ context.Context, v int) error {
@@ -283,6 +285,142 @@ func TestGroupWakeRestoresAClientLevelSetDuringTheWake(t *testing.T) {
 		time.Sleep(30 * time.Second)
 		if lvl, writes, _ := b.now(); lvl != 12 {
 			t.Fatalf("level %d, want the client's 12 (writes %v)", lvl, writes)
+		}
+	})
+}
+
+// loudAfterJoin is how long the speaker played at its power-on level after the
+// zone join, until the first level of STR's.
+func (b *joinLevelBox) loudAfterJoin(t *testing.T, joinedAt time.Duration) time.Duration {
+	t.Helper()
+	_, writes, loud := b.now()
+	for _, l := range loud {
+		if l.at >= joinedAt && l.level != 10 {
+			return l.at - joinedAt
+		}
+	}
+	t.Fatalf("the power-on level was never replaced: levels %v, writes %v", loud, writes)
+	return 0
+}
+
+// A client that set a level while the speaker was still coming up (log of
+// 2026-12-31 20:53) must not cost the join a slow read first: its level is
+// written at once, as the remembered one is.
+func TestGroupWakeWritesAClientLevelAtTheJoinWithoutAReadFirst(t *testing.T) {
+	for name, tc := range map[string]struct {
+		client      int
+		maxVol      string
+		startVolume string
+		want        int
+	}{
+		"nobody set a level":           {want: 4},
+		"a client set 5":               {client: 5, want: 5},
+		"a client set the power-on 10": {client: 10, want: 10},
+		"a client above the ceiling":   {client: 12, maxVol: "6", want: 6},
+		"a client over a start volume": {client: 5, startVolume: "20", want: 5},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s, b := newJoinLevelBox(t, tc.maxVol)
+				if tc.startVolume != "" {
+					writeStartVolume(t, s, tc.startVolume)
+				}
+				if tc.client > 0 {
+					go func() {
+						time.Sleep(800 * time.Millisecond)
+						putBoxVolume(t, s, tc.client)
+					}()
+				}
+				b.wakeForGroup(t)
+				joinedAt := time.Since(b.start)
+				readsBefore := b.reads
+				b.join()
+				if tc.want != 10 {
+					// One write of 700 ms, no read of 700 ms before it.
+					time.Sleep(20 * time.Second)
+					if d := b.loudAfterJoin(t, joinedAt); d > 750*time.Millisecond {
+						t.Fatalf("at the power-on level for %v after the join, want one write (700 ms)", d)
+					}
+				}
+				time.Sleep(20 * time.Second)
+				if lvl, writes, _ := b.now(); lvl != tc.want {
+					t.Fatalf("level %d, want %d (writes %v)", lvl, tc.want, writes)
+				}
+				if n := b.reads - readsBefore; n != 0 {
+					t.Fatalf("%d reads of the slow speaker for the restore, want none", n)
+				}
+			})
+		})
+	}
+}
+
+// Whatever a person does around the client's level still wins.
+func TestGroupWakeFastClientLevelGivesWayToAPerson(t *testing.T) {
+	for name, tc := range map[string]struct {
+		held    func(b *joinLevelBox)               // after the wake, before the join
+		joining func(t *testing.T, b *joinLevelBox) // while the write runs
+		want    int
+	}{
+		"a key the trace names, in the hold": {held: func(b *joinLevelBox) {
+			b.s.NoteBoxVolumeKey("VOLUME_UP", false, true, time.Now())
+			b.set(8)
+		}, want: 8},
+		"a key no trace names, in the hold": {held: func(b *joinLevelBox) {
+			for v := 2; v <= 8; v += 2 {
+				b.set(v)
+				time.Sleep(50 * time.Millisecond)
+			}
+		}, want: 8},
+		"the app, while the level is written": {joining: func(t *testing.T, b *joinLevelBox) {
+			putBoxVolume(t, b.s, 7)
+		}, want: 7},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s, b := newJoinLevelBox(t, "")
+				go func() {
+					time.Sleep(800 * time.Millisecond)
+					putBoxVolume(t, s, 5)
+				}()
+				b.wakeForGroup(t)
+				if tc.held != nil {
+					tc.held(b)
+					time.Sleep(100 * time.Millisecond)
+					b.loop <- func() { s.NoteBoxZoneState(groupWakeMaster) }
+				} else {
+					b.join()
+				}
+				if tc.joining != nil {
+					time.Sleep(300 * time.Millisecond)
+					tc.joining(t, b)
+				}
+				time.Sleep(30 * time.Second)
+				if lvl, writes, _ := b.now(); lvl != tc.want {
+					t.Fatalf("level %d, want the person's %d (writes %v)", lvl, tc.want, writes)
+				}
+			})
+		})
+	}
+}
+
+// Over a start volume, a client's level keeps the narrow watch after the
+// restore: a key no trace names moves it at once.
+func TestGroupWakeFastClientLevelLeavesAKeyAfterTheRestore(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newJoinLevelBox(t, "")
+		writeStartVolume(t, s, "20")
+		go func() {
+			time.Sleep(800 * time.Millisecond)
+			putBoxVolume(t, s, 5)
+		}()
+		b.wakeForGroup(t)
+		b.loop <- func() { s.NoteBoxZoneState(groupWakeMaster) }
+		time.Sleep(time.Second)
+		b.set(6)
+		b.set(7)
+		time.Sleep(30 * time.Second)
+		if lvl, writes, _ := b.now(); lvl != 7 {
+			t.Fatalf("level %d, want the 7 of the volume key (writes %v)", lvl, writes)
 		}
 	})
 }

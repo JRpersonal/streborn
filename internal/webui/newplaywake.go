@@ -315,6 +315,13 @@ func (l *newPlayLevelState) echoOf(level int, own bool) (bool, int) {
 	return false, 0
 }
 
+// echoAge is how long ago the watch after the restore began.
+func (l *newPlayLevelState) echoAge() time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return time.Since(l.echoArmedAt)
+}
+
 // echoActive reports whether the watch of generation gen still runs.
 func (l *newPlayLevelState) echoActive(gen uint64) bool {
 	l.mu.Lock()
@@ -770,8 +777,11 @@ func (s *Server) speakerPutOwnLevelBack(in wakeLevelInputs, powerOn, level, vol 
 }
 
 // restoreOverEcho sets the restored level again after the speaker put its
-// power-on level back over it (armEcho).
+// power-on level back over it (armEcho). afterRestoreMs near 0 in its log means
+// the frame had waited behind the restore, so the level may have been replaced
+// already; writeMs is how long the speaker took for this write.
 func (s *Server) restoreOverEcho(echoed, vol int) {
+	started, afterRestore := time.Now(), s.newPlayLevel.echoAge()
 	ctx, cancel := quietWakeStepCtx()
 	defer cancel()
 	if err := s.setOwnLevel(ctx, vol); err != nil {
@@ -782,7 +792,8 @@ func (s *Server) restoreOverEcho(echoed, vol int) {
 	}
 	s.noteAwakeLevel(vol)
 	s.logger.Info("wake: the speaker put its own level back after the restore, set it again",
-		"speakerLevel", echoed, "vol", vol)
+		"speakerLevel", echoed, "vol", vol, "afterRestoreMs", afterRestore.Milliseconds(),
+		"writeMs", time.Since(started).Milliseconds())
 }
 
 // movedOnFrom reports whether np shows something other than resumed. Only what
