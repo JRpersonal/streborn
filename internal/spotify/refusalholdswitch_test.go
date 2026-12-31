@@ -192,9 +192,16 @@ func TestTheRefusalHoldIsBoundedAndCalledOff(t *testing.T) {
 // play it cannot take yet.
 func failPlays(t *testing.T, m *Manager) {
 	t.Helper()
+	failPlaysSaying(t, m, func() {})
+}
+
+// failPlaysSaying is failPlays for an engine that says something first.
+func failPlaysSaying(t *testing.T, m *Manager, say func()) {
+	t.Helper()
 	engine := httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "http", Host: m.apiAddr})
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/player/play" {
+			say()
 			http.Error(w, "", http.StatusServiceUnavailable)
 			return
 		}
@@ -212,14 +219,47 @@ func TestSpotifyInfoShowsNoRefusalWhenThePlayAfterASwitchFailsOtherwise(t *testi
 	m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
 	m.bg.Wait()
 	failPlays(t, m)
-	if err := m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{}); err == nil {
+	err := m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{})
+	if err == nil {
 		t.Fatal("the play went through")
+	}
+	if IsAudioKeyDenied(err) {
+		t.Errorf("the other account's refusal is taken for this play's: %v", err)
+	}
+	m.bg.Wait()
+	if isRefused(m, keyOwner) {
+		t.Error("the working account the key switched to is stored as refused")
 	}
 	if !m.recallRestartedRecently() || !m.AudioKeyRefused() {
 		t.Fatal("setup: no recent switch, or no refusal on record")
 	}
 	if got := refusalInfo(t, m); got.any() {
 		t.Errorf("the refusal of the account that was left is shown: %+v", got)
+	}
+}
+
+// The account the key switched to is refused as well, seconds after the one that
+// was left: stored for it too, however the engine says so.
+func TestARefusalRightAfterASwitchIsStoredForTheNewAccount(t *testing.T) {
+	for name, say := range map[string]func(m *Manager){
+		"event": func(m *Manager) { m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel) },
+		"log line": func(m *Manager) {
+			m.noteLibrespotLine(`level=error msg="failed handling request play" error="failed retrieving aes key with code 1"`)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, _ := switchHoldWorld(t, []string{keyOwner}, []string{loggedIn})
+			m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+			m.bg.Wait()
+			failPlaysSaying(t, m, func() { say(m) })
+			if err := m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{}); !IsAudioKeyDenied(err) {
+				t.Errorf("PlayAccount = %v, want the refusal", err)
+			}
+			m.bg.Wait()
+			if !isRefused(m, keyOwner) {
+				t.Error("the refused account is not stored")
+			}
+		})
 	}
 }
 

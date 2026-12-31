@@ -1921,7 +1921,12 @@ that account (`accountOfRun`), the refusal is recorded at once and the
 account is chosen again; if that now gives `fallback-to-stored-account`, the
 same press switches to that account and plays the key. Never a second play
 under the refused account, and only once per press: the replay's result is
-final. Log line: "Spotify refused the key's own account on this press;
+final. A failed play counts as refused only by what the engine reported since
+that play began and in the same engine run (`playDenialHint`): the refusal of
+an account left seconds before used to be taken for it, and the working account
+switched to was stored as refused. A speaker that still holds such a wrong
+record drops it through the daily retry above, with the account's first audio.
+Log line: "Spotify refused the key's own account on this press;
 playing the key once more with a stored account that can".
 
 Each recall that passes over a key's account writes one INFO line

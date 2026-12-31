@@ -215,7 +215,8 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 	if shuffleAtLoad {
 		playReq["shuffle_context"] = opts.Shuffle
 	}
-	playAt := time.Now()
+	play := m.engineRunNow()
+	playAt := play.at
 	playBody, _ := json.Marshal(playReq)
 	// The paused load may still emit the new track's first pages; the staging
 	// gate holds them until the resume below shows whether they were a
@@ -241,7 +242,7 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 		// The API 500 is bare; the reason (e.g. Spotify's audio-key denial on
 		// a non-Premium account, #311) only appears on go-librespot's stderr.
 		// Attach it so the app's error message explains itself.
-		hint := m.playDenialHint()
+		hint := m.playDenialHint(play)
 		switch {
 		case isKeyDenialHint(hint):
 			// Marked as a refused key, so no caller answers it with another

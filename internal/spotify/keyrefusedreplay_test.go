@@ -207,3 +207,25 @@ func TestReplayKeyAfterRefusalNeedsTheKeysEngineRun(t *testing.T) {
 		}
 	}
 }
+
+// A key's play still waits when a newer press switches the account, and Spotify
+// refuses that one: nothing is stored against the first key's account.
+func TestARefusalAfterANewerSwitchIsNotTheFirstKeys(t *testing.T) {
+	m, _ := switchHoldWorld(t, []string{keyOwner}, nil)
+	m.noteEngineAccount(keyOwner)
+	first := keyAccountChoice{key: keyOwner, active: keyOwner, plays: keyOwner, kase: keyAcctOwn}
+	run := m.engineRunNow()
+	m.mu.Lock()
+	m.accountSwitches++
+	m.mu.Unlock()
+	m.noteEngineAccount(loggedIn)
+	m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+	m.bg.Wait()
+	denied := NewAudioKeyDeniedError(nil, keyDeniedBackoffHint)
+	if replayed, err := m.replayKeyAfterOwnAccountRefused(context.Background(), plainList, keyOwner, first, run, PlayOptions{}, denied); replayed || err != nil {
+		t.Errorf("replayed=%v err=%v, want no replay", replayed, err)
+	}
+	if isRefused(m, keyOwner) {
+		t.Error("the first key's account is stored as refused")
+	}
+}

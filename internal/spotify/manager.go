@@ -311,6 +311,7 @@ type Manager struct {
 	// reason (e.g. Spotify's audio-key denial on a non-Premium account, #311).
 	lastPlayFailLine string
 	lastPlayFailAt   time.Time
+	lastPlayFailRun  uint64 // runStampLocked at that moment
 	// lastSeekFailAt remembers when go-librespot last reported it could not seek to
 	// lastCtxResolveFailAt is when go-librespot last failed to resolve the
 	// continuation of a context ("failed resolving station"). That happens when
@@ -367,6 +368,7 @@ type Manager struct {
 	// engineStopsOnKeyDenial latches once the engine has shown it stops by
 	// itself, which makes the agent's refusal-run pause redundant.
 	engineKeyDeniedAt      time.Time
+	engineKeyDeniedRun     uint64 // runStampLocked at that moment
 	engineKeyDeniedMsg     string
 	engineStopsOnKeyDenial bool
 	// keyRefusalClearedAt is when the engine last delivered real audio after a

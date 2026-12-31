@@ -47,7 +47,7 @@ func (m *Manager) noteEngineKeyDenied(detail string) {
 	// run gap: whatever was refused before, something played in between.
 	fresh := m.engineKeyDeniedAt.IsZero() || now.Sub(m.engineKeyDeniedAt) > keyRefusalRunGap ||
 		!m.engineKeyDeniedAt.After(m.keyRefusalClearedAt)
-	m.engineKeyDeniedAt = now
+	m.engineKeyDeniedAt, m.engineKeyDeniedRun = now, m.runStampLocked()
 	m.engineKeyDeniedMsg = detail
 	// From now on this engine is known to stop by itself, so the agent's own
 	// pause at the end of a refusal run is not needed.

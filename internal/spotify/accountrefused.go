@@ -182,7 +182,18 @@ type engineRunAccount struct {
 	run      uint64
 	switches uint64 // accountSwitches
 	user     string
+	at       time.Time
 }
+
+// covers reports whether something the engine said at t, with runStampLocked
+// at stamp, was said since r was taken and in the same engine run.
+func (r engineRunAccount) covers(t time.Time, stamp uint64) bool {
+	return !t.IsZero() && !t.Before(r.at) && stamp == r.run+r.switches
+}
+
+// runStampLocked numbers the engine run and the account in it: it grows with
+// every engine launch and with every account switch. Caller holds m.mu.
+func (m *Manager) runStampLocked() uint64 { return m.engineRun + m.accountSwitches }
 
 // accountOfRun names the account of an event that happened in the engine run
 // at: the engine's fresh answer (refusalAccount) while that run is still the

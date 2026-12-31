@@ -50,7 +50,7 @@ func (m *Manager) engineRunNow() engineRunAccount {
 
 // engineRunNowLocked is engineRunNow for a caller that holds m.mu.
 func (m *Manager) engineRunNowLocked() engineRunAccount {
-	return engineRunAccount{run: m.engineRun, switches: m.accountSwitches, user: m.productUser}
+	return engineRunAccount{run: m.engineRun, switches: m.accountSwitches, user: m.productUser, at: time.Now()}
 }
 
 // replayKeyAfterOwnAccountRefused is the replay described above. key is the
@@ -68,6 +68,11 @@ func (m *Manager) replayKeyAfterOwnAccountRefused(ctx context.Context, uri, key 
 		return false, nil
 	}
 	if ctx.Err() != nil {
+		return false, nil
+	}
+	// A newer press can switch the account while this play still waits, and
+	// the refusal that ended the wait is then the other account's.
+	if !isKeyDenialHint(m.playDenialHint(run)) {
 		return false, nil
 	}
 	// The refusal belongs to the account of the engine run the play went to.
