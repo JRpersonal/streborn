@@ -292,9 +292,10 @@ export function speakerListModel(boxes, ctx = {}) {
       removeNote: removal && removal !== 'busy' ? String(removal) : '',
       check,
       // What the check's words depend on (speakercheck.js): a Bose original
-      // STR was never on, and the Portable, which cannot be unplugged.
+      // STR was never on, the Portable, which cannot be unplugged, and a
+      // speaker on a network cable.
       checkBox: checkable
-        ? { kind: r.kind, strNotRunning: !!pick.strNotRunning || r.pill === 'strNotRunning', model: pick.model || r.model || '', variant: pick.variant || '' }
+        ? { kind: r.kind, strNotRunning: !!pick.strNotRunning || r.pill === 'strNotRunning', model: pick.model || r.model || '', variant: pick.variant || '', host: pick.host || '', wiredAddrs: pick.wiredAddrs || '', wifiLink: pick.wifiLink || '' }
         : null,
     };
   });

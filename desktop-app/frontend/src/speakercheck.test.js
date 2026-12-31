@@ -69,10 +69,10 @@ describe('verdict to steps', () => {
     }
   });
 
-  it('walks an off-network speaker through power, the Bose app, a new address and unplugging', () => {
+  it('walks an off-network speaker through power, a changed Wi-Fi, the Bose app, a new address and unplugging', () => {
     expect(checkSteps(res('off-network'))).toEqual(CHECK_STEP_KEYS['off-network']);
     expect(checkSteps(res('off-network'))).toEqual([
-      'speakerCheck.step.power', 'speakerCheck.step.boseApp', 'speakerCheck.step.newAddress', 'speakerCheck.step.unplugLast',
+      'speakerCheck.step.power', 'speakerCheck.step.wifiChanged', 'speakerCheck.step.boseApp', 'speakerCheck.step.newAddress', 'speakerCheck.step.unplugLast',
     ]);
     // Ping could not run, or an address table entry is left over: the same
     // steps, without the "not even a ping" claim.
@@ -82,6 +82,24 @@ describe('verdict to steps', () => {
     expect(checkSteps(res('ok'))).toEqual([]);
     expect(checkSteps(null)).toEqual([]);
     expect(checkSteps(res('weird'))).toEqual([]);
+  });
+
+  it('asks about a changed Wi-Fi for the two silent verdicts only, and never for a speaker on a cable', () => {
+    const wifi = 'speakerCheck.step.wifiChanged';
+    for (const v of CHECK_VERDICTS) {
+      expect(checkSteps(res(v)).includes(wifi), v).toBe(['off-network', 'no-answer'].includes(v));
+    }
+    const box = { host: '192.0.2.20', lanAddrs: '192.0.2.20,192.0.2.21' };
+    for (const v of ['off-network', 'no-answer']) {
+      const steps = checkSteps(res(v), { ...box, wiredAddrs: '192.0.2.20' });
+      expect(steps, v).toEqual(CHECK_STEP_KEYS[v].filter((k) => k !== wifi));
+      expect(checkSteps(res(v), { ...box, wifiLink: 'wired' }), v).not.toContain(wifi);
+      // The cable is the other address: this one is its Wi-Fi.
+      expect(checkSteps(res(v), { ...box, wiredAddrs: '192.0.2.21' }), v).toContain(wifi);
+      // The text says "as in the next step": the Bose app step has to follow.
+      const all = checkSteps(res(v), box);
+      expect(all[all.indexOf(wifi) + 1], v).toBe('speakerCheck.step.boseApp');
+    }
   });
 
   it('keeps "install again" only for a speaker whose Bose firmware answers and STR does not', () => {
@@ -174,7 +192,7 @@ describe('verdict to steps', () => {
     const html = checkResultHTML(res('off-network'), 'Living <Room>', tEn);
     expect(html).toContain('Living &lt;Room&gt; is probably switched off');
     expect(html).toContain('<ol class="spk-check-steps">');
-    expect((html.match(/<li>/g) || []).length).toBe(4);
+    expect((html.match(/<li>/g) || []).length).toBe(5);
     expect(checkResultHTML(res('ok'), 'Kitchen', tEn)).not.toContain('<ol');
   });
 });
