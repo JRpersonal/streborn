@@ -319,7 +319,7 @@ func (h *presetWsHandler) OnSourceChanged(_ context.Context, from, to string) {
 	// on with another account leaves the speaker alone
 	switch to {
 	case "AUX", "BLUETOOTH", "AIRPLAY", "PRODUCT":
-		h.spotify.NoteInputChosen()
+		h.spotify.NoteInputChosen(to)
 	}
 	// the alarm clock: STANDBY ends a ringing alarm, AUX may snooze it
 	if h.onAlarmSource != nil {

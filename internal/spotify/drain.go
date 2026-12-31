@@ -588,6 +588,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 				if ahead <= d.leadCapSec || ctx.Err() != nil {
 					break
 				}
+				d.flushOpening(sink, advance)
 				time.Sleep(min(time.Duration((ahead-d.leadCapSec)*float64(time.Second)), 250*time.Millisecond))
 				m.mu.Lock()
 				stillAttached := m.sink == sink
@@ -661,7 +662,10 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		d.forwarded += int64(len(page))
 		// A seam flushes at once: the old link ends on a clean chunk, the
 		// same rule as the tail flush before a real BOS above.
-		if seam || len(d.pending) >= d.flushBytes || time.Since(d.pendingSince) > maxFlushAge {
+		// Header pages go out at once to a speaker that has no audio yet
+		// (streamheaders.go).
+		if seam || len(d.pending) >= d.flushBytes || time.Since(d.pendingSince) > maxFlushAge ||
+			(d.capturing && m.noAudioYet(sink)) {
 			d.flushTo(sink)
 		}
 		d.chain.probe(now, "")

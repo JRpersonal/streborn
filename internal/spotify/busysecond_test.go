@@ -293,7 +293,7 @@ func TestTakeoverAskEndsWhenTheSpeakerIsWantedOtherwise(t *testing.T) {
 		"stop":             func(m *Manager) { m.armUserStop(time.Now()) },
 		"another key":      func(m *Manager) { m.SetRecalling() },
 		"another source":   func(m *Manager) { m.SwitchedAway(context.Background()) },
-		"AUX or Bluetooth": func(m *Manager) { m.NoteInputChosen() },
+		"AUX or Bluetooth": func(m *Manager) { m.NoteInputChosen("AUX") },
 		"a newer transfer": func(m *Manager) {
 			m.mu.Lock()
 			m.lastTransferAwayAt = time.Now()

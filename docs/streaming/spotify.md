@@ -2079,8 +2079,30 @@ newer one: it is asked about again until 10 s after the transfer. Who may be
 taken back from is otherwise unchanged (`reclaimIsSafe`). A key, a stop, another
 source or an input chosen since the transfer ends the take-back, and also going
 on with another account. The last repeat of a start the speaker did not play
-(`recallintent.WithLastResort`) stands down when the start left its session to
-another device.
+(`recallintent.WithLastResort`) asks once more who plays when the start left its
+session to another device, and stands down unless nothing plays there any more.
+It keeps its caller's deadline: the app path holds the lock of every other
+command to the speaker meanwhile.
+
+Measured on the Portable, the account last used on an ST10 that its power key had
+switched off, key press to first audio: 21 s twice before; 8.6 s with the first
+version; 17.0 s and 8.0 s with the final one. The 17.0 s run was the first start
+after an agent update. The take-back itself took 4 s there as well, but the
+speaker had left the stream before the first audio:
+
+| After the attach | What happened |
+|---|---|
+| 0 s | stream open, no byte sent (`headerBytes` in the attach line is the set on record, not what was sent) |
+| 7.3 s | the song's first page (BOS), kept in the batch; `headerFallback` stands down for it |
+| 8 s | the fallback would have sent the headers on record |
+| 9.8 s | the speaker leaves (`forwardedKB=0 pages=0`) |
+| 14.8 s | the speaker attaches again, audio about 2 s later |
+
+Now a song's header pages go out as they come to a connection that has no audio
+yet (`noAudioYet`), and the first audio goes out once the speaker's lead
+(`oggLeadCapSec`) is in the batch instead of when the batch is `maxFlushAge`
+(2 s) old (`flushOpening`). Later batches are as before. The speaker's cushion is
+the lead itself then, up to 2 s less than with a first batch that had aged.
 
 The other speaker's side: its power key pauses the engine there, and a paused
 engine stays the account's active device until another one takes over. The

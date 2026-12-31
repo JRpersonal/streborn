@@ -16,7 +16,8 @@
 // decoder that is set up already takes no second header set within one serial.
 //
 // So a connection starts with nothing, and gets
-//   - the song's own first pages, when a song starts next, or
+//   - the song's own first pages, when a song starts next: its headers at once,
+//     without waiting for a full batch (noAudioYet), or
 //   - the running song's header set, in front of the first page it is given
 //     (ensureStreamHeaders), or
 //   - the set on record when no page comes at all (headerFallback). A Portable
@@ -61,6 +62,29 @@ func (m *Manager) headerFallback(sink io.Writer) {
 		f.Flush()
 	}
 	m.logger.Info("spotify: no page for the speaker yet, sent it the headers on record so it keeps waiting", "headerBytes", len(hdr))
+}
+
+// noAudioYet reports whether sink is the speaker's connection and got no audio
+// yet. A song's header pages then go out as they come. In the
+// batch they waited for the audio behind them, up to maxFlushAge and longer when
+// that was slow, while headerFallback already stood down for the song: a
+// Portable left such a stream after 9.8 s without one byte, 2.6 s after the
+// song's first page, and came back 5 s later (2026-12-31).
+func (m *Manager) noAudioYet(sink io.Writer) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.sink == sink && m.sinkFirstAudioAt.IsZero()
+}
+
+// flushOpening sends a connection its first audio when the drain is about to
+// wait for the music's pace: the speaker's whole lead is in the batch then, and
+// holding it until maxFlushAge only kept the room silent for that long. advance
+// is the page in hand, counted as delivered but not in the batch yet.
+func (d *oggDrain) flushOpening(sink io.Writer, advance int64) {
+	if d.hdrSink == sink && len(d.pending) > 0 && d.m.noAudioYet(sink) {
+		d.flushTo(sink)
+		d.flushed -= advance
+	}
 }
 
 // ownSerial gives a song a stream serial of its own when it starts on a

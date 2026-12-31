@@ -249,7 +249,7 @@ func TestStartStandsDownWhenOvertaken(t *testing.T) {
 func TestStartIsNotOvertakenByItself(t *testing.T) {
 	m, e, _ := asideWorld(t)
 	m.SetSpeakerAccounts(func(context.Context) SpeakerAccounts {
-		m.NoteInputChosen()
+		m.NoteInputChosen("AUX")
 		m.setRecalling(false)
 		return SpeakerAccounts{}
 	})
