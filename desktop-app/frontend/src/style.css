@@ -1442,9 +1442,13 @@ html.a11y-contrast .speaker-update-card .suc-notes { color: #fff; }
    second for as long as a dot was showing, i.e. for good on a tab never
    opened (#2227: the WebKit GPU process at 24 % on an idle Mac). Same colour
    on the same colour, so over the dot it changes nothing and around it it
-   draws the ring the shadow drew (7 px growing by 5 px on each side). */
+   draws the ring the shadow drew (7 px growing by 5 px on each side).
+   Five pulses, then the dot stands still: even on the compositor an endless
+   pulse makes the window draw 60 frames a second for good (5 to 10 % of a
+   core in the GPU process, for a dot nobody presses). It pulses again whenever it is
+   drawn anew and when the window comes back to the front. */
 .nav-newdot { position:relative; display:inline-block; width:7px; height:7px; margin-left:5px; border-radius:50%; background:#2f80ff; vertical-align:middle; }
-.nav-newdot::after { content:""; position:absolute; inset:0; border-radius:50%; background:#2f80ff; opacity:0; pointer-events:none; animation:navDotPulse 2s ease-out infinite; }
+.nav-newdot::after { content:""; position:absolute; inset:0; border-radius:50%; background:#2f80ff; opacity:0; pointer-events:none; animation:navDotPulse 2s ease-out 5; }
 @keyframes navDotPulse {
   0%   { transform:scale(1); opacity:.55; }
   70%  { transform:scale(2.43); opacity:0; }
@@ -1459,6 +1463,8 @@ html.app-background .track-inner.scrolling,
 html.app-background .app-update-btn::after,
 html.app-background .worldmap-invite .wmi-map-badge,
 html.app-background .library-row-track.is-now .library-icon::after,
+html.app-background .library-row-track.is-now .library-icon::before,
+html.app-background.ui2 #view-library .lib2-track.is-now .lib2-icon::before,
 html.app-background.ui2 #view-library .lib2-track.is-now .lib2-icon::after { animation: none; }
 
 /* ---------- Beta pill (the Deezer section heading, and elsewhere) ---------- */
@@ -1881,26 +1887,38 @@ details.ms-service { display: block; }
 /* The track that plays right now (#1874): its title in the playing colour
    and three moving bars where the note was, so it is found at a glance in a
    long folder and not told by colour alone. The bars are a background, no
-   asset; they stand still for a viewer who asked for less motion. */
+   asset, and stretch with transform for a few seconds, then stand (as in UI
+   2.0, shell2/library.css); they stand still for a viewer who asked for less
+   motion. */
 .library-row-track.is-now .library-track-title { color: var(--signal-green); font-weight: 600; }
-.library-row-track.is-now .library-icon { color: var(--signal-green); font-size: 0; }
+.library-row-track.is-now .library-icon { color: var(--signal-green); display: inline-grid; place-items: center; font-size: 0; }
 .library-row-track.is-now .library-icon::after {
-  display: inline-block;
+  grid-area: 1 / 1;
   width: 14px;
   height: 14px;
-  vertical-align: middle;
   background:
     linear-gradient(currentColor, currentColor) 0 100% / 3px 45% no-repeat,
-    linear-gradient(currentColor, currentColor) 50% 100% / 3px 100% no-repeat,
     linear-gradient(currentColor, currentColor) 100% 100% / 3px 70% no-repeat;
   content: "";
+  transform-origin: bottom;
+}
+
+.library-row-track.is-now .library-icon::before {
+  grid-area: 1 / 1;
+  width: 3px;
+  height: 14px;
+  background: currentcolor;
+  content: "";
+  transform-origin: bottom;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .library-row-track.is-now .library-icon::after { animation: library-now-bars 700ms ease-in-out infinite alternate; }
+  .library-row-track.is-now .library-icon::after { animation: library-now-bars 700ms ease-in-out 12 alternate; }
+  .library-row-track.is-now .library-icon::before { animation: library-now-bar 700ms ease-in-out 12 alternate; }
 }
 
-@keyframes library-now-bars { to { background-size: 3px 100%, 3px 40%, 3px 95%; } }
+@keyframes library-now-bars { to { transform: scaleY(1.36); } }
+@keyframes library-now-bar { to { transform: scaleY(0.4); } }
 
 .library-duration { color: var(--c-faint); font-size: 11px; font-variant-numeric: tabular-nums; }
 .library-meta { color: var(--c-faint); font-size: 11px; }
@@ -2385,9 +2403,10 @@ html.a11y-light .preset.error .name { color: #991b1b; }
    which looks blurry while moving; animating `left` re-renders the text crisply
    each frame. In whole-pixel steps it is laid out only when it moves on, not
    on every frame (about 31 % down to 21 % CPU while scrolling, #2227).
-   On a Mac (html.platform-mac) marquee.js writes a smooth translateX run
-   instead: macOS text has no ClearType to lose, and the compositor moves it
-   without any layout (about 13-14 % CPU). Nothing here sets a transform or
+   On a Mac (html.platform-mac) and on a sharp screen (2 device pixels per CSS
+   pixel and up) marquee.js writes a smooth translateX run instead: there is no
+   ClearType to lose, or none that shows, and the compositor moves it without
+   any layout. Nothing here sets a transform or
    will-change, so with the animation gone the line stands at its start. */
 .track-inner.scrolling {
   animation: track-marquee var(--track-dur, 6s) linear var(--track-delay, 0s) 3;
@@ -3344,7 +3363,7 @@ html:not(.ui2) .settings-section figcaption.muted { padding-left: 0; }
 .worldmap-invite .wmi-map:hover { transform: scale(1.03); box-shadow: 0 0 0 2px var(--brand); }
 .worldmap-invite .wmi-map:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--brand); }
 .worldmap-invite .wmi-map-svg { display: block; width: 100%; height: 100%; }
-.worldmap-invite .wmi-map-badge { position: absolute; top: -7px; left: -5px; font-size: 17px; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); animation: wmiBounce 1.1s ease infinite; }
+.worldmap-invite .wmi-map-badge { position: absolute; top: -7px; left: -5px; font-size: 17px; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); animation: wmiBounce 1.1s ease 8; }
 .worldmap-invite .wmi-close { position: absolute; top: 4px; right: 6px; background: none; border: none; color: var(--c-muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px; }
 .worldmap-invite .wmi-close:hover { color: var(--c-text-2); }
 @keyframes wmiBounce { 0%,100% { transform: translateY(0) rotate(-7deg); } 50% { transform: translateY(-6px) rotate(7deg); } }
@@ -3958,7 +3977,9 @@ html.a11y-contrast .app-update-banner .footer-link { color: #ffe066; }
   width: 45%;
   background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
   transform: translateX(0) skewX(-18deg);
-  animation: app-update-sheen 4.5s ease-in-out infinite;
+  /* Four passes draw the eye, then the button rests; again when the window
+     comes back to the front. */
+  animation: app-update-sheen 4.5s ease-in-out 4;
   pointer-events: none;
 }
 .app-update-btn:hover {
