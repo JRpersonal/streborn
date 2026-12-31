@@ -290,6 +290,7 @@ func (m *Manager) volumeStream(ctx context.Context, url string) error {
 			// speaker's real level into the Connect state now, before anybody
 			// opens the device picker, so the slider never starts at max.
 			m.noteEngineSessionReset()
+			m.noteEngineReady()
 			go m.seedEngineVolume(sctx, "session-ready")
 		case "playing":
 			m.handleEnginePlaying(ev.Data)

@@ -311,6 +311,9 @@ type Server struct {
 	// nil when Spotify is not configured. Injected as a func for decoupling.
 	// shuffle selects a fresh random start vs the default resume-where-left-off.
 	spotifyPlay func(ctx context.Context, uri, account string, shuffle, repeat bool) error
+	// recallYielded is the generation of the newest recall whose session was
+	// left to another device: its silence says nothing about the speaker.
+	recallYielded atomic.Uint64
 	// spotifyKeyAccountRefusedSince reports a key account switch Spotify
 	// refused at or after t, after which the key played with the speaker's
 	// current account, with the key account's display name (keyoutcome.go).

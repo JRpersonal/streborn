@@ -457,6 +457,9 @@ func TestTransferLineStartsTheContinuation(t *testing.T) {
 	m.curTrackURI = "spotify:track:mid"
 	m.sink = io.Discard
 	m.sinkLastPageAt = time.Now()
+	// The continuation's last step: the test must not end while it still runs.
+	through := make(chan struct{})
+	m.busy.onContinued = func(string, string, string) { close(through) }
 	m.mu.Unlock()
 	m.noteLibrespotLine(`level=info msg="playback was transferred to Alex's Phone"`)
 	deadline := time.Now().Add(10 * time.Second)
@@ -464,6 +467,11 @@ func TestTransferLineStartsTheContinuation(t *testing.T) {
 		if plays, _ := e.snapshot(); len(plays) > 0 {
 			if plays[0]["skip_to_uri"] != "spotify:track:mid" || e.user() != busyOtherAcct {
 				t.Fatalf("play %v as %q", plays[0], e.user())
+			}
+			select {
+			case <-through:
+			case <-time.After(10 * time.Second):
+				t.Fatal("the continuation never finished")
 			}
 			return
 		}

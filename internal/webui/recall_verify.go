@@ -138,7 +138,9 @@ func (s *Server) verifyRecall(gen uint64, started time.Time, expectedLocation st
 	// Wedge detection (#power-cycle hint): decide whether this exhaustion
 	// looks like the box rather than the station, and count it. Before the
 	// clean-up below, which changes the source this reads.
-	s.NoteRecallExhausted()
+	if s.recallYielded.Load() != gen {
+		s.NoteRecallExhausted()
+	}
 	s.settleExhaustedRecall(gen, started)
 }
 

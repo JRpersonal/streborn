@@ -3,6 +3,8 @@ package webui
 import (
 	"context"
 	"time"
+
+	"github.com/JRpersonal/streborn/internal/recallintent"
 )
 
 // spotifyStart is one start of a Spotify context on this speaker's engine:
@@ -172,8 +174,11 @@ func (s *Server) startSpotifyContextLocked(ctx, playCtx context.Context, st spot
 			if lastAttempt && !keyDenied {
 				if s.spotifyHoldsContext != nil && s.spotifyHoldsContext(ctx, uri) {
 					s.logger.Warn("spotify recall (app) not playing, the engine holds the playlist; re-pointing the box and keeping the loaded song (no re-Play)", "slot", slot)
-				} else {
-					_ = s.spotifyPlay(ctx, uri, account, shuffle, repeat)
+				} else if err := s.spotifyPlay(recallintent.WithLastResort(ctx), uri, account, shuffle, repeat); isSpotifyStartSuperseded(err) {
+					// Another device plays the account: nothing to push, and
+					// nothing the speaker did wrong.
+					s.recallYielded.Store(gen)
+					return
 				}
 			}
 			_ = s.renderer.PlayURLMime(ctx, slotURL, name, art, "audio/ogg")
