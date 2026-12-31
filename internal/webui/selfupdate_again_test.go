@@ -3,10 +3,17 @@ package webui
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
+	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -133,14 +140,22 @@ func TestCopyStageToNANDDeliversEveryByte(t *testing.T) {
 		if err := os.WriteFile(stage, want, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := copyStageToNAND(stage, tmp, make([]byte, 32*1024)); err != nil {
+		out, err := os.Create(tmp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := copyStageToNAND(stage, out, make([]byte, 32*1024)); err != nil {
 			t.Fatal(err)
 		}
 		if got, _ := os.ReadFile(tmp); !bytes.Equal(got, want) {
 			t.Fatalf("%d bytes: the copy differs", n)
 		}
 	}
-	if err := copyStageToNAND(filepath.Join(t.TempDir(), "none"), filepath.Join(t.TempDir(), "x"), make([]byte, 1024)); err == nil {
+	out, err := os.Create(filepath.Join(t.TempDir(), "x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := copyStageToNAND(filepath.Join(t.TempDir(), "none"), out, make([]byte, 1024)); err == nil {
 		t.Fatal("a missing stage must fail")
 	}
 }
@@ -195,7 +210,7 @@ func TestUpdateRestartsFirstWhenMemoryIsShort(t *testing.T) {
 				return nil
 			}
 			s.otaEffects = &fx
-			s.restartForMemory(pendingOf(time.Now()), size)
+			s.restartForMemory(pendingOf(time.Now()), size, size)
 			if (reboots == 1) != c.restart {
 				t.Fatalf("reboots %d, want restart %v", reboots, c.restart)
 			}
@@ -226,7 +241,7 @@ func TestUpdateGoesOnWhenTheRestartNeverComes(t *testing.T) {
 	fx.sleep = func(d time.Duration) { slept += d }
 	fx.reboot = func() error { return nil }
 	s.otaEffects = &fx
-	s.restartForMemory(pendingOf(time.Now()), size)
+	s.restartForMemory(pendingOf(time.Now()), size, size)
 	if slept < otaRebootGrace {
 		t.Errorf("gave the restart %v, want at least %v", slept, otaRebootGrace)
 	}
@@ -313,5 +328,101 @@ func TestWriteJSONFileNeverLeavesHalfAFile(t *testing.T) {
 	}
 	if after, _ := os.ReadFile(path); !bytes.Equal(before, after) {
 		t.Errorf("the marker changed: %s", after)
+	}
+}
+
+// packedRelease serves a release with the packed and the plain agent, neither of
+// which a speaker takes. cut breaks off that many packed downloads halfway.
+// fetched lists what was downloaded.
+func packedRelease(t *testing.T, cut int) *[]string {
+	t.Helper()
+	agent := patternBytes(200 << 10)
+	gz, _ := gzPack(t, agent)
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	payload, _ := json.Marshal(updatesig.Index{Version: "v1.0.13", Files: map[string]updatesig.File{
+		updatesig.AgentFile: fileOf(agent), updatesig.PackedFile: fileOf(gz)}})
+	fetched := &[]string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch name := lastPathPart(r.URL.Path); name {
+		case updatesig.IndexName:
+			_, _ = w.Write(payload)
+		case updatesig.SigName:
+			_, _ = io.WriteString(w, updatesig.Sign(priv, payload))
+		case updatesig.PackedFile:
+			*fetched = append(*fetched, "packed")
+			if len(*fetched) <= cut {
+				w.Header().Set("Content-Length", strconv.Itoa(len(gz)))
+				_, _ = w.Write(gz[:100]) // less than the peek of the ELF header needs
+				_ = http.NewResponseController(w).Flush()
+				panic(http.ErrAbortHandler)
+			}
+			_, _ = w.Write(gz)
+		default:
+			*fetched = append(*fetched, "plain")
+			_, _ = w.Write(agent)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	src, _ := json.Marshal(selfUpdateSource{Base: srv.URL + "/", Keys: []string{base64.StdEncoding.EncodeToString(pub)}})
+	mustWrite(t, selfUpdateSourcePath, src, 0o600)
+	return fetched
+}
+
+// The packed download loses the network first and is refused when it is
+// repeated: the plain file follows all the same.
+func TestPlainFileFollowsAPackedOneRefusedAfterANetworkRetry(t *testing.T) {
+	s, log, _ := againRig(t, pendingOf(time.Now()))
+	fetched := packedRelease(t, 2)
+	waits := selfUpdateNetRetry
+	t.Cleanup(func() { selfUpdateNetRetry = waits })
+	selfUpdateNetRetry = []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond}
+	s.otaEffects.memAvailableKB = func() int64 { return 1 << 20 }
+	s.selfUpd.claim()
+	s.runSelfUpdate()
+	if got := strings.Join(*fetched, " "); got != "packed packed packed plain" {
+		t.Errorf("fetched %q\n%s", got, log)
+	}
+}
+
+// There is memory for the packed file but not for the plain one: when the packed
+// one is refused, the speaker restarts before it takes the plain one, and goes
+// on with the plain one afterwards.
+func TestPlainFileAfterARefusedPackedOneGetsItsMemoryFirst(t *testing.T) {
+	s, _, _ := againRig(t, pendingOf(time.Now()))
+	marker := otaRebootMarkerPath
+	t.Cleanup(func() { otaRebootMarkerPath = marker })
+	otaRebootMarkerPath = filepath.Join(t.TempDir(), "ota-reboot")
+	fetched := packedRelease(t, 0)
+	fx := s.otaEffects
+	// Between the two: 200 KB plain, next to nothing packed.
+	fx.memAvailableKB = func() int64 { return (updateRoomyRAM + 100<<10) / 1024 }
+	fx.nandHasRoom = func(string, int64) bool { return false }
+	fx.wlanMode = func() string { return "wpa" }
+	fx.sleep = func(time.Duration) {}
+	var atRestart []string
+	var p selfUpdatePending
+	fx.reboot = func() error {
+		atRestart = append(atRestart, strings.Join(*fetched, " "))
+		b, _ := os.ReadFile(selfUpdatePendingPath)
+		_ = json.Unmarshal(b, &p)
+		return nil
+	}
+	s.selfUpd.claim()
+	s.runSelfUpdate()
+	if len(atRestart) != 1 || atRestart[0] != "packed" || !p.Planned || !p.Plain || p.Retried {
+		t.Fatalf("restarts after %q with the marker %+v, want one after the packed file", atRestart, p)
+	}
+	if got := strings.Join(*fetched, " "); got != "packed plain" {
+		t.Errorf("without the restart: fetched %q", got)
+	}
+
+	*fetched = nil
+	_ = os.Remove(selfUpdateResultPath)
+	if !s.startUpdateAgain(p, "v1.0.12", "x") {
+		t.Fatal("the update does not carry on after the restart")
+	}
+	waitUpdaterFree(t, s)
+	if got := strings.Join(*fetched, " "); got != "plain" || len(atRestart) != 1 {
+		t.Errorf("after the restart: fetched %q, %d restarts", got, len(atRestart))
 	}
 }

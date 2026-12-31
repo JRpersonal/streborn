@@ -105,7 +105,7 @@ peer applies its own LAN gate to the request.
 phone ──POST check──▶ agent ──HTTPS──▶ github.com/.../releases/latest/download/update.json(.sig)
                          │                verify Ed25519 signature, version newer?
 phone ──POST install──▶  │
-                         ├──HTTPS──▶ releases/download/<tag>/streborn-armv7l
+                         ├──HTTPS──▶ releases/download/<tag>/streborn-armv7l.gz
                          │    stream ─▶ heldBackBody (SHA-256 + size) ─▶ handleAgentUpdate
                          │                                               (space reclaim, RAM stage,
                          │                                                flash verify, stick refresh,
@@ -120,6 +120,13 @@ phone ──POST install──▶  │
   to the existing upload handlers in-process, so every safeguard the
   desktop push has (NAND reclaim, tier-3 RAM-staged swap, flash verify,
   stick refresh, the reboot that deploys `run.sh`) applies unchanged.
+- **Packed.** The signed index lists the agent twice, as `streborn-armv7l`
+  and gzip-packed as `streborn-armv7l.gz` (under half the download, and
+  about 8 MB instead of 19 waiting in memory; ARCHITECTURE.md, "A packed
+  update"). A release without the packed file, or a packed file that does
+  not go in, means the plain one. `gh workflow run
+  release.yml -f packed_agent=false` (`updatesign -no-packed`) makes a
+  release without it.
 - **Hash before install.** `heldBackBody` withholds the last byte until
   the whole download has the signed size and SHA-256. On a mismatch the
   handler sees a short body and discards the temp file.
@@ -147,7 +154,7 @@ phone ──POST install──▶  │
 ## Release signing
 
 The release workflow writes `update.json` (version, and hash and size of
-`streborn-armv7l` and `go-librespot-armv7l`) and signs it into
+`streborn-armv7l`, `streborn-armv7l.gz` and `go-librespot-armv7l`) and signs it into
 `update.json.sig` with `cmd/updatesign`. The private key is the
 `STR_UPDATE_SIGNING_KEY` Actions secret; the public key is compiled into
 the agent in `updatesig`. `updatesign` refuses to sign with a key
@@ -189,7 +196,8 @@ An optional `"peers": ["192.0.2.21"]` narrows "update all speakers" to
 those addresses, so the whole flow can be tried on two test speakers in a
 household that has more.
 
-The server needs GitHub's layout: `latest/download/update.json(.sig)` and
-`download/<tag>/<file>`. Sign with
+The test release needs the packed agent as well (`gzip -9 -n -k
+streborn-armv7l` before signing). The server needs GitHub's layout:
+`latest/download/update.json(.sig)` and `download/<tag>/<file>`. Sign with
 `updatesign sign -dir <dir> -version vX.Y.Z-test -trust <test public key>`
 and the seed in `STR_UPDATE_SIGNING_KEY`.

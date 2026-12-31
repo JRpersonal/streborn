@@ -275,7 +275,12 @@ type otaEffects struct {
 	// NAND temp file (ota_ramfirst.go).
 	ramStageAvail  func(dir string) (int64, bool)
 	memAvailableKB func() int64
-	stageToNAND    func(stage, tmp string, buf []byte) error
+	stageToNAND    func(stage string, out *os.File, buf []byte) error
+	// unpackToNAND and packedRuns are the packed update's (ota_packed.go).
+	unpackToNAND func(stage string, out *os.File, p *packedAgent, buf []byte) error
+	packedRuns   func(stage string) bool
+	// verifyTemp proves the NAND temp file before it replaces the agent.
+	verifyTemp func(path, wantSum string) error
 	// rescueShell runs the rescue agent's retry script; rescueSum is the hash
 	// of the running build, taken at agent start (ota_rescue.go).
 	rescueShell func(ctx context.Context, script string) ([]byte, error)
@@ -315,6 +320,9 @@ var productionOTAEffects = otaEffects{
 	ramStageAvail:  ramStageAvail,
 	memAvailableKB: memAvailableKB,
 	stageToNAND:    copyStageToNAND,
+	unpackToNAND:   unpackToNAND,
+	packedRuns:     packedRuns,
+	verifyTemp:     verifyBinaryOnFlash,
 	rescueShell:    runRescueShell,
 	rescueSum:      runningBinaryStamp,
 }
@@ -495,11 +503,15 @@ echo "[up=$(awk '{print int($1)}' /proc/uptime 2>/dev/null)s] $(date): agent EXI
 // reboot fallback: Go's listeners set SO_REUSEADDR, and the old process is
 // gone (its listeners closed) before the new one binds.
 func (p otaPaths) agentRestartScript(agentPID int, bin string, args []string) string {
+	return waitForExitLines(agentPID) + "sleep 2\n" + p.superviseNewAgentLines(bin, args)
+}
+
+// waitForExitLines wait for this agent to exit, kill -9 after 30 s.
+func waitForExitLines(agentPID int) string {
 	return fmt.Sprintf(`i=0
-while [ -d /proc/%d ] && [ "$i" -lt 30 ]; do sleep 1; i=$((i+1)); done
-if [ -d /proc/%d ]; then kill -9 %d 2>/dev/null; sleep 3; fi
-sleep 2
-%s`, agentPID, agentPID, agentPID, p.superviseNewAgentLines(bin, args))
+while [ -d /proc/%[1]d ] && [ "$i" -lt 30 ]; do sleep 1; i=$((i+1)); done
+if [ -d /proc/%[1]d ]; then kill -9 %[1]d 2>/dev/null; sleep 3; fi
+`, agentPID)
 }
 
 // claimAgentPIDFile writes the helper's PID into run.sh's PID file. Best
@@ -564,17 +576,24 @@ func agentArgs() []string {
 
 // restartAgentAfterOTA is the hand-over without a box reboot.
 func (s *Server) restartAgentAfterOTA(dst string) {
-	s.waitOutBootWatchdog()
-	fx := s.otaFx()
-	pid, err := fx.startDetached(fx.paths.agentRestartScript(os.Getpid(), dst, agentArgs()))
-	if err != nil {
+	if !s.handOverToScript(s.otaFx().paths.agentRestartScript(os.Getpid(), dst, agentArgs()), "the restart helper starts the new binary, no box reboot") {
 		// The watchdog in run.sh respawns an agent that is gone, from the same
 		// NAND path, within its 90 s cadence.
-		s.logger.Error("post-OTA: could not start the restart helper, leaving the restart to run.sh's watchdog", "err", err)
 		s.handOverAndExit(0, "run.sh's watchdog starts the new binary")
-		return
 	}
-	s.handOverAndExit(pid, "the restart helper starts the new binary, no box reboot")
+}
+
+// handOverToScript starts script as a detached helper and ends this agent.
+// False when the helper did not start: the caller then has its own way on.
+func (s *Server) handOverToScript(script, then string) bool {
+	s.waitOutBootWatchdog()
+	pid, err := s.otaFx().startDetached(script)
+	if err != nil {
+		s.logger.Error("post-OTA: could not start the helper for the new agent", "err", err)
+		return false
+	}
+	s.handOverAndExit(pid, then)
+	return true
 }
 
 // otaHandOver is how finishAgentOTA left the speaker.
@@ -603,6 +622,9 @@ const otaRebootGrace = 2 * time.Minute
 func (s *Server) finishAgentOTA(dst string) otaHandOver {
 	if s.otaRestartOnly(dst) {
 		s.restartAgentAfterOTA(dst)
+		return otaHandOverExiting
+	}
+	if isPackedFile(dst) && s.rebootUnpacked(dst) {
 		return otaHandOverExiting
 	}
 	err := s.otaFx().reboot()

@@ -13,6 +13,7 @@
 package main
 
 import (
+	"compress/gzip"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -65,6 +66,7 @@ func sign(args []string) error {
 	version := fs.String("version", "", "release tag, e.g. v1.2.3")
 	build := fs.String("build", "", "build stamp")
 	commit := fs.String("commit", "", "commit hash")
+	noPacked := fs.Bool("no-packed", false, "leave the packed agent out: speakers then download the plain one")
 	trust := fs.String("trust", "", "an extra public key to accept, for a local test release only")
 	_ = fs.Parse(args)
 
@@ -75,12 +77,21 @@ func sign(args []string) error {
 	priv := ed25519.NewKeyFromSeed(seed)
 
 	ix := updatesig.Index{Version: *version, Build: *build, Commit: *commit, Files: map[string]updatesig.File{}}
-	for _, name := range []string{updatesig.AgentFile, updatesig.EngineFile} {
+	names := []string{updatesig.AgentFile, updatesig.EngineFile}
+	if !*noPacked {
+		names = append(names, updatesig.PackedFile)
+	}
+	for _, name := range names {
 		f, err := hashFile(filepath.Join(*dir, name))
 		if err != nil {
 			return err
 		}
 		ix.Files[name] = f
+	}
+	if !*noPacked {
+		if err := checkPacked(filepath.Join(*dir, updatesig.PackedFile), ix.Files[updatesig.AgentFile]); err != nil {
+			return err
+		}
 	}
 	payload, err := json.MarshalIndent(ix, "", "  ")
 	if err != nil {
@@ -102,6 +113,29 @@ func sign(args []string) error {
 		return err
 	}
 	fmt.Printf("%s", payload)
+	return nil
+}
+
+// checkPacked makes sure the packed agent holds the very agent of the release:
+// a speaker would refuse any other, after it had downloaded it.
+func checkPacked(path string, want updatesig.File) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	h := sha256.New()
+	n, err := io.Copy(h, io.LimitReader(zr, want.Size+1))
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	if n != want.Size || hex.EncodeToString(h.Sum(nil)) != want.SHA256 {
+		return fmt.Errorf("%s does not hold the agent of this release", path)
+	}
 	return nil
 }
 

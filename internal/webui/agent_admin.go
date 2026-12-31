@@ -5,8 +5,6 @@ package webui
 import (
 	"bytes"
 	"cmp"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -101,6 +99,9 @@ func (s *Server) handleAgentVersion(w http.ResponseWriter, _ *http.Request) {
 	if s.spotifyReload != nil {
 		out["engineHotSwap"] = "true"
 	}
+	// This agent takes its update gzip-packed (ota_packed.go). An older one
+	// refuses that, so the apps send it packed only when this is present.
+	out["agentUpload"] = packedRevision
 	// This agent keeps a second row of six presets (slots 7..12, a key pressed
 	// twice, #1110). The apps show row 2 only when this is present, so an
 	// older agent that would refuse slot 7 never gets offered one.
@@ -548,11 +549,11 @@ func fileSHA256(path string) (string, error) {
 		return "", err
 	}
 	defer f.Close()
-	h := sha256.New()
+	h := newSHA256()
 	if _, err := io.CopyBuffer(h, f, make([]byte, 32<<10)); err != nil {
 		return "", err
 	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return hexSum(h), nil
 }
 
 func runningBinaryStamp() string { return runningShaOnce() }
@@ -750,7 +751,12 @@ func (s *Server) handleAgentUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	body := &stallLimitedBody{r: r.Body, rc: http.NewResponseController(w), idle: uploadStallLimit}
 	defer body.release()
-	res, ref := s.installAgentUpload(upload{Body: body, Size: r.ContentLength, Remote: r.RemoteAddr})
+	packed, ok := packedFromRequest(r)
+	if !ok {
+		http.Error(w, "bad packed upload headers", http.StatusBadRequest)
+		return
+	}
+	res, ref := s.installAgentUpload(upload{Body: body, Size: r.ContentLength, Remote: r.RemoteAddr, Packed: packed})
 	if ref != nil {
 		writeUploadRefusal(w, ref)
 		return
@@ -1161,12 +1167,12 @@ func verifyBinaryOnFlash(dst, wantSum string) error {
 		return fmt.Errorf("flash verify re-read: %w", err)
 	}
 	defer func() { _ = f.Close() }()
-	h := sha256.New()
+	h := newSHA256()
 	n, err := io.CopyBuffer(h, f, make([]byte, 512*1024))
 	if err != nil {
 		return fmt.Errorf("flash verify re-read: %w", err)
 	}
-	if have := hex.EncodeToString(h.Sum(nil)); have != wantSum {
+	if have := hexSum(h); have != wantSum {
 		return fmt.Errorf("flash verify: on-flash binary (%d bytes) differs from the upload, the NAND write did not persist", n)
 	}
 	return nil
@@ -2346,7 +2352,7 @@ func (s *Server) streamBinaryAtomic(dst string, src io.Reader, need int64) (sum 
 	if err != nil {
 		return "", 0, err
 	}
-	h := sha256.New()
+	h := newSHA256()
 	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
 	if err != nil {
 		return "", 0, classifyNANDWriteErr("open tmp", err, dir, need, st.engineStopped, st.engineReclaim, st.predictedFull)
@@ -2369,7 +2375,7 @@ func (s *Server) streamBinaryAtomic(dst string, src io.Reader, need int64) (sum 
 	if err := finishBinaryWrite(tmp, dst, dir, need, st); err != nil {
 		return "", n, err
 	}
-	return hex.EncodeToString(h.Sum(nil)), n, nil
+	return hexSum(h), n, nil
 }
 
 // refuseNonLAN answers a request the LAN gate turned away, and records WHY.

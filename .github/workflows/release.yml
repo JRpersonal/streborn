@@ -2,6 +2,7 @@ name: release
 
 # Triggered by signed tags vX.Y.Z. Produces:
 #   - streborn-armv7l                  (stick agent for the Bose speaker hardware)
+#   - streborn-armv7l.gz               (the same, packed, for speakers updating themselves)
 #   - streborn-pi-arm64                (Raspberry Pi speaker agent, 64-bit Pi OS)
 #   - streborn-pi-armv7l               (Raspberry Pi speaker agent, 32-bit Pi OS)
 #   - STR-Windows.exe                  (desktop app, Windows x64)
@@ -81,6 +82,15 @@ on:
         description: 'Preview build: publish as a pre-release for testers, leave the website and the in-app update alone.'
         required: false
         default: false
+        type: boolean
+      packed_agent:
+        # The off switch for the packed agent update on speakers that update
+        # themselves. Off, the release has no streborn-armv7l.gz and its signed
+        # index does not list one, so every speaker downloads the plain agent.
+        # The desktop app has its own switch (desktop-app/otapacked.go).
+        description: 'Offer the agent packed to speakers updating themselves. Turn off if that way turns out to be faulty.'
+        required: false
+        default: true
         type: boolean
   schedule:
     # Weekly automatic dry-run, Sundays 04:30 UTC. Catches breakage
@@ -2133,17 +2143,21 @@ jobs:
 
       - name: Combined SHA256SUMS
         working-directory: dist
+        env:
+          PACKED_AGENT: ${{ inputs.packed_agent }}
         run: |
           # Drop the per-asset .sha256 files now that we have the
           # final binaries — replace with one SHA256SUMS in the
           # standard format used by the verification instructions.
           rm -f ./*.sha256
+          # The agent once more, packed, for speakers that take it that way.
+          if [ "$PACKED_AGENT" != "false" ]; then gzip -9 -n -k streborn-armv7l; fi
           sha256sum streborn-* STR-* strctl-* str-shim.so go-librespot-armv7l > SHA256SUMS
           cat SHA256SUMS
 
       - name: Signed update index (speakers updating themselves)
-        # update.json lists the version and the hash and size of the agent and
-        # the Spotify engine; update.json.sig is its Ed25519 signature. A
+        # update.json lists the version and the hash and size of the agent (plain
+        # and packed) and the Spotify engine; update.json.sig is its Ed25519 signature. A
         # speaker updating itself from the phone (no desktop app) installs only
         # what this signature covers (updatesig). updatesign refuses
         # to sign with a key the agent does not trust, so a key mix-up fails
@@ -2156,6 +2170,7 @@ jobs:
           VERSION: ${{ needs.build-agent.outputs.version }}
           BUILD: ${{ needs.build-agent.outputs.build_stamp }}
           REAL_RELEASE: ${{ github.event.inputs.version != '' }}
+          PACKED_AGENT: ${{ inputs.packed_agent }}
         run: |
           set -eu
           if [ -z "$STR_UPDATE_SIGNING_KEY" ]; then
@@ -2169,7 +2184,9 @@ jobs:
           # A dry-run's version is dev-<hash>, which is no release tag; sign
           # under a placeholder so the key check still runs.
           if [ "$REAL_RELEASE" != "true" ]; then VERSION="v0.0.0-dryrun"; fi
-          go run ../cmd/updatesign sign -dir . -version "$VERSION" -build "$BUILD" -commit "$GITHUB_SHA"
+          set -- -dir . -version "$VERSION" -build "$BUILD" -commit "$GITHUB_SHA"
+          if [ "$PACKED_AGENT" = "false" ]; then set -- "$@" -no-packed; fi
+          go run ../cmd/updatesign sign "$@"
 
       - name: Release provenance (one attestation over every published file)
         # The build jobs already attest each artifact, but those attestations
@@ -2685,6 +2702,7 @@ jobs:
             dist/strctl-linux-arm64
             dist/strctl-linux-armv6
             dist/streborn-armv7l
+            ${{ inputs.packed_agent != false && 'dist/streborn-armv7l.gz' || '' }}
             dist/streborn-arm64
             dist/streborn-amd64
             dist/go-librespot-armv7l
