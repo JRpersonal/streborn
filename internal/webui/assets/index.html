@@ -247,7 +247,7 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
    tight line and the 6px under it keep the six keys above the tab bar on a
    390x844 phone, where #1371 put them: the larger headings of the three cards
    above the keys cost that height. */
-.label { font-size:16px; font-weight:600; line-height:1.2; color:var(--fg); margin-bottom:6px; }
+.label { font-size:16px; font-weight:600; line-height:1.2; color:var(--fg); margin-bottom:6px; overflow-wrap:break-word; }
 /* A section of the Find tab's results (Your favourites, the Pandora stations,
    the music library): the same heading with a little more room under it
    (discussion #2476). */
@@ -753,7 +753,16 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
    fit. The word for "off" is longer than the slider's 40px number in many
    languages and pushed the page wider than the phone there. */
 .labval { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 12px; }
-.labval .val { margin-left:auto; font-weight:400; font-variant-numeric:tabular-nums; }
+.labval > span:first-child { min-width:0; }
+/* The value is always as wide as the word for "off" (data-off, drawn with no
+   height), so the line breaks the same with a number in it and the buttons
+   below stay where the finger is. */
+.labval .val { display:grid; justify-items:end; min-width:3ch; margin-left:auto; font-weight:400; font-variant-numeric:tabular-nums; }
+.labval .val::after { content:attr(data-off); height:0; visibility:hidden; }
+/* Three in a row while their words fit, else the last one below. Margins, not
+   gap: old web views have no gap in a flex row. */
+#sleepChoices { display:flex; flex-wrap:wrap; gap:0; margin:-4px; }
+#sleepChoices .btn { flex:1 1 26%; margin:4px; }
 /* - and + beside the start volume slider: a finger hits an exact level with
    them, which the slider alone makes fiddly (idea from a user, 2026-12-21). */
 .volslide .volstep { flex-shrink:0; padding:6px 12px; touch-action:manipulation; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
@@ -913,7 +922,7 @@ button.rec-play { font:inherit; color:inherit; }
 /* Edit mode (discussion #2476): Edit beside the heading; while it is on, the
    hint shows, the handles show, a tap selects a row instead of playing it and
    the selected row carries the up and down arrows in place of its star. */
-.fav-head { display:flex; align-items:center; gap:8px; margin:0 0 10px; }
+.fav-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 10px; }
 .fav-head .label.sec { flex:1 1 auto; margin:0; }
 #favEdit { flex:none; min-height:44px; padding:8px 14px; }
 /* Edit carries a pencil in front of its word, drawn like the other line icons
@@ -2974,6 +2983,7 @@ function applyStaticI18n() {
   set('lblSpkName', T.spkName); set('btnSpkName', T.renSave);
   set('lblIdent', T.identHead); set('lblIdentSum', T.identSum); set('lblIdentBtn', T.identBtn);
   set('lblRs', T.rsHead); set('lblRsBtn', T.rsBtn); if (window.rsPaint) window.rsPaint();
+  ['startVolVal', 'maxVolVal'].forEach(function(id){ var e = document.getElementById(id); if (e) e.setAttribute('data-off', T.svOff); });
   set('lblSv', T.svHead); set('lblSvSum', T.svSum);
   set('lblMv', T.mvHead); set('lblMvSum', T.mvSum);
   [['maxVol', ''], ['mvDown', ': ' + T.quieter], ['mvUp', ': ' + T.louder]].forEach(function(p){
@@ -11835,8 +11845,9 @@ var alarmOpenRuns = {};
 
 function alarmSkipChip(label, from, to, inner, extra) {
   // A chip of its own rather than a .btn: the date and its remove cross
-  // have to stay on one line, which the button's own layout does not keep.
-  return '<span style="display:inline-flex;align-items:center;white-space:nowrap;gap:2px;' +
+  // have to stay side by side, which the button's own layout does not keep.
+  // Only a date wider than the card breaks, inside the chip.
+  return '<span style="display:inline-flex;align-items:center;gap:2px;' +
       'border:1px ' + (extra === 'day' ? 'dashed' : 'solid') + ' var(--line);border-radius:999px;' +
       'background:' + (extra === 'day' ? 'none' : 'var(--card2)') + ';padding:2px 2px 2px 12px;font-size:14px' +
       (from !== to ? ';font-weight:600' : '') + '"' + (extra === 'day' ? ' data-skip-day="1"' : '') + '>' +
