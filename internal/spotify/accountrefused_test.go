@@ -276,3 +276,31 @@ func TestSpotifyInfoCarriesTheStickyRefusal(t *testing.T) {
 		t.Error("a name was sent for an account that is not refused")
 	}
 }
+
+// Two accounts refused within seconds of each other, each in its own engine run:
+// both are stored. A switch that has only begun is not a new run yet, the engine
+// being left can still repeat itself.
+func TestASecondAccountRefusedSecondsLaterIsRemembered(t *testing.T) {
+	m, eng := refusedManager(t, refusedUser)
+	m.noteLibrespotLine(engineStopLine)
+	m.bg.Wait()
+	m.mu.Lock()
+	m.accountSwitches++
+	m.mu.Unlock()
+	eng.setUser(otherUser)
+	m.noteLibrespotLine(engineStopLine)
+	m.bg.Wait()
+	if isRefused(m, otherUser) {
+		t.Fatal("the old engine's repeat is stored for the account it switches to")
+	}
+	m.mu.Lock()
+	m.engineRun++
+	m.mu.Unlock()
+	m.noteLibrespotLine(engineStopLine)
+	m.bg.Wait()
+	for _, u := range []string{refusedUser, otherUser} {
+		if !isRefused(m, u) {
+			t.Error("one of the two refused accounts is not stored")
+		}
+	}
+}

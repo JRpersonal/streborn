@@ -4313,7 +4313,9 @@ fi
 # re-assert is cheap and writes nothing when nothing changed. -C does not
 # see WHERE a rule sits, so each pass also parses `iptables -S INPUT` and
 # moves any of our rules that ended up below a DROP/REJECT back to the
-# top (fw_heal_shadowed), and logs the chain whenever it changes.
+# top (fw_heal_shadowed), puts back the subnet ACCEPT Bose's script leaves out
+# when it runs while Wi-Fi has no address (fw_heal_lan_accept), and logs the
+# chain whenever it changes.
 INPUT_ACCEPT_PORTS="8888 9080 8081 8443"
 
 # STR_FW_COMMENT reports which form the last successful insert used, "yes" or
@@ -4478,6 +4480,209 @@ fw_heal_shadowed() {
     return 0
 }
 
+# fw_net_of sets FW_NET to the network of an "ADDR/PREFIX" pair from `ip addr`,
+# written the way `iptables -S` prints it (host bits cleared), or to "" for
+# anything that is not a usable LAN subnet: no prefix (the "inet A peer B"
+# form), /0, and /32, which would only accept the speaker's own address.
+# Octet by octet, so it needs no 32-bit unsigned arithmetic from the shell, and
+# strict about its input, because an arithmetic error would end the watchdog.
+fw_net_of() {
+    FW_NET=""
+    case "$1" in
+        *[!0-9./]*|*/*/*|*..*|.*|*./*|*.*.*.*.*) return 0 ;;
+        [0-9]*.*.*.*/*) ;;
+        *) return 0 ;;
+    esac
+    fw_bits=${1#*/}
+    fw_rest=${1%/*}
+    case "$fw_bits" in
+        [1-9]|[12][0-9]|3[01]) ;;
+        *) return 0 ;;
+    esac
+    fw_out=""
+    fw_left=$fw_bits
+    for fw_i in 1 2 3 4; do
+        fw_o=${fw_rest%%.*}
+        fw_rest=${fw_rest#*.}
+        if [ "$fw_left" -ge 8 ]; then
+            fw_left=$((fw_left - 8))
+        else
+            fw_o=$((fw_o - fw_o % (1 << (8 - fw_left))))
+            fw_left=0
+        fi
+        fw_out="$fw_out${fw_out:+.}$fw_o"
+    done
+    FW_NET="$fw_out/$fw_bits"
+}
+
+# fw_lan_scan reads an `iptables -S INPUT` listing ($1) for interface $2 and
+# network $3 and sets:
+#   FW_POS   rule number of the first `-i IFACE -j DROP`, 0 if there is none
+#   FW_HAVE  1 if `-s NET -i IFACE -j ACCEPT` sits above that DROP
+#   FW_ADJ   1 if the FIRST such ACCEPT is well placed: nothing but other
+#            `-s ... -i IFACE -j ACCEPT` lines between it and the DROP. A
+#            speaker with two subnets has two of them there, and Bose's own
+#            rebuild may have written both.
+fw_lan_scan() {
+    FW_POS=0
+    FW_HAVE=0
+    FW_ADJ=0
+    fw_n=0
+    fw_first=0
+    fw_ifs=$IFS
+    IFS='
+'
+    set -f
+    for fw_line in $1; do
+        case "$fw_line" in
+            "-A INPUT "*) fw_n=$((fw_n + 1)) ;;
+            *) continue ;;
+        esac
+        case "$fw_line" in
+            "-A INPUT -s $3 -i $2 -j ACCEPT")
+                [ "$fw_first" -ne 0 ] || { fw_first=$fw_n; FW_ADJ=1; }
+                ;;
+            "-A INPUT -s "*" -i $2 -j ACCEPT") ;;
+            "-A INPUT -i $2 -j DROP")
+                FW_POS=$fw_n
+                break
+                ;;
+            *) FW_ADJ=0 ;;
+        esac
+    done
+    set +f
+    IFS=$fw_ifs
+    if [ "$FW_POS" -eq 0 ]; then
+        FW_ADJ=0
+    elif [ "$fw_first" -ne 0 ]; then
+        FW_HAVE=1
+    fi
+    return 0
+}
+
+# fw_heal_lan_accept puts back the "accept my own subnet" rule when Bose's
+# firewall script left it out. $1 is the `iptables -S INPUT` listing.
+#
+# Why: on rhino (ST10) Bose's Firewall daemon rebuilds the filter table with
+# update_iptables, which reads the subnets from `ip addr show dev wlan0`. Run
+# while wlan0 has no address (Wi-Fi dropped for one second during boot,
+# measured 2026-12-31), it writes the closing `-i wlan0 -j DROP` and no
+# `-s NET -i wlan0 -j ACCEPT`. The speaker then answers the LAN on STR's own
+# ports and ping only; :8090, :8080, :8091, AirPlay, discovery and groups stay
+# dead although the address came back a moment later.
+#
+# What it inserts is exactly the rule Bose's script writes, directly above that
+# DROP, so every DROP further up (Bose's :17008 one) keeps its effect. Never
+# anything wider than the subnet the interface has right now, and nothing at
+# all on a chassis whose chain has no such DROP or while there is no address.
+# A speaker's own setup access point and link-local addresses are not a LAN
+# (is_real_sta_addr) and are left to Bose's script.
+#
+# An ACCEPT for a subnet the interface no longer has does not count as
+# present, and it is not removed either: it looks the same as a rule an owner
+# added for a routed VLAN (#815), it only ever lets that one subnet in, and
+# Bose's next rebuild drops it.
+#
+# The insert needs a rule number, and Bose may rebuild the chain between our
+# read and our insert. So the chain is read right before, checked right after,
+# and a rule that did not land with the subnet ACCEPTs above the DROP is taken
+# out again.
+STR_FW_LAN_STATE=/tmp/.streborn-fw-lan-accept
+
+# fw_lan_state writes what the diagnostic reports: the last repair and the last
+# failure of this boot. RAM, not NAND. It exists because the log lines can
+# scroll out of the exported tail of the setup log.
+fw_lan_state() {
+    echo "repairs=${STR_FW_LAN_COUNT:-0}${STR_FW_LAN_OK:-}${STR_FW_LAN_BAD:-}" > "$STR_FW_LAN_STATE" 2>/dev/null
+}
+
+fw_heal_lan_accept() {
+    # Interfaces with a catch-all DROP. No fork for a chain without one.
+    fw_ifaces=" "
+    fw_ifs=$IFS
+    IFS='
+'
+    set -f
+    for fw_line in $1; do
+        case "$fw_line" in
+            "-A INPUT -i "*" -j DROP") ;;
+            *) continue ;;
+        esac
+        fw_if=${fw_line#-A INPUT -i }
+        fw_if=${fw_if% -j DROP}
+        case "$fw_if" in *" "*) continue ;; esac
+        case "$fw_ifaces" in *" $fw_if "*) continue ;; esac
+        fw_ifaces="$fw_ifaces$fw_if "
+    done
+    set +f
+    IFS=$fw_ifs
+    [ "$fw_ifaces" != " " ] || return 0
+
+    fw_cur=$1
+    for fw_if in $fw_ifaces; do
+        fw_out=$(ip -4 addr show "$fw_if" 2>/dev/null)
+        fw_addrs=""
+        fw_ifs=$IFS
+        IFS='
+'
+        for fw_line in $fw_out; do
+            case "$fw_line" in
+                *"inet "*) fw_line=${fw_line#*inet }; fw_addrs="$fw_addrs ${fw_line%% *}" ;;
+            esac
+        done
+        IFS=$fw_ifs
+        for fw_addr in $fw_addrs; do
+            fw_net_of "$fw_addr"
+            [ -n "$FW_NET" ] || continue
+            fw_lan_scan "$fw_cur" "$fw_if" "$FW_NET"
+            [ "$FW_HAVE" -eq 0 ] || continue
+            is_real_sta_addr "${fw_addr%/*}" || continue
+            # Fresh listing: the rule number must match the chain as it is
+            # now, after fw_heal_shadowed and whatever Bose did meanwhile.
+            fw_cur=$(iptables -w -S INPUT 2>/dev/null) || return 0
+            fw_lan_scan "$fw_cur" "$fw_if" "$FW_NET"
+            [ "$FW_HAVE" -eq 0 ] && [ "$FW_POS" -gt 0 ] || continue
+            fw_at=$FW_POS
+            fw_why=""
+            if iptables -w -I INPUT "$fw_at" -s "$FW_NET" -i "$fw_if" -j ACCEPT 2>/dev/null; then
+                fw_cur=$(iptables -w -S INPUT 2>/dev/null)
+                fw_lan_scan "$fw_cur" "$fw_if" "$FW_NET"
+                if [ "$FW_ADJ" -ne 1 ]; then
+                    fw_why="the chain changed meanwhile, rule taken out again"
+                    iptables -w -D INPUT -s "$FW_NET" -i "$fw_if" -j ACCEPT 2>/dev/null
+                fi
+            else
+                fw_why="insert refused"
+            fi
+            if [ -z "$fw_why" ]; then
+                STR_FW_LAN_FAIL=""
+                STR_FW_LAN_COUNT=$((${STR_FW_LAN_COUNT:-0} + 1))
+                setup_log "firewall self-heal: the speaker's own firewall accepted nothing from its subnet $FW_NET on $fw_if, accept rule put back above its DROP (rule $fw_at) at uptime=$(uptime_s)s"
+                STR_FW_LAN_OK=" last_uptime=$(uptime_s)s iface=$fw_if net=$FW_NET"
+                fw_lan_state
+                continue
+            fi
+            # A failure repeats every pass, so it is logged once per subnet and
+            # cause until a repair succeeds. A list, not one value: two subnets
+            # that both fail would otherwise take turns and log every pass.
+            case "${STR_FW_LAN_FAIL:-}" in
+                *"|$fw_if $FW_NET $fw_why|"*) ;;
+                *)
+                    STR_FW_LAN_FAIL="${STR_FW_LAN_FAIL:-}|$fw_if $FW_NET $fw_why|"
+                    setup_log "firewall self-heal: could not put back the accept rule for $FW_NET on $fw_if: $fw_why (trying again every pass) at uptime=$(uptime_s)s"
+                    STR_FW_LAN_BAD=" failed_uptime=$(uptime_s)s failed_iface=$fw_if failed_net=$FW_NET reason='$fw_why'"
+                    fw_lan_state
+                    ;;
+            esac
+            # A refused insert left the chain as it was, so the other subnets
+            # still get their turn. After a take-out the listing is no longer
+            # reliable, and the next pass starts afresh.
+            [ "$fw_why" = "insert refused" ] || return 0
+        done
+    done
+    return 0
+}
+
 # fw_chain_evidence writes the INPUT chain listing to setup.log, but only when
 # it differs from the last one written. It is the evidence that survives a
 # "box unreachable" outage: the setup log is on NAND and reaches the
@@ -4511,6 +4716,7 @@ iptables_install_streborn_fw() {
     fw_chain_evidence "$fw_chain_rc" "$fw_chain"
     if [ "$fw_chain_rc" -eq 0 ]; then
         fw_heal_shadowed "$fw_chain"
+        fw_heal_lan_accept "$fw_chain"
     fi
     # ICMP first: a healthy STR box must always answer ping, even behind Bose's
     # port-whitelist firewall. This is also the diagnostic tell for the "plays
