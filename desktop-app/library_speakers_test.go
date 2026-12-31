@@ -311,7 +311,7 @@ func TestSpeakersThatAreOffAreNotAsked(t *testing.T) {
 	add("stock", "192.0.2.7", discEntry{box: BoxInfo{Kind: "stock"}})
 	add("ready b", "192.0.2.9", discEntry{})
 	add("ready a", "192.0.2.8", discEntry{})
-	want := []string{"ready a", "ready b", "missed", "restarting"}
+	want := []string{"ready a", "ready b", "missed", "restarting", "remembered"}
 	for range 20 { // a map has another order each time
 		var got []string
 		for _, b := range a.speakersToAsk(now) {
@@ -319,6 +319,44 @@ func TestSpeakersThatAreOffAreNotAsked(t *testing.T) {
 		}
 		if !slices.Equal(got, want) {
 			t.Fatalf("asked %v, want %v", got, want)
+		}
+	}
+}
+
+// With more speakers than one scan asks, the scans take turns, so a NAS only
+// one of them sees is found sooner or later.
+func TestEverySpeakerGetsItsTurn(t *testing.T) {
+	now := time.Now()
+	for _, c := range []struct{ ready, missed int }{{speakerServersMaxAsked + 2, 0}, {3, 6}, {speakerServersMaxAsked * 2, 1}} {
+		a, _ := libraryApp(t, nil)
+		add := func(host string, e discEntry) {
+			e.box = BoxInfo{Host: host, Port: 8888, Kind: "str"}
+			a.discCache[host] = e
+		}
+		for i := range c.ready {
+			add(fmt.Sprintf("192.0.2.%d", 10+i), discEntry{})
+		}
+		for i := range c.missed {
+			add(fmt.Sprintf("192.0.2.%d", 100+i), discEntry{firstMiss: now})
+		}
+		asked := map[string]int{}
+		for range 4 {
+			boxes := a.speakersToAsk(now)
+			once := map[string]bool{}
+			for _, b := range boxes {
+				once[b.Host] = true
+				asked[b.Host]++
+			}
+			if len(boxes) != speakerServersMaxAsked || len(once) != len(boxes) {
+				t.Errorf("%+v: asked %d, %d different ones", c, len(boxes), len(once))
+			}
+		}
+		want := c.ready
+		if c.ready < speakerServersMaxAsked {
+			want += c.missed
+		}
+		if len(asked) != want {
+			t.Errorf("%+v: %d speakers got a turn, want %d: %v", c, len(asked), want, asked)
 		}
 	}
 }

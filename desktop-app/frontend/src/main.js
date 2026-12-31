@@ -330,7 +330,7 @@ import {
 // Library (DLNA MediaServer browse) view, extracted from this monolith, same
 // pattern as the views above. openLibrary is the entry point switchView calls;
 // showSlotPicker is a main.js-local helper it reuses, injected below.
-import { openLibrary, initLibraryView, libraryNowPlaying, libraryOnPlayerFolder, showLibraryFolder } from './views/library.js';
+import { openLibrary, libraryAfterSpeakerSearch, initLibraryView, libraryNowPlaying, libraryOnPlayerFolder, showLibraryFolder } from './views/library.js';
 // USB stick setup / install wizard view (extracted from this monolith, same
 // pattern as the views above). renderSetupTargetPicker is the entry point
 // switchView calls; refreshDrives + loadWifiProfiles are also called from
@@ -1750,6 +1750,7 @@ async function discoverBoxes() {
     const list = await DiscoverBoxes(4);
     state.discovery = { phase: 'done', error: '', at: Date.now(), found: (list || []).length };
     applyBoxList(list || []);
+    libraryAfterSpeakerSearch((list || []).length);
     // The first search that finds speakers finishes an update the app was
     // stopped in the middle of (update/resume.js, #2694). Once per session,
     // not awaited: the search is done, the speakers are on screen.
