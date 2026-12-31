@@ -30,6 +30,7 @@
 import { test as base, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 import { DEMO, PHONE } from '../testkit/demo-data.mjs';
 import { defaultScenario, mergeScenario, resolveScenario } from '../testkit/scenario.mjs';
 import { installDesktopMock } from '../testkit/desktop-mock.mjs';
@@ -48,7 +49,11 @@ let phoneAssets = null;
 const loadPhoneAssets = () => {
   if (!phoneAssets) {
     phoneAssets = {
-      indexHTML: readFileSync(`${ASSETS}index.html`, 'utf8'),
+      // CI runs the page a speaker serves, without its comment lines
+      // (gen_phonepage.go); locally an edit shows without regenerating it.
+      indexHTML: process.env.CI
+        ? gunzipSync(readFileSync(`${ASSETS}index.html.gz`)).toString('utf8')
+        : readFileSync(`${ASSETS}index.html`, 'utf8'),
       iconPNG: readFileSync(`${ASSETS}icon.png`),
     };
   }
