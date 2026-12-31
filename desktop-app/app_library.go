@@ -401,27 +401,31 @@ type libraryEntry struct {
 // own probe or the SSDP sweep, is a live entry that merely keeps its
 // remove control.
 func mergeLibraryEntries(live []dlna.Server, manual []manualServerProbe) []libraryEntry {
+	// Compared the way mediaServerKey does: one source may write a UDN in
+	// another case than the next.
 	at := make(map[string]int, len(live)+len(manual))
 	out := make([]libraryEntry, 0, len(live)+len(manual))
 	for _, s := range live {
 		if s.UDN == "" {
 			continue
 		}
-		if _, dup := at[s.UDN]; dup {
+		key := mediaServerKey(s.UDN)
+		if _, dup := at[key]; dup {
 			continue
 		}
-		at[s.UDN] = len(out)
+		at[key] = len(out)
 		out = append(out, libraryEntry{Server: s})
 	}
 	for _, m := range manual {
 		if m.Server.UDN == "" {
 			continue
 		}
-		if i, dup := at[m.Server.UDN]; dup {
+		key := mediaServerKey(m.Server.UDN)
+		if i, dup := at[key]; dup {
 			out[i].Manual = true
 			continue
 		}
-		at[m.Server.UDN] = len(out)
+		at[key] = len(out)
 		out = append(out, libraryEntry{
 			Server: m.Server, Manual: true, NotAnswering: !m.Answering,
 		})
@@ -482,18 +486,23 @@ type LibraryPage struct {
 	ContainerClass string `json:"containerClass,omitempty"`
 }
 
+// discoverServersFn is the SSDP sweep of a Library scan. A variable so a test
+// can stand in for the network, a computer whose multicast is blocked included.
+var discoverServersFn = dlna.DiscoverServers
+
 // ListMediaServers finds the DLNA MediaServers the Library tab can
-// browse. Four sources run in parallel and are merged, deduped by UDN:
+// browse. Five sources run in parallel and are merged, deduped by UDN:
 // the SSDP M-SEARCH sweep, the servers remembered from earlier scans
 // (known-servers.json, which removes the cold-start blind window where
 // a same-PC server was invisible until its next periodic NOTIFY,
 // #341), the well-known description endpoints probed against this
-// host's own addresses, and the user's manually added servers. Result
-// is cached so BrowseLibrary can look up the server by UDN without
+// host's own addresses, the servers the speakers see (for a computer whose
+// VPN or firewall blocks the sweep, library_speakers.go), and the user's
+// manually added servers. Result is cached so BrowseLibrary can look up the server by UDN without
 // rediscovering.
 //
 // Each entry carries whether anything answered for it in THIS scan
-// (NotAnswering), because only the first three sources prove liveness
+// (NotAnswering), because only the first four sources prove liveness
 // and the list has to be able to say which entries it is showing from
 // memory (#770).
 func (a *App) ListMediaServers(timeoutSec int) ([]LibraryServer, error) {
@@ -510,15 +519,16 @@ func (a *App) ListMediaServers(timeoutSec int) ([]LibraryServer, error) {
 		ssdpErr    error
 		known      []dlna.Server
 		local      []dlna.Server
+		viaBoxes   []dlna.Server
 		sticks     []usbStick
 		notices    []LibraryUSBNotice
 		onSpeakers map[string]bool
 		answered   int
 	)
-	wg.Add(4)
+	wg.Add(5)
 	go func() {
 		defer wg.Done()
-		ssdp, ssdpErr = dlna.DiscoverServers(a.appCtx(), time.Duration(timeoutSec)*time.Second)
+		ssdp, ssdpErr = discoverServersFn(a.appCtx(), time.Duration(timeoutSec)*time.Second)
 	}()
 	go func() {
 		defer wg.Done()
@@ -527,6 +537,10 @@ func (a *App) ListMediaServers(timeoutSec int) ([]LibraryServer, error) {
 	go func() {
 		defer wg.Done()
 		local = a.probeWellKnownLocalServers(a.appCtx())
+	}()
+	go func() {
+		defer wg.Done()
+		viaBoxes = a.serversSeenBySpeakers(a.appCtx())
 	}()
 	// The music sticks in the speakers: no SSDP, each agent lists its own,
 	// next to the servers the user added to that speaker.
@@ -540,16 +554,21 @@ func (a *App) ListMediaServers(timeoutSec int) ([]LibraryServer, error) {
 	var servers []dlna.Server
 	add := func(list []dlna.Server) {
 		for _, s := range list {
-			if s.UDN == "" || seen[s.UDN] {
+			key := mediaServerKey(s.UDN)
+			if key == "" || seen[key] {
 				continue
 			}
-			seen[s.UDN] = true
+			seen[key] = true
 			servers = append(servers, s)
 		}
 	}
 	add(ssdp)
 	add(known)
 	add(local)
+	// Last, so a server this computer found itself keeps its own entry.
+	before := len(servers)
+	add(viaBoxes)
+	onlyViaBoxes := len(servers) - before
 	if ssdpErr != nil {
 		// The sweep failing outright (no usable sockets) must not blank
 		// the list when the direct probes still answered.
@@ -583,6 +602,7 @@ func (a *App) ListMediaServers(timeoutSec int) ([]LibraryServer, error) {
 	}
 	a.logger.Info("library: media server scan done",
 		"ssdp", len(ssdp), "known", len(known), "local", len(local),
+		"speakers", len(viaBoxes), "onlySpeakers", onlyViaBoxes,
 		"usbSticks", len(usbAt), "usbRefused", len(notices),
 		"total", len(entries), "notAnswering", dark)
 
