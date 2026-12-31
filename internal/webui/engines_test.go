@@ -29,6 +29,7 @@ func (baseSpotifyFake) Ready() bool                                            {
 func (baseSpotifyFake) CanRecall(context.Context) bool                         { return true }
 func (baseSpotifyFake) PremiumRequiredFor(string, string) (bool, string)       { return false, "" }
 func (baseSpotifyFake) SetRecalling()                                          {}
+func (baseSpotifyFake) HoldKeyRefusal(string, string) func()                   { return func() {} }
 func (baseSpotifyFake) SuppressActivate(time.Duration)                         {}
 func (baseSpotifyFake) ExpectReattach(time.Duration)                           {}
 func (baseSpotifyFake) HoldSpeaker(time.Duration) func()                       { return func() {} }
@@ -82,6 +83,7 @@ func spotifyBaseFields(s *Server) map[string]bool {
 		"spotifyCanRecall":        s.spotifyCanRecall != nil,
 		"spotifyPremiumRequired":  s.spotifyPremiumRequired != nil,
 		"spotifySetRecalling":     s.spotifySetRecalling != nil,
+		"spotifyHoldKeyRefusal":   s.spotifyHoldKeyRefusal != nil,
 		"spotifySuppressActivate": s.spotifySuppressActivate != nil,
 		"spotifyExpectReattach":   s.spotifyExpectReattach != nil,
 		"spotifyHoldSpeaker":      s.spotifyHoldSpeaker != nil,

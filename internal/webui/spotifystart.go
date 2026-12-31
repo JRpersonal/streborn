@@ -27,6 +27,10 @@ type spotifyStart struct {
 	// true when a newer action owned the speaker by then. Called once, from
 	// the background part of the start.
 	outcome func(playErr error, superseded bool)
+	// release, when set, ends the hold of SpotifyEngine.HoldKeyRefusal once
+	// the engine's start has decided, or stands down. A push that failed
+	// leaves it to the caller.
+	release func()
 }
 
 // startSpotifyContextLocked points the speaker at the Spotify stream and
@@ -76,6 +80,10 @@ func (s *Server) startSpotifyContextLocked(ctx, playCtx context.Context, st spot
 			st.outcome(playErr, superseded)
 		}
 	}
+	release := st.release
+	if release == nil {
+		release = func() {}
+	}
 	go func() {
 		// The caller's values travel with the recall (a recovery that
 		// must keep the track, recallintent), its deadline does not: the
@@ -93,11 +101,13 @@ func (s *Server) startSpotifyContextLocked(ctx, playCtx context.Context, st spot
 		// speaker, and loading this one now would take it over again.
 		if s.play.gen() != gen {
 			s.logger.Info("spotify soft recall: a newer play took over before the context load, standing down", "slot", slot)
+			release()
 			tell(nil, true)
 			return
 		}
 		keyDenied := false
 		playErr := s.spotifyPlay(bg, uri, account, shuffle, repeat)
+		release()
 		// The speaker has a login but Spotify was not reachable yet (a
 		// network that is still settling, an engine slow to log in). One
 		// more go usually finds it up (#2300: the engine logged in six
