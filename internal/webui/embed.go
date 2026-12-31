@@ -29,9 +29,10 @@ var iconLargePNG []byte
 // ST Reborn.
 //
 // The source is assets/index.html; the agent embeds only the compressed copy,
-// assets/index.html.gz, generated from it by gen_phonepage.go. The page is over
-// 1 MB of text and compresses to under a third, and speakers with 27 MB of NAND
-// have little room left for the agent. The file is laid out by
+// assets/index.html.gz, generated from it by gen_phonepage.go without the
+// comment lines of its scripts. The page is over 1 MB of text and compresses to
+// under a third, and speakers with 27 MB of NAND have little room left for the
+// agent. The file is laid out by
 // internal/gzsplice so the speaker's name can be stamped into its head without
 // inflating it (renderIndexPage). TestPhonePageGzMatchesTheSource fails when
 // the two files disagree.
