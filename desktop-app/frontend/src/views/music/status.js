@@ -550,8 +550,6 @@ export async function refreshStatus() {
     // looked like the display flickering to "---" and back even though
     // nothing actually changed. The next successful poll refreshes it.
     _statusFailCount++;
-    // A press on an offline speaker that came to nothing: line and key go.
-    if (state.currentBox && state.currentBox.offline) renderNowPlayingBar();
     // Several consecutive failures mean the active box is genuinely unreachable,
     // most likely because its IP changed under us (a router restart re-leased the
     // whole LAN, or a LAN<->Wi-Fi / band switch). Kick a full rediscovery so the
