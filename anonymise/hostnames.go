@@ -343,6 +343,11 @@ func scrubMediaServerAttrs(s string) string {
 			if sub[3] == "" && strings.HasPrefix(m[len(key):], `"`) {
 				val, quoted = sub[2], true
 			}
+			// One server's search outcome logs incomplete=true or false, not
+			// the servers' names.
+			if key == "incomplete=" && (val == "true" || val == "false") {
+				return m
+			}
 			var out string
 			if serverListKeys[key] {
 				lb, rb := "", ""
