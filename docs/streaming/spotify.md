@@ -278,6 +278,12 @@ read from state that already exists: the restart a cross-account recall just
 made, or a recall in flight while the logged-in account gates as free (the
 gate refuses that account's own keys before a recall is marked, so it can only
 be another account's key). A recall on the account that stays keeps its notice.
+A press that is to play the key with another account than the one signed in
+holds those fields back from its start (`refusalhold.go`): a refused Premium
+account shows no free plan, and the busy check keeps the switch waiting for
+seconds (discussion #1077, issue 46). The hold ends with the first audio of
+that account, at once when Spotify refuses that one too, and after a minute
+whatever happens.
 
 Under the notice a folded "Why, and what you can try" says the reason,
 what still plays, and how to ask Spotify. A free account (`product`

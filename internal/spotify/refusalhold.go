@@ -24,7 +24,15 @@ import (
 //
 // The hold below spans the whole press: set before the play when a refusal
 // would be answered with another account, and over when the replay delivers
-// audio, when it fails, or when it turns out there is none. Only the reply of
+// audio, when it fails, or when it turns out there is none.
+//
+// A key that plays with another account than the one signed in is held the
+// same way, from the start of the press: until the switch, the refusal on
+// record is that of the account being left. The switch comes seconds after the
+// choice (the busy check asks Spotify first), and with a refused Premium
+// account signed in the notice stood over a key that was about to play (issue
+// 46 again, v1.26.4: six seconds). Such a play is the press's last one unless
+// a replay may follow, so a refusal of it shows at once. Only the reply of
 // /spotify/info asks for it. AudioKeyRefused and the per-account record are
 // untouched, so the key's account choice, the restart hint and the idle guard
 // see every refusal as before.
@@ -33,14 +41,20 @@ import (
 // the replay was started and no audio has come out of the engine yet.
 const refusalReplayAudioWait = 15 * time.Second
 
+// refusalHoldMax bounds the hold of a press that has not come back: more than
+// a press takes with a busy check, two account switches and two plays.
+const refusalHoldMax = time.Minute
+
 // refusalHold is one press whose refusal is held back.
 type refusalHold struct {
 	// replayAt is when the replay with another account began, moved up to
 	// its play once the engine runs as that account. Zero before a replay.
 	replayAt time.Time
-	// until is set once the replay's play has gone through: from then on the
-	// hold waits for its audio, no longer than this.
+	// until is when the hold ends whatever happens.
 	until time.Time
+	// last says that nothing answers a refusal of the play begun at replayAt
+	// with yet another account: it ends the hold.
+	last bool
 }
 
 // refusalWouldReplay reports whether a refusal of this play would be answered
@@ -53,11 +67,19 @@ func (m *Manager) refusalWouldReplay(key, uri string, first keyAccountChoice) bo
 
 // beginRefusalHold holds back the refusal of the press that is about to play.
 func (m *Manager) beginRefusalHold() *refusalHold {
-	h := &refusalHold{}
+	h := &refusalHold{until: time.Now().Add(refusalHoldMax)}
 	m.mu.Lock()
 	m.refusalHold = h
 	m.mu.Unlock()
 	return h
+}
+
+// switchesAccount reports whether a key saved under account is about to play
+// with another account than the one signed in, as far as the speaker can tell
+// before it has asked the engine.
+func (m *Manager) switchesAccount(account, uri string) bool {
+	active := m.activeAccount()
+	return account != "" && active != "" && m.chooseKeyAccount(account, uri, active).plays != active
 }
 
 // noteRefusalReplay marks that the replay with another account is under way.
@@ -67,6 +89,13 @@ func (m *Manager) noteRefusalReplay() {
 	if m.refusalHold != nil {
 		m.refusalHold.replayAt = time.Now()
 	}
+}
+
+// noteLastPlay marks that the play now starting is the press's last one.
+func (m *Manager) noteLastPlay(h *refusalHold) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	h.replayAt, h.last = time.Now(), true
 }
 
 // endRefusalHold ends the hold of a press that returned err. Only a replay
@@ -80,13 +109,13 @@ func (m *Manager) endRefusalHold(ctx context.Context, h *refusalHold, err error)
 	}
 	now := time.Now()
 	if err == nil && !h.replayAt.IsZero() {
-		h.until = now.Add(refusalReplayAudioWait)
+		h.last, h.until = true, now.Add(refusalReplayAudioWait)
 		return
 	}
 	m.refusalHold = nil
 	// A press that was called off did not fail: whatever called it off is
 	// what the apps should show.
-	if !h.replayAt.IsZero() && !errors.Is(ctx.Err(), context.Canceled) {
+	if !h.replayAt.IsZero() && !errors.Is(ctx.Err(), context.Canceled) && !errors.Is(err, ErrStartSuperseded) {
 		m.refusalReplayFailedAt = now
 	}
 }
@@ -98,13 +127,10 @@ func (m *Manager) refusalHeldLocked(now time.Time) bool {
 	if h == nil {
 		return false
 	}
-	if h.until.IsZero() {
-		return true // the press is still at it
-	}
 	switch {
-	case m.keyRefusalClearedAt.After(h.replayAt):
+	case h.last && m.keyRefusalClearedAt.After(h.replayAt):
 		m.refusalHold = nil // it plays, and that ended the refusal itself
-	case m.engineKeyDeniedAt.After(h.replayAt), m.keyRefusalGaveUpAt.After(h.replayAt), !now.Before(h.until):
+	case h.last && (m.engineKeyDeniedAt.After(h.replayAt) || m.keyRefusalGaveUpAt.After(h.replayAt)), !now.Before(h.until):
 		m.refusalHold = nil
 		m.refusalReplayFailedAt = now
 	default:
