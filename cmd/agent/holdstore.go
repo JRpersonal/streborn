@@ -100,7 +100,7 @@ func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logge
 		// (tapholdsave.go). A re-statement of the key's preset, which is what
 		// the speaker's sync sends, changes nothing and passes.
 		if hs := heldGestureSaver.Load(); hs != nil && (err != nil || changed) {
-			if refused := hs.refuseStoreOnTappedKey(item.Slot); refused != nil {
+			if refused := hs.refuseStoreOnTappedKey(item.Slot, hs.now()); refused != nil {
 				logger.Info("hold-to-store: the speaker's own store on a key tapped just before is refused, the key keeps its preset",
 					"slot", item.Slot, "source", item.Source, "name", item.ItemName, "why", refused.Error())
 				return "", refused

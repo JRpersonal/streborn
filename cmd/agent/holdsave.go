@@ -160,9 +160,14 @@ type holdPress struct {
 	// dead is set once the press was read as one on a key the speaker lost
 	// (deadkey.go); used is set with it, and it is never a hold.
 	dead bool
-	// tapLoading: when this press came in, the recall a tap of the same key
-	// had started was still loading (tapholdsave.go, keepsKeyWhileLoading).
+	// tapLoading: when this press or the firmware's store of its hold came
+	// in, the recall a tap of the same key had started was still loading
+	// (tapholdsave.go, keepsKeyWhileLoading).
 	tapLoading bool
+	// downBy is the latest key-down when the firmware's store came before this
+	// line and was refused as the hold of the tap at downByTap (keyDownBy).
+	downBy    time.Time
+	downByTap time.Time
 	// stamp is the ring's own time on the press line (boxlog.KeyEvent.Stamp).
 	stamp string
 }
@@ -277,6 +282,7 @@ func (h *holdSaver) NotePress(ev boxlog.KeyEvent) {
 	h.mu.Lock()
 	h.pressSeq++
 	p.seq = h.pressSeq
+	h.claimRefusedLocked(&p)
 	// Every branch below makes p the newest press.
 	h.prev = h.press
 	if p.producer.Physical() && h.otherDownLocked(p.at) {
@@ -711,9 +717,6 @@ func (h *holdSaver) confirmAndSave(p holdPress, holdAt time.Time) {
 		h.logger.Info("tap+hold on key "+strconv.Itoa(p.slot)+" ignored: "+why,
 			"key", p.slot, "tapToPressMs", p.at.Sub(t.at).Milliseconds(), "frames", t.frames)
 	}
-	if h.keepsKeyWhileLoading(p) {
-		return
-	}
 	from := p.at
 	if holdAt.Before(from) {
 		from = holdAt
@@ -725,6 +728,9 @@ func (h *holdSaver) confirmAndSave(p holdPress, holdAt time.Time) {
 	h.mu.Unlock()
 	if combo {
 		// noteOtherKey logged it and took the held-key screen down.
+		return
+	}
+	if h.keepsKeyWhileLoading(p) {
 		return
 	}
 	if !veto.IsZero() && !veto.Before(from) {

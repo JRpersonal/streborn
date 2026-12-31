@@ -15,11 +15,14 @@ type keyRecallState struct {
 	gen  uint64
 }
 
-// begin records the recall of slot for press seq. The returned func ends it,
-// unless a newer press's recall has taken its place.
+// begin records the recall of slot for press seq, unless a newer press's recall
+// is already there: the recalls run in goroutines of their own and can start out
+// of order. The returned func ends it, unless a newer one has taken its place.
 func (k *keyRecallState) begin(slot int, seq uint64) (end func()) {
 	k.mu.Lock()
-	k.slot, k.seq, k.gen = slot, seq, 0
+	if seq >= k.seq {
+		k.slot, k.seq, k.gen = slot, seq, 0
+	}
 	k.mu.Unlock()
 	return func() {
 		k.mu.Lock()

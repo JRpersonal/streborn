@@ -165,9 +165,7 @@ func deadKeyOnBox(store *presets.Store, boxHost string, slot int, pressed time.T
 func (h *holdSaver) NoteFirmwareStore(slot int) {
 	h.mu.Lock()
 	h.fwStoreSlot, h.fwStoreAt = slot, h.now()
-	if h.tap.key == slot && h.tap.storeAt.IsZero() {
-		h.tap.storeAt = h.fwStoreAt
-	}
+	h.noteStoreLocked(slot, h.fwStoreAt)
 	h.mu.Unlock()
 }
 
