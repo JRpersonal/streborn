@@ -163,9 +163,26 @@ test.describe('the time passes ten minutes', () => {
         new ResizeObserver((_, o) => { o.disconnect(); done(); }).observe(document.querySelector('#ui2Player'));
       }));
     };
+    // Where the line moves from above the buttons to beside them depends on the
+    // font, so the narrowest width beside them is looked for first.
+    const aside = async (width) => {
+      await resize(1600);
+      await runFor(page, 60);
+      await resize(width);
+      return (await at())[1] >= 200;
+    };
+    await time(560);
+    await runFor(page, 6_000);
+    let [above, beside] = [1000, 1600];
+    expect([await aside(above), await aside(beside)]).toEqual([false, true]);
+    while (beside - above > 4) {
+      const mid = (above + beside) >> 1;
+      if (await aside(mid)) beside = mid;
+      else above = mid;
+    }
     const moved = [];
     const places = new Set();
-    for (let width = 1048; width <= 1088; width += 4) {
+    for (let width = above - 16; width <= above + 24; width += 4) {
       await time(560);
       await runFor(page, 6_000);
       await resize(1600);
