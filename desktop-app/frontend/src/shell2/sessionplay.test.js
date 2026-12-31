@@ -254,7 +254,7 @@ describe('the Play/Pause button', () => {
     // The glyph sits on the drawing's middle: a one-line row's by default, the
     // name line's with a state line under it, else what mount.js measured.
     expect(tp).toMatch(/--ui2-spk-tp-y: 20px/);
-    expect(tp).toMatch(/padding-block-start: clamp\(0px, calc\(var\(--ui2-spk-tp-y\) - 9px\), 22px\)/);
+    expect(tp).toMatch(/padding-block-start: clamp\(0px, calc\(var\(--ui2-spk-tp-y\) - 10px\), 20px\)/);
     expect(rule('html.ui2 .ui2-spk-row.has-state > .ui2-spk-tp')).toMatch(/--ui2-spk-tp-y: 12px/);
     // The drawing gives way whenever the button shows, by the same rules.
     expect(css).toMatch(/html\.ui2 \.ui2-spk-row\.has-tp \.spk-icons \{ visibility: hidden; \}/);
