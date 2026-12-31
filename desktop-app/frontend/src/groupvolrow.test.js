@@ -91,6 +91,9 @@ describe('the player shows the name', () => {
   it('no longer hides the caption in the player', () => {
     expect(css).not.toMatch(/\.ui2-player-groupvol \.group-vol-row > \.muted\s*\{\s*display:\s*none/);
     expect(css).not.toMatch(/\.ui2-player-groupvol[^{]*\.group-vol-label[^{]*\{[^}]*display:\s*none/);
-    expect(css).toMatch(/\.ui2-player-groupvol \.group-vol-label \{[^}]*position: absolute;/);
+    // Over the slider's own row, so the player keeps its height, and in its
+    // grid, so the row is never narrower than the name.
+    expect(css).toMatch(/\.ui2-player-groupvol \.group-vol-label \{[^}]*grid-area: 1 \/ 1 /);
+    expect(css).toMatch(/\.ui2-player-groupvol \.group-vol-row \{[^}]*min-width: min-content;/);
   });
 });

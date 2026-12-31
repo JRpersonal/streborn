@@ -98,20 +98,23 @@ const GROUP = { playing: { livingRoom: 'PLAY_STATE', bedroom: 'PLAY_STATE' }, zo
 // A press must not move the button it was made on: at 1000px, in a group, the
 // bar moved over the buttons on a pause and stayed there, and the group's mute
 // came to stand under the pointer. From the first press on play as well, when
-// there is no time on the line yet.
-for (const [scale, scenario, places] of [
+// there is no time on the line yet. The group once more in a much wider font:
+// the name of its slider was whole on Windows only (Linux: "115 of 136px").
+const WIDE = '#ui2Player * { letter-spacing: 1.5px !important; }';
+for (const [scale, scenario, places, font] of [
+  ['1', GROUP, [['de', 1000], ['es', 1000], ['ar', 1000], ['es', 1040], ['de', 1101]], WIDE],
   ['1', GROUP, [['en', 1000], ['de', 1000], ['es', 1000], ['pl', 1000], ['lv', 1000], ['ar', 1000], ['es', 1040], ['lv', 1040], ['ar', 1040]]],
   ['2', {}, [['en', 1000], ['de', 1000], ['ar', 1000]]],
 ]) {
   for (const [locale, width] of places) {
-    test.describe(`play and pause, ${scale === '1' ? 'in a group' : 'one speaker, text size 2'}, ${locale}, ${width}px`, () => {
+    test.describe(`play and pause, ${scale === '1' ? 'in a group' : 'one speaker, text size 2'}${font ? ', wide font' : ''}, ${locale}, ${width}px`, () => {
       test.use({ ui2: true, fakeClock: true, appLocale: locale, scale, viewport: { width, height: 536 }, scenario });
 
       test('the pause button stays where it is', async ({ app }) => {
         test.setTimeout(90_000);
         const { page } = app;
         await settle(page, 9_000);
-        await page.addStyleTag({ content: KILL_ANIM });
+        await page.addStyleTag({ content: KILL_ANIM + (font || '') });
         // One speaker's line is only too long with a key and a Mac's wider
         // letters, and only while it has the time on it.
         const long = scale !== '1';
