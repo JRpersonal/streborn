@@ -96,6 +96,20 @@ func noTransferHook(t *testing.T, m *Manager) {
 	}
 }
 
+// waitRepeatReturned waits until the take-back's repeat is through. It is a
+// Play running on the resume check's goroutine, and it is still on its last
+// steps when the engine starts playing: a test that returned then let it read
+// the confirm timing while the cleanup put the production values back (-race).
+// Its closing log line comes after the last of those reads.
+func waitRepeatReturned(t *testing.T, log *syncBuf) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); strings.Count(log.String(), "spotify: recall play") < 2; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the take-back's repeat never returned")
+		}
+	}
+}
+
 // A recall whose session Spotify moved away while it started takes it back
 // once, and then plays.
 func TestRecallTakesBackATransferredSession(t *testing.T) {
@@ -119,14 +133,7 @@ func TestRecallTakesBackATransferredSession(t *testing.T) {
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		if plays, paused := e.snapshot(); plays == 2 && !paused {
-			// The repeat is a Play running on the resume check's goroutine, and
-			// it is still on its last steps when the engine starts playing:
-			// returning now let it read the confirm timing while this test's
-			// cleanup put the production values back (-race). Its closing log
-			// line comes after the last of those reads.
-			for time.Now().Before(deadline) && strings.Count(logBuf.String(), "spotify: recall play") < 2 {
-				time.Sleep(10 * time.Millisecond)
-			}
+			waitRepeatReturned(t, &logBuf)
 			return
 		}
 		time.Sleep(20 * time.Millisecond)
