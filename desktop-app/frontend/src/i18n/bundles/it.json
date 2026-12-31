@@ -2607,6 +2607,8 @@
   "backup.resultTitle": "Risultato",
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "Offline, nulla ripristinato. Accendilo e ripristina di nuovo.",
+  "backup.resultNoAnswer": "Questo altoparlante non risponde correttamente, nulla ripristinato. Scollegalo un momento dalla corrente, poi ripristina di nuovo.",
+  "backup.resultNoAnswerPortable": "Questo altoparlante non risponde correttamente, nulla ripristinato. Metti il Portable sul caricabatterie, tieni premuto AUX per circa dieci secondi finché non si riavvia, poi ripristina di nuovo.",
   "backup.resultNotFound": "Questo altoparlante non è più stato trovato.",
   "backup.resultPresets": "{{n}} tasti preset scritti.",
   "backup.resultPresetsSkipped": "{{n}} tasti della seconda fila tralasciati: questo altoparlante ha una fila.",

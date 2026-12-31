@@ -1,7 +1,7 @@
 // The Library opened before the first speaker search has ended: on a computer
 // whose VPN blocks the search for music servers it stayed empty.
 import { describe, it, expect } from 'vitest';
-import { firstSpeakersRescan } from './libraryrescan.js';
+import { firstSpeakersRescan, runningSpeakers, typingIn } from './libraryrescan.js';
 import { srcOf, fileSource } from './test/source.js';
 
 function library(over = {}) {
@@ -70,8 +70,36 @@ describe('the rescan after the first speaker search', () => {
     }
   });
 
+  it('is not spent on speakers that cannot be asked', async () => {
+    const on = { kind: 'str', host: '192.0.2.10' };
+    const others = [
+      { kind: 'stock', host: '192.0.2.11' },
+      { ...on, offline: true },
+      { ...on, strSilent: true },
+      { ...on, strNotRunning: true },
+      { ...on, piSpeaker: true },
+    ];
+    const lib = library();
+    await lib.after(runningSpeakers(others));
+    await lib.after(runningSpeakers(null));
+    expect(lib.scans).toBe(0);
+    await lib.after(runningSpeakers([...others, on]));
+    expect(lib.scans).toBe(1);
+  });
+
+  it('counts a focused address field as typing, also while it is empty', () => {
+    const field = { value: '' };
+    const view = { querySelectorAll: () => [field] };
+    expect(typingIn(view, field)).toBe(true);
+    expect(typingIn(view, {})).toBe(false);
+    field.value = '192.0.2.5';
+    expect(typingIn(view, {})).toBe(true);
+    expect(typingIn(null, field)).toBe(false);
+    expect(fileSource('views/library.js')).toContain("isTyping: () => typingIn($('view-library'), document.activeElement)");
+  });
+
   it('is wired to the end of the speaker search, not to a timer', () => {
-    expect(srcOf('discoverBoxes')).toMatch(/const list = await DiscoverBoxes\(4\);[\s\S]*libraryAfterSpeakerSearch\(\(list \|\| \[\]\)\.length\)/);
+    expect(srcOf('discoverBoxes')).toMatch(/const list = await DiscoverBoxes\(4\);[\s\S]*libraryAfterSpeakerSearch\(runningSpeakers\(list\)\)/);
     expect(fileSource('libraryrescan.js')).not.toMatch(/setInterval|setTimeout/);
   });
 });

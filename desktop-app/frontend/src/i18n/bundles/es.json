@@ -2607,6 +2607,8 @@
   "backup.resultTitle": "Resultado",
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "Sin conexión, no se restauró nada. Enciéndelo y vuelve a restaurar.",
+  "backup.resultNoAnswer": "Este altavoz no responde bien, no se restauró nada. Desenchúfalo un momento y vuelve a restaurar.",
+  "backup.resultNoAnswerPortable": "Este altavoz no responde bien, no se restauró nada. Pon la Portable en su cargador, mantén presionado AUX unos diez segundos hasta que se reinicie y vuelve a restaurar.",
   "backup.resultNotFound": "Este altavoz ya no se encontró.",
   "backup.resultPresets": "{{n}} teclas de presintonía escritas.",
   "backup.resultPresetsSkipped": "{{n}} teclas de la segunda fila omitidas: este altavoz tiene una fila.",

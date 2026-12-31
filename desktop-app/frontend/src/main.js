@@ -308,6 +308,7 @@ import {
   syncShellPlayer,
   mirrorShellBadges,
 } from './shell2/mount.js';
+import { runningSpeakers } from './libraryrescan.js';
 import { playerOnScreen } from './statusrefreshscope.js';
 import { watchTabs } from './tabfit.js';
 import { mountTitleExpand } from './titleexpand.js';
@@ -1750,7 +1751,7 @@ async function discoverBoxes() {
     const list = await DiscoverBoxes(4);
     state.discovery = { phase: 'done', error: '', at: Date.now(), found: (list || []).length };
     applyBoxList(list || []);
-    libraryAfterSpeakerSearch((list || []).length);
+    libraryAfterSpeakerSearch(runningSpeakers(list));
     // The first search that finds speakers finishes an update the app was
     // stopped in the middle of (update/resume.js, #2694). Once per session,
     // not awaited: the search is done, the speakers are on screen.

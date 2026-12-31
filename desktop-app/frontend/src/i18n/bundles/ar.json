@@ -2607,6 +2607,8 @@
   "backup.resultTitle": "النتيجة",
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "غير متصل، لم تتم استعادة شيء. شغّله واستعد مرة أخرى.",
+  "backup.resultNoAnswer": "هذا المكبر لا يستجيب بشكل صحيح، لم تتم استعادة شيء. افصله عن الكهرباء للحظة ثم استعد مرة أخرى.",
+  "backup.resultNoAnswerPortable": "هذا المكبر لا يستجيب بشكل صحيح، لم تتم استعادة شيء. ضع Portable على الشاحن واضغط مع الاستمرار على AUX نحو عشر ثوانٍ حتى يعيد التشغيل، ثم استعد مرة أخرى.",
   "backup.resultNotFound": "لم يعد هذا المكبر موجودًا.",
   "backup.resultPresets": "كُتب {{n}} من أزرار الإعدادات المسبقة.",
   "backup.resultPresetsSkipped": "تُرك {{n}} من أزرار الصف الثاني: لهذا المكبر صف واحد.",

@@ -2607,6 +2607,8 @@
   "backup.resultTitle": "Rezultatas",
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "Neprisijungęs, niekas neatkurta. Įjunkite jį ir atkurkite dar kartą.",
+  "backup.resultNoAnswer": "Šis garsiakalbis tinkamai neatsako, niekas neatkurta. Trumpam ištraukite jo maitinimo kištuką ir atkurkite dar kartą.",
+  "backup.resultNoAnswerPortable": "Šis garsiakalbis tinkamai neatsako, niekas neatkurta. Prijunkite Portable prie įkroviklio, palaikykite nuspaustą AUX apie dešimt sekundžių, kol jis pasileis iš naujo, ir atkurkite dar kartą.",
   "backup.resultNotFound": "Šis garsiakalbis neberastas.",
   "backup.resultPresets": "Įrašyta išankstinių nustatymų mygtukų: {{n}}.",
   "backup.resultPresetsSkipped": "Praleista antros eilės mygtukų: {{n}}. Šis garsiakalbis turi vieną eilę.",

@@ -2607,6 +2607,8 @@
   "backup.resultTitle": "結果",
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "離線，未還原任何內容。請開啟它後再還原一次。",
+  "backup.resultNoAnswer": "這台喇叭沒有正常回應，未還原任何內容。請拔下它的電源片刻，然後再還原一次。",
+  "backup.resultNoAnswerPortable": "這台喇叭沒有正常回應，未還原任何內容。請把 Portable 接上充電器，長按 AUX 約十秒直到它重新啟動，然後再還原一次。",
   "backup.resultNotFound": "已找不到這台喇叭。",
   "backup.resultPresets": "已寫入 {{n}} 個預設按鍵。",
   "backup.resultPresetsSkipped": "已略過第二排的 {{n}} 個按鍵：這台喇叭只有一排。",
