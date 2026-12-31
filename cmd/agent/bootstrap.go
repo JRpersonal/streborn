@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -155,7 +156,10 @@ func syncRunOverrideFromStick(logger *slog.Logger) {
 	const nandPath = "/mnt/nv/streborn/run-override.sh"
 
 	time.Sleep(5 * time.Second) // give the stick time to mount
+	syncRunOverride(logger, stickPath, nandPath)
+}
 
+func syncRunOverride(logger *slog.Logger, stickPath, nandPath string) {
 	stickData, err := os.ReadFile(stickPath)
 	if err != nil {
 		logger.Debug("run.sh on stick not readable, skipping sync", "err", err)
@@ -164,6 +168,19 @@ func syncRunOverrideFromStick(logger *slog.Logger) {
 	nandData, _ := os.ReadFile(nandPath)
 	if len(nandData) > 0 && bytesEqual(stickData, nandData) {
 		return // already identical
+	}
+	// The same two refusals as install_boot_script in rc.local. Without them
+	// this put the damaged stick copy in place that rc.local had just refused.
+	if len(nandData) > 0 {
+		if len(stickData) < len(nandData)/2 {
+			logger.Warn("run.sh on the stick is far shorter than the working run-override.sh, keeping the working one",
+				"stickBytes", len(stickData), "nandBytes", len(nandData))
+			return
+		}
+		if msg := bootScriptSyntaxError(bootScriptShell, stickData); msg != "" {
+			logger.Warn("run.sh on the stick does not parse, keeping the working run-override.sh", "shell", msg)
+			return
+		}
 	}
 	tmp := nandPath + ".new"
 	if err := os.WriteFile(tmp, stickData, 0o755); err != nil {
@@ -176,6 +193,51 @@ func syncRunOverrideFromStick(logger *slog.Logger) {
 		return
 	}
 	logger.Info("run-override.sh updated on NAND from stick", "bytes", len(stickData))
+}
+
+// bootScriptShell is what the boot scripts' own "#!/bin/sh" line runs.
+const bootScriptShell = "/bin/sh"
+
+// bootScriptSyntaxError has shell parse script without running it and returns
+// the shell's message if it finds a syntax error, "" otherwise.
+//
+// A start script the speaker cannot parse leaves it without STR on the next
+// boot, and the CI gate parses with BusyBox while a speaker's /bin/sh is bash.
+//
+// Only the shell's own words "syntax error" (or "unexpected EOF") count as a
+// refusal. A shell that is missing, hangs, is killed or fails for any other
+// reason says nothing about the script, and a good script must still get in.
+// The copy it reads lies in RAM (/tmp), so a refusal repeated on every boot
+// costs no NAND write.
+func bootScriptSyntaxError(shell string, script []byte) string {
+	f, err := os.CreateTemp("", "str-boot-script-*")
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = os.Remove(f.Name()) }()
+	_, werr := f.Write(script)
+	if cerr := f.Close(); werr != nil || cerr != nil {
+		return "" // a short copy would fail the check for the wrong reason
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, shell, "-n", f.Name())
+	cmd.Env = append(os.Environ(), "LC_ALL=C")
+	cmd.WaitDelay = time.Second
+	out, err := cmd.CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || !exit.Exited() {
+		return ""
+	}
+	msg := strings.TrimSpace(string(out))
+	low := strings.ToLower(msg)
+	if !strings.Contains(low, "syntax error") && !strings.Contains(low, "unexpected eof") {
+		return ""
+	}
+	if len(msg) > 300 {
+		msg = msg[:300]
+	}
+	return msg
 }
 
 func bytesEqual(a, b []byte) bool {
@@ -267,13 +329,15 @@ func applyPendingBoxName(ctx context.Context, boxHost, path string, logger *slog
 // that rc.local exec's. Both must stay in sync with the agent
 // version so the boot path uses the same shim / WLAN / gate logic
 // the running agent expects.
-var bootstrapTargets = []struct {
+var bootstrapTargets = []bootstrapTarget{
+	{"run.sh", "/mnt/nv/streborn/run-override.sh", "boot bootstrap script"},
+	{"rc.local", "/mnt/nv/rc.local", "shelby_local entry point"},
+}
+
+type bootstrapTarget struct {
 	embedded string
 	target   string
 	desc     string
-}{
-	{"run.sh", "/mnt/nv/streborn/run-override.sh", "boot bootstrap script"},
-	{"rc.local", "/mnt/nv/rc.local", "shelby_local entry point"},
 }
 
 // syncBootstrapFromEmbedded compares the bootstrap files embedded
@@ -287,9 +351,12 @@ func syncBootstrapFromEmbedded(logger *slog.Logger) (changed bool) {
 		// Not on the box (developer machine, CI). No-op.
 		return false
 	}
-	stickFS := usbstick.BootFiles()
-	for _, t := range bootstrapTargets {
-		embedded, err := fs.ReadFile(stickFS, t.embedded)
+	return syncBootFiles(logger, usbstick.BootFiles(), bootstrapTargets)
+}
+
+func syncBootFiles(logger *slog.Logger, files fs.FS, targets []bootstrapTarget) (changed bool) {
+	for _, t := range targets {
+		embedded, err := fs.ReadFile(files, t.embedded)
 		if err != nil {
 			logger.Warn("bootstrap sync: embedded file not readable",
 				"name", t.embedded, "err", err)
@@ -299,6 +366,15 @@ func syncBootstrapFromEmbedded(logger *slog.Logger) (changed bool) {
 		if bytes.Equal(embedded, current) {
 			// Already current. Quiet path.
 			continue
+		}
+		// Never swap a script that starts this speaker for one it cannot
+		// parse. With nothing there yet, any script is better than none.
+		if len(current) > 0 {
+			if msg := bootScriptSyntaxError(bootScriptShell, embedded); msg != "" {
+				logger.Error("bootstrap sync: the embedded script does not parse on this speaker, keeping the old one",
+					"target", t.target, "desc", t.desc, "shell", msg)
+				continue
+			}
 		}
 		// Ensure parent directory exists. /mnt/nv/streborn may be
 		// missing on a freshly-flashed-and-reset box that still has
