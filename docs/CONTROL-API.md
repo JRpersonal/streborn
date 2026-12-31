@@ -498,10 +498,12 @@ newest level.
 
 When the main speaker is switched on, the members join some seconds later. If
 its volume keys turned it down in the meantime, each member is turned down by
-the same number of steps about 2.5 s after it joined, never below 1. A turn-up
-is not caught up on, so the group never joins louder than its members would on
-their own. A member whose own level a person changed meanwhile keeps it, and so
-does a member without STR.
+the same number of steps once it has joined, never below 1: after 2.5 s, after
+up to 7.5 s while a member is still silent, or at once with the next key press.
+A turn-up is not caught up on, so the group never joins louder than its members
+would on their own. The member's own agent decides whether it takes the
+turn-down: not when a person changed its level meanwhile, and not when it would
+make it louder. A member without STR keeps its level.
 
 ## Agent and history
 

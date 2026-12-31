@@ -375,6 +375,74 @@ func newVolWorld(t *testing.T, seed uint64) *volWorld {
 	return w
 }
 
+// The main speaker is switched on, turned up and down while the members wake,
+// and they join. Real waits, reads that hang, members that are silent at first,
+// more keys right after the join. Every step down counts once, a step up from
+// before the join never.
+func TestLateStepsWhateverTheOrder(t *testing.T) {
+	for seed := range uint64(300) {
+		synctest.Test(t, func(t *testing.T) {
+			rng := rand.New(rand.NewPCG(seed, 26))
+			s, fl, _, form := lateServer(t, followGroup(true, false))
+			s.groupFollowT, s.zoneTiming = nil, nil // the real waits
+			var mu sync.Mutex
+			dice := func(n int) int {
+				mu.Lock()
+				defer mu.Unlock()
+				return rng.IntN(n)
+			}
+			read := s.readMemberVolumeFn
+			s.readMemberVolumeFn = func(ctx context.Context, host string) (boxapi.Volume, error) {
+				time.Sleep(time.Duration(dice(400)) * time.Millisecond)
+				return read(ctx, host)
+			}
+			var trace []string
+			main, up, late, after := 20, 0, 0, 0
+			keys := func(n int) (sum int) {
+				for range n {
+					by := 1 - 2*dice(2)
+					main += by
+					sum += by
+					up = max(up, sum)
+					s.NoteBoxVolumeLevel(main)
+					time.Sleep(time.Duration(dice(1500)) * time.Millisecond)
+				}
+				trace = append(trace, fmt.Sprintf("%d keys: %d", n, sum))
+				return sum
+			}
+			late = keys(dice(9))
+			time.Sleep(5 * time.Second) // no step is under way at the join
+			kitchen, bath := 1+dice(40), 1+dice(40)
+			fl.person(followKitchen, kitchen)
+			fl.person(followBath, bath)
+			if dice(3) == 0 {
+				fl.person(followBath, 0)
+				time.AfterFunc(time.Duration(dice(3000))*time.Millisecond, func() { fl.person(followBath, bath) })
+			}
+			form()
+			if dice(2) == 0 {
+				time.Sleep(3 * time.Second)
+				up = 0
+				after = keys(dice(5))
+			}
+			time.Sleep(20 * time.Second)
+			synctest.Wait()
+			for ip, was := range map[string]int{followKitchen: kitchen, followBath: bath} {
+				got := fl.level(ip)
+				if most := was + max(0, up); got > most && after != 0 || after == 0 && got > was {
+					t.Errorf("seed %d: %s from %d to %d is too loud (late %d, after %d, %v)", seed, ip, was, got, late, after, trace)
+				}
+				if want := max(1, was+min(0, late)); after == 0 && len(trace) == 1 && got != want {
+					t.Errorf("seed %d: %s from %d to %d, want %d (late %d, %v)", seed, ip, was, got, want, late, trace)
+				}
+			}
+		})
+		if t.Failed() {
+			return
+		}
+	}
+}
+
 // Whatever happens in whatever order: no member gets louder than the main
 // speaker was turned up, and Spotify's 0 ends in silence.
 func TestGroupVolumeNeverLouderWhateverTheOrder(t *testing.T) {

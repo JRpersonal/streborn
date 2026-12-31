@@ -242,7 +242,7 @@ func (s *Server) setPeerVolume(ctx context.Context, addr netip.Addr, pct int, pe
 		lastErr = fmt.Errorf("agent volume PUT %s: status %d", port, resp.StatusCode)
 	}
 	if peer == followPeerLate {
-		return 0, lastErr // only its agent knows whether a person set its level
+		return 0, lastErr // only its agent can say whether it takes them
 	}
 	// No reachable STR agent on the member (a stock speaker, or one still
 	// starting): drive the Bose port directly rather than give up.

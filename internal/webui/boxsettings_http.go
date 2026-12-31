@@ -358,14 +358,20 @@ func (s *Server) handleBoxVolume(w http.ResponseWriter, r *http.Request) {
 		s.putBackUpdateLevel(ctx, w, r, req.Value)
 		return
 	}
-	if r.Header.Get(stationVolumePeerHeader) == followPeerLate && s.lateStepsUnwanted() {
-		s.logger.Info("group volume: this speaker's level was set by hand, it keeps it")
+	late := r.Header.Get(stationVolumePeerHeader) == followPeerLate
+	if late && s.refusesLateSteps(req.Value) {
+		s.logger.Info("group volume: this speaker keeps its level, the steps from before it joined are not for it", "asked", req.Value)
 		writeJSON(w, http.StatusOK, map[string]int{"value": 0})
 		return
 	}
 	// Names the writer in the log, and tells a wake's restore who changed the
 	// level meanwhile (noteClientVolumeWrite).
-	s.noteClientVolumeWrite(r, req.Value)
+	if late {
+		// Not a person's: a watch over the wake's restore goes on with it.
+		s.newPlayLevel.moveEcho(req.Value)
+	} else {
+		s.noteClientVolumeWrite(r, req.Value)
+	}
 	// A level written through STR is never a key press on the speaker: in a
 	// permanent group it stays with this speaker (groupvolumefollow.go).
 	s.noteOwnVolumeWrite(req.Value)

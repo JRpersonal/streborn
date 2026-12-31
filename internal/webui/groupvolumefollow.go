@@ -140,6 +140,8 @@ const (
 	// made meanwhile are kept for the members (passLateSteps). They join about
 	// 14 to 26 s after it.
 	lateStepsFor = time.Minute
+	// lateLooks is how often passLateSteps looks for members that can take them.
+	lateLooks = 3
 )
 
 // groupFollowTiming holds the waits of this file. On the Server so a test can
@@ -244,6 +246,8 @@ type groupFollowMember struct {
 	// resumed: the member is at 0 because the Spotify app silenced the group,
 	// and its way up leads back to its old distance (groupFollowState.quiet).
 	resumed bool
+	// late: the steps from before it joined are not written yet.
+	late bool
 	// look: ask the member where it is even though it should have its level.
 	look bool
 }
@@ -287,6 +291,10 @@ type groupFollowGesture struct {
 	zeroed bool
 	// checking: afterZero is waiting to look whether the silence is over.
 	checking bool
+	// late are the steps in keySteps from before the members joined. waits: they
+	// are not passed on yet while a member is still silent.
+	late  int
+	waits bool
 }
 
 // quietDistance is where a silenced member stood: how far above the main
@@ -353,7 +361,11 @@ func (s *Server) wantedLocked(g *groupFollowGesture, m *groupFollowMember) int {
 	case g.equal:
 		return g.level
 	}
-	return s.limitRise(g, m, followTarget(m.base, 0, g.off(m)))
+	want := s.limitRise(g, m, followTarget(m.base, 0, g.off(m)))
+	if g.late != 0 {
+		want = max(want, min(m.start, 1)) // steps nobody heard do not silence it
+	}
+	return want
 }
 
 // limitRise is the safety net under the arithmetic above: whatever it comes
@@ -470,8 +482,9 @@ func (f *groupFollowState) noteWriteLocked(level int, now time.Time) {
 	// A step that still waits for its key was made before this write.
 	f.pending = nil
 	f.hand = false
-	// Nor does a step from before it say anything about the level from here on.
-	f.late = 0
+	if level != f.last {
+		f.late = 0 // those steps led to a level that is gone
+	}
 	f.given = append(pruneOwnVolumeMarks(f.given, now), ownVolumeMark{level: level, at: now})
 	switch n := len(f.writes); {
 	case n > 0 && f.writes[n-1].level == level:
@@ -868,7 +881,9 @@ func (s *Server) acceptStepLocked(step, level int, app bool, how string, now tim
 		s.applyGestureLocked(g)
 		return nil
 	}
-	if !app {
+	if max(step, -step) > keyFrameSteps {
+		f.late = 0 // too far for a key: the firmware can have set that level
+	} else if !app {
 		f.late += step
 	}
 	if g.loading {
@@ -973,6 +988,7 @@ func (s *Server) groupFollowLoad(g *groupFollowGesture) {
 		}
 	}
 	var members []*groupFollowMember
+	ready := 0
 	for _, lm := range all {
 		rd := <-reads[lm.addr]
 		switch {
@@ -986,6 +1002,9 @@ func (s *Server) groupFollowLoad(g *groupFollowGesture) {
 			// The target and not the actual level: a speaker on its way to a
 			// level reports steps in between as the actual one.
 			lv := rd.v.Target
+			if lv > 0 {
+				ready++
+			}
 			members = append(members, &groupFollowMember{name: lm.name, addr: lm.addr, keys: keyAddrs[lm.addr],
 				base: lv, want: lv, sent: lv, tried: lv, start: lv, mainAt: g.from, mainTop: g.from})
 			early[lm.addr] = early[lm.addr] && rd.took <= t.slowRead
@@ -993,10 +1012,17 @@ func (s *Server) groupFollowLoad(g *groupFollowGesture) {
 	}
 
 	f.mu.Lock()
-	if len(keyed) > 0 {
-		// The group plays along: whoever turns it now hears it.
+	switch {
+	case g.waits && ready < len(all) && f.late < 0:
+		members, all, keyed, why = nil, nil, nil, "a member is still silent, looking again"
+	case len(keyed) > 0:
+		// f.late has the steps of this gesture in it too.
+		if f.late < min(0, g.keySteps) && !g.app && time.Since(f.leftStandbyAt) < lateStepsFor {
+			g.late = f.late - g.keySteps
+			g.keySteps = f.late
+		}
 		f.late = 0
-	} else if !g.app {
+	case !g.app:
 		members = nil
 	}
 	if len(members) == 0 {
@@ -1043,82 +1069,72 @@ func (s *Server) groupFollowLoad(g *groupFollowGesture) {
 			// Read too late to know which steps its level already has.
 			g.moveBase(m, m.sent)
 		}
+		m.late = g.late != 0
 		if m.sent != 0 {
 			delete(f.quiet, m.addr)
 		}
 	}
 	g.members, g.equal = members, stereo
 	g.loading, g.ready = false, true
-	from, to, how := g.from, g.level, g.how
+	from, to, how, late := g.from, g.level, g.how, g.late
 	s.applyGestureLocked(g)
 	f.mu.Unlock()
 	s.logger.Info("group volume: a volume change of the main speaker moves the group",
 		"group", z.Name, "from", from, "to", to, "members", len(members), "following", len(all), "storedMembers", len(z.Slaves),
-		"why", how, "stereoPair", stereo, "userActivityAgoMs", s.userActivityAgoMs(time.Now()))
+		"why", how, "lateSteps", late, "stereoPair", stereo, "userActivityAgoMs", s.userActivityAgoMs(time.Now()))
 }
 
-// passLateSteps gives the members that just joined what the volume keys of this
-// speaker did since it was switched on, while they were still waking up. Called
-// after every /setZone of the permanent group.
+// passLateSteps gives the members that just joined the turn-down this speaker's
+// volume keys made since it was switched on, while they were still waking up.
+// Runs after every /setZone of the permanent group. It only begins a gesture;
+// groupFollowLoad adds the steps once it finds the members.
 //
-// Only the way down is passed on, on top of the level a member came up with and
-// never below 1. The way up is not: with the others still silent a person turns
-// the one speaker up to fill the room, and all of them would join that loud. A
-// missed step up costs one more key press, which moves the whole group.
+// Only the way down is passed on, never below 1. The way up is not: with the
+// others still silent a person turns the one speaker up to fill the room, and
+// all of them would join that loud. A missed step up costs one more key press,
+// which moves the whole group.
 //
-// The steps count only while they reached nobody. Once a step finds a member in
-// the group, the person hears the group and sets it by ear (groupFollowLoad).
-// A member whose own level a person changed stays there, which only its own
-// agent knows (lateStepsUnwanted).
+// The member has the last word (refusesLateSteps): the level read here can be
+// one its firmware set for a moment, and only its own agent knows that, or that
+// a person changed it.
 func (s *Server) passLateSteps() {
 	f := &s.groupFollow
-	f.mu.Lock()
-	idle := f.late == 0 || time.Since(f.leftStandbyAt) > lateStepsFor
-	f.mu.Unlock()
-	if idle {
-		return
-	}
-	// The members' own levels settle first, as for any joiner.
-	time.Sleep(s.zoneTimes().joinVolumeConfirmAfter)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	z, why, _ := s.followDoc()
-	var members []followLiveMember
-	if why == "" {
-		members, why = s.followLiveMembers(ctx, z)
-	}
-	f.mu.Lock()
-	steps := f.late
-	if g := f.gesture; steps >= 0 || g != nil && g.loading {
-		members = nil // nothing to turn down, or a step under way reaches them itself
-	}
-	if why == "" {
-		f.late = 0
-	}
-	f.mu.Unlock()
-	s.logger.Info("group volume: steps made before the members joined, only a turn-down is passed on",
-		"steps", steps, "members", len(members), "why", why)
-	for _, m := range members {
-		ip := m.addr.String()
-		v, err := s.readMemberVolume(ctx, ip)
-		took := 0
-		if to := max(1, v.Target+steps); err == nil && !v.Muted && to < v.Target {
-			took, err = s.writeFollower(ctx, m.addr, to, followPeerLate)
+	for try := range lateLooks {
+		// The members' own levels settle first, as for any joiner.
+		time.Sleep(s.zoneTimes().joinVolumeConfirmAfter)
+		now := time.Now()
+		f.mu.Lock()
+		late := f.late
+		if late >= 0 || now.Sub(f.leftStandbyAt) > lateStepsFor {
+			f.mu.Unlock()
+			if late != 0 {
+				s.logger.Info("group volume: the steps from before the members joined are not passed on, only a recent turn-down is", "steps", late)
+			}
+			return
 		}
-		s.logger.Info("group volume: turned a member down by those steps (memberTo 0: left alone)",
-			"member", m.name, "ip", ip, "memberFrom", v.Target, "memberTo", took, "err", err)
+		if g := f.gesture; g != nil && !g.expired(now) {
+			f.mu.Unlock()
+			continue // a step under way takes them along, or finds nobody yet
+		}
+		g := &groupFollowGesture{from: f.last, level: f.last, stepLevel: f.last, riseFrom: f.last, lastAt: now,
+			how: "volume keys from before the members joined", loading: true, waits: try < lateLooks-1}
+		f.gesture = g
+		f.mu.Unlock()
+		s.groupFollowLoad(g)
 	}
 }
 
-// lateStepsUnwanted reports, on the member, whether a person set this speaker's
-// level since STR woke it for its group: with a slider, with a key the trace
-// named, or with anything else no STR writer explains.
-func (s *Server) lateStepsUnwanted() bool {
+// refusesLateSteps reports, on the member, whether it keeps its level instead
+// of taking level from passLateSteps: a wake still holds it, a person set it
+// since STR woke it (with a slider, a key the trace named, or anything else no
+// STR writer explains), or level is no turn-down of the level it plays at.
+func (s *Server) refusesLateSteps(level int) bool {
 	f := &s.groupFollow
 	f.mu.Lock()
-	hand := f.hand
+	no := f.hand || level >= f.last
 	f.mu.Unlock()
-	return hand || s.groupWake.levelAskedFor() || s.newPlayLevel.userChangedSince(s.groupWake.heldSince())
+	return no || level >= s.rememberedAwakeLevel() || s.groupWake.holding() || s.groupWake.levelAskedFor() ||
+		s.newPlayLevel.userChangedSince(s.groupWake.heldSince())
 }
 
 // gestureHasApp reports whether the Spotify app takes part in the gesture.
@@ -1171,11 +1187,15 @@ func (s *Server) groupFollowWrite(g *groupFollowGesture, m *groupFollowMember) {
 		f.mu.Lock()
 		want, was := m.want, m.sent
 		masterFrom, masterTo, fromApp := g.from, g.level, g.lastApp
+		late := m.late && want < m.start
 		f.mu.Unlock()
 
 		peer := followPeerKeys
 		if fromApp {
 			peer = followPeerSpotify
+		}
+		if late {
+			peer = followPeerLate
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), t.memberBudget)
 		took, err := s.writeFollower(ctx, m.addr, want, peer)
@@ -1183,6 +1203,17 @@ func (s *Server) groupFollowWrite(g *groupFollowGesture, m *groupFollowMember) {
 
 		now := time.Now()
 		f.mu.Lock()
+		if late && (err != nil || took == 0) {
+			// It keeps its level. Steps made since it joined still count.
+			m.late = false
+			m.base -= g.late
+			m.peak = g.late
+			m.tried, m.want = was, s.wantedLocked(g, m)
+			f.mu.Unlock()
+			s.logger.Info("group volume: a member did not take the steps from before it joined",
+				"member", m.name, "ip", m.addr.String(), "level", was, "wanted", want, "err", err)
+			continue
+		}
 		// Tried either way: a member that did not take the level is not
 		// hammered with it. The next step tries again with the level that is
 		// right then.
@@ -1194,6 +1225,7 @@ func (s *Server) groupFollowWrite(g *groupFollowGesture, m *groupFollowMember) {
 		}
 		if err == nil {
 			f.passed++
+			m.late = false
 			s.noteSingleLevel(m.addr.String(), took)
 			m.own = append(pruneOwnVolumeMarks(m.own, now), ownVolumeMark{level: m.sent, at: now})
 			m.sent = took
