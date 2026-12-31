@@ -1776,15 +1776,25 @@ html.ui2 .ui2-player-groupvol .group-vol-row {
   margin-inline-start: auto;
 }
 /* The group slider: the same travel and the same give as the speaker's own. */
-html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { width: 100%; min-width: 0; max-width: none; margin: 0; }
+html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { grid-area: 1 / 1; width: 100%; min-width: 0; max-width: none; margin: 0; }
+/* As wide as its name at least: how wide that is depends on the language and on
+   the system's font, so no number here can say it. What plays makes the room,
+   and moves above the buttons where it cannot. In smaller windows the row keeps
+   its fixed width, and a cut name is what moves the line (bitratefit.js). */
+@container ui2shell (width >= 1000px) {
+  html.ui2 .ui2-player-groupvol .group-vol-row { grid-template-columns: minmax(min-content, 1fr); min-width: min-content; }
+  html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { min-width: 120px; }
+}
 /* The slider's 40px hit area keeps its track in the middle: the name sits
    in the top of that area, close above the track, so the player keeps its
    height. It is the slider's label, so a press on it focuses the slider. */
 html.ui2 .ui2-player-groupvol .group-vol-label {
-  position: absolute;
+  position: relative;
   inset-block-start: -6px;
+  grid-area: 1 / 1 / 2 / -1;
+  align-self: start;
+  margin-inline-end: 4ch;
   padding: 0;
-  inset-inline: 0;
   line-height: 16px;
   cursor: pointer;
   overflow: hidden;
@@ -1795,7 +1805,6 @@ html.ui2 .ui2-player-groupvol .group-vol-label {
   text-overflow: ellipsis;
 }
 /* The level beside the name, in the same line at the slider's end. */
-html.ui2 .ui2-player-groupvol .group-vol-label { inset-inline-end: 4ch; }
 html.ui2 .ui2-player-groupvol .group-vol-val {
   position: absolute;
   inset-block-start: -6px;
@@ -2027,7 +2036,7 @@ html.ui2 .ui2-player .status-bar:has(.now-cover:not(.hidden)) { padding-inline-s
 @container ui2shell (1000px <= width < 1100px) {
   html.ui2 .ui2-player { column-gap: var(--u-space-1); padding-inline: var(--u-space-3); }
   html.ui2 :is(.ui2-player-side, .ui2-player-sound, .ui2-player .controls, .ui2-player .volume-control) { gap: var(--u-space-1); }
-  html.ui2 .ui2-player-groupvol .group-vol-row { min-width: 148px; }
+  html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { min-width: 140px; }
 }
 
 /* What plays over the whole width of the player, above the buttons, where its
