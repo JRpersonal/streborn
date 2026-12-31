@@ -10,34 +10,48 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/JRpersonal/streborn/internal/jscomments"
 )
 
-// indexHTML is the phone remote exactly as the agent embeds it, inflated, for
-// the many tests that read the page. The agent itself only holds the
-// compressed copy (indexHTMLGz); TestPhonePageGzMatchesTheSource ties that copy
-// to assets/index.html.
+// indexHTML is the source of the phone remote, for the many tests that read the
+// page. Not the page the agent serves: that one has no comment lines, and many
+// of these tests cut a piece out of the page up to the comment that follows it.
+// TestPhonePageGzMatchesTheSource ties the two together.
 var indexHTML = func() string {
-	zr, err := gzip.NewReader(bytes.NewReader(indexHTMLGz))
+	b, err := os.ReadFile("assets/index.html")
 	if err != nil {
-		panic("embedded phone page is not gzip: " + err.Error())
-	}
-	b, err := io.ReadAll(zr)
-	if err != nil {
-		panic("embedded phone page does not inflate: " + err.Error())
+		panic(err)
 	}
 	return string(b)
 }()
 
+// servedPage inflates the page the agent embeds.
+func servedPage(t *testing.T) string {
+	t.Helper()
+	zr, err := gzip.NewReader(bytes.NewReader(indexHTMLGz))
+	if err != nil {
+		t.Fatalf("embedded phone page is not gzip: %v", err)
+	}
+	b, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatalf("embedded phone page does not inflate: %v", err)
+	}
+	return string(b)
+}
+
 // The agent serves assets/index.html.gz, people edit assets/index.html, and the
 // Playwright and vitest suites read the latter. If they disagree the tests pass
-// on a page no speaker will ever get. Content is compared, not bytes, so a
+// on a page no speaker will ever get. The one difference is that the .gz has
+// the comment lines of the scripts emptied; phonepagecomments.test.js in the
+// frontend proves with a JavaScript parser that nothing else changed. Content is compared, not bytes, so a
 // newer Go that deflates differently does not fail this.
 func TestPhonePageGzMatchesTheSource(t *testing.T) {
-	src, err := os.ReadFile("assets/index.html")
+	want, err := jscomments.StripPage([]byte(indexHTML))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if indexHTML != string(src) {
+	if servedPage(t) != string(want) {
 		t.Fatal("assets/index.html.gz is out of date with assets/index.html: run `go generate ./internal/webui` (or `make phone-page`) and commit the .gz")
 	}
 }
@@ -82,7 +96,7 @@ func TestNamedIndexServedPlainIsTheWholePage(t *testing.T) {
 	if !bytes.Equal(gunzipBody(t, gz), plain.Body.Bytes()) {
 		t.Error("the compressed and the plain named page differ")
 	}
-	want := strings.Replace(indexHTML, "<title>ST Reborn</title>", "<title>Küche &lt;1&gt;</title>", 1)
+	want := strings.Replace(servedPage(t), "<title>ST Reborn</title>", "<title>Küche &lt;1&gt;</title>", 1)
 	want = strings.Replace(want, `content="ST Reborn">`, `content="Küche &lt;1&gt;">`, 1)
 	if plain.Body.String() != want {
 		t.Error("the named page is not the embedded page with the name stamped in")
@@ -99,11 +113,12 @@ func TestUnnamedIndexServesTheEmbeddedBytes(t *testing.T) {
 
 // HEAD gets the headers of the plain page and nothing is inflated.
 func TestIndexHeadCarriesTheLength(t *testing.T) {
+	served := servedPage(t)
 	s := newIndexServer()
 	w := httptest.NewRecorder()
 	s.handleIndex(w, httptest.NewRequest(http.MethodHead, "/", nil))
-	if got := w.Header().Get("Content-Length"); got != strconv.Itoa(len(indexHTML)) {
-		t.Errorf("HEAD Content-Length = %q, want %d", got, len(indexHTML))
+	if got := w.Header().Get("Content-Length"); got != strconv.Itoa(len(served)) {
+		t.Errorf("HEAD Content-Length = %q, want %d", got, len(served))
 	}
 	if w.Body.Len() != 0 {
 		t.Errorf("HEAD carried %d bytes", w.Body.Len())
