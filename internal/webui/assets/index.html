@@ -749,6 +749,11 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 .volslide input[type=range]::-moz-range-track { height:4px; border-radius:2px; background:var(--muted); }
 .volslide input[type=range]::-moz-range-progress { height:4px; border-radius:2px; background:var(--accent); }
 .volslide .val { width:40px; text-align:right; font-variant-numeric:tabular-nums; }
+/* A setting's value beside its title, on a line of its own where both do not
+   fit. The word for "off" is longer than the slider's 40px number in many
+   languages and pushed the page wider than the phone there. */
+.labval { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 12px; }
+.labval .val { margin-left:auto; font-weight:400; font-variant-numeric:tabular-nums; }
 /* - and + beside the start volume slider: a finger hits an exact level with
    them, which the slider alone makes fiddly (idea from a user, 2026-12-21). */
 .volslide .volstep { flex-shrink:0; padding:6px 12px; touch-action:manipulation; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
@@ -1934,9 +1939,9 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
      the setting the desktop app has under Speaker settings. Hidden until the
      speaker answers that it knows the setting. -->
 <div class="card" id="svCard" hidden>
-<div class="label" id="lblSv">Start volume</div>
+<div class="label labval"><span id="lblSv">Start volume</span><span class="val" id="startVolVal">off</span></div>
 <div class="sum" id="lblSvSum">The level this speaker returns to when it wakes up and starts playing again.</div>
-<div class="volslide"><button type="button" class="btn volstep" id="svDown" aria-label="Start volume: Quieter">&minus;</button><input type="range" id="startVol" min="0" max="100" value="0" aria-label="Start volume"><button type="button" class="btn volstep" id="svUp" aria-label="Start volume: Louder">+</button><span class="val" id="startVolVal">off</span></div>
+<div class="volslide"><button type="button" class="btn volstep" id="svDown" aria-label="Start volume: Quieter">&minus;</button><input type="range" id="startVol" min="0" max="100" value="0" aria-label="Start volume"><button type="button" class="btn volstep" id="svUp" aria-label="Start volume: Louder">+</button></div>
 <div class="msg" id="svMsg"></div>
 </div>
 
@@ -1944,9 +1949,9 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
      at the loud end, so turning it down never passes through "no limit".
      Hidden until the speaker answers that it knows the setting. -->
 <div class="card" id="mvCard" hidden>
-<div class="label" id="lblMv">Max volume</div>
+<div class="label labval"><span id="lblMv">Max volume</span><span class="val" id="maxVolVal">off</span></div>
 <div class="sum" id="lblMvSum">The loudest this speaker will play.</div>
-<div class="volslide"><button type="button" class="btn volstep" id="mvDown" aria-label="Max volume: Quieter">&minus;</button><input type="range" id="maxVol" min="1" max="100" value="100" aria-label="Max volume"><button type="button" class="btn volstep" id="mvUp" aria-label="Max volume: Louder">+</button><span class="val" id="maxVolVal">off</span></div>
+<div class="volslide"><button type="button" class="btn volstep" id="mvDown" aria-label="Max volume: Quieter">&minus;</button><input type="range" id="maxVol" min="1" max="100" value="100" aria-label="Max volume"><button type="button" class="btn volstep" id="mvUp" aria-label="Max volume: Louder">+</button></div>
 <div class="msg" id="mvMsg" role="status" aria-live="polite"></div>
 </div>
 

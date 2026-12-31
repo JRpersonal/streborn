@@ -335,6 +335,30 @@ for (const lang of ['en', 'de']) {
   });
 }
 
+// The narrowest phone, every language: a long word in one of them made More
+// scroll sideways. Arial, so the answer does not depend on the machine. One
+// load each: a language switch in the page leaves the values already shown.
+for (const lang of ['en', 'de', 'nl', 'fr', 'es', 'pl', 'tr', 'ar', 'ja', 'lt', 'lv', 'uk', 'zh', 'pt', 'sv', 'da', 'nb', 'fi', 'it', 'zh-Hant']) {
+  test.describe(`320px, ${lang}`, () => {
+    test.use({ phoneLang: lang, phoneFont: 'arial', viewport: { width: 320, height: 700 } });
+
+    test('no sideways scroll on any tab', async ({ phone }) => {
+      const { page } = phone;
+      await bootDone(page);
+      await expect(page.locator('html')).toHaveAttribute('lang', { zh: 'zh-Hans', pt: 'pt-BR' }[lang] || lang);
+      await speakersTabReady(page);
+      await page.addStyleTag({ content: KILL_ANIM });
+      for (const name of TABS) {
+        await openTab(page, name);
+        // The max volume card comes with an answer of the speaker.
+        if (name === 'More') await expect(page.locator('#mvCard')).toBeVisible();
+        const w = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect(w, `tab ${name} scrolls sideways`).toBeLessThanOrEqual(320);
+      }
+    });
+  });
+}
+
 test.describe('a failed preset read', () => {
   test.use({ phoneOverrides: { '/api/presets': { status: 500, body: '' } } });
 
