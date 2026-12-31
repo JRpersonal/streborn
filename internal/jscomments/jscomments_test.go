@@ -23,7 +23,13 @@ func TestStripPage(t *testing.T) {
 		{"string over two lines, CRLF", "x = 'a\\\r\n// text';\r\n// c", "x = 'a\\\r\n// text';\r\n"},
 		{"URL in a string", "x = 'http://radio.example/';\n// c\ny = \"//cdn.example\";", "x = 'http://radio.example/';\n\ny = \"//cdn.example\";"},
 		{"quotes in a comment", "a(); // don't\n// it's `\nb();", "a(); // don't\n\nb();"},
-		{"block comment", "/*\n// inside\n*/\n// c\n", "/*\n// inside\n*/\n\n"},
+		{"block comment", "a();\n  /* one\n// two\n\n three */ \n// c\nb();", "a();\n\n\n\n\n\nb();"},
+		{"block comment, CRLF", "a();\r\n/* one\r\ntwo */\r\nb();", "a();\r\n\r\n\r\nb();"},
+		{"block comment after return", "return\n/* x */\na;", "return\n\na;"},
+		{"block comments beside code", "a(); /* one\n two */\n/* x */ b();\nc(/* d */);", "a(); /* one\n two */\n/* x */ b();\nc(/* d */);"},
+		{"two block comments on one line", "/* a */ /* b */\n", "/* a */ /* b */\n"},
+		{"block comment inside a template", "x = " + tick + "\n/* text */\n${ f(\n/* c */\n1) }" + tick + ";", "x = " + tick + "\n/* text */\n${ f(\n\n1) }" + tick + ";"},
+		{"block licence", "/* one */\n\n/*\n * Copyright Someone\n */\na();\n/*! keep */", "\n\n/*\n * Copyright Someone\n */\na();\n/*! keep */"},
 		{"backtick in a regex", "x = /[`/]/;\n// c\ny = /`/g;\n// d", "x = /[`/]/;\n\ny = /`/g;\n"},
 		{"regex after a keyword", "return /'/;\n// c", "return /'/;\n"},
 		{"regex as an argument", "s.replace(/\\/\\/`/g, '');\n// c", "s.replace(/\\/\\/`/g, '');\n"},
@@ -33,6 +39,7 @@ func TestStripPage(t *testing.T) {
 		{"arrows that are no comment", "while (n-->0) a();\nx = '<!--';\n// c", "while (n-->0) a();\nx = '<!--';\n"},
 		{"division by a property named like a keyword", "x = o.in / 2; y = '/`';\n// c", "x = o.in / 2; y = '/`';\n"},
 		{"licence", "// one\n\n// Copyright Someone\n// more of it\na();\n// c", "\n\n// Copyright Someone\n// more of it\na();\n"},
+		{"licence by name", "// MIT, by Someone\na();\n/* based on code by Someone */\n// mit x\n\n// submit\n", "// MIT, by Someone\na();\n/* based on code by Someone */\n// mit x\n\n\n"},
 		{"directive", "a();\n//# sourceURL=x.js", "a();\n//# sourceURL=x.js"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -47,6 +54,39 @@ func TestStripPage(t *testing.T) {
 	}
 }
 
+func TestStripPageStyleSheet(t *testing.T) {
+	for _, c := range []struct{ name, in, want string }{
+		{"comment lines", "a{b:c}\n/* one\n   two */\n\t/* three */\nd{e:f}", "a{b:c}\n\n\n\nd{e:f}"},
+		{"between two parts of a selector", "a\n/* x */\nb{c:d}", "a\n\nb{c:d}"},
+		{"beside a rule", "a{b:c} /* x\n y */\n/* z */ d{e:f}", "a{b:c} /* x\n y */\n/* z */ d{e:f}"},
+		{"quotes in a comment", "/* don't */\na{b:'c'}\n/* it's \" */", "\na{b:'c'}\n"},
+		{"string over two lines", "a{content:'b\\\n/* x */\\\n'}\n/* y */", "a{content:'b\\\n/* x */\\\n'}\n"},
+		{"unquoted url", "a{b:url(http://radio.example/*.png)}\n/* x */", "a{b:url(http://radio.example/*.png)}\n"},
+		{"quoted url", "a{b:url( \")/*\" )}\n/* x */", "a{b:url( \")/*\" )}\n"},
+		{"slashes are no comment", "// a\nb{c:d}", "// a\nb{c:d}"},
+		{"licence", "/* SPDX-License-Identifier: MIT */\na{b:c}\n/* x */", "/* SPDX-License-Identifier: MIT */\na{b:c}\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := StripPage([]byte("<style>" + c.in + "</style>\n<p>\n/* text */\n</p>"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := "<style>" + c.want + "</style>\n<p>\n/* text */\n</p>"; string(got) != want {
+				t.Errorf("got  %q\nwant %q", got, want)
+			}
+		})
+	}
+	for _, body := range []string{"/* a", "a{b:'c\n'}", "a{b:url(c"} {
+		if _, err := StripPage([]byte("<style>" + body + "</style>")); err == nil {
+			t.Errorf("no error for %q", body)
+		}
+	}
+	const other = "<style type=\"text/x\">\n/* a */\n</style>"
+	if got, err := StripPage([]byte(other)); err != nil || string(got) != other {
+		t.Errorf("got %q, %v", got, err)
+	}
+}
+
 func TestStripPageLeavesOtherScriptsAlone(t *testing.T) {
 	const page = "<script type=\"application/json\">\n// data\n</script>"
 	if got, err := StripPage([]byte(page)); err != nil || string(got) != page {
@@ -54,6 +94,14 @@ func TestStripPageLeavesOtherScriptsAlone(t *testing.T) {
 	}
 	got, err := StripPage([]byte("<script>\n// a\n</script><SCRIPT type=module>\n// b\n</SCRIPT>"))
 	if err != nil || strings.Contains(string(got), "//") {
+		t.Errorf("got %q, %v", got, err)
+	}
+}
+
+func TestStripPageSkipsTagsInHTMLComments(t *testing.T) {
+	const in = "<!-- a <style>\n and a <script> -->\n<p>\n// text\n</p><script>\n// c\na();</script>"
+	want := strings.Replace(in, "// c", "", 1)
+	if got, err := StripPage([]byte(in)); err != nil || string(got) != want {
 		t.Errorf("got %q, %v", got, err)
 	}
 }

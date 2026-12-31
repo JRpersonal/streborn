@@ -354,8 +354,13 @@ jobs:
         run: |
           mkdir -p out
           OUT="out/streborn-${{ matrix.suffix }}"
+          # No inlining in the two largest packages: about 410 KB less on
+          # flash. See AGENT_GCFLAGS in the Makefile; keep in sync with it and
+          # build.yml.
           go build \
             -trimpath \
+            -gcflags=github.com/JRpersonal/streborn/cmd/agent=-l \
+            -gcflags=github.com/JRpersonal/streborn/internal/webui=-l \
             -buildvcs=true \
             -ldflags="-s -w -X main.version=${VERSION} -X main.buildStamp=${BUILD_STAMP}" \
             -o "${OUT}" \
@@ -404,6 +409,11 @@ jobs:
             echo "agent ${OUT} executed: reports version=${GOT}"
           fi
           echo "agent ${OUT} contains version=${VER} build=${STAMP}"
+
+      # A -gcflags pattern that matches no package is silent, and the size guard
+      # has room enough to miss the 410 KB.
+      - name: Verify the agent was built without inlining
+        run: go run ./cmd/inlinecheck "out/streborn-${{ matrix.suffix }}"
 
       - name: SHA256
         run: |

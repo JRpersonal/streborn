@@ -99,6 +99,9 @@ type planLearnState struct {
 	engineRun uint64
 	// asks counts, per account, the questions that ended without a plan.
 	asks map[string]int
+	// nameAsks is when each account's name was last asked for
+	// (accountnameprofile.go).
+	nameAsks map[string]time.Time
 	// lastWhy / lastAt are the newest outcome, for the debug section.
 	lastWhy string
 	lastAt  time.Time
@@ -168,6 +171,7 @@ func (m *Manager) runPlanLearn(round uint64, r planLearnRound) {
 		if !current {
 			return
 		}
+		m.learnProfileNames()
 		missing := m.accountsWithoutPlan()
 		if len(missing) == 0 {
 			return
