@@ -230,17 +230,33 @@ for (const ui2 of [true, false]) {
 
     test('back by the key it played before: the time starts from what it says', async ({ app, mock }) => {
       const { page } = app;
-      await gone(page, mock);
+      await settle(page, 9_000);
+      await play(page, 'radio playing');
+      await runFor(page, 33_000);
+      expect(await seconds(page)).toBeGreaterThan(4_000);
+      // Unplugged with a question about the position still on its way.
+      await silent(mock);
+      await mock.set('TrackPosition', { ...GONE, delayMs: 20_000 });
+      await runFor(page, 6_000);
+      expect(await page.evaluate(() => window.__strMock.openCalls.TrackPosition || 0)).toBeGreaterThan(0);
+      await listed(mock, [LR]);
+      await look(page);
+      await showsGone(page);
+
       await mock.set('PlaySlot', { value: null });
       await page.locator('#presets .preset[data-slot="2"]').click();
       await runFor(page, 200);
-      await expect(page.locator('#trackProgress')).toBeHidden();
       await play(page, 'radio playing');
       await mock.set('TrackPosition', { value: { ...NOW['radio playing'].TrackPosition, positionSec: 2 } });
-      await runFor(page, 12_000);
+      // The old time is on screen at no moment.
+      const shown = [];
+      for (let i = 0; i < 75; i++) {
+        await runFor(page, 400);
+        if (await page.locator('#trackProgress').isVisible()) shown.push(await seconds(page));
+      }
       await showsRadio(page);
-      await expect(page.locator('#trackProgress')).toBeVisible();
-      expect(await seconds(page)).toBeLessThan(30);
+      expect(shown.length).toBeGreaterThan(0);
+      expect(Math.max(...shown)).toBeLessThan(60);
     });
 
     test('another speaker chosen while the answer is out does not get its song', async ({ app, mock }) => {

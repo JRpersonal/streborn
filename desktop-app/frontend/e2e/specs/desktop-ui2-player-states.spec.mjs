@@ -17,7 +17,11 @@ const SHOTS = process.env.E2E_SHOTS || '';
 const CONTROLS = ['.ui2-player-transport', '.ui2-player-volume', '.ui2-player-more', '.ui2-player-groupvol', '.ui2-player-levels'];
 
 test.describe('UI 2.0 player: the speaker you control is offline', () => {
-  test.use({ ui2: true, scenario: { boxPatches: { livingRoom: { offline: true } } } });
+  test.use({ ui2: true, scenario: {
+    boxPatches: { livingRoom: { offline: true } },
+    // An answer would prove that it is back.
+    bindings: { Status: { byHost: { [LR.host]: { error: 'no route to host' } } } },
+  } });
 
   test('1. hides and inerts the controls and names the speaker', async ({ app, mock }) => {
     const { page } = app;
@@ -31,6 +35,7 @@ test.describe('UI 2.0 player: the speaker you control is offline', () => {
     }
     await expect(player).toHaveClass(/is-offline/);
     // Search again, and the speaker answers: the controls come back.
+    await mock.set('Status', null);
     await mock.set('DiscoverBoxes', { value: [{ ...LR, offline: false }, ROSTER.bedroom, ROSTER.office, ROSTER.kitchen] });
     await mock.set('RefreshKnownBoxes', { value: [{ ...LR, offline: false }, ROSTER.bedroom, ROSTER.office, ROSTER.kitchen] });
     await empty.locator('[data-state-act="search"]').click();
