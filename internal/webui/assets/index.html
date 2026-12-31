@@ -985,8 +985,8 @@ img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:borde
 /* Why a tapped Recently played or Pandora row did not start (rowNote): a line
    of its own at the end of that row. */
 .station .rec-err { flex:1 1 100%; margin-top:0; text-align:start; overflow-wrap:anywhere; }
-/* A start has just switched to this tab (showListen). */
-#panelPlay.settling, #panelPlay.settling * { pointer-events:none !important; }
+/* What stands under the finger has just changed (settle). */
+.settling, .settling * { pointer-events:none !important; }
 .recent-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; padding-top:10px; border-top:1px solid var(--line); }
 .recent-foot:empty { display:none; }
 .recent-foot .btn { min-height:44px; padding:8px 12px; font-size:13px; }
@@ -8902,20 +8902,23 @@ function showTab(name) {
   // per visit to the tab; the agent looks at sysfs when asked, no poll.
   if (name === 'Browse') loadBrowseServers().catch(function(){});
 }
+// settle lets el take no touch or click for 400 ms: a tap has just put
+// something else under the finger, and the second half of a double tap would hit
+// that. Scrolling, the keyboard and a screen reader work at once.
+function settle(el) {
+  if (!el) return;
+  el.classList.add('settling');
+  clearTimeout(el.settleTimer);
+  el.settleTimer = setTimeout(function(){ el.classList.remove('settling'); }, 400);
+}
 // showListen opens the Listen tab for a start that has just gone through (or
-// was refused with a card there). The second half of a double tap can come after
-// the switch and would hit whatever now stands under the finger, a key or Next,
-// and replace the station just chosen: the tab takes no touch or click for its
-// first 400 ms. Scrolling, the keyboard and a screen reader work at once, and so
-// does the tab when the user opens it from the tab bar.
-var listenSettle = 0;
+// was refused with a card there). A key or Next may now stand under the finger
+// and would replace the station just chosen, so the tab settles first. Opened
+// from the tab bar it takes a tap at once.
 function showListen() {
   var pan = document.getElementById('panelPlay'), was = pan.hidden;
   showTab('Play');
-  if (!was) return;
-  pan.classList.add('settling');
-  clearTimeout(listenSettle);
-  listenSettle = setTimeout(function(){ pan.classList.remove('settling'); }, 400);
+  if (was) settle(pan);
 }
 (function wireTabs(){
   TAB_IDS.forEach(function(t){
@@ -9925,7 +9928,7 @@ function renderResults() {
     bPlay.className = 'btn'; bPlay.type = 'button';
     bPlay.setAttribute('aria-label', T.play + ': ' + (st.name || ''));
     setPlayIcon(bPlay);
-    bPlay.addEventListener('click', function(){ playStation(idx, bPlay); });
+    bPlay.addEventListener('click', function(){ startLock(st.stationuuid || url, function(){ return playStation(idx, bPlay); }); });
     btns.appendChild(bPlay);
     var bSave = document.createElement('button');
     bSave.className = 'btn fill'; bSave.type = 'button';
@@ -10242,7 +10245,7 @@ async function searchLibrary(q, field) {
       ? fmt(T.libPlayFrom, { title: it.title || '', server: it.server })
       : T.play + ': ' + (it.title || ''));
     setPlayIcon(bPlay);
-    bPlay.addEventListener('click', function(){ playLibTrack(idx, bPlay); });
+    bPlay.addEventListener('click', function(){ startLock('lib:' + it.url, function(){ return playLibTrack(idx, bPlay); }); });
     stationBtns(row).appendChild(bPlay);
     box.appendChild(row);
   });
@@ -10435,7 +10438,7 @@ function renderFavRow(row, st, i, confirming, err) {
     nm.textContent = st.name || '?';
     b.appendChild(nm);
     b.title = st.name || '';
-    b.addEventListener('click', function () { if (favEdit) favSelect(st, i); else playFavorite(i, b); });
+    b.addEventListener('click', function () { if (favEdit) favSelect(st, i); else startLock(favKey(st), function () { return playFavorite(i, b); }); });
     row.appendChild(b);
     // The selected row carries the arrows in place of its star.
     if (sel) { row.appendChild(favArrowButton(st, i, -1)); row.appendChild(favArrowButton(st, i, 1)); return; }
@@ -11143,7 +11146,7 @@ function sxmRenderList() {
     var bPlay = document.createElement('button'); bPlay.className = 'btn'; bPlay.type = 'button';
     bPlay.setAttribute('aria-label', T.play + ': ' + (st.name || ''));
     setPlayIcon(bPlay);
-    bPlay.addEventListener('click', function () { sxmPlay(idx, bPlay); });
+    bPlay.addEventListener('click', function () { startLock('sxm:' + st.id, function () { return sxmPlay(idx, bPlay); }); });
     btns.appendChild(bPlay);
     box.appendChild(row);
   });
@@ -11289,8 +11292,7 @@ async function playFavorite(idx, btn) {
   if (!st) return;
   // A Pandora favourite plays like its row in the Pandora list (#1663).
   if (isPandoraFav(st)) {
-    startPandora({ location: st.location, name: st.name || '', type: st.itemType || '' }, btn);
-    return;
+    return startPandora({ location: st.location, name: st.name || '', type: st.itemType || '' }, btn);
   }
   press(btn);
   if (isLibraryFav(st)) {
@@ -11970,7 +11972,7 @@ function wireAlarmSkip(root) {
         var kept = list.filter(function(d) { return d < from || d > to; });
         if (kept.length === list.length) return false;
         doc.skipDates = kept;
-      });
+      }).then(function(){ settle(root); }); // the next day may stand here now
     });
   });
 }
@@ -14342,10 +14344,11 @@ function renderSavedSongs() {
 }
 async function ssRowAction(act, x, btn) {
   if (act === 'copy') { if (await ssCopy(ssLabel(x))) ssStatus(escapeHtml(T.ssCopied)); return; }
-  if (act === 'play') { press(btn); await postPlay('/api/play', { url: x.url, title: x.title || '', icon: x.art || '', mime: x.mime || '', duration_sec: x.durationSec || 0, artist: x.artist || '', album: x.album || '' }); return; }
+  if (act === 'play') { startLock('lib:' + x.url, function(){ press(btn); return postPlay('/api/play', { url: x.url, title: x.title || '', icon: x.art || '', mime: x.mime || '', duration_sec: x.durationSec || 0, artist: x.artist || '', album: x.album || '' }); }); return; }
   if (act === 'remove') {
     ssData.songs = ssData.songs.filter(function(y){ return y.id !== x.id; });
     renderSavedSongs(); ssPaintThumbs();
+    settle(document.getElementById('savedSongsCard'));
     var ok = await fetch('/api/saved-songs?id=' + encodeURIComponent(x.id), { method: 'DELETE' }).then(function(r){ return r.ok; }, function(){ return false; });
     if (!ok) { ssStatus(escapeHtml(fmt(T.ssFailed, { error: '' }))); loadSavedSongs(); return; }
     if (ssUndoTimer) clearTimeout(ssUndoTimer);
@@ -14599,26 +14602,33 @@ function rowName(text, play, key) {
   nm.appendChild(nmT);
   return nm;
 }
-// startOnce runs a row's start and ignores further taps on that station until it
-// has answered, so a double tap sends one start. The 600 ms (as long as press
-// shows) cover a second tap that comes after a quick answer; the 30 s free a
-// row whose answer never comes. The lock is kept under the station's key, not on
-// the button: a list drawn again meanwhile has new buttons.
-// Another row stays free: a wrong tap is corrected at once. From then on only
-// that newer row may say that it failed.
-// play gets the button and say(text), which writes into the station's row.
+// startLock runs a start and ignores further taps on the same station, track or
+// folder (key) until it has answered, so a double tap sends one start. play
+// returns the start's promise. The 600 ms (as long as press shows) cover a
+// second tap that comes after a quick answer; the 30 s free an entry whose
+// answer never comes. The lock is kept under the key, not on the button: a list
+// drawn again meanwhile has new buttons.
+// Another entry stays free: a wrong tap is corrected at once. From then on a row
+// tapped before says no more that it failed.
+// startOnce is that for a Recently played or Pandora row: its play gets the
+// button and say(text), which writes into the station's row.
 var rowStarts = {}, rowLast = null, rowNoteEl = null;
 async function startOnce(btn, play, key) {
   if (rowStarts[key]) return;
-  var run = rowStarts[key] = rowLast = {};
+  var run = {};
   var row = btn.closest('.station'), list = row.parentNode, same = sameView(row);
   var say = function(text){
     if (rowLast !== run) return;
     var now = Array.prototype.filter.call(list.querySelectorAll('.rec-play'), function(b){ return b.dataset.start === key; })[0];
     rowNote(now ? now.closest('.station') : row, text, same);
   };
+  await startLock(key, function(){ return play(btn, say); }, run);
+}
+async function startLock(key, play, run) {
+  if (rowStarts[key]) return;
+  rowStarts[key] = rowLast = run || {};
   var after = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
-  try { await Promise.all([Promise.race([play(btn, say), after(30000)]), after(600)]); }
+  try { await Promise.all([Promise.race([play(), after(30000)]), after(600)]); }
   finally { delete rowStarts[key]; }
 }
 // rowNote says in the tapped row why it did not start, scrolled clear of the
@@ -14797,6 +14807,8 @@ async function deleteRecent(e, btn) {
     return;
   }
   await loadRecent();
+  // The next row has moved up to where this one was.
+  settle(document.getElementById('recentCard'));
 }
 // renderRecentFoot paints the "clear the list" control under the rows. The
 // confirmation is inline (two buttons in place of one), never a browser
@@ -15156,7 +15168,7 @@ function renderBrowseList() {
     tree.className = 'btn'; tree.type = 'button'; tree.id = 'btnBrowseTree';
     tree.style.width = '100%'; tree.style.margin = '4px 0 2px';
     tree.textContent = T.brPlayAll;
-    tree.addEventListener('click', function(){ playBrowseTree(tree); });
+    tree.addEventListener('click', function(){ startLock(folderCardKey(brStack[brStack.length-1]), function(){ return playBrowseTree(tree); }); });
     list.appendChild(tree);
     var hint = document.createElement('div');
     hint.className = 'sum'; hint.style.margin = '0 0 8px';
@@ -15197,7 +15209,7 @@ function renderBrowseList() {
     all.className = 'btn'; all.type = 'button';
     all.style.width = '100%'; all.style.margin = '4px 0 8px';
     all.textContent = T.brPlayAll;
-    all.addEventListener('click', function(){ playBrowseFolder(ord.tracks, all); });
+    all.addEventListener('click', function(){ startLock(folderCardKey(brStack[brStack.length-1], ord.tracks[0].url), function(){ return playBrowseFolder(ord.tracks, all); }); });
     list.appendChild(all);
   }
   ord.tracks.forEach(function(it){
@@ -15217,8 +15229,10 @@ function renderBrowseList() {
        next and previous keep going through it (#2250), like From here in the
        desktop Library. A lone track still plays on its own. */
     b.addEventListener('click', function(){
-      if (ord.tracks.length > 1) playBrowseFolder(ord.tracks, b, it);
-      else playBrowseTrack(it, b);
+      startLock('lib:' + it.url, function(){
+        if (ord.tracks.length > 1) return playBrowseFolder(ord.tracks, b, it);
+        return playBrowseTrack(it, b);
+      });
     });
     stationBtns(row).appendChild(b);
     list.appendChild(row);

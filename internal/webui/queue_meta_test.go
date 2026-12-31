@@ -118,8 +118,8 @@ func TestQueueSnapshotNamesTheRunningTrackURL(t *testing.T) {
 func TestPhoneRemoteTrackPlayStartsFolderThere(t *testing.T) {
 	page := strings.ReplaceAll(indexHTML, "\r\n", "\n")
 	for _, want := range []string{
-		"if (ord.tracks.length > 1) playBrowseFolder(ord.tracks, b, it);",
-		"else playBrowseTrack(it, b);",
+		"if (ord.tracks.length > 1) return playBrowseFolder(ord.tracks, b, it);",
+		"return playBrowseTrack(it, b);",
 		"async function playBrowseFolder(tracks, btn, from) {",
 		"if (items[si].url === from.url) { start = si; break; }",
 		"postPlay('/api/queue', { items: items, start: start, card: card })",

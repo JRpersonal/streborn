@@ -1,5 +1,5 @@
-// phone-row-start: what a tapped Recently played or Pandora row of the phone
-// remote does between the tap and the speaker's answer. One start per station,
+// phone-row-start: what a tapped station, track or folder of the phone remote
+// does between the tap and the speaker's answer. One start per entry,
 // also when the list is drawn again meanwhile; a failure is said in the row the
 // user tapped, never in an older one, and never by moving a page the user has
 // scrolled or left; and the second half of a double tap does not press what the
@@ -164,6 +164,163 @@ test.describe('one start while the speaker has not answered', () => {
   });
 });
 
+// Everything else that starts: a double tap while the answer is out is one
+// start, and a tap after it starts again.
+test.describe('one start for a double tap, from', () => {
+  const FAVS = [
+    { stationuuid: 's7', name: 'KEXP', url: 'http://example.com/kexp' },
+    { stationuuid: 'pandora:101', name: 'Jazz Radio', source: 'pandora', location: '101', itemType: 'stationurl' },
+  ];
+  const SONG = (n) => ({ title: `Song ${n}`, artist: 'The Demo Band', album: 'Demo', url: `http://192.0.2.60:8200/${n}.flac`, mime: 'audio/flac', trackNumber: n });
+  const FOLDERS = {
+    0: { folders: [{ id: 'art', title: 'Artist', childCount: 1 }], tracks: [] },
+    art: { folders: [{ id: 'alb', title: 'Album', childCount: 2 }, { id: 'one', title: 'Lone', childCount: 1 }], tracks: [] },
+    alb: { folders: [], tracks: [SONG(1), SONG(2)] },
+    one: { folders: [], tracks: [SONG(3)] },
+  };
+  const browseTo = async (page, ...path) => {
+    await page.locator('#browseSrv button').first().click();
+    for (const name of path) await page.locator('#browseList .station').filter({ hasText: name }).locator('button').click();
+  };
+  const searchFor = async (page, scope) => {
+    await page.locator('#libField').selectOption(scope);
+    await page.locator('#q').fill('song');
+    await page.locator('#btnSearch').click();
+  };
+  const KINDS = {
+    'a favourite': ['/api/play', async (page) => page.locator('#favResults .fav-play').nth(0)],
+    'a Pandora favourite': ['/api/pandora/play', async (page) => page.locator('#favResults .fav-play').nth(1)],
+    'a search result': ['/api/play', async (page) => { await searchFor(page, 'stations'); return page.locator('#results .station .play-ic').first(); }],
+    'a song found in the library': ['/api/play', async (page) => { await searchFor(page, 'lib'); return page.locator('#libResults .station .play-ic').first(); }],
+    'a song of a folder': ['/api/queue', async (page) => { await browseTo(page, 'Artist', 'Album'); return page.locator('#browseList .station .play-ic').nth(1); }],
+    'a lone song': ['/api/play', async (page) => { await browseTo(page, 'Artist', 'Lone'); return page.locator('#browseList .station .play-ic'); }],
+    'a whole folder': ['/api/queue', async (page) => { await browseTo(page, 'Artist', 'Album'); return page.locator('#browseList > button.btn').filter({ hasText: await page.evaluate(() => window.T.brPlayAll) }); }],
+    'a folder of folders': ['/api/library/play-folder', async (page) => { await browseTo(page, 'Artist'); return page.locator('#btnBrowseTree'); }],
+    'a SiriusXM station': ['/api/streamsource/playback', async (page) => {
+      await page.locator('#streamSourceSummary').click();
+      return page.locator('#streamSourceList .station .play-ic').first();
+    }],
+    'a saved song': ['/api/play', async (page) => { await page.locator('#tabPlay').click(); return page.locator('#ssList [data-act="play"]').first(); }],
+  };
+  for (const [what, [path, open]] of Object.entries(KINDS)) {
+    test(what, async ({ phone }) => {
+      const { page, handler } = phone;
+      Object.assign(handler.options, { favorites: FAVS, savedSongs: [{ id: 'a', source: 'library', ts: 1, ...SONG(5) }] });
+      handler.options.overrides = { ...handler.options.overrides,
+        '/api/library/search': { body: { registered: 1, results: [SONG(4)] } },
+        '/api/streamsource/stations': { body: { stations: [{ id: 'octane', name: 'Octane', stream_type: 'audio' }] } } };
+      await page.route('**/api/library/browse*', (route) => {
+        const f = FOLDERS[new URL(route.request().url()).searchParams.get('id') || '0'];
+        const n = f.folders.length + f.tracks.length;
+        return route.fulfill({ json: { server: 'Demo', ...f, total: n, start: 0, count: n } });
+      });
+      const ok = { body: { ok: true, streamURL: 'http://192.0.2.70:8765/octane' } };
+      const got = await answers(page, path, { hold: true, ...ok }, ok);
+      await page.evaluate(() => localStorage.setItem('str.streamSourceBaseURL', 'http://192.0.2.70:8765'));
+      await page.reload();
+      await find(page);
+      const play = await open(page);
+      await expect(play).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      await page.clock.install();
+      await play.click();
+      await page.clock.runFor(1000);
+      await play.click();
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+      await got.release();
+      await expect(page.locator('#panelPlay')).toBeVisible();
+      // The switch to the Listen tab holds a second tap off there.
+      if (what !== 'a saved song') await expect(page.locator('#panelPlay')).toHaveClass(/settling/);
+      await page.clock.runFor(700);
+      await free(page);
+      expect(got).toHaveLength(1);
+      if (what !== 'a saved song') await page.locator('#tabBrowse').click();
+      await play.click();
+      await expect.poll(() => got.length).toBe(2);
+    });
+  }
+});
+
+// A tap that takes an entry away puts the next one under the finger.
+test.describe('a double tap that removes takes one away', () => {
+  // tapTwice taps loc, waits until gone() is true and taps the same place again:
+  // at once, and once more when the 400 ms are over.
+  async function tapTwice(page, loc, gone, left) {
+    await loc.evaluate((n) => n.scrollIntoView({ block: 'center' }));
+    await page.clock.install();
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    const b = await loc.boundingBox();
+    const at = [b.x + b.width / 2, b.y + b.height / 2];
+    await page.touchscreen.tap(...at);
+    await expect.poll(gone).toBe(1);
+    await expect(left).toHaveCount(2);
+    await page.touchscreen.tap(...at);
+    await page.clock.runFor(300);
+    await page.touchscreen.tap(...at);
+    await page.clock.runFor(150);
+    await page.touchscreen.tap(...at);
+    await expect(left).toHaveCount(1);
+    expect(gone()).toBe(2);
+  }
+
+  test('in Recently played', async ({ phone }) => {
+    const { page } = phone;
+    let cards = ['c', 'b', 'a'].map((k, i) => ({ ts: `2026-10-23T1${i}:00:00Z`, source: 'radio', cardKey: `r:${k}`, cardName: `Radio ${k}`, cardURL: `http://example.com/${k}`, track: '' }));
+    let deletes = 0;
+    await page.route('**/api/recent*', (route) => {
+      if (route.request().method() === 'DELETE') {
+        deletes += 1;
+        const key = new URL(route.request().url()).searchParams.get('cardKey');
+        cards = cards.filter((c) => c.cardKey !== key);
+      }
+      return route.fulfill({ json: route.request().method() === 'DELETE' ? { ok: true } : cards });
+    });
+    await page.evaluate(() => window.loadRecent());
+    const rows = page.locator('#recentList > .station');
+    await expect(rows).toHaveCount(3);
+    await page.waitForLoadState('networkidle');
+    await tapTwice(page, rows.first().locator('.rec-del'), () => deletes, rows);
+    // The keyboard does not wait.
+    await rows.first().locator('.rec-del').evaluate((n) => { document.getElementById('recentCard').classList.add('settling'); n.focus(); });
+    await page.keyboard.press('Enter');
+    await expect.poll(() => deletes).toBe(3);
+  });
+
+  test('in the days without an alarm', async ({ phone }) => {
+    const { page, handler } = phone;
+    await page.setViewportSize({ width: 320, height: 844 });
+    const days = ['2028-11-01', '2028-11-03', '2028-11-05'];
+    const saves = [];
+    handler.options.overrides = { ...handler.options.overrides, '/api/alarms': { body: { ...PHONE.ALARMS, skipDates: days } } };
+    await page.route('**/api/alarms', (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      const doc = route.request().postDataJSON();
+      saves.push(doc);
+      handler.options.overrides['/api/alarms'] = { body: { ...PHONE.ALARMS, ...doc } };
+      return route.fulfill({ json: { ...PHONE.ALARMS, ...doc } });
+    });
+    await page.reload();
+    const chips = page.locator('#alarmSkipList > span');
+    await expect(chips).toHaveCount(3);
+    await page.waitForLoadState('networkidle');
+    await tapTwice(page, chips.first().locator('[data-skip-del]'), () => saves.length, chips);
+    expect(saves[1].skipDates).toEqual(['2028-11-05']);
+  });
+
+  test('in the saved songs', async ({ phone }) => {
+    const { page, handler } = phone;
+    handler.options.savedSongs = ['a', 'b', 'c'].map((id) => ({ id, artist: 'The Demo Band', title: `Song ${id}`, source: 'radio', ts: 1 }));
+    await page.reload();
+    const rows = page.locator('#ssList .ss-row');
+    await expect(rows).toHaveCount(3);
+    await page.waitForLoadState('networkidle');
+    // The answers stay out: with the first one a line with Undo moves the rows.
+    let deletes = 0;
+    await page.route('**/api/saved-songs?id=*', () => { deletes += 1; });
+    await tapTwice(page, rows.first().locator('[data-act="remove"]'), () => deletes, rows);
+  });
+});
+
 test.describe('a wrong tap is corrected on another row', () => {
   test('at once, and the first row says nothing afterwards', async ({ phone }) => {
     const { page } = phone;
@@ -320,6 +477,25 @@ test.describe('the second half of a double tap', () => {
     const before = starts(handler).length;
     expect((await doubleTaps(page, handler, () => page.locator('#favResults .fav-play').first())).slice(before)).toEqual([]);
     expect(got).toHaveLength(20);
+  });
+
+  test('is held off for about 400 ms', async ({ phone }) => {
+    const { page } = phone;
+    await answers(page, '/api/pandora/play', {});
+    const keys = await answers(page, '/api/play/1', {});
+    await find(page);
+    await page.clock.install();
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await pandoraRow(page, 1).locator('.rec-play').click();
+    await expect(page.locator('#panelPlay')).toBeVisible();
+    const b = await page.locator('#presets .preset').first().boundingBox();
+    await page.clock.runFor(300);
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    await page.clock.runFor(150);
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    await expect.poll(() => keys.length).toBeGreaterThan(0);
+    await page.clock.runFor(2000);
+    expect(keys).toHaveLength(1);
   });
 
   test('a tap after that, the keyboard and the tab bar work', async ({ phone }) => {

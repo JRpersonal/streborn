@@ -154,8 +154,8 @@ describe('one action, one drawing', () => {
   // A path by its data, any other shape by all its attributes.
   const shapes = (icon) => [...icon.matchAll(/<path [^>]*?(d="[^"]+")|<(?:rect|line|polyline|circle) ([^>]*[^>/])/g)].map((m) => m[1] || m[2]);
   // The phone page has no refresh button, no circled i and no password field,
-  // writes "+", and has no wastebasket yet.
-  const DESKTOP_ONLY = ['REFRESH_ICON', 'INFO_ICON', 'PLUS_ICON', 'EYE_ICON', 'EYE_OFF_ICON', 'TRASH_ICON'];
+  // and writes "+".
+  const DESKTOP_ONLY = ['REFRESH_ICON', 'INFO_ICON', 'PLUS_ICON', 'EYE_ICON', 'EYE_OFF_ICON'];
 
   it('each drawing is written once, and is the phone page\'s', () => {
     const all = sourceFiles(SRC).filter((p) => !p.endsWith('.json')).map((p) => readFileSync(p, 'utf8')).join('\n');
