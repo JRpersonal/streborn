@@ -179,6 +179,10 @@ type busyAnswer struct {
 	// unread, for busyUnknown: the account's login is good as far as anybody
 	// can tell, only its playing state could not be read just now.
 	unread bool
+	// loaded, for busyNo from the cluster: another device is the active one and
+	// does not play. A speaker that is starting looks like that until its song
+	// has loaded (recallReclaim).
+	loaded bool
 }
 
 // busyState is the manager's memory of the check. Guarded by m.mu.
@@ -198,6 +202,9 @@ type busyState struct {
 	// starting belongs to that recall's check (recallReclaim).
 	startedSeq, confirmedSeq uint64
 	startedAt                time.Time
+	// yieldedSeq is the newest recall that left its session to another device
+	// (recallReclaim); STR's own repeat of it must not take the session.
+	yieldedSeq uint64
 	// keyChoice is the last forward decision that played a key with another
 	// account, for the apps' key note (KeyAccountBusySince).
 	keyChoice   keyAccountChoice
@@ -380,16 +387,23 @@ func (m *Manager) clusterBusy(ctx context.Context) (busyAnswer, bool) {
 		return busyAnswer{}, false
 	}
 	a := busyAnswer{verdict: busyNo, source: "engine-cluster"}
-	if c.NowPlaying == nil || !c.NowPlaying.Playing || c.ActiveDeviceID == "" {
+	if c.ActiveDeviceID == "" {
 		return a, true
 	}
-	a.contextURI, a.trackURI = c.NowPlaying.ContextURI, c.NowPlaying.TrackURI
+	playing := c.NowPlaying != nil && c.NowPlaying.Playing
+	if playing {
+		a.contextURI, a.trackURI = c.NowPlaying.ContextURI, c.NowPlaying.TrackURI
+	}
 	for _, d := range c.Devices {
 		if d.ID != c.ActiveDeviceID {
 			continue
 		}
 		if d.IsSelf || d.IsOffline {
 			// This speaker plays it, or the device that did is gone.
+			return a, true
+		}
+		if !playing {
+			a.loaded = true
 			return a, true
 		}
 		a.deviceType = strings.ToLower(d.Type)
@@ -1054,6 +1068,7 @@ func (m *Manager) noteTransferAway(line string) {
 	m.mu.Lock()
 	m.lastTransferAwayAt = now
 	m.lastTransferNamed = named
+	m.lastTransferIntents = m.busy.intents
 	snap := m.takeoverSnapshotLocked(now)
 	m.mu.Unlock()
 	if !m.BusyCheckEnabled() {

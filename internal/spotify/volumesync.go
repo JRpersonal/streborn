@@ -445,6 +445,13 @@ func (m *Manager) noteEngineSessionReset() {
 	m.vs.mu.Unlock()
 }
 
+// noteEngineReady stamps the engine's playback_ready event.
+func (m *Manager) noteEngineReady() {
+	m.mu.Lock()
+	m.engineReadyAt = time.Now()
+	m.mu.Unlock()
+}
+
 func (m *Manager) setEventsLive(live bool) {
 	m.vs.mu.Lock()
 	m.vs.eventsLive = live
