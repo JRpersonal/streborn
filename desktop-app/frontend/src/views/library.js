@@ -112,9 +112,10 @@ const libState = {
   // The order folders and loose files are listed in (#1257): the server's, or
   // A to Z. This viewer's choice, remembered in the app (librarysort.js).
   sort: SORT_SERVER,
-  // The whole-library search across every media server (#1325). active means
-  // its results stand in for the folder list until the user goes back.
-  search: { active: false, query: '', field: 'any', loading: false, items: [], unanswered: [], incomplete: [], partial: false, token: 0 },
+  // The whole-library search (#1325). active means its results stand in for
+  // the folder list until the user goes back. udn is the server that search
+  // asked, '' for all of them.
+  search: { active: false, udn: '', query: '', field: 'any', loading: false, items: [], unanswered: [], incomplete: [], partial: false, token: 0 },
   // What only the UI 2.0 preview draws (#1286, shell2/library.js): the
   // feedback line of each row and of the folder actions, keyed by statusKey;
   // the error of the level that failed, shown in its place instead of the
@@ -451,6 +452,9 @@ async function loadMediaServers(opts = {}) {
   try {
     const list = await ListMediaServers(3);
     libState.servers = localizeUSBServers(list || []);
+    // Results of a server that is gone have no name to stand under.
+    const s = libState.search;
+    if (s.active && s.udn && !libState.servers.some((srv) => srv.udn === s.udn)) closeWholeSearch();
     // A stick in a speaker that cannot be offered says why, in one line.
     try {
       libState.usbNotices = (await LibraryUSBNotices()) || [];
@@ -534,6 +538,7 @@ async function libraryAddManualServer(value, btn) {
     const srv = await AddMediaServerByURL(v);
     const i = libState.servers.findIndex(s => s.udn === srv.udn);
     if (i >= 0) libState.servers[i] = srv; else libState.servers.push(srv);
+    closeWholeSearch();
     libState.currentUDN = srv.udn;
     rememberServerUDN(srv.udn);
     libState.stack = [{ id: '0', title: srv.friendlyName || '' }];
@@ -732,6 +737,7 @@ async function libraryRemoveManualServer(udn) {
   }
   libState.servers = libState.servers.filter(s => s.udn !== udn);
   if (libState.currentUDN === udn) {
+    closeWholeSearch();
     libState.currentUDN = '';
     libState.page = null;
     libState.stack = [{ id: '0', title: '' }];
@@ -745,6 +751,8 @@ async function libraryRemoveManualServer(udn) {
 async function libraryPickServer(udn, atRoot = false) {
   const srv = libState.servers.find(s => s.udn === udn);
   if (!srv) return;
+  // Hits of the server left behind do not belong under the one just picked.
+  closeWholeSearch();
   libState.currentUDN = udn;
   rememberServerUDN(udn);
   const restored = !atRoot && rememberedPathFor(udn);
@@ -1818,23 +1826,62 @@ function libRefilter() {
   if (cnt) cnt.textContent = libraryCountText();
 }
 
-// libraryWholeSearch runs the whole-library search (#1325). Every media server
-// the app knows is asked at once by the backend, each with its own timeout, and
-// the token drops an answer the user has already moved past, the same guard the
-// phone page's libToken is.
-export async function libraryWholeSearch(query, field) {
+// closeWholeSearch puts the search results away; the token drops an answer
+// that is still on its way.
+function closeWholeSearch() {
+  libState.search.token++;
+  Object.assign(libState.search, { active: false, loading: false, items: [] });
+}
+
+// librarySearchServer is the one server the search row searches: the server
+// that is open, or, over search results, the one they are from. null is every
+// server: none is open, or the user asked for all of them (discussion #2967).
+function librarySearchServer() {
   const s = libState.search;
+  const udn = s.active ? s.udn : libState.currentUDN;
+  return (udn && libState.servers.find((srv) => srv.udn === udn)) || null;
+}
+
+// librarySearchScopeText says which servers a search asks, '' while there is
+// only one to ask.
+function librarySearchScopeText() {
+  if (libState.servers.length < 2) return '';
+  const srv = librarySearchServer();
+  return srv ? t('library.searchesOnly', { name: srv.friendlyName || srv.address }) : t('library.searchesAll');
+}
+
+// librarySearchLabel is the search field's name for a screen reader: the
+// server it searches, or all of them.
+function librarySearchLabel() {
+  const srv = librarySearchServer();
+  return srv ? `${t('library.searchIn')}: ${srv.friendlyName || srv.address}` : t('ui2.library.searchLabel');
+}
+
+// librarySearchAllButton offers the other servers under the results of one.
+function librarySearchAllButton(cls) {
+  if (libState.servers.length < 2 || !librarySearchServer()) return '';
+  return `<button type="button" class="${cls}" id="libWholeAll">${escapeHtml(t('ui2.library.searchLabel'))}</button>`;
+}
+
+// libraryWholeSearch runs the whole-library search (#1325) on the server the
+// search row names, or on every media server the app knows with all. The
+// backend asks them at once, each with its own timeout, and the token drops an
+// answer the user has already moved past, the same guard the phone page's
+// libToken is.
+export async function libraryWholeSearch(query, field, all = false) {
+  const s = libState.search;
+  const only = all ? null : librarySearchServer();
   const q = (query || '').trim();
   s.query = query || '';
   s.field = field || 'any';
   if (!q) return;
   const token = ++s.token;
-  Object.assign(s, { active: true, loading: true, items: [], unanswered: [], incomplete: [], partial: false, failed: '' });
+  Object.assign(s, { active: true, udn: only ? only.udn : '', loading: true, items: [], unanswered: [], incomplete: [], partial: false, failed: '' });
   renderLibrary();
   let res = null;
   let failed = false;
   try {
-    res = await SearchLibrary(q, s.field);
+    res = await SearchLibrary(q, s.field, s.udn);
   } catch (e) {
     failed = true;
     // The UI 2.0 preview tells a search that did not run apart from servers
@@ -1846,7 +1893,7 @@ export async function libraryWholeSearch(query, field) {
   if (failed || !res) {
     // No answer at all reads like "every server was silent", which is the
     // offline note naming all of them.
-    s.unanswered = libState.servers.map(libraryServerLabel);
+    s.unanswered = (only ? [only] : libState.servers).map(libraryServerLabel);
   } else {
     s.items = res.items || [];
     s.unanswered = (res.unanswered || []).filter(Boolean);
@@ -1856,16 +1903,26 @@ export async function libraryWholeSearch(query, field) {
   renderLibrary();
 }
 
+// librarySearchedNames names the servers a search was sent to: the one it was
+// limited to, or all of them.
+function librarySearchedNames(s) {
+  return libState.servers.filter((srv) => !s.udn || srv.udn === s.udn)
+    .map((srv) => srv.friendlyName || srv.address).filter(Boolean);
+}
+
 // libraryWholeSearchNote picks the one note under the results, in the phone
 // page's order: a server that did not answer, then a partial list, then no hits.
 // A partial list is one of two things (#1705): a server whose folders could not
-// all be looked through in time (named), or one with more hits than it hands
-// over at once, the only case a more exact search helps.
+// all be looked through (named), or one with more hits than it hands over at
+// once. A partial search without any hit has no list to be incomplete: it says
+// that nothing was found and that only part was searched, in the phone page's
+// words (#2967).
 function libraryWholeSearchNote(s) {
   if (s.unanswered.length) return t('library.wholeSearchOffline', { name: s.unanswered.join(', ') });
+  if (!s.items.length && ((s.incomplete || []).length || s.partial)) return t('library.wholeSearchNonePartial');
   if ((s.incomplete || []).length) return t('library.wholeSearchIncomplete', { name: s.incomplete.join(', ') });
   if (s.partial) return t('library.wholeSearchPartial');
-  if (!s.items.length) return t('library.wholeSearchNone');
+  if (!s.items.length) return s.udn ? t('library.wholeSearchNoHits', { names: librarySearchedNames(s).join(', ') }) : t('library.wholeSearchNone');
   return '';
 }
 
@@ -1876,12 +1933,16 @@ function libraryWholeSearchNote(s) {
 // already has its own note and is left out here. '' while nothing was asked.
 function libraryWholeSearchCoverage(s) {
   if (s.loading) return '';
+  // Nothing on the one server that was searched: the note names it already.
+  if (s.udn && !s.items.length && !s.unanswered.length && !s.partial) return '';
   const named = (list, name) => (list || []).some((x) => String(x).includes(name));
-  const asked = libState.servers.map((srv) => srv.friendlyName || srv.address).filter(Boolean)
-    .filter((name) => !named(s.unanswered, name));
+  const asked = librarySearchedNames(s).filter((name) => !named(s.unanswered, name));
   if (!asked.length) return '';
   const hits = new Set(s.items.map((it) => it.server).filter(Boolean));
-  const empty = asked.filter((name) => !hits.has(name) && !named(s.incomplete, name));
+  // One server with hits has no other to report as empty, and without any hit
+  // the note above has said that nothing was found.
+  const tell = !s.udn && (s.items.length || s.unanswered.length);
+  const empty = !tell ? [] : asked.filter((name) => !hits.has(name) && !named(s.incomplete, name));
   const lines = [t('library.wholeSearchAsked', { names: asked.join(', ') })];
   if (empty.length) lines.push(t('library.wholeSearchNoHits', { names: empty.join(', ') }));
   return lines.join(' ');
@@ -1893,13 +1954,15 @@ function libraryWholeSearchBox() {
   const s = libState.search;
   const opts = LIB_SEARCH_FIELDS.map(([v, k]) =>
     `<option value="${v}"${s.field === v ? ' selected' : ''}>${escapeHtml(t(k))}</option>`).join('');
+  const scope = librarySearchScopeText();
   return `
       <div class="library-search-row library-whole-search">
-        <input type="search" class="library-search" id="libWholeQ" placeholder="${escapeAttr(t('library.wholeSearchPlaceholder'))}" value="${escapeAttr(s.query)}">
+        <input type="search" class="library-search" id="libWholeQ" aria-label="${escapeAttr(librarySearchLabel())}" placeholder="${escapeAttr(t('library.wholeSearchPlaceholder'))}" value="${escapeAttr(s.query)}">
         <label class="muted small" for="libWholeField">${escapeHtml(t('library.searchIn'))}</label>
         <select id="libWholeField">${opts}</select>
         <button class="btn btn-mini" id="libWholeBtn">${escapeHtml(t('library.wholeSearchBtn'))}</button>
-      </div>`;
+      </div>${scope ? `
+      <p class="library-search-scope">${escapeHtml(scope)}</p>` : ''}`;
 }
 
 // libraryWholeSearchBody lists the hits the way the phone page does: the title,
@@ -1935,7 +1998,8 @@ function libraryWholeSearchBody() {
   return head
     + (rows ? `<ul class="library-list">${rows}</ul>` : '')
     + (note ? `<p class="library-empty-folder">${escapeHtml(note)}</p>` : '')
-    + (coverage ? `<p class="muted small library-search-coverage">${escapeHtml(coverage)}</p>` : '');
+    + (coverage ? `<p class="muted small library-search-coverage">${escapeHtml(coverage)}</p>` : '')
+    + librarySearchAllButton('btn btn-mini');
 }
 
 function wireWholeSearch(el) {
@@ -1947,11 +2011,15 @@ function wireWholeSearch(el) {
   if (q) q.onkeydown = (e) => { if (e.key === 'Enter') go(); };
   // Picking a category narrows the search already typed, as on the phone.
   if (f) f.onchange = () => { libState.search.field = f.value; if (q && q.value.trim()) go(); };
+  const allBtn = $('libWholeAll');
+  if (allBtn) allBtn.onclick = () => {
+    libState.ui2.focus = 'heading';
+    libraryWholeSearch(q && q.value.trim() ? q.value : libState.search.query, f ? f.value : 'any', true);
+  };
   const close = $('libWholeClose');
   if (close) close.onclick = (e) => {
     e.preventDefault();
-    libState.search.token++;
-    Object.assign(libState.search, { active: false, loading: false, items: [] });
+    closeWholeSearch();
     renderLibrary();
   };
   el.querySelectorAll('.lib-ws-play').forEach((b) => {
@@ -2003,6 +2071,7 @@ function ui2Crumbs() {
   const s = libState.search;
   return libraryTrail(libState.stack, {
     serverName: ui2ServerName(),
+    // Also over hits from every server: Back leads to the open folder.
     inServer: !!libState.currentUDN,
     searchQuery: s.active ? (s.query || '').trim() : null,
   });
@@ -2096,7 +2165,7 @@ function ui2FolderHTML() {
 }
 
 
-// ui2SearchHTML is the search across every server as a level of its own: the
+// ui2SearchHTML is the search as a level of its own: the
 // hits with the server each one is on, and the one note the classic layout
 // shows under them (a server that did not answer, a partial list, nothing).
 function ui2SearchHTML() {
@@ -2129,6 +2198,8 @@ function ui2SearchHTML() {
   const note = libraryWholeSearchNote(s);
   const coverage = libraryWholeSearchCoverage(s);
   const coverageHTML = coverage ? `<p class="lib2-note lib2-search-coverage">${escapeHtml(coverage)}</p>` : '';
+  const allBtn = librarySearchAllButton('u-btn u-btn--secondary');
+  const allHTML = allBtn ? `<div class="lib2-tool-row">${allBtn}</div>` : '';
   // No hits from servers that all answered: what to try next, and the way
   // back to the search field.
   if (note && !s.items.length && !s.unanswered.length && !s.partial) {
@@ -2138,10 +2209,10 @@ function ui2SearchHTML() {
       title: note,
       body: s.field !== 'any' ? t('ui2.feedback.tryAnotherField', { field: t(any) }) : '',
       actions: [{ id: 'lib2SearchFocus', label: t('ui2.library.searchAgain'), primary: true }],
-    });
+    }) + allHTML;
   }
   if (note) html += `<p class="lib2-note" role="status">${escapeHtml(note)}</p>`;
-  return html + coverageHTML;
+  return html + coverageHTML + allHTML;
 }
 
 // ui2ServersHTML is the top level: the media servers on the network, or what
@@ -2226,6 +2297,8 @@ function renderLibraryUi2(el) {
     speaker: speakerName(),
     search: libState.servers.length ? s : null,
     fields: LIB_SEARCH_FIELDS,
+    searchLabel: librarySearchLabel(),
+    searchScope: librarySearchScopeText(),
   }) + `<div class="lib2-level">${body}</div>`;
   wireWholeSearch(el);
   wireLibraryUi2(el);
@@ -2258,10 +2331,7 @@ function renderLibraryUi2(el) {
 function ui2GoTo(depth) {
   const s = libState.search;
   const fromSearch = s.active;
-  if (fromSearch) {
-    s.token++;
-    Object.assign(s, { active: false, loading: false, items: [] });
-  }
+  if (fromSearch) closeWholeSearch();
   if (depth === SERVERS_DEPTH) {
     libState.ui2.focus = libState.currentUDN ? { udn: libState.currentUDN } : 'heading';
     libraryShowServers();

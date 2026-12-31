@@ -66,6 +66,18 @@ func IsSTRUSBStick(srv Server) bool {
 // 200 with zero hits is not proof of absence (the FRITZ!Box quirk of #666).
 func TrustsEmptySearch(srv Server) bool { return IsSTRUSBStick(srv) }
 
+// SearchesWholeLibrary reports whether srv's own Search looks through titles,
+// artists and albums of everything it holds, so that no hits from it is an
+// answer about the whole library. MinimServer does (its search capabilities
+// name all three, and it answered album and title words alike in the bundle of
+// discussion #2967). The walk after such an answer is a second look: cut short,
+// it leaves nothing unsearched, and the user must not read that the server
+// cannot search or that only part of the library was covered. It still runs,
+// so a hit its Search missed is not lost.
+func SearchesWholeLibrary(srv Server) bool {
+	return srv.ModelName == "MinimServer"
+}
+
 // TrackKey is what makes two hits from ONE server the same track. The stream
 // URL alone is not enough: Windows Media Player builds it from the object id of
 // the view the track was reached through, so the same file has a different URL

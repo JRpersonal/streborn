@@ -573,7 +573,13 @@ export function installDesktopMock({ scenario, demo }) {
       }
       throw new Error(`browse metadata: no container ${id}`);
     },
-    SearchLibrary: () => clone(demo.librarySearch),
+    // With a server's udn only that server's hits, as the backend does.
+    SearchLibrary: ([, , udn]) => {
+      const out = clone(demo.librarySearch);
+      const srv = udn && demo.mediaServers.find((m) => m.udn === udn);
+      if (srv) out.items = out.items.filter((it) => it.server === srv.friendlyName);
+      return out;
+    },
     // No speaker in the demo fleet has a USB stick in it.
     LibraryUSBNotices: () => [],
     // A folder play: the speaker plays its first track.
