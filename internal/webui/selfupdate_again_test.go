@@ -133,14 +133,22 @@ func TestCopyStageToNANDDeliversEveryByte(t *testing.T) {
 		if err := os.WriteFile(stage, want, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := copyStageToNAND(stage, tmp, make([]byte, 32*1024)); err != nil {
+		out, err := os.Create(tmp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := copyStageToNAND(stage, out, make([]byte, 32*1024)); err != nil {
 			t.Fatal(err)
 		}
 		if got, _ := os.ReadFile(tmp); !bytes.Equal(got, want) {
 			t.Fatalf("%d bytes: the copy differs", n)
 		}
 	}
-	if err := copyStageToNAND(filepath.Join(t.TempDir(), "none"), filepath.Join(t.TempDir(), "x"), make([]byte, 1024)); err == nil {
+	out, err := os.Create(filepath.Join(t.TempDir(), "x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := copyStageToNAND(filepath.Join(t.TempDir(), "none"), out, make([]byte, 1024)); err == nil {
 		t.Fatal("a missing stage must fail")
 	}
 }

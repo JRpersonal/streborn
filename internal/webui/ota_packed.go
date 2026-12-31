@@ -93,6 +93,21 @@ func packedFromRequest(r *http.Request) (*packedAgent, bool) {
 // over only if that ends. Its own file can be another one by then: it unpacks
 // only while the file still carries its hash, and otherwise just starts it.
 //
+// The wait can last as long as the speaker runs, and an open script is 8 MB of
+// flash that a rename cannot free. So the later copy waits as a copy of this
+// header in RAM (str-wait). It has the agent's name there as well: whoever
+// stops the agent by name (install, uninstall, the swap helper) has to stop
+// this one too, or it would start the agent again. STR_WAITED holds the PID
+// that has waited, so that a third copy, which waits for this one, is not
+// waited for in turn.
+//
+// str-unpack is followed by a reboot, so it waits only while there is something
+// left for it to do, two minutes at most.
+//
+// Every loop has one plain command as its condition: BusyBox 1.19.0 never leaves
+// a "while a && b" whose a fails. str-check goes through the wait's loop for
+// that reason; a shell that hangs there does not pass (packedRuns).
+//
 // put syncs once a second while it writes, so that little of the agent waits in
 // memory (see copyStageToNAND).
 //
@@ -107,10 +122,24 @@ PATH=$PATH:/usr/sbin:/usr/bin:/sbin:/bin
 L=/tmp/streborn-unpack.pid
 sum() { sha256sum | cut -c1-64; }
 un() { dd if="$0" bs=4096 skip=1 2>/dev/null | gzip -dc 2>/dev/null; }
+mine() { dd if="$1" bs=4096 count=1 2>/dev/null | grep -q $S; }
+busy() { [ $p != $$ ] && grep -q streborn-armv7l /proc/$p/cmdline 2>/dev/null; }
+await() {
+  n=0
+  while busy; do
+    if [ "$2" = str-unpack ]; then
+      mine "$1" || return 1
+      [ $n -lt 24 ] || return 1
+    fi
+    n=$((n+1))
+    sleep 5
+  done
+  [ "$2" != str-unpack ] || mine "$1"
+}
 put() {
   rm -f "$1"
   sync
-  while sleep 1 && [ -d /proc/$$ ]; do sync; done &
+  while sleep 1; do [ -d /proc/$$ ] || break; sync; done &
   { un > "$1"; } 2>/dev/null
   kill $!
   chmod 755 "$1" && sync || return 1
@@ -118,13 +147,35 @@ put() {
   [ "$(sum < "$1")" = $S ] && mv -f "$1" "$2" && sync
 }
 main() {
-  if [ "$1" = str-check ]; then [ "$(un | sum)" = $S ]; return; fi
-  p=$(cat $L 2>/dev/null)
-  { echo $$ > $L; } 2>/dev/null
-  while [ "${p:-$$}" != $$ ] && grep -q streborn-armv7l "/proc/$p/cmdline" 2>/dev/null; do sleep 1; done
+  if [ "$1" = str-check ]; then
+    p=1; await
+    p=$$; await
+    [ "$(un | sum)" = $S ]
+    return
+  fi
+  w=/dev/shm/streborn-wait.$$
+  if [ "$1" = str-wait ]; then
+    p=$2 a=$3
+    shift 3
+    rm -rf $w
+    await "$a" "$1" || return 0
+    export STR_WAITED=$$
+    exec "$a" "$@"
+  fi
+  if [ "$STR_WAITED" != $$ ]; then
+    p=$(cat $L 2>/dev/null)
+    p=${p:-$$}
+    { echo $$ > $L; } 2>/dev/null
+    if busy && mkdir -p $w && dd if="$0" of=$w/streborn-armv7l bs=4096 count=1 2>/dev/null &&
+      mine $w/streborn-armv7l && chmod 755 $w/streborn-armv7l; then
+      exec $w/streborn-armv7l str-wait $p "$0" "$@"
+    fi
+    rm -rf $w
+    await "$0" "$1" || return 0
+  fi
   r=/dev/shm/streborn-packed
   rm -rf $r
-  if dd if="$0" bs=4096 count=1 2>/dev/null | grep -q $S && ! put "$0.new" "$0"; then
+  if mine "$0" && ! put "$0.new" "$0"; then
     rm -f "$0.new"
     d=${0%/*}
     { echo "$(date): packed agent: could not unpack next to itself" >> "$d/../setup.log"; } 2>/dev/null
@@ -216,9 +267,11 @@ func hexSum(h hash.Hash) string { return hex.EncodeToString(h.Sum(nil)) }
 //go:noinline
 func newSHA256() hash.Hash { return sha256.New() }
 
-// unpackToNAND writes the agent inside the packed stage onto tmp, in the same
-// synced steps as copyStageToNAND. With an empty tmp it only checks the stage.
-func unpackToNAND(stage, tmp string, p *packedAgent, buf []byte) error {
+// unpackToNAND writes the agent inside the packed stage into out, in the same
+// synced steps as copyStageToNAND, and closes it. Without out it only checks
+// the stage.
+func unpackToNAND(stage string, out *os.File, p *packedAgent, buf []byte) error {
+	defer func() { _ = out.Close() }() // a second close, or one of nil, is only an error
 	f, err := os.Open(stage)
 	if err != nil {
 		return err
@@ -228,11 +281,11 @@ func unpackToNAND(stage, tmp string, p *packedAgent, buf []byte) error {
 		return err
 	}
 	u := newUnpacker(f, p)
-	if tmp == "" {
+	if out == nil {
 		_, err = io.CopyBuffer(io.Discard, u, buf)
 		return err
 	}
-	return writeNANDSteps(u, tmp, buf)
+	return writeNANDSteps(u, out, buf)
 }
 
 // packedRuns proves that this speaker's own tools unpack the file.

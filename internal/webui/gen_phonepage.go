@@ -10,8 +10,8 @@
 // <title> line is stored, the rest is deflated, so the agent can stamp the
 // speaker's name into the head without compressing the page on the box.
 //
-// The comment lines of the page's scripts are left out, as empty lines
-// (internal/jscomments): they took a seventh of the compressed page.
+// The comment lines of the page's scripts and style sheet are left out, as empty
+// lines (internal/jscomments): they took a fifth of the compressed page.
 //
 // It leaves an up-to-date file alone, so the committed bytes only change when
 // the page does, not whenever a newer Go compresses a little differently.

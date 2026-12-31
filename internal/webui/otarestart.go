@@ -275,10 +275,12 @@ type otaEffects struct {
 	// NAND temp file (ota_ramfirst.go).
 	ramStageAvail  func(dir string) (int64, bool)
 	memAvailableKB func() int64
-	stageToNAND    func(stage, tmp string, buf []byte) error
+	stageToNAND    func(stage string, out *os.File, buf []byte) error
 	// unpackToNAND and packedRuns are the packed update's (ota_packed.go).
-	unpackToNAND func(stage, tmp string, p *packedAgent, buf []byte) error
+	unpackToNAND func(stage string, out *os.File, p *packedAgent, buf []byte) error
 	packedRuns   func(stage string) bool
+	// verifyTemp proves the NAND temp file before it replaces the agent.
+	verifyTemp func(path, wantSum string) error
 	// rescueShell runs the rescue agent's retry script; rescueSum is the hash
 	// of the running build, taken at agent start (ota_rescue.go).
 	rescueShell func(ctx context.Context, script string) ([]byte, error)
@@ -320,6 +322,7 @@ var productionOTAEffects = otaEffects{
 	stageToNAND:    copyStageToNAND,
 	unpackToNAND:   unpackToNAND,
 	packedRuns:     packedRuns,
+	verifyTemp:     verifyBinaryOnFlash,
 	rescueShell:    runRescueShell,
 	rescueSum:      runningBinaryStamp,
 }
