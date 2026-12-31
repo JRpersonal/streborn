@@ -37,6 +37,7 @@ test('an empty list explains how the remote fills it, with the drawing', async (
 test('the texts show the drawings of the buttons they name, not emoji', async ({ phone }) => {
   const { page } = phone;
   const paths = (loc) => loc.locator('svg').evaluateAll((all) => all.map((x) => x.innerHTML));
+  await expect(page.locator('#recentList .station').filter({ hasText: 'Jazz24' })).toBeVisible();
   const [thumb, search] = await Promise.all(['button.ss-thumb', 'a.rec-spsearch'].map((c) => paths(page.locator('#recentList .station').filter({ hasText: 'Jazz24' }).locator(c))));
   const label = page.locator('#lblSsNowShow');
   const drawn = await paths(label);
@@ -52,6 +53,25 @@ test('the texts show the drawings of the buttons they name, not emoji', async ({
   const h = await label.locator('svg').first().evaluate((x) => x.getBoundingClientRect().height / parseFloat(getComputedStyle(x.parentElement).fontSize));
   expect(h).toBeGreaterThan(1);
   expect(h).toBeLessThan(1.6);
+});
+
+test('the thumbs down is the thumbs up turned over', async ({ phone }) => {
+  const { page } = phone;
+  const turned = await page.evaluate(() => {
+    const p = document.getElementById('savedSongsBody').appendChild(document.createElement('p'));
+    p.innerHTML = window.ssArtText('\u{1F44D} \u{1F44E}');
+    return [...p.querySelectorAll('svg')].map((x) => new DOMMatrix(getComputedStyle(x).transform).d);
+  });
+  expect(turned).toEqual([1, -1]);
+});
+
+test('the switch follows a change of the language, with its drawings', async ({ phone }) => {
+  const { page } = phone;
+  const label = page.locator('#lblSsNowShow');
+  await expect(label).toContainText('Recently played');
+  await page.locator('#langPick').evaluate((n) => { n.value = 'de'; n.onchange(); });
+  await expect(label).toContainText('Zuletzt gespielt');
+  await expect(label.locator('svg')).toHaveCount(3);
 });
 
 test('a translation can bring no markup into the text', async ({ phone }) => {
