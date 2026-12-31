@@ -410,11 +410,9 @@ func (a *App) installPreflight(r *installRun) bool {
 		// reason alone, and running the unlock again would only restart it a
 		// third time. Report the restart instead of starting another round.
 		if since, ok := recentUnlockReboot(host); ok {
-			// The memory starts when that attempt ended; the restart itself was
-			// sent before its last wait.
-			if sent, ok := sinceTAPReboot(host); ok && sent > since {
-				since = sent
-			}
+			// markUnlockReboot dates this from the restart that was actually sent,
+			// so `since` already counts from the restart, not from when that
+			// attempt finished watching.
 			res.Code = "restarting-after-unlock"
 			res.Message = withFW("ST Reborn restarted this speaker "+since.Round(time.Second).String()+" ago after the last install attempt, and it may still be starting up.") +
 				"\n\n" + stickAdviceFor(noStick, restartingAfterUnlockAdvice, restartingAfterUnlockNoStickAdvice)
@@ -1281,7 +1279,18 @@ const unlockRebootGrace = 3 * time.Minute
 // hanging in its start, not hidden by the network (knownUnlockReboot).
 const unlockRebootMemory = 2 * time.Hour
 
-func markUnlockReboot(host string) { unlockReboots.Store(host, time.Now()) }
+// markUnlockReboot remembers, as of the restart that was actually SENT (not as
+// of when the recovery finished watching), that STR restarted host after a
+// failed unlock. The grace a second Install press is held off for has to run
+// from the restart itself, or a box told to "wait a minute and try again" is
+// turned away for the minutes the watch spent after that restart.
+func markUnlockReboot(host string) {
+	at := time.Now()
+	if since, ok := sinceTAPReboot(host); ok {
+		at = time.Now().Add(-since)
+	}
+	unlockReboots.Store(host, at)
+}
 
 // knownUnlockReboot reports how long ago we restarted host after a failed
 // unlock, when that was within unlockRebootMemory.
@@ -1367,7 +1376,7 @@ type InstallProgress struct {
 	Busy        bool    `json:"busy"`                // true while still waiting to settle
 	RemainingMs int     `json:"remainingMs"`         // until the safety cap fires; in "access", what is left of the extra wait
 	ElapsedMs   int     `json:"elapsedMs,omitempty"` // since install start, drives the live timer
-	MargeHits   int     `json:"margeHits,omitempty"` // factory-reset bootstrap: box->PC callbacks so far (0 => firewall?)
+	MargeHits   *int    `json:"margeHits,omitempty"` // factory-reset bootstrap: box->PC callbacks so far (0 => firewall?). A POINTER, not an int with omitempty: only the bootstrap sets it, so it is null (not 0) on a plain unlock and the frontend firewall hint, which keys on margeHits===0, never fires there; during the bootstrap a genuine 0 IS sent.
 }
 
 func (a *App) emitInstallProgress(p InstallProgress) {
@@ -1397,9 +1406,10 @@ func (a *App) emitInstallHeartbeat() {
 		p.ElapsedMs = int(time.Since(a.installStart) / time.Millisecond)
 	}
 	if a.installMargeHits != nil {
-		p.MargeHits = int(a.installMargeHits())
+		hits := int(a.installMargeHits())
+		p.MargeHits = &hits
 	}
-	if left := time.Until(a.installWaitUntil); left > 0 {
+	if left := a.installWaitRemaining(); left > 0 {
 		p.RemainingMs = int(left / time.Millisecond)
 	}
 	a.emitInstallProgress(p)

@@ -65,6 +65,31 @@ func TestBuildResetBoseURLCommands(t *testing.T) {
 	if !strings.Contains(joined, `envswitch boseurls set "`+stockBoseURLs.marge+`"`) {
 		t.Error("reset must also clear the envswitch layer")
 	}
+	// ORDER IS PART OF THE CONTRACT, the same rule as the bootstrap: envswitch
+	// commits the runtime layer as it stands, so the stock sys configuration
+	// writes (statsServerUrl and bmxRegistryUrl have no envswitch form) must be
+	// committed by an envswitch written AFTER them, or they do not survive the
+	// restart. The command list must therefore END with an envswitch, after the
+	// four sys configuration lines.
+	if !strings.HasPrefix(cmds[0], "envswitch boseurls set") {
+		t.Errorf("reset must open with envswitch (clean layer if the session drops): %q", cmds[0])
+	}
+	last := cmds[len(cmds)-1]
+	if !strings.HasPrefix(last, "envswitch boseurls set") {
+		t.Errorf("reset must END with envswitch so the stock sys configuration writes are committed: %q", last)
+	}
+	lastEnv, lastBmx := -1, -1
+	for i, c := range cmds {
+		if strings.HasPrefix(c, "envswitch boseurls set") {
+			lastEnv = i
+		}
+		if strings.HasPrefix(c, `sys configuration bmxRegistryUrl`) {
+			lastBmx = i
+		}
+	}
+	if lastBmx < 0 || lastEnv <= lastBmx {
+		t.Errorf("the stock bmxRegistryUrl write (idx %d) must come before the final envswitch (idx %d)", lastBmx, lastEnv)
+	}
 }
 
 // TestBuildBootstrapEnableSSHCommands asserts the factory-reset injection rides

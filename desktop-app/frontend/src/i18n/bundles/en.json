@@ -1711,7 +1711,7 @@
   "setup.unplugWiredWpa": "STR is installed and your Wi-Fi is saved on the speaker. While the network cable is plugged in, the speaker keeps its Wi-Fi off. Unplug the cable, then unplug the speaker's power for 10 seconds: it starts up on your Wi-Fi.",
   "setup.unplugNoWifi": "STR is installed. Add your Wi-Fi in Speaker settings so it stays reachable; if you installed over a network cable, keep it connected until you have.",
   "setup.wifiWriteFailed": "STR is installed, but saving Wi-Fi to the speaker failed. Add Wi-Fi in Speaker settings; if you installed over a network cable, keep it connected until you have.",
-  "setup.accessLate": "The speaker has not opened its access yet. ST Reborn is putting its original settings back, restarting it and watching on, for up to {{min}} more minutes. Please leave the speaker switched on.",
+  "setup.accessLate": "The speaker has not opened its access yet. ST Reborn is putting its original settings back, restarting it and watching on, for up to {{min}} more min. Please leave the speaker switched on.",
   "setup.installFirewallHint": "The speaker cannot reach this computer yet (0 callbacks). Allow ST Reborn through your firewall, then it should continue.",
   "setup.limitedNote": "This model has no hardware preset buttons 1 to 6, so those won't work. STR still adds internet radio, app presets and streaming.",
   "setup.rivalCloudNote": "This speaker is still set up for another cloud replacement such as AfterTouch (server {{url}}). Installing STR switches it over to STR.",

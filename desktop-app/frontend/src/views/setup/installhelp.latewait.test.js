@@ -12,7 +12,9 @@ afterEach(() => { setLocale('en'); });
 describe('the late wait for the install access', () => {
   it('names the minutes left, rounded up', () => {
     setLocale('en');
-    expect(accessWaitHint({ phase: 'access', remainingMs: 195000 })).toContain('up to 4 more minutes');
+    expect(accessWaitHint({ phase: 'access', remainingMs: 195000 })).toContain('up to 4 more min');
+    // Singular must read correctly too: the old wording gave "1 more minutes".
+    expect(accessWaitHint({ phase: 'access', remainingMs: 60000 })).toContain('up to 1 more min');
     setLocale('de');
     expect(accessWaitHint({ phase: 'access', remainingMs: 60000 })).toContain('bis zu 1 Min.');
   });

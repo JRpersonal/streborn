@@ -103,10 +103,19 @@ func buildEnableSSHCommands(base string) []string {
 }
 
 // buildResetBoseURLCommands returns the :17000 command list that restores stock
-// cloud URLs (removing the injection). The envswitch command is written first
-// (not last) so that if the TAP session drops mid-sequence, the layer the
-// running client actually loads at boot on ginger/taigan is the one most likely
-// to already be clean.
+// cloud URLs (removing the injection).
+//
+// ORDER MATTERS, the same rule buildBootstrapEnableSSHCommands documents:
+// `envswitch boseurls set` commits the runtime layer as it stands, and a
+// `sys configuration` write issued AFTER it does not survive the restart. The
+// old order (envswitch first, then the four sys configuration lines) therefore
+// left statsServerUrl and bmxRegistryUrl, which have no envswitch form, on the
+// injection's str-setup.invalid after the restart: seen in five of the CineMate
+// 220 bundles, and once (2026-12-29 11:38) the whole injection was back. So the
+// four sys configuration stock writes run FIRST and envswitch commits them LAST.
+// envswitch is ALSO written first, so that a TAP session that drops mid-sequence
+// still leaves the persistent marge/swUpdate layer clean rather than on the
+// injection.
 func buildResetBoseURLCommands() []string {
 	return []string{
 		`envswitch boseurls set "` + stockBoseURLs.marge + `" "` + stockBoseURLs.swUpdate + `"`,
@@ -114,6 +123,7 @@ func buildResetBoseURLCommands() []string {
 		`sys configuration statsServerUrl "` + stockBoseURLs.stats + `"`,
 		`sys configuration swUpdateUrl "` + stockBoseURLs.swUpdate + `"`,
 		`sys configuration bmxRegistryUrl "` + stockBoseURLs.bmx + `"`,
+		`envswitch boseurls set "` + stockBoseURLs.marge + `" "` + stockBoseURLs.swUpdate + `"`,
 	}
 }
 
@@ -318,9 +328,13 @@ func (a *App) margeUUIDState(host string) string {
 // commands land cleanly in one attempt, otherwise the last error.
 func (a *App) resetBoseURLsViaTelnet(host string) error {
 	var lastErr error
+	retry := a.unlockEnv().restoreRetry
+	if retry == 0 {
+		retry = 3 * time.Second
+	}
 	for attempt := 0; attempt < 4; attempt++ {
 		if attempt > 0 {
-			time.Sleep(3 * time.Second)
+			time.Sleep(retry)
 		}
 		t, err := a.unlockEnv().dial(host)
 		if err != nil {

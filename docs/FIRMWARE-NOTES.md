@@ -581,14 +581,37 @@ after the stock addresses had been written back and the next restart sent
 starts it is **not known**: a late run from the first start, the write of the
 stock addresses, or the second restart all fit.
 
-Writes over `:17000` do not always survive the restart that follows them. At
-the start of the next attempt `statsServerUrl` and `bmxRegistryUrl` still held
-the unlock's placeholder five times, and once (12-29 11:38) the whole injection
-was back. `:22` was closed at that moment, eleven minutes after the restart.
+The write ORDER over `:17000` decides what survives the restart, the same rule
+measured on a poisoned SoundTouch 20 (gesellix/Bose-SoundTouch#471, documented
+in `telnet_bootstrap_marge.go`): **`envswitch boseurls set` commits the running
+configuration layer as it stands when it runs, and a `sys configuration` write
+issued AFTER it does not survive the next start.** `margeServerUrl` and
+`swUpdateUrl` have an `envswitch` form; `statsServerUrl` and `bmxRegistryUrl`
+have none, so they can only be written with `sys configuration` and only persist
+if an `envswitch` is committed after them.
 
-STR therefore watches `:22` without a gap through the restore and the closing
-restart, and logs each change with its phase (`unlockwatch.go`). Look for
-"install access (port 22)" in a report.
+That rule explains the leftovers directly. The restore STR used to send
+(`envswitch` first, then the four `sys configuration` lines) left
+`statsServerUrl` and `bmxRegistryUrl` on the unlock's `str-setup.invalid` after
+the restart: measured at the start of the next attempt five times, and once
+(12-29 11:38) with the whole injection back. `:22` was closed at that moment,
+eleven minutes after the restart. The unlock's OWN injection writes already end
+with `envswitch`, so the injected `margeServerUrl` is committed and survives the
+first start, which is why the injection fires at all; it is the restore, not the
+unlock, whose order lost the stock values.
+
+STR now sends the restore's four `sys configuration` stock writes first and an
+`envswitch` last (it still opens with one too, so a dropped session leaves the
+persistent layer clean), so the stock addresses are committed. It also reads the
+configuration back once after the first start and once after the closing restart
+and logs whether the injection is still there, and watches `:22` without a gap
+through the restore and the closing restart, logging each change with its phase
+(`unlockwatch.go`). Look for "install access (port 22)" and
+"read the speaker's addresses back" in a report.
+
+What first OPENS `:22` on this chassis is still **not proven**: a late run from
+the first start, or the closing restart, both fit the one sighting. The new
+read-back lines are there so the next bundle settles it.
 
 ## A CineMate that joins a group can hang on DOWNLOAD
 

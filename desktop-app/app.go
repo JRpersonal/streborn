@@ -10,6 +10,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"streborn-app/agentbin"
@@ -62,9 +63,11 @@ type App struct {
 	installPhase     string
 	installStart     time.Time
 	installMargeHits func() int64
-	// installWaitUntil is when a failed unlock's extra wait ends at the latest
-	// (recoverFailedUnlock), for the progress line. Zero outside that wait.
-	installWaitUntil time.Time
+	// installWaitUntilNs is when a failed unlock's extra wait ends at the latest
+	// (recoverFailedUnlock), unix nanoseconds, for the progress line. Zero
+	// outside that wait. Atomic: the watch goroutine and the heartbeat both read
+	// it while recoverFailedUnlock writes it, on different speakers at once.
+	installWaitUntilNs atomic.Int64
 	// unlockSeams replaces the unlock's ports, shell and waits in tests
 	// (unlockwatch.go). Nil in the app.
 	unlockSeams *unlockSeams
@@ -551,4 +554,21 @@ func (a *App) LogClientError(msg string) {
 	if a.logger != nil {
 		a.logger.Error("frontend error", "detail", msg)
 	}
+}
+
+// setInstallWaitUntil marks when the current failed-unlock recovery will stop
+// waiting, so the progress line can count down. clearInstallWaitUntil ends it.
+func (a *App) setInstallWaitUntil(t time.Time) { a.installWaitUntilNs.Store(t.UnixNano()) }
+func (a *App) clearInstallWaitUntil()          { a.installWaitUntilNs.Store(0) }
+
+// installWaitRemaining is how long that recovery still has, or 0 when none runs.
+func (a *App) installWaitRemaining() time.Duration {
+	ns := a.installWaitUntilNs.Load()
+	if ns == 0 {
+		return 0
+	}
+	if d := time.Until(time.Unix(0, ns)); d > 0 {
+		return d
+	}
+	return 0
 }
