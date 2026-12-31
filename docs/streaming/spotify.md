@@ -282,8 +282,12 @@ A press that is to play the key with another account than the one signed in
 holds those fields back from its start (`refusalhold.go`): a refused Premium
 account shows no free plan, and the busy check keeps the switch waiting for
 seconds (discussion #1077, issue 46). The hold ends with the first audio of
-that account, at once when Spotify refuses that one too, and after a minute
-whatever happens.
+that account, at once when Spotify refuses that one too, 15 seconds after the
+engine took the play when no audio comes, and a minute after the press
+whatever happens. When Spotify is not reachable yet it stays for up to 15
+seconds more, for the second try the press gets. A play that fails for any
+other reason ends the hold but shows no refusal: the one on record is the
+other account's.
 
 Under the notice a folded "Why, and what you can try" says the reason,
 what still plays, and how to ask Spotify. A free account (`product`

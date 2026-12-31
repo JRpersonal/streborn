@@ -1479,8 +1479,7 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 		return ErrStartSuperseded
 	}
 	// Another account than the one signed in plays the key: the apps hear of a
-	// refusal only when that one is refused too (refusalhold.go). Before the
-	// first /status, which takes the speaker longer than the apps' next look.
+	// refusal only when that one is refused too (refusalhold.go).
 	var hold *refusalHold
 	defer func() { m.endRefusalHold(ctx, hold, result) }()
 	if m.switchesAccount(account, uri) {

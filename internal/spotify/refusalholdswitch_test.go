@@ -3,6 +3,10 @@ package spotify
 import (
 	"context"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -181,5 +185,171 @@ func TestTheRefusalHoldIsBoundedAndCalledOff(t *testing.T) {
 	defer m.mu.Unlock()
 	if m.refusalHold != nil || !m.refusalReplayFailedAt.IsZero() {
 		t.Errorf("a superseded press: hold=%v failedAt=%v", m.refusalHold, m.refusalReplayFailedAt)
+	}
+}
+
+// failPlays puts a 503 in front of the engine's /player/play, the answer to a
+// play it cannot take yet.
+func failPlays(t *testing.T, m *Manager) {
+	t.Helper()
+	engine := httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "http", Host: m.apiAddr})
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/player/play" {
+			http.Error(w, "", http.StatusServiceUnavailable)
+			return
+		}
+		engine.ServeHTTP(w, r)
+	}))
+	t.Cleanup(ts.Close)
+	m.apiAddr = strings.TrimPrefix(ts.URL, "http://")
+}
+
+// The switch went through and the play then failed for a reason that is no
+// refusal: the refusal on record is the other account's, and the quiet seconds
+// after the switch go on.
+func TestSpotifyInfoShowsNoRefusalWhenThePlayAfterASwitchFailsOtherwise(t *testing.T) {
+	m, _ := switchHoldWorld(t, []string{keyOwner}, []string{loggedIn})
+	m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+	m.bg.Wait()
+	failPlays(t, m)
+	if err := m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{}); err == nil {
+		t.Fatal("the play went through")
+	}
+	if !m.recallRestartedRecently() || !m.AudioKeyRefused() {
+		t.Fatal("setup: no recent switch, or no refusal on record")
+	}
+	if got := refusalInfo(t, m); got.any() {
+		t.Errorf("the refusal of the account that was left is shown: %+v", got)
+	}
+}
+
+// heldSwitch is a speaker on which a key's play with another account than the
+// refused one went through and whose audio is on its way.
+func heldSwitch(t *testing.T) *Manager {
+	t.Helper()
+	m, _ := switchHoldWorld(t, []string{keyOwner}, []string{loggedIn})
+	if err := m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{}); err != nil {
+		t.Fatalf("PlayAccount: %v", err)
+	}
+	return m
+}
+
+func held(m *Manager, at time.Time) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.refusalHeldLocked(at)
+}
+
+// The hold waits 15 seconds for the first audio, no longer.
+func TestTheRefusalHoldWaits15SecondsForAudio(t *testing.T) {
+	before := time.Now()
+	m := heldSwitch(t)
+	if !held(m, before.Add(15*time.Second)) {
+		t.Error("over before the 15 seconds")
+	}
+	if held(m, time.Now().Add(15*time.Second)) {
+		t.Error("still held after the 15 seconds")
+	}
+}
+
+// The first audio ends the hold, also when the only refusal on record is the
+// stored one and there is no notice for the audio to clear.
+func TestTheFirstAudioEndsTheRefusalHold(t *testing.T) {
+	m := heldSwitch(t)
+	if m.AudioKeyRefused() {
+		t.Fatal("setup: a refusal of this engine run is on record")
+	}
+	m.noteAccountStreamed()
+	if held(m, time.Now()) {
+		t.Error("still held while the key plays")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.refusalReplayFailedAt.IsZero() {
+		t.Error("a play that delivers audio counts as failed")
+	}
+}
+
+// Audio of what played before the switch does not end the hold.
+func TestAudioFromBeforeTheSwitchKeepsTheRefusalHold(t *testing.T) {
+	m, _ := switchHoldWorld(t, nil, nil)
+	h := m.beginRefusalHold()
+	m.noteAccountStreamed()
+	if !held(m, time.Now()) {
+		t.Fatal("over before the switch")
+	}
+	time.Sleep(20 * time.Millisecond) // the Windows clock ticks in steps
+	m.noteLastPlay(h)
+	if !held(m, time.Now()) {
+		t.Error("the audio from before the switch ended the hold")
+	}
+	// A replay with yet another account may follow: audio alone, which can
+	// be the old account's, does not end it either.
+	h = m.beginRefusalHold()
+	m.noteRefusalReplay()
+	time.Sleep(20 * time.Millisecond)
+	m.noteAccountStreamed()
+	if !held(m, time.Now()) {
+		t.Error("audio ended the hold of a press that has not decided yet")
+	}
+	m.endRefusalHold(context.Background(), h, nil)
+	if held(m, time.Now()) {
+		t.Error("audio of the replay before the press returned was not counted")
+	}
+}
+
+// Spotify not reachable yet: the press is tried once more, and nothing shows
+// until that try has decided, also with an earlier refusal on record.
+func TestTheRefusalHoldCoversTheSecondTry(t *testing.T) {
+	m, _ := switchHoldWorld(t, nil, nil)
+	m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+	m.noteAccountStreamed()
+	m.bg.Wait()
+	m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+	time.Sleep(20 * time.Millisecond)
+	h := m.beginRefusalHold()
+	m.endRefusalHold(context.Background(), h, ErrSpotifyNotReachable)
+	if !held(m, time.Now()) {
+		t.Fatal("not held for the second try")
+	}
+	if !held(m, time.Now().Add(14*time.Second)) || held(m, time.Now().Add(16*time.Second)) {
+		t.Error("not bounded to 15 seconds")
+	}
+
+	h = m.beginRefusalHold()
+	m.endRefusalHold(context.Background(), h, ErrSpotifyNotReachable)
+	time.Sleep(20 * time.Millisecond)
+	m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+	if held(m, time.Now()) {
+		t.Error("a refusal of the second try is held back")
+	}
+}
+
+// The hold of a key press begins before PlayAccount runs, and its release ends
+// only that hold.
+func TestHoldKeyRefusal(t *testing.T) {
+	alone, _ := switchHoldWorld(t, nil, []string{loggedIn})
+	alone.HoldKeyRefusal(loggedIn, plainList)
+	if got := refusalInfo(t, alone); !got.AccountRefused {
+		t.Errorf("held although the account signed in is to play the key: %+v", got)
+	}
+
+	m, _ := switchHoldWorld(t, []string{keyOwner}, []string{loggedIn})
+	release := m.HoldKeyRefusal(keyOwner, plainList)
+	if got := refusalInfo(t, m); got.any() {
+		t.Errorf("not held from the press on: %+v", got)
+	}
+	release()
+	if got := refusalInfo(t, m); !got.AccountRefused {
+		t.Errorf("a press that never played keeps the hold: %+v", got)
+	}
+
+	release = m.HoldKeyRefusal(keyOwner, plainList)
+	if err := m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{}); err != nil {
+		t.Fatalf("PlayAccount: %v", err)
+	}
+	release()
+	if !held(m, time.Now()) {
+		t.Error("the release ended the hold PlayAccount keeps until the audio")
 	}
 }
