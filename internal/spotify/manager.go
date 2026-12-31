@@ -311,6 +311,7 @@ type Manager struct {
 	// reason (e.g. Spotify's audio-key denial on a non-Premium account, #311).
 	lastPlayFailLine string
 	lastPlayFailAt   time.Time
+	lastPlayFailRun  engineRunAccount // the run that said so
 	// lastSeekFailAt remembers when go-librespot last reported it could not seek to
 	// lastCtxResolveFailAt is when go-librespot last failed to resolve the
 	// continuation of a context ("failed resolving station"). That happens when
@@ -367,6 +368,7 @@ type Manager struct {
 	// engineStopsOnKeyDenial latches once the engine has shown it stops by
 	// itself, which makes the agent's refusal-run pause redundant.
 	engineKeyDeniedAt      time.Time
+	engineKeyDeniedRun     engineRunAccount // the run that said so
 	engineKeyDeniedMsg     string
 	engineStopsOnKeyDenial bool
 	// keyRefusalClearedAt is when the engine last delivered real audio after a
@@ -383,11 +385,13 @@ type Manager struct {
 	// for (a whole run of audio keys, not one track) to when that was first
 	// recorded. Kept on the NAND until the account plays; see accountrefused.go.
 	// nil until first use. refusedClearBusy keeps it to one clearing lookup at
-	// a time. refusalEpisodeAt is when the last episode was noted, so the two
-	// places that detect one cannot make it two.
-	refusedAccounts  map[string]time.Time
-	refusedClearBusy bool
-	refusalEpisodeAt time.Time
+	// a time. refusalEpisodeAt is when the last episode was noted, and
+	// refusalEpisodeRun in which engineRun, so the two places that detect one
+	// cannot make it two.
+	refusedAccounts   map[string]time.Time
+	refusedClearBusy  bool
+	refusalEpisodeAt  time.Time
+	refusalEpisodeRun uint64
 	// keyAcctLast / keyAcctLastAt: the last recall whose key account was known
 	// not to work, and what it played with instead (keyaccount.go), for the
 	// spotify_auth debug section.

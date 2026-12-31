@@ -2,6 +2,7 @@
 // long-press and drag handling.
 
 import { DeletePreset, GetPresets, RenamePreset } from '../../api.js';
+import { PLAY_ICON } from '../../glyphs.js';
 import { keyFailedNote, keyHolds, keyTileError } from '../../shell2/feedback.js';
 import { t } from '../../i18n/index.js';
 import { logoImgTag, monogramDataUri, spotifyCoverImgTag } from '../../logos.js';
@@ -684,7 +685,7 @@ function renderPresetRowChrome(rows, shownRow, playingRows) {
       + `<span class="prt-label">${escapeHtml(visible)}</span>`
       + (count ? ` <span class="prt-count" title="${escapeAttr(rowCountTitle(count, t))}">${count}</span>` : '')
       + (row === 2 && isNew ? ` <span class="prt-new">${escapeHtml(t('preset.row2.new'))}</span>` : '')
-      + (playing ? `<span class="prt-playing" aria-hidden="true" title="${escapeAttr(t('preset.row2.tabPlayingName'))}">&#9654;</span>` : '')
+      + (playing ? `<span class="prt-playing" aria-hidden="true" title="${escapeAttr(t('preset.row2.tabPlayingName'))}">${PLAY_ICON}</span>` : '')
       + `<span class="visually-hidden">, ${escapeHtml(more.join(', '))}</span>`
       + '</button>';
   };

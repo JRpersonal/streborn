@@ -46,7 +46,7 @@ import { collectFolderTree, treeNote, LIB_TREE_MAX_DEPTH } from '../librarytree.
 import {
   SERVERS_DEPTH, libraryTrail, headerHTML, trailHTML, stateHTML, loadingHTML, levelHeadHTML,
   serverRowsHTML, folderRowHTML, trackRowHTML, folderActionsHTML, filterRowHTML, manualAddHTML,
-  countLine, countText, setRepeatButton, trailParent,
+  countLine, countText, repeatLabelKey, setRepeatButton, trailParent,
 } from '../shell2/library.js';
 import { libraryTrackRef, saveLibraryTrackPreset } from '../librarytrackref.js';
 import { withoutMacMetadata, speakerRefusingPushes } from '../libraryplayfail.js';
@@ -56,7 +56,7 @@ import { fadeOk } from '../shell2/feedback.js';
 import { firstSpeakersRescan, typingIn } from '../libraryrescan.js';
 import { nextRepeat, playModeInUse, shownRepeat } from '../playmodeinuse.js';
 import { folderStack, sharedAlbum, splitCardFolder } from '../shell2/gotosource.js';
-import { PLAY_ICON } from '../glyphs.js';
+import { PLAY_ICON, PLUS_ICON, REFRESH_ICON, REPEAT_ICON, REPEAT_ONE_ICON, SHUFFLE_ICON, TRASH_ICON } from '../glyphs.js';
 
 // Injected main.js helpers (see initLibraryView). These stay in main.js because
 // they are shared across views; the library code calls them as deps.<name>.
@@ -418,9 +418,10 @@ function pressLibRepeat() {
   paintPlayModeButtons();
 }
 
-// classicRepeatLabel is the classic layout's repeat button text for mode.
+// classicRepeatLabel is the classic layout's repeat button text for mode; its
+// name and tooltip say the mode in words (repeatLabelKey).
 function classicRepeatLabel(mode) {
-  return `&#128257; ${escapeHtml(t('controls.repeat'))}${mode === 'one' ? ' ¹' : ''}`;
+  return `${mode === 'one' ? REPEAT_ONE_ICON : REPEAT_ICON} ${escapeHtml(t('controls.repeat'))}`;
 }
 
 // paintPlayModeButtons brings the drawn shuffle and repeat buttons of both
@@ -433,6 +434,8 @@ function paintPlayModeButtons() {
   for (const b of document.querySelectorAll('.lib-queue-repeat')) {
     b.classList.toggle('active', repeat !== 'off');
     b.innerHTML = classicRepeatLabel(repeat);
+    b.title = t(repeatLabelKey(repeat));
+    b.setAttribute('aria-label', b.title);
   }
 }
 
@@ -2475,7 +2478,7 @@ function renderLibrary() {
     // Manually added servers (#341) get a remove control when selected.
     const cur = libState.servers.find(s => s.udn === libState.currentUDN);
     const removeBtn = cur && cur.manual
-      ? `<button class="btn btn-mini btn-secondary" id="libManualRemoveBtn" title="${escapeAttr(t('library.removeServerBtn'))}">&#10005;</button>`
+      ? `<button class="btn btn-mini btn-secondary" id="libManualRemoveBtn" title="${escapeAttr(t('library.removeServerBtn'))}" aria-label="${escapeAttr(t('library.removeServerBtn'))}">${TRASH_ICON}</button>`
       : '';
     // The entry that is open and did not answer gets the chip plus one plain
     // line. Without it the list showed a remembered server exactly like a live
@@ -2507,7 +2510,7 @@ function renderLibrary() {
         <label class="library-label">${escapeHtml(t('library.server'))}</label>
         <select class="library-select" id="libServerSelect">${opts}</select>
         ${notAnsweringChip}
-        <button class="btn btn-mini" id="libRefreshBtn" title="${escapeAttr(t('library.refresh'))}">&#8634;</button>
+        <button class="btn btn-mini" id="libRefreshBtn" title="${escapeAttr(t('library.refresh'))}">${REFRESH_ICON}</button>
         ${onSpeakersBtn}
         ${removeBtn}
       </div>
@@ -2551,9 +2554,9 @@ function renderLibrary() {
     const folderActions = (nItems > 0 || subs) ? `
       <div class="library-folder-actions">
         <button class="btn lib-play-folder-btn">${PLAY_ICON} ${escapeHtml(t('controls.playFolder'))}</button>
-        <button class="btn lib-save-folder-btn" title="${escapeAttr(t('controls.saveFolderPreset'))}"><span aria-hidden="true">&#10133;</span> ${escapeHtml(t('controls.saveFolderPreset'))}</button>
-        <button class="btn btn-mini toggle-btn lib-queue-shuffle${libState.shuffle ? ' active' : ''}" title="${escapeAttr(t('controls.shuffle'))}">&#128256; ${escapeHtml(t('controls.shuffle'))}</button>
-        <button class="btn btn-mini toggle-btn lib-queue-repeat${libRepeatShown() !== 'off' ? ' active' : ''}" title="${escapeAttr(t('controls.repeat'))}">${classicRepeatLabel(libRepeatShown())}</button>
+        <button class="btn lib-save-folder-btn" title="${escapeAttr(t('controls.saveFolderPreset'))}">${PLUS_ICON} ${escapeHtml(t('controls.saveFolderPreset'))}</button>
+        <button class="btn btn-mini toggle-btn lib-queue-shuffle${libState.shuffle ? ' active' : ''}" title="${escapeAttr(t('controls.shuffle'))}">${SHUFFLE_ICON} ${escapeHtml(t('controls.shuffle'))}</button>
+        <button class="btn btn-mini toggle-btn lib-queue-repeat${libRepeatShown() !== 'off' ? ' active' : ''}" aria-label="${escapeAttr(t(repeatLabelKey(libRepeatShown())))}" title="${escapeAttr(t(repeatLabelKey(libRepeatShown())))}">${classicRepeatLabel(libRepeatShown())}</button>
       </div>${subs ? `
       <p class="library-subfolders-hint">${escapeHtml(t('library.subfoldersHint', { depth: LIB_TREE_MAX_DEPTH }))}</p>` : ''}` : '';
     // The search row used to be tied to nItems, so a folder holding only

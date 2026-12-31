@@ -24,6 +24,8 @@
 //
 // Runtime only: it touches the DOM when called, never at import.
 
+import { TRASH_ICON, sized } from '../../glyphs.js';
+
 const MORE_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">'
   + '<circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/>'
   + '<circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>';
@@ -33,7 +35,7 @@ const MORE_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="
 const ITEM_ICONS = {
   copy: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
   rename: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg>',
-  clear: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>',
+  clear: sized(TRASH_ICON, 16),
 };
 
 const esc = (s) => String(s == null ? '' : s)

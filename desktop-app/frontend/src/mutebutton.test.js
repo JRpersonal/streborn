@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { muteView, muteAfterPress } from './mutebutton.js';
+import { MUTED_ICON, VOLUME_ICON } from './glyphs.js';
 
 describe('muteView', () => {
   it('shows the crossed-out speaker, and offers to undo, while muted', () => {
     expect(muteView(true)).toEqual({
-      glyph: '&#128263;',
+      glyph: MUTED_ICON,
       pressed: true,
       labelKey: 'controls.unmute',
     });
@@ -12,7 +13,7 @@ describe('muteView', () => {
 
   it('shows the plain speaker, and offers to mute, while audible', () => {
     expect(muteView(false)).toEqual({
-      glyph: '&#128266;',
+      glyph: VOLUME_ICON,
       pressed: false,
       labelKey: 'controls.mute',
     });

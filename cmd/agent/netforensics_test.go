@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -123,4 +125,30 @@ func TestParseProcNetWireless(t *testing.T) {
 	if _, ok := parseProcNetWireless("Inter-| sta-|\n face | tus |\n", "wlan0"); ok {
 		t.Error("a table without the interface must yield nothing")
 	}
+}
+
+func TestLanAcceptRepair(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "state")
+	if got := lanAcceptRepair(p); got != "none tried this boot" {
+		t.Errorf("no file: got %q", got)
+	}
+	line := "repairs=1 last_uptime=93s iface=wlan0 net=192.0.2.0/24"
+	if err := os.WriteFile(p, []byte(line+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := lanAcceptRepair(p); got != line {
+		t.Errorf("got %q, want %q", got, line)
+	}
+	if !strings.Contains(runShForLanAccept(t), "STR_FW_LAN_STATE="+lanAcceptRepairPath+"\n") {
+		t.Errorf("run.sh does not write %s", lanAcceptRepairPath)
+	}
+}
+
+func runShForLanAccept(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("../../usb-stick/run.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.ReplaceAll(string(b), "\r\n", "\n")
 }
