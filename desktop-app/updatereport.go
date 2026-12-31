@@ -177,6 +177,8 @@ func adviceParagraphs() []string {
 		installWindowClosedNoStickAdvice,
 		controlUnresponsiveNoStickAdvice,
 		restartingAfterUnlockNoStickAdvice,
+		didNotRestartAdvice,
+		didNotRestartPortableAdvice,
 		restoreFailedAdvice,
 		restoreFailedNoStickAdvice,
 		restartedNotBackAdvice,

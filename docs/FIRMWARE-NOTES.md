@@ -603,8 +603,7 @@ unlock, whose order lost those two stock values.
 One attempt (12-29 11:38) is **not** explained by the write order: it began with
 the WHOLE injection back, all five values, not just the two orderless ones, and
 `:22` was closed, eleven minutes after the restart. Other attempts (11:24 and
-12:00) began fully stock, so the restore had taken those times. What made 11:38
-different stays unknown.
+12:00) began fully stock. Why these differ is unknown.
 
 STR now sends the restore's four `sys configuration` stock writes first and an
 `envswitch` last (it still opens with one too, so a dropped session leaves the
@@ -615,15 +614,18 @@ gesellix/Bose-SoundTouch#515); a restore that cannot be confirmed is retried,
 and if it still cannot the install says the cloud addresses may be wrong rather
 than that they were put back.
 
-The closing restart is now confirmed, not assumed. STR watches the speaker over
-`:8090`/`:17000` and waits to SEE it go down and come back; if it does not go
-down within about 25 s the restart is sent again, and if it still stays up the
-owner is asked to unplug it for ten seconds while the injection is in place.
-STR never records a restart it did not observe, so the next-Install "still
-restarting" hold and the read-back verdicts are only logged as answers after a
-restart that was actually seen. Throughout, `:22` is watched without a gap and
-each change is logged with its phase (`unlockwatch.go`); look for
-"install access (port 22)" and "read the addresses back" in a report.
+A restart counts only once STR has seen the speaker go down: ten seconds
+without an answer on `:8090` and `:17000`, since a real one is silent for 45 s
+and more and a gap in the Wi-Fi is not. At least one logged attempt never
+went down after `sys reboot`. If the speaker is still up 25 s after the command
+it is sent again. If it stays up after that too, the install asks the owner to
+unplug it for ten seconds. This happens at the FIRST start, while the injection
+is written, because only a start with the injection in place can run it. The
+closing restart, after the restore, is sent again once but asks nobody: a power
+cut would no longer open the access then. "Still restarting" and the read-backs
+are reported only for a restart that was seen. `:22` is watched without a gap
+(`unlockwatch.go`); look for "install access (port 22)" and "read the addresses
+back" in a report.
 
 What first OPENS `:22` on this chassis is still **not proven**: a late run from
 the first start, or the closing restart, both fit the one sighting. The new

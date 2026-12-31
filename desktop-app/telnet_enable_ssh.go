@@ -137,6 +137,9 @@ func buildResetBoseURLCommands() []string {
 // tapConn is a thin client for the Bose :17000 TAP command shell.
 type tapConn struct {
 	conn net.Conn
+	// idle is the silence that ends a reply, 0 for the default. A "->" alone
+	// does not: a getpdo reply carries one before its closing prompt too.
+	idle time.Duration
 }
 
 // dialTAP connects to :17000 and drains the initial "->" banner.
@@ -156,18 +159,15 @@ func (t *tapConn) drain(maxWindow time.Duration) string {
 	var sb strings.Builder
 	buf := make([]byte, 4096)
 	deadline := time.Now().Add(maxWindow)
+	idle := t.idle
+	if idle == 0 {
+		idle = 400 * time.Millisecond
+	}
 	for time.Now().Before(deadline) {
-		_ = t.conn.SetReadDeadline(time.Now().Add(400 * time.Millisecond))
+		_ = t.conn.SetReadDeadline(time.Now().Add(idle))
 		n, err := t.conn.Read(buf)
 		if n > 0 {
 			sb.Write(buf[:n])
-			// The prompt is the end of the reply, so once it has arrived there is
-			// nothing more to wait for. Returning here instead of only after the
-			// next 400 ms read-timeout shortens every :17000 command: the unlock
-			// sends dozens of them, so this is most of its wall-clock time.
-			if strings.HasSuffix(strings.TrimSpace(sb.String()), "->") {
-				break
-			}
 		}
 		if err != nil {
 			var ne net.Error
@@ -281,16 +281,19 @@ func (a *App) enableSSHViaTelnet(host, model string, w *sshWatch) (bool, string)
 	// Reboot to trigger the boot-time URL re-parse without the user touching the
 	// speaker. This is STR's advantage over the manual CLI flow.
 	w.enter(unlockPhaseFirstStart)
-	// Tell the watch a restart was sent, so it credits the :17000 ledger when it
-	// actually sees the speaker go down. The command alone is not proof it
-	// restarted (H1); the watch does not block the wait for :22 that follows.
-	w.rebootSent()
-	sendTAPReboot(t, host)
-	t.close()
-	boxSSHClients.invalidateHost(host)
-	a.logger.Info("telnet-enable: injection written and sys reboot sent; polling for SSH", "host", host, "model", model)
+	// The injection only runs in a start, so a speaker that ignores the command
+	// gets it again, and then its owner is asked to pull the power, while the
+	// injection is still in place. A speaker that restarts costs no extra time.
+	budget := env.firstStart(model)
+	sentAt := time.Now()
+	down := a.confirmRestart(w, t, w.askUnplug)
+	a.logger.Info("telnet-enable: injection written and sys reboot sent; polling for SSH", "host", host, "model", model, "restartSeen", down)
+	if !down {
+		// It never went down: what was already waited counts.
+		budget -= time.Since(sentAt)
+	}
 
-	opened := a.awaitShell(w, env.firstStart(model), 0)
+	opened := a.awaitShell(w, budget, 0)
 	if !opened {
 		// Open but not answering as a shell yet: the install's own handshake
 		// has more patience, and always got its turn here.

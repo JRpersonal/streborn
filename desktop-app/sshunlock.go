@@ -124,6 +124,7 @@ func (a *App) ensureSSHOpen(host, model string, o sshUnlockOptions) (opened bool
 	// with an empty margeAccountUUID runs the marge check the injection rides
 	// on, then injects, reboots and waits for :22.
 	w := startSSHWatch(host, o.tag, a.logger, env)
+	w.askUnplug = o.phase == "access" // only the install shows the request
 	defer func() {
 		w.stop()
 		seen := w.transcript()
@@ -187,11 +188,12 @@ func (a *App) ensureSSHOpen(host, model string, o sshUnlockOptions) (opened bool
 	// "still starting up", and the failure report's hours without power): an
 	// unlock whose :17000 connection broke before any "sys reboot" left the
 	// speaker running.
-	restarted := tapRebootSentSince(host, start)
+	// The first start does not count here: it was before the restore.
+	restarted := tapRebootSentSince(host, start) && w.closingSeen
 	if !restarted {
-		a.logger.Warn(o.tag+": the :17000 stick-free unlock did not open SSH, and no restart reached the speaker",
+		a.logger.Warn(o.tag+": the :17000 stick-free unlock did not open SSH; stock URLs restored, but no restart was seen after that",
 			"host", host, "log", discovery.LastN(note, 6000))
-		return false, note, failErr
+		return false, note, errors.Join(failErr, errUnlockRestartNotSeen)
 	}
 	if o.rememberReboot {
 		markUnlockReboot(host)
@@ -205,6 +207,10 @@ func (a *App) ensureSSHOpen(host, model string, o sshUnlockOptions) (opened bool
 		"host", host, "watch", w.transcript(), "firewallSuspected", errors.Is(failErr, errBootstrapResponderUnreachable), "accountRefused", errors.Is(failErr, errBootstrapAccountRefused), "log", discovery.LastN(note, 6000))
 	return false, note, failErr
 }
+
+// errUnlockRestartNotSeen: the stock addresses are back, but the speaker was
+// not seen to go down after that, so nobody may be told it was restarted.
+var errUnlockRestartNotSeen = errors.New("the speaker was not seen to restart after its settings were put back")
 
 // tapReboots remembers, per host, when a "sys reboot" last went out over the
 // :17000 setup port. The unlock's restarts are sent there and not over SSH, so

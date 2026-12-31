@@ -331,7 +331,7 @@ export async function waitForBoxAfterSetup({ ssid, pass, html, knownBox, wifiFor
           // block gets its banner with the one-click fix.
           try { window.dispatchEvent(new CustomEvent('str:firewall-suspect')); } catch { /* no window in tests */ }
         } else {
-          accessHint = accessWaitHint(p);
+          accessHint = accessWaitHint(p, foundBox);
         }
       }
     }

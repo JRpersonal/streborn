@@ -400,11 +400,7 @@ func (a *App) retryAccountAfterRestartOntoResponder(host, model string, t *tapCo
 	// restart is only recorded in the :17000 ledger once the box is actually seen
 	// to go down, not just because the command was written (H1): the advice that
 	// a restart happened must be true.
-	for i := 0; i < 20 && tcpReachable(host, 8090, 2*time.Second); i++ {
-		a.emitInstallHeartbeat()
-		time.Sleep(2 * time.Second)
-	}
-	if !tcpReachable(host, 8090, 2*time.Second) {
+	if a.awaitSpeakerDown(host, 40*time.Second) {
 		noteTAPReboot(host)
 	}
 	back := false

@@ -1,9 +1,12 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -71,7 +74,7 @@ func TestUnlockIgnoredRestartAsksToUnplugAndClaimsNoRestart(t *testing.T) {
 	defer func() { unlockReboots.Delete(host); tapReboots.Delete(host) }()
 
 	start := time.Now()
-	opened, _, _ := a.ensureSSHOpen(host, "Cinemate", sshUnlockOptions{tag: "test", rememberReboot: true})
+	opened, note, err := a.ensureSSHOpen(host, "Cinemate", sshUnlockOptions{tag: "test", phase: "access", rememberReboot: true})
 	if opened {
 		t.Fatal("the speaker never opened its access; the unlock must not report success")
 	}
@@ -79,9 +82,17 @@ func TestUnlockIgnoredRestartAsksToUnplugAndClaimsNoRestart(t *testing.T) {
 	if !pl.any(func(p InstallProgress) bool { return p.Unplug }) {
 		t.Error("a speaker that ignored the restart twice was never asked to be unplugged")
 	}
-	// It was sent the restart more than once (resent).
-	if r, _ := s.counts(); r < 2 {
-		t.Errorf("the restart was sent %d times; a speaker that stays up must be sent it again", r)
+	// Twice for the first start, twice for the closing one.
+	if r, _ := s.counts(); r != 4 {
+		t.Errorf("the restart was sent %d times, want 4", r)
+	}
+	if !errors.Is(err, errUnlockRestartNotSeen) {
+		t.Errorf("err = %v, want it to say no restart was seen", err)
+	}
+	for _, when := range []string{"after the first start", "after the closing restart"} {
+		if !strings.Contains(note, "not read back "+when) || strings.Contains(note, "read the addresses back "+when) {
+			t.Errorf("a read-back %s was logged as an answer without a restart", when)
+		}
 	}
 	// And STR did NOT record a restart it never saw.
 	if tapRebootSentSince(host, start) {
@@ -105,7 +116,7 @@ func TestRejectedStockWritesAreNotConfirmedAndSpeakerNotRestarted(t *testing.T) 
 	tapReboots.Delete(host)
 	defer func() { unlockReboots.Delete(host); tapReboots.Delete(host) }()
 
-	opened, _, err := a.ensureSSHOpen(host, "Cinemate", sshUnlockOptions{tag: "test", rememberReboot: true})
+	opened, _, err := a.ensureSSHOpen(host, "Cinemate", sshUnlockOptions{tag: "test", phase: "access", rememberReboot: true})
 	if opened {
 		t.Fatal("the access never opened")
 	}
@@ -133,8 +144,9 @@ func TestLastLookBeforeRestartAvoidsANeedlessRestart(t *testing.T) {
 	const host = "fake-lastlook"
 	// :22 opens with a shell shortly AFTER the afterRestore wait ends, i.e. in
 	// the lastLook window, and never during the first start.
-	s := &fakeUnlockSpeaker{onRestore: func(s *fakeUnlockSpeaker, n int) { s.later(980*time.Millisecond, true, true) }}
+	s := &fakeUnlockSpeaker{onRestore: func(s *fakeUnlockSpeaker, n int) { s.later(1700*time.Millisecond, true, true) }}
 	a := revApp(s)
+	a.unlockSeams.lastLook = 1500 * time.Millisecond
 	a.installPhase = "access"
 	opened, _, _ := a.ensureSSHOpen(host, "Cinemate", sshUnlockOptions{tag: "test"})
 	if !opened {
@@ -311,7 +323,7 @@ func TestSecondRestoreTryIsMade(t *testing.T) {
 	tapReboots.Delete(host)
 	unlockReboots.Delete(host)
 	defer func() { tapReboots.Delete(host); unlockReboots.Delete(host) }()
-	_, _, err := a.ensureSSHOpen(host, "Cinemate", sshUnlockOptions{tag: "test", rememberReboot: true})
+	_, _, err := a.ensureSSHOpen(host, "Cinemate", sshUnlockOptions{tag: "test", phase: "access", rememberReboot: true})
 	// The restore eventually took (not the restore-failed error), so the closing
 	// restart was allowed: two restarts in all.
 	if isRestoreFailed(err) {
@@ -319,5 +331,129 @@ func TestSecondRestoreTryIsMade(t *testing.T) {
 	}
 	if r, _ := s.counts(); r != 2 {
 		t.Errorf("%d restarts; with the restore eventually confirmed the closing restart must run", r)
+	}
+}
+
+// H1: the request to unplug comes while the unlock is still written, so the
+// power cut runs it and the install goes on.
+func TestUnplugRequestComesWhileTheUnlockIsInPlace(t *testing.T) {
+	const host = "fake-unplugged"
+	s := &fakeUnlockSpeaker{ignoresReboot: true}
+	a := revApp(s)
+	a.unlockSeams.restartUnplugWait = 2 * time.Second
+	a.installPhase = "access"
+	var once sync.Once
+	a.progressSink = func(p InstallProgress) {
+		if !p.Unplug {
+			return
+		}
+		once.Do(func() {
+			if got := s.config("margeServerUrl"); !strings.Contains(got, telnetEnableBase) {
+				t.Errorf("asked to unplug with margeServerUrl %q: a power cut would not run the unlock", got)
+			}
+			s.powerCycle()
+			s.later(250*time.Millisecond, true, true)
+		})
+	}
+	opened, note, err := a.ensureSSHOpen(host, "Cinemate", sshUnlockOptions{tag: "test", phase: "access"})
+	if !opened || err != nil {
+		t.Fatalf("opened=%v err=%v, want the install to go on after the power cut\n%s", opened, err, note)
+	}
+	if a.unplugHintActive(host) {
+		t.Error("still asking to unplug after the speaker went down")
+	}
+	s.wantStock(t)
+}
+
+// Only the install shows the request, so an update or removal must not wait
+// for a power cut nobody was asked for.
+func TestNoUnplugWaitWithoutTheInstallScreen(t *testing.T) {
+	s := &fakeUnlockSpeaker{ignoresReboot: true}
+	a := revApp(s)
+	_, note, _ := a.ensureSSHOpen("fake-ota", "", sshUnlockOptions{tag: "test"})
+	if strings.Contains(note, unlockPhaseUnplug) {
+		t.Error("waited for an unplugging nobody was asked for")
+	}
+}
+
+// A restart seen only BEFORE the restore is not one after it.
+func TestIgnoredClosingRestartIsNotClaimed(t *testing.T) {
+	const host = "fake-closing-ignored"
+	s := &fakeUnlockSpeaker{onRestart: func(s *fakeUnlockSpeaker, n int) {
+		s.mu.Lock()
+		s.ignoresReboot = true // from the second command on
+		s.mu.Unlock()
+	}}
+	a := revApp(s)
+	unlockReboots.Delete(host)
+	_, note, err := a.ensureSSHOpen(host, "Cinemate", sshUnlockOptions{tag: "test", phase: "access", rememberReboot: true})
+	if !errors.Is(err, errUnlockRestartNotSeen) {
+		t.Errorf("err = %v, want it to say no restart was seen", err)
+	}
+	if _, ok := recentUnlockReboot(host); ok {
+		t.Error("the next Install must not be held off for a restart nobody saw")
+	}
+	if strings.Contains(note, "read the addresses back after the closing restart") {
+		t.Error("the closing read-back was taken as an answer without that restart")
+	}
+	if strings.Contains(note, unlockPhaseUnplug) {
+		t.Error("asked to unplug although the unlock was already taken back")
+	}
+}
+
+// A few seconds without an answer are the network, not a restart.
+func TestAShortGapIsNotARestart(t *testing.T) {
+	w := &sshWatch{host: "fake-gap", tag: "test", logger: slog.New(slog.NewTextHandler(io.Discard, nil)), began: time.Now(), downHold: 10 * time.Second}
+	defer tapReboots.Delete(w.host)
+	w.recordLive(true, time.Now(), "x")
+	w.rebootSent()
+	at := time.Now()
+	for _, look := range []struct {
+		sec  int
+		up   bool
+		want bool
+	}{{2, false, false}, {4, false, false}, {6, false, false}, {8, true, false}, {10, false, false}, {18, false, false}, {21, false, true}} {
+		w.recordLive(look.up, at.Add(time.Duration(look.sec)*time.Second), "x")
+		if got := w.restartSeen(); got != look.want {
+			t.Fatalf("after %d s: restart seen = %v, want %v", look.sec, got, look.want)
+		}
+	}
+}
+
+// A ->OK in the middle of a reply that arrives in pieces does not end it.
+func TestReplyInPiecesIsReadWhole(t *testing.T) {
+	mine, theirs := net.Pipe()
+	defer func() { _ = mine.Close() }()
+	go func() {
+		for _, part := range []string{"a\n->", "OK\n->"} {
+			_, _ = io.WriteString(theirs, part)
+			time.Sleep(50 * time.Millisecond)
+		}
+	}()
+	c := &tapConn{conn: mine}
+	if got := c.drain(2 * time.Second); got != "a\n->OK\n->" {
+		t.Errorf("read %q, the rest would be taken for the next command's reply", got)
+	}
+}
+
+// A speaker that is up but never restarted is told to cut the power, before the
+// branch that sends its owner to the STR stick.
+func TestASpeakerThatNeverRestartedIsNotSentToTheStick(t *testing.T) {
+	src, err := os.ReadFile("install_str.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := strings.Index(string(src), "if onLAN && errors.Is(unlockErr, errUnlockRestartNotSeen) {")
+	stick := strings.Index(string(src), "} else if onLAN {")
+	if own < 0 || stick < own {
+		t.Error("the did-not-restart result must be decided before install-window-closed")
+	}
+	for _, adv := range []string{didNotRestartAdvice, didNotRestartPortableAdvice} {
+		if strings.Contains(strings.ToLower(adv), "stick") {
+			t.Errorf("stick advice for a speaker that only has to restart: %q", adv)
+		}
+	}
+	if !strings.Contains(didNotRestartPortableAdvice, "AUX") || strings.Contains(didNotRestartPortableAdvice, "nplug") {
+		t.Error("a Portable cannot be unplugged")
 	}
 }

@@ -509,13 +509,13 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 		// restart STR knows of (Jens, 2026-11-26). An unlock whose :17000
 		// connection broke before any "sys reboot" left the speaker running,
 		// so the reachability probes below are measuring it as it is.
-		rebootedByUs = tapRebootSentSince(host, unlockStart)
+		rebootedByUs = tapRebootSentSince(host, unlockStart) && !errors.Is(unlockErr, errUnlockRestartNotSeen)
 		if rebootedByUs {
 			unlockOutcome = "unlock ran but did not open SSH; stock URLs restored and speaker restarted"
 			a.logger.Info("install_str: :17000 stick-free unlock did not open SSH; restored stock URLs and restarted the speaker", "host", host)
 		} else {
-			unlockOutcome = "unlock ran but did not open SSH; no restart reached the speaker"
-			a.logger.Info("install_str: :17000 stick-free unlock did not open SSH and no restart reached the speaker", "host", host)
+			unlockOutcome = "unlock ran but did not open SSH; no restart seen at its end"
+			a.logger.Info("install_str: :17000 stick-free unlock did not open SSH and no restart was seen at its end", "host", host)
 		}
 	}
 
@@ -541,8 +541,8 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 	// which would otherwise claim a restart that did not happen.
 	if errors.Is(unlockErr, errUnlockRestoreFailed) {
 		res.Code = "restore-failed"
-		res.Message = withFW("ST Reborn opened the speaker's settings but could not put its original cloud addresses back, so it did not restart the speaker. "+
-			"Its settings are not changed back yet, and it was left running as it was.") +
+		res.Message = withFW("The speaker did not open its install access, and ST Reborn could not confirm that its original cloud addresses are back. "+
+			"So it left the speaker running and did not restart it after that.") +
 			"\n\n" + stickAdviceFor(noStick, restoreFailedAdvice, restoreFailedNoStickAdvice)
 		a.logger.Warn("install_str: the stock-URL restore could not be confirmed; speaker left as it was, not restarted", "host", host, "unlock", unlockOutcome)
 		return true
@@ -580,7 +580,17 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 		return true
 	}
 	onLAN := tcpReachable(host, 8090, 3*time.Second)
-	if onLAN {
+	if onLAN && errors.Is(unlockErr, errUnlockRestartNotSeen) {
+		// The stick advice of the next branch would be wrong: the restart that
+		// opens the access is what did not happen.
+		advice := didNotRestartAdvice
+		if strings.Contains(strings.ToLower(model), "portable") {
+			advice = didNotRestartPortableAdvice
+		}
+		res.Code = "speaker-did-not-restart"
+		res.Message = withFW("The speaker did not restart when ST Reborn told it to, so its install access stayed closed.") + "\n\n" + advice
+		a.logger.Warn("install_str: the speaker is up and was not seen to restart; asking for a power cycle", "host", host, "unlock", unlockOutcome)
+	} else if onLAN {
 		res.Code = "install-window-closed"
 		res.Message = withFW("The speaker at "+host+" is on the network, but the install access (SSH) is closed.") +
 			"\n\n" + stickAdviceFor(noStick, installWindowClosedAdvice, installWindowClosedNoStickAdvice)

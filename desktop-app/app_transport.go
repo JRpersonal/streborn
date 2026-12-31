@@ -578,15 +578,21 @@ const (
 
 	restartingAfterUnlockNoStickAdvice = "Give the speaker about two minutes, then refresh the speaker list and try again. If it stays dark or missing, unplug it and leave it without power for several hours, because some speakers hang in the start after a restart and a short power cut does not free them. Then plug it back in and leave it alone for five minutes. Do not press Install while it is still starting: a second attempt on top of the first one only restarts it again."
 
+	// didNotRestartAdvice: the speaker is up but was not seen to restart after
+	// the unlock (speaker-did-not-restart). A Portable has a battery.
+	didNotRestartAdvice = "Unplug the speaker for about 10 seconds, plug it back in, wait two minutes, then press Install again."
+
+	didNotRestartPortableAdvice = "Put the Portable on its charger, then hold AUX for about ten seconds until it restarts. Wait two minutes, then press Install again."
+
 	// restoreFailedAdvice closes the message for a failed unlock whose stock-URL
 	// restore STR could not confirm (restore-failed). STR deliberately did NOT
 	// restart the speaker in this case, so, unlike the restarting-after-unlock
 	// advice, it must not tell the owner to wait out a restart: the speaker is
 	// simply still running. The fix is to try again, which runs the restore
 	// afresh; a stick install also rewrites the cloud addresses to stock.
-	restoreFailedAdvice = "The speaker is still on the network and running. Leave it switched on, wait about a minute, then press Install again: that puts its original settings back and carries on. If it fails the same way a few times, install once from a USB stick instead, which also rewrites the speaker's cloud addresses back to Bose's own."
+	restoreFailedAdvice = "The speaker is still on the network and running. Leave it switched on, wait about a minute, then press Install again: that also tries to put its original settings back once more. If it fails the same way a few times, install once from a USB stick instead, which also rewrites the speaker's cloud addresses back to Bose's own."
 
-	restoreFailedNoStickAdvice = "The speaker is still on the network and running. Leave it switched on, wait about a minute, then press Install again: that puts its original settings back and carries on. If it keeps failing the same way, use \"Save diagnostic logs\" and send the file in, because this model cannot be helped with a USB stick."
+	restoreFailedNoStickAdvice = "The speaker is still on the network and running. Leave it switched on, wait about a minute, then press Install again: that also tries to put its original settings back once more. If it keeps failing the same way, use \"Save diagnostic logs\" and send the file in, because this model cannot be helped with a USB stick."
 
 	// restartedNotBackAdvice closes a not-reachable message when ST Reborn
 	// restarted the speaker itself and it never came back (the install

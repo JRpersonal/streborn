@@ -8,7 +8,7 @@ import { $, escapeHtml, confirmWarn, isSoundTouch300 } from '../../utils.js';
 import { t } from '../../i18n/index.js';
 import { firmwareGuideMount, firmwareGuideNeeded, wireFirmwareGuides } from '../../fwguide.js';
 import { firmwareLadderDeps } from '../../fwladderdeps.js';
-import { checkSteps } from '../../speakercheck.js';
+import { checkSteps, isPortableSpeaker } from '../../speakercheck.js';
 import {
   darkChecklistApplies,
   darkChecklistHtml,
@@ -271,6 +271,10 @@ export function wireInstallDarkChecklist() {
 // owner looking in the wrong place; it takes hours without power.
 const NOT_BACK_CODE = 'not-back-after-restart';
 
+// DID_NOT_RESTART_CODE: the speaker is up but ignored the restart that opens
+// the install access. A power cycle does what the command did not.
+const DID_NOT_RESTART_CODE = 'speaker-did-not-restart';
+
 // INSTALL_FAIL_TEXT names the failure codes whose result message is replaced
 // on screen by a sentence from the language bundle. The install's own message
 // (install_str.go) is English only: an ST10 owner on 9.0.41 with the German
@@ -283,6 +287,7 @@ const NOT_BACK_CODE = 'not-back-after-restart';
 const INSTALL_FAIL_TEXT = {
   'firmware-too-old': 'setup.fail.firmwareTooOld',
   'speaker-starting': 'setup.fail.speakerStarting',
+  [DID_NOT_RESTART_CODE]: 'setup.fail.speakerDidNotRestart',
   'speaker-not-set-up': 'setup.fail.speakerNotSetUp',
   'speaker-setup-wifi': 'setup.fail.speakerSetupWifi',
   // The speaker check's own words: it finds the same speaker (speakercheck.js).
@@ -318,8 +323,11 @@ export function installHelpHtml(code, isNetwork, box) {
     return `<div class="setup-help"><b>${escapeHtml(t('setup.helpTitle'))}</b><ul>${only}</ul>`
       + `<p class="small">${escapeHtml(t('setup.helpLogsInstruction'))}</p></div>`;
   }
-  if (code === NOT_BACK_CODE) {
-    const keys = [...checkSteps({ verdict: 'restart-hung' }, box), 'setup.help.' + (isNetwork ? 'netLogs' : 'logs')];
+  if (code === NOT_BACK_CODE || code === DID_NOT_RESTART_CODE) {
+    const first = code === NOT_BACK_CODE
+      ? checkSteps({ verdict: 'restart-hung' }, box)
+      : [isPortableSpeaker(box) ? 'speakerCheck.step.restartPortableFirst' : 'speakerCheck.step.unplugFirst', 'setup.help.netRetry'];
+    const keys = [...first, 'setup.help.' + (isNetwork ? 'netLogs' : 'logs')];
     return `<div class="setup-help"><b>${escapeHtml(t('setup.helpTitle'))}</b><ul>`
       + keys.map((k) => `<li>${escapeHtml(t(k))}</li>`).join('')
       + `</ul><p class="small">${escapeHtml(t('setup.helpLogsInstruction'))}</p></div>`;
@@ -338,12 +346,12 @@ export function installHelpHtml(code, isNetwork, box) {
 
 // accessWaitHint is the line under the access step while a speaker that did not
 // open its access in time gets its settings back and is watched on. unplug asks
-// the owner to pull the power when the speaker ignored the restart; otherwise
-// remainingMs names the minutes left. Both are set by the backend only during
-// the recovery (recoverFailedUnlock / confirmRestart).
-export function accessWaitHint(p) {
+// the owner to restart the speaker by hand when it ignored the restart command
+// (confirmRestart; box tells a Portable with its battery apart); otherwise
+// remainingMs names the minutes left (recoverFailedUnlock).
+export function accessWaitHint(p, box) {
   if (!p || p.phase !== 'access') return '';
-  if (p.unplug) return escapeHtml(t('setup.unplugForRestart'));
+  if (p.unplug) return escapeHtml(t(isPortableSpeaker(box) ? 'setup.unplugForRestartPortable' : 'setup.unplugForRestart'));
   const left = p.remainingMs || 0;
   return left > 0 ? escapeHtml(t('setup.accessLate', { min: Math.ceil(left / 60000) })) : '';
 }

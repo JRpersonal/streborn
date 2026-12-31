@@ -54,7 +54,7 @@ type fakeUnlockSpeaker struct {
 	restoreAttemptsSeen      int
 	// downUntil is when the speaker, having been restarted, is back up on
 	// :8090/:17000. Zero means up. downFor is how long one restart keeps it down
-	// (default 40 ms, long enough for the 5 ms watch to catch).
+	// (default 120 ms, long enough for the 5 ms watch to catch).
 	downUntil time.Time
 	downFor   time.Duration
 	// reinjectOnRestart models a chassis where one address the restore wrote does
@@ -152,7 +152,7 @@ func (s *fakeUnlockSpeaker) serve(c net.Conn) {
 			if !s.ignoresReboot {
 				d := s.downFor
 				if d == 0 {
-					d = 40 * time.Millisecond
+					d = 120 * time.Millisecond
 				}
 				s.downUntil = time.Now().Add(d) // the speaker drops off its ports
 			}
@@ -241,7 +241,7 @@ func (s *fakeUnlockSpeaker) testSeams() *unlockSeams {
 		dial: func(string) (*tapConn, error) {
 			mine, theirs := net.Pipe()
 			go s.serve(theirs)
-			c := &tapConn{conn: mine}
+			c := &tapConn{conn: mine, idle: 60 * time.Millisecond}
 			c.drain(60 * time.Millisecond)
 			return c, nil
 		},
@@ -250,9 +250,17 @@ func (s *fakeUnlockSpeaker) testSeams() *unlockSeams {
 		afterRestore: 900 * time.Millisecond, secondStart: 2500 * time.Millisecond,
 		afterRewrite: 200 * time.Millisecond, settle: 900 * time.Millisecond, grace: 100 * time.Millisecond,
 		restoreRetry:    10 * time.Millisecond,
-		restartDownWait: 150 * time.Millisecond, restartUnplugWait: 150 * time.Millisecond,
+		restartDownWait: 250 * time.Millisecond, downHold: 40 * time.Millisecond, restartUnplugWait: 150 * time.Millisecond,
 		lastLook: 200 * time.Millisecond,
 	}
+}
+
+// powerCycle is the owner pulling the plug: a start loads what was committed.
+func (s *fakeUnlockSpeaker) powerCycle() {
+	s.mu.Lock()
+	s.run = cloneCfg(s.nv)
+	s.downUntil = time.Now().Add(120 * time.Millisecond)
+	s.mu.Unlock()
 }
 
 // unlock runs ensureSSHOpen against the speaker with waits short enough for a
@@ -295,20 +303,18 @@ func TestUnlockGoesOnInWhicheverPhaseSSHOpens(t *testing.T) {
 	cases := []struct {
 		name     string
 		speaker  *fakeUnlockSpeaker
-		phases   []string // the opening may be booked on any of these (adjacent phases are one moment)
+		phase    string
 		restarts int
 	}{
 		{"in time, first start", &fakeUnlockSpeaker{onRestart: func(s *fakeUnlockSpeaker, n int) { s.later(50*ms, true, true) }},
-			[]string{unlockPhaseFirstStart}, 1},
-		// It opens as the stock addresses are written; the watch may book that one
-		// moment on the restore phase or the after-restore phase that follows it.
+			unlockPhaseFirstStart, 1},
 		{"during the restore writes", &fakeUnlockSpeaker{onRestore: func(s *fakeUnlockSpeaker, n int) { s.set(true, true) }},
-			[]string{unlockPhaseRestore, unlockPhaseAfterRestore}, 1},
+			unlockPhaseRestore, 1},
 		{"second start", &fakeUnlockSpeaker{onRestart: func(s *fakeUnlockSpeaker, n int) {
 			if n == 2 {
 				s.later(500*ms, true, true)
 			}
-		}}, []string{unlockPhaseSecondStart}, 2},
+		}}, unlockPhaseSecondStart, 2},
 		// The port answers for a moment while the speaker is going down, and
 		// comes back for good after the start.
 		{"open while going down, then up again", &fakeUnlockSpeaker{onRestart: func(s *fakeUnlockSpeaker, n int) {
@@ -317,7 +323,7 @@ func TestUnlockGoesOnInWhicheverPhaseSSHOpens(t *testing.T) {
 				s.later(700*ms, false, false)
 				s.later(1100*ms, true, true)
 			}
-		}}, []string{unlockPhaseSecondStart}, 2},
+		}}, unlockPhaseSecondStart, 2},
 		// A port without a shell is not an install access.
 		{"opens without a shell, drops, comes back", &fakeUnlockSpeaker{onRestart: func(s *fakeUnlockSpeaker, n int) {
 			if n == 1 {
@@ -326,7 +332,7 @@ func TestUnlockGoesOnInWhicheverPhaseSSHOpens(t *testing.T) {
 			} else {
 				s.later(500*ms, true, true)
 			}
-		}}, []string{unlockPhaseSecondStart}, 2},
+		}}, unlockPhaseSecondStart, 2},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -349,14 +355,8 @@ func TestUnlockGoesOnInWhicheverPhaseSSHOpens(t *testing.T) {
 					last = l
 				}
 			}
-			okPhase := false
-			for _, p := range c.phases {
-				if strings.Contains(last, `"`+p+`"`) {
-					okPhase = true
-				}
-			}
-			if !okPhase {
-				t.Errorf("recorded opening %q, want one of phases %v\n%s", last, c.phases, note)
+			if !strings.Contains(last, `"`+c.phase+`"`) {
+				t.Errorf("recorded opening %q, want phase %q\n%s", last, c.phase, note)
 			}
 			if !strings.Contains(recentSSHWatch(host), last) {
 				t.Error("the failure report does not get the watch")
@@ -545,13 +545,15 @@ func TestProductionUnlockWaitsAreBounded(t *testing.T) {
 	if got := env.firstStart("Cinemate"); got != 240*time.Second {
 		t.Errorf("first wait %s, want it unchanged at 240 s", got)
 	}
-	// The recovery deadline (what setInstallWaitUntil budgets, and the countdown
-	// counts down from) covers the watching phases AND the restart-confirmation
-	// waits, so an access that opens late in the second start, even after a power
-	// pull, is never cut short by the cap.
-	recovery := env.afterRestore + env.lastLook + env.secondStart + env.afterRewrite + env.restartDownWait + env.restartUnplugWait
-	if recovery != 380*time.Second {
+	// One fixed deadline covers every phase of the recovery.
+	if recovery := env.afterRestore + env.lastLook + env.secondStart + env.afterRewrite + 2*env.restartDownWait; recovery != 255*time.Second {
 		t.Errorf("recovery deadline %s; the PR's waiting-times table must match it", recovery)
+	}
+	if env.downHold < 8*time.Second || env.downHold >= env.restartDownWait {
+		t.Errorf("down counts after %s: a gap in the Wi-Fi must not, a restart must", env.downHold)
+	}
+	if env.restartUnplugWait != 150*time.Second {
+		t.Errorf("unplug wait %s; the PR's waiting-times table must match it", env.restartUnplugWait)
 	}
 	if env.settle == 0 {
 		t.Error("a zero settle would accept a port that only flickered open while the speaker goes down")
