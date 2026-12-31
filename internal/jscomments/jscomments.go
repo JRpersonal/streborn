@@ -1,11 +1,13 @@
-// Package jscomments empties the comment lines in the scripts of an HTML page.
+// Package jscomments empties the comment lines in the scripts and the style
+// sheets of an HTML page.
 //
 // The agent embeds the phone remote gzip-compressed, and a seventh of those
 // bytes were source comments, on speakers with 27 MB of NAND. Only the page
 // generator (internal/webui/gen_phonepage.go) and tests import this package.
 //
-// It touches nothing but a line that holds a // comment and nothing else. The
-// line stays, empty: automatic semicolon insertion sees the same line breaks,
+// It touches nothing but lines that hold a comment and nothing else: a //
+// comment, or a /* */ comment that starts its first line and ends its last. The
+// lines stay, empty: automatic semicolon insertion sees the same line breaks,
 // and an error report names the same line as in the source. To know such a line
 // from one inside a template string, it reads the script token by token. The
 // one thing that needs a full parser, whether a slash starts a regular
@@ -15,6 +17,9 @@
 // space follows it, which nobody writes at the start of a regular expression.
 // The HTML-like comments <!-- and --> are refused too. The frontend test phonepagecomments.test.js checks the
 // real page with a real parser as well.
+//
+// A style sheet needs less: only strings and unquoted url() can hold a comment
+// opener that opens none.
 package jscomments
 
 import (
@@ -27,39 +32,47 @@ import (
 )
 
 var (
-	scriptOpen = regexp.MustCompile(`(?i)<script\b[^>]*>`)
-	scriptEnd  = regexp.MustCompile(`(?i)</script`)
-	// otherType matches the tag of a script that is not run as JavaScript.
+	blockOpen = regexp.MustCompile(`(?i)<(script|style)\b[^>]*>`)
+	scriptEnd = regexp.MustCompile(`(?i)</script`)
+	styleEnd  = regexp.MustCompile(`(?i)</style`)
+	// otherType matches the tag of a script that is not run as JavaScript, or of
+	// a style sheet that may not be CSS.
 	otherType  = regexp.MustCompile(`(?i)\btype\s*=`)
 	javaScript = regexp.MustCompile(`(?i)\btype\s*=\s*["']?(module|text/javascript|application/javascript)\b`)
 	// keep matches a comment that has to stay: a licence or attribution, or a
-	// directive to a tool (//# sourceURL, //! by convention).
-	keep = regexp.MustCompile(`(?i)licen[cs]e|copyright|©|\(c\) \d{4}|SPDX|@preserve|attribution|^\s*//[#@!]`)
+	// directive to a tool (//# sourceURL, //! and /*! by convention).
+	keep = regexp.MustCompile(`(?i)licen[cs]e|copyright|©|\(c\) \d{4}|SPDX|@preserve|attribution|^\s*(//[#@!]|/\*!)`)
 )
 
-// StripPage returns page with the comment lines of its scripts emptied. A run
-// of comment lines with a licence, an attribution or a tool directive in it
-// stays whole.
+// StripPage returns page with the comment lines of its scripts and style sheets
+// emptied. A run of comment lines with a licence, an attribution or a tool
+// directive in it stays whole.
 func StripPage(page []byte) ([]byte, error) {
 	out := make([]byte, 0, len(page))
 	for {
-		tag := scriptOpen.FindIndex(page)
+		tag := blockOpen.FindSubmatchIndex(page)
 		if tag == nil {
 			return append(out, page...), nil
 		}
 		out = append(out, page[:tag[1]]...)
 		open := page[tag[0]:tag[1]]
+		name := strings.ToLower(string(page[tag[2]:tag[3]]))
+		endTag, find, strip := scriptEnd, commentLines, !otherType.Match(open) || javaScript.Match(open)
+		if name == "style" {
+			endTag, find, strip = styleEnd, cssCommentLines, !otherType.Match(open)
+		}
 		page = page[tag[1]:]
-		end := scriptEnd.FindIndex(page)
+		end := endTag.FindIndex(page)
 		if end == nil {
-			return nil, errors.New("a <script> without an end tag")
+			return nil, fmt.Errorf("a <%s> without an end tag", name)
 		}
 		body := page[:end[0]]
-		if !otherType.Match(open) || javaScript.Match(open) {
-			var err error
-			if body, err = stripScript(body); err != nil {
-				return nil, err
+		if strip {
+			lines, err := find(body)
+			if err != nil {
+				return nil, fmt.Errorf("<%s>: %w", name, err)
 			}
+			body = empty(body, lines)
 		}
 		out = append(out, body...)
 		page = page[end[0]:]
@@ -67,13 +80,12 @@ func StripPage(page []byte) ([]byte, error) {
 }
 
 // span is the text of one comment line, indentation included, line break not.
+// A comment over several lines is as many spans.
 type span struct{ from, to int }
 
-func stripScript(src []byte) ([]byte, error) {
-	lines, err := commentLines(src)
-	if err != nil {
-		return nil, err
-	}
+// empty returns src without the text of the given comment lines, except for the
+// runs that have to stay.
+func empty(src []byte, lines []span) []byte {
 	out := make([]byte, 0, len(src))
 	pos := 0
 	for i := 0; i < len(lines); {
@@ -92,7 +104,72 @@ func stripScript(src []byte) ([]byte, error) {
 		}
 		i = end
 	}
-	return append(out, src[pos:]...), nil
+	return append(out, src[pos:]...)
+}
+
+// ownLines returns the lines of the /* */ comment src[from:to], nil when it
+// shares its first or its last line with anything but white space.
+func ownLines(src []byte, from, to int) []span {
+	lineFrom := bytes.LastIndexByte(src[:from], '\n') + 1
+	lineTo := len(src)
+	if n := bytes.IndexByte(src[to:], '\n'); n >= 0 {
+		lineTo = to + n
+	}
+	if len(bytes.Trim(src[lineFrom:from], " \t")) != 0 || len(bytes.Trim(src[to:lineTo], " \t\r")) != 0 {
+		return nil
+	}
+	var out []span
+	for lineFrom <= lineTo {
+		end := lineTo
+		if n := bytes.IndexByte(src[lineFrom:lineTo], '\n'); n >= 0 {
+			end = lineFrom + n
+		}
+		text := end
+		if text > lineFrom && src[text-1] == '\r' {
+			text--
+		}
+		out = append(out, span{lineFrom, text})
+		lineFrom = end + 1
+	}
+	return out
+}
+
+// cssCommentLines finds the comment lines of a style sheet.
+func cssCommentLines(src []byte) ([]span, error) {
+	l := &lexer{src: src}
+	var out []span
+	for l.i < len(src) {
+		var err error
+		switch c := src[l.i]; {
+		case l.at("/*"):
+			from := l.i
+			if err = l.skipTo("*/"); err == nil {
+				out = append(out, ownLines(src, from, l.i)...)
+			}
+		case c == '"' || c == '\'':
+			err = l.skipString(c)
+		case c == '\\':
+			l.i += 2
+		case c == '(' && l.i >= 3 && bytes.EqualFold(src[l.i-3:l.i], []byte("url")):
+			// An unquoted address runs to the parenthesis; a quoted one is
+			// a string like any other.
+			l.i++
+			if arg := bytes.TrimLeft(src[l.i:], " \t\r\n"); len(arg) > 0 && arg[0] != '"' && arg[0] != '\'' {
+				n := bytes.IndexByte(src[l.i:], ')')
+				if n < 0 {
+					err = l.unfinished("url()", l.i)
+				} else {
+					l.i += n
+				}
+			}
+		default:
+			l.i++
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // lexer walks over a script. It knows just enough of the language to tell code
@@ -150,7 +227,10 @@ func commentLines(src []byte) ([]span, error) {
 		case l.at("//"):
 			l.skipLine()
 		case l.at("/*"):
-			err = l.skipTo("*/")
+			from := l.i
+			if err = l.skipTo("*/"); err == nil {
+				out = append(out, ownLines(src, from, l.i)...)
+			}
 		case c == '"' || c == '\'':
 			err = l.skipString(c)
 		case c == '`':
@@ -217,11 +297,11 @@ func (l *lexer) skipTo(end string) error {
 }
 
 func (l *lexer) unfinished(what string, from int) error {
-	return fmt.Errorf("unfinished %s in line %d of the script", what, 1+bytes.Count(l.src[:from], []byte("\n")))
+	return fmt.Errorf("unfinished %s in line %d", what, 1+bytes.Count(l.src[:from], []byte("\n")))
 }
 
 func (l *lexer) refused(what string, at int) error {
-	return fmt.Errorf("%s in line %d of the script", what, 1+bytes.Count(l.src[:at], []byte("\n")))
+	return fmt.Errorf("%s in line %d", what, 1+bytes.Count(l.src[:at], []byte("\n")))
 }
 
 // firstOnLine reports whether only white space comes before this on its line.
