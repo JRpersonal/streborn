@@ -12,13 +12,14 @@
 //
 // zoneinfo.zip.gz is Go's lib/time/zoneinfo.zip, the IANA database in the
 // form time/tzdata embeds, gzip-compressed as a whole file. The zip itself is
-// stored (uncompressed), so the gzip wrapper shrinks it from ~400 KB to ~95 KB
+// stored (uncompressed), so the gzip wrapper shrinks it from ~400 KB to ~76 KB
 // in the agent binary, which matters on speakers with only a few MB of NAND
 // left; it is inflated once, on the first lookup. (Deflating each zip entry
-// instead compresses far worse: every zone file is small.) To refresh it,
-// take zoneinfo.zip from the newest Go release (lib/time/update.bash in that
-// release names the IANA version), run `gzip -9 -n zoneinfo.zip`, and update
-// DataVersion and zoneinfoZipSHA256 in the test;
+// instead compresses far worse: every zone file is small.) Its entries are
+// Go's in an order that compresses better, see gen_zoneinfo.go. To refresh it,
+// run that generator with the newest Go release (lib/time/update.bash in that
+// release names the IANA version), and update DataVersion and
+// zoneContentSHA256 in the test;
 // TestVancouverIsPermanentUTCMinus7 fails on data older than 2026b.
 package tzrules
 
