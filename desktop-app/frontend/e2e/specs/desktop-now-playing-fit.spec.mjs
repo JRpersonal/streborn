@@ -139,6 +139,75 @@ for (const [scale, scenario, places, font] of [
   }
 }
 
+// One digit more in the time, in window widths where the line just fits.
+test.describe('the time passes ten minutes', () => {
+  test.use({ ui2: true, fakeClock: true, scale: '2', viewport: { width: 1240, height: 640 } });
+
+  test('the pause button stays where it is', async ({ app }) => {
+    test.setTimeout(150_000);
+    const { page } = app;
+    await settle(page, 9_000);
+    await page.addStyleTag({ content: KILL_ANIM });
+    await play(page, 'spotify playing');
+    const time = (positionSec) => page.evaluate((s) => window.__strMock.set('TrackPosition', { value: { positionSec: s, durationSec: 640, seekable: false, clock: 'spotify' } }), positionSec);
+    const words = bundle('en')['preset.key'].replace('{{n}}', '11');
+    const at = async () => {
+      await fromKey(page, words);
+      await runFor(page, 60);
+      return page.evaluate(() => [document.querySelector('#trackElapsed').textContent.length, Math.round(document.querySelector('#pauseBtn').getBoundingClientRect().left)]);
+    };
+    const moved = [];
+    const places = new Set();
+    for (let width = 1048; width <= 1088; width += 4) {
+      await time(560);
+      await runFor(page, 6_000);
+      await page.setViewportSize({ width: 1600, height: 640 });
+      await page.waitForTimeout(40);
+      await runFor(page, 60);
+      await page.setViewportSize({ width, height: 640 });
+      await page.waitForTimeout(40);
+      const [short, before] = await at();
+      await time(605);
+      await runFor(page, 6_500);
+      const [long, after] = await at();
+      expect([short, long]).toEqual([4, 5]);
+      places.add(before < 200 ? 'above the buttons' : 'beside them');
+      if (before !== after) moved.push(`${width}: ${before} -> ${after}`);
+    }
+    expect(moved).toEqual([]);
+    expect([...places], 'the widths cover the change').toHaveLength(2);
+  });
+});
+
+test.describe('the time on the line', () => {
+  test.use({ ui2: true, fakeClock: true });
+
+  test('goes together with the music, and a station is measured without a bar', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    const time = page.locator('#trackProgress');
+    for (const [what, bar] of [['spotify', 'block'], ['radio', 'none']]) {
+      await play(page, `${what} playing`);
+      await runFor(page, 33_000);
+      await expect(time).toBeVisible();
+      await play(page, `${what} paused`);
+      const word = page.locator('#statusMain .now-state');
+      const playing = await word.textContent();
+      for (let i = 0; i < 200 && await word.textContent() === playing; i++) await runFor(page, 100);
+      expect(await word.textContent()).not.toBe(playing);
+      await expect(time).toBeHidden({ timeout: 1 });
+      const shown = await page.evaluate(() => {
+        const player = document.querySelector('#ui2Player');
+        player.classList.add('is-fitting');
+        const d = getComputedStyle(document.querySelector('#trackBar')).display;
+        player.classList.remove('is-fitting');
+        return d;
+      });
+      expect(shown, what).toBe(bar);
+    }
+  });
+});
+
 test.describe('the words for a state', () => {
   test.use({ ui2: true, fakeClock: true });
 

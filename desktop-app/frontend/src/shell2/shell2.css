@@ -1733,8 +1733,10 @@ html.ui2 .ui2-levels-btn {
   text-align: start;
 }
 html.ui2 .ui2-output-kicker { color: var(--u-muted); font-size: var(--u-fs-xs); font-weight: var(--u-fw-semibold); }
+html.ui2 .ui2-output-line { display: flex; max-width: 100%; }
+html.ui2 .ui2-output-more { flex: none; white-space: pre; }
 html.ui2 .ui2-output-text {
-  max-width: 100%;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -2018,6 +2020,8 @@ html.ui2 .ui2-player.is-fitting:has(.ui2-go-source:not([hidden])) .track-progres
 html.ui2 .ui2-player.is-fitting .track-progress.hidden .track-bar { display: block !important; }
 html.ui2 .ui2-player.is-fitting .track-progress.hidden .track-time:empty { display: block; }
 html.ui2 .ui2-player.is-fitting .track-progress.hidden .track-time:empty::before { content: "0:00"; }
+/* The elapsed time as wide as it gets, so 9:59 turning into 10:00 moves nothing. */
+html.ui2 .ui2-player.is-fitting .track-time[data-room]::after { content: attr(data-room); display: block; height: 0; overflow: hidden; visibility: hidden; }
 html.ui2 .ui2-player.is-fitting:has(.ui2-go-source[data-view="box"][data-list=""]) .track-progress.hidden :is(.track-bar, .track-bar + .track-time) { display: none !important; }
 html.ui2 .ui2-player .status-bar:has(.now-cover:not(.hidden)) { padding-inline-start: 58px; min-height: 48px; }
 /* In the smallest window the words need the room more. */

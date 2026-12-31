@@ -31,7 +31,7 @@ export function musicViewMarkup() {
       <img class="now-cover hidden" id="nowCover" alt="">
       <div class="status-main" id="statusMain"></div>
       <div class="track-progress hidden" id="trackProgress">
-        <span class="track-time" id="trackElapsed">0:00</span>
+        <span class="track-time" id="trackElapsed" data-room="00:00">0:00</span>
         <div class="track-bar" id="trackBar"><div class="track-bar-fill" id="trackBarFill"></div></div>
         <span class="track-time" id="trackTotal"></span>
       </div>

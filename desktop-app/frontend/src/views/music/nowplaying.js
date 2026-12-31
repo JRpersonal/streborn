@@ -645,7 +645,10 @@ export function renderTrackProgress() {
   const drift = state.nowPlayState === 'PLAY_STATE' ? (Date.now() - trackPos.at) / 1000 : 0;
   const shown = seekDragSec >= 0 ? seekDragSec : trackPos.sec + drift;
   setClassIfChanged(wrap, 'hidden', false);
-  setTextIfChanged($('trackElapsed'), formatClock(shown));
+  const elapsed = $('trackElapsed');
+  // How wide it gets, for the measure of the line (.is-fitting, shell2.css).
+  elapsed.dataset.room = trackPos.dur > 0 ? formatClock(trackPos.dur) : '00:00';
+  setTextIfChanged(elapsed, formatClock(shown));
   const bar = $('trackBar');
   const fill = $('trackBarFill');
   if (trackPos.dur > 0) {
