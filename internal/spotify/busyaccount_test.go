@@ -446,6 +446,26 @@ func TestTakeoverContinuesWithAnotherAccount(t *testing.T) {
 	}
 }
 
+// expectContinuation hooks the last step of a reverse continuation, which runs
+// in the background after a transfer line, and returns the wait for it. The
+// engine hears the play well before that step, and a test that ended there left
+// the continuation running: it read the timings the next test was shortening.
+func expectContinuation(t *testing.T, m *Manager) (wait func()) {
+	t.Helper()
+	through := make(chan struct{})
+	m.mu.Lock()
+	m.busy.onContinued = func(string, string, string) { close(through) }
+	m.mu.Unlock()
+	return func() {
+		t.Helper()
+		select {
+		case <-through:
+		case <-time.After(10 * time.Second):
+			t.Fatal("the continuation never finished")
+		}
+	}
+}
+
 // The engine's transfer line starts the reverse path by itself when the
 // speaker was playing a key STR started.
 func TestTransferLineStartsTheContinuation(t *testing.T) {
@@ -457,10 +477,8 @@ func TestTransferLineStartsTheContinuation(t *testing.T) {
 	m.curTrackURI = "spotify:track:mid"
 	m.sink = io.Discard
 	m.sinkLastPageAt = time.Now()
-	// The continuation's last step: the test must not end while it still runs.
-	through := make(chan struct{})
-	m.busy.onContinued = func(string, string, string) { close(through) }
 	m.mu.Unlock()
+	waitContinued := expectContinuation(t, m)
 	m.noteLibrespotLine(`level=info msg="playback was transferred to Alex's Phone"`)
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
@@ -468,11 +486,7 @@ func TestTransferLineStartsTheContinuation(t *testing.T) {
 			if plays[0]["skip_to_uri"] != "spotify:track:mid" || e.user() != busyOtherAcct {
 				t.Fatalf("play %v as %q", plays[0], e.user())
 			}
-			select {
-			case <-through:
-			case <-time.After(10 * time.Second):
-				t.Fatal("the continuation never finished")
-			}
+			waitContinued()
 			return
 		}
 		time.Sleep(20 * time.Millisecond)
