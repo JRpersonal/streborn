@@ -31,8 +31,8 @@ func TestEvictionGraceStartsAtFirstMiss(t *testing.T) {
 		t.Fatalf("first missed cycle must stamp firstMiss, entry=%+v ok=%v", e, ok)
 	}
 
-	// Still inside the STR grace window: keep it.
-	e.firstMiss = time.Now().Add(-discoverySTRStickyTTL + 30*time.Second)
+	// Still inside the grace window: keep it.
+	e.firstMiss = time.Now().Add(-discoveryStickyTTL + 30*time.Second)
 	a.discCache["192.0.2.10"] = e
 	seen = map[string]BoxInfo{}
 	a.mergeDiscoveryCacheWith(seen, nil)
@@ -44,7 +44,7 @@ func TestEvictionGraceStartsAtFirstMiss(t *testing.T) {
 	// stays listed as a greyed-out offline entry with the miss age exposed
 	// (sticky list, 2026-07-26), so a rebooting or briefly unplugged speaker
 	// never vanishes from the app.
-	e.firstMiss = time.Now().Add(-discoverySTRStickyTTL - time.Minute)
+	e.firstMiss = time.Now().Add(-discoveryStickyTTL - time.Minute)
 	a.discCache["192.0.2.10"] = e
 	seen = map[string]BoxInfo{}
 	a.mergeDiscoveryCacheWith(seen, nil)
@@ -137,7 +137,7 @@ func TestMissedCycleMarksServedCopyUnreachable(t *testing.T) {
 
 	// Still inside the grace window.
 	e := a.discCache[host]
-	e.firstMiss = time.Now().Add(-discoverySTRStickyTTL + 30*time.Second)
+	e.firstMiss = time.Now().Add(-discoveryStickyTTL + 30*time.Second)
 	a.discCache[host] = e
 	seen = map[string]BoxInfo{}
 	a.mergeDiscoveryCacheWith(seen, nil)
@@ -147,7 +147,7 @@ func TestMissedCycleMarksServedCopyUnreachable(t *testing.T) {
 
 	// Past the grace window: offline AND unreachable.
 	e = a.discCache[host]
-	e.firstMiss = time.Now().Add(-discoverySTRStickyTTL - time.Minute)
+	e.firstMiss = time.Now().Add(-discoveryStickyTTL - time.Minute)
 	a.discCache[host] = e
 	seen = map[string]BoxInfo{}
 	a.mergeDiscoveryCacheWith(seen, nil)

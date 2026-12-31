@@ -115,6 +115,7 @@ func (a *App) forgetSTRDevice(deviceID string) {
 	}
 	a.discMu.Lock()
 	defer a.discMu.Unlock()
+	a.dropRememberedLocked(func(k knownSpeaker) bool { return strings.EqualFold(k.DeviceID, deviceID) })
 	for id, e := range a.strKnown {
 		if strings.EqualFold(id, deviceID) || strings.EqualFold(e.box.DeviceID, deviceID) {
 			delete(a.strKnown, id)
