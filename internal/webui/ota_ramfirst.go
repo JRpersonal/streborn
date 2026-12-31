@@ -83,9 +83,12 @@ type ramFirstState struct {
 	// ramFirstSeq numbers the RAM-first stages of this process.
 	ramFirstSeq atomic.Uint64
 	// ramFirstActive holds the RAM-first stages a receive or an install still
-	// owns; the leftover cleanup skips them.
+	// owns; the leftover cleanup skips them. The value is how many bytes the
+	// stage still expects: memory that is spoken for, but that MemAvailable and
+	// the free figure of the tmpfs still count as free. A spill registers the
+	// shared swap stage here as well while it receives.
 	ramFirstActiveMu sync.Mutex
-	ramFirstActive   map[string]bool
+	ramFirstActive   map[string]int64
 	// receivesActive counts the agent receives in progress in this
 	// process. The shared swap stage is only cleaned up by a receive that is
 	// the only one, since a concurrent spill may be writing it.
@@ -97,6 +100,8 @@ type ramFirstState struct {
 	// receive has it, each under tempMu.
 	tempOwner atomic.Int64
 	tempMu    sync.Mutex
+	// tempFile is the file the newest create opened, under tempMu.
+	tempFile *os.File
 	// swapArmed is set once a tier-3 swap helper has been started: from then on
 	// the shared swap stage belongs to that helper and this process neither
 	// removes nor replaces it.
@@ -126,9 +131,10 @@ var errReceiveSuperseded = errors.New("a newer upload of the update has taken ov
 // A push over SSH is another process: it opens the file by its name, truncates
 // it and writes on in it next to the owner. install notices that only when the
 // length differs. A mix of the right length is renamed over the agent, and the
-// flash verify that follows every install (verifyBinaryOnFlash) finds it before
-// the speaker restarts. Hashing the file here as well would read all of it from
-// the flash twice.
+// flash verify that follows every install (verifyBinaryOnFlash) finds what is
+// wrong by then. It does not find what comes later: a "cat" that opened the
+// file while it was the temp file goes on writing into it when it is the
+// installed agent, also after the verify.
 type tempFile struct {
 	st   *ramFirstState
 	path string
@@ -142,6 +148,13 @@ func (st *ramFirstState) takeTemp(path string) tempFile {
 func (t tempFile) owned() bool { return t.st.tempOwner.Load() == t.id }
 
 // create opens a new, empty file at the path, in place of whatever is there.
+//
+// The file of the upload before this one can still be open: that upload waits
+// for its next bytes, or moves into RAM and receives the rest there. Removed but
+// open, it would keep its room on the flash, which a tight speaker needs for
+// this one, so it is emptied. Only through its own handle and only once no name
+// leads to it: a push over SSH could have moved it over the agent, and emptying
+// it by its name could hit a file that is about to be moved there.
 func (t tempFile) create() (*os.File, error) {
 	t.st.tempMu.Lock()
 	defer t.st.tempMu.Unlock()
@@ -149,7 +162,12 @@ func (t tempFile) create() (*os.File, error) {
 		return nil, uploadReadError{errReceiveSuperseded}
 	}
 	_ = os.Remove(t.path)
-	return os.OpenFile(t.path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o755)
+	if old := t.st.tempFile; old != nil && hasNoName(old) {
+		_ = old.Truncate(0)
+	}
+	f, err := os.OpenFile(t.path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o755)
+	t.st.tempFile = f
+	return f, err
 }
 
 // is reports whether the file is still this receive's, whole: not taken by a
@@ -288,18 +306,40 @@ func isFileAtItsName(f *os.File) bool {
 // syncs, and so the most it can leave waiting in memory.
 const nandCopyStep = 1 << 20
 
-// newRAMFirstStage returns a fresh stage path for one receive, next to the
-// swap stage swapStage, and registers it as in use.
-func (st *ramFirstState) newRAMFirstStage(swapStage string) string {
+// newRAMFirstStage returns a fresh stage path for one receive of need bytes,
+// next to the swap stage swapStage, and registers it as in use. The caller
+// holds ramFirstActiveMu.
+func (st *ramFirstState) newRAMFirstStage(swapStage string, need int64) string {
 	p := filepath.Join(filepath.Dir(swapStage),
 		fmt.Sprintf("%s%d-%d", ramFirstStagePrefix, os.Getpid(), st.ramFirstSeq.Add(1)))
-	st.ramFirstActiveMu.Lock()
-	if st.ramFirstActive == nil {
-		st.ramFirstActive = map[string]bool{}
-	}
-	st.ramFirstActive[p] = true
-	st.ramFirstActiveMu.Unlock()
+	st.expectLocked(p, need)
 	return p
+}
+
+// expectLocked registers a stage that expects need bytes.
+func (st *ramFirstState) expectLocked(p string, need int64) {
+	if st.ramFirstActive == nil {
+		st.ramFirstActive = map[string]int64{}
+	}
+	st.ramFirstActive[p] = max(need, 0)
+}
+
+// stageGot counts n bytes that have reached the stage p.
+func (st *ramFirstState) stageGot(p string, n int64) {
+	st.ramFirstActiveMu.Lock()
+	defer st.ramFirstActiveMu.Unlock()
+	if left, ok := st.ramFirstActive[p]; ok {
+		st.ramFirstActive[p] = max(left-n, 0)
+	}
+}
+
+// expectedLocked is what all stages together still expect.
+func (st *ramFirstState) expectedLocked() int64 {
+	var sum int64
+	for _, left := range st.ramFirstActive {
+		sum += left
+	}
+	return sum
 }
 
 // releaseRAMFirstStage removes a RAM-first stage and drops its registration.
@@ -335,7 +375,7 @@ func (st *ramFirstState) removeStaleRAMFirstStages(dir string) int {
 			continue
 		}
 		p := filepath.Join(dir, e.Name())
-		if st.ramFirstActive[p] {
+		if _, ok := st.ramFirstActive[p]; ok {
 			continue
 		}
 		if os.Remove(p) == nil {
@@ -403,9 +443,14 @@ func cleanStaleRAMStages(st *otaState, fx *otaEffects, logger *slog.Logger) {
 }
 
 // ramFirstRoute decides, for a write where statfs predicted a NAND shortage,
-// whether the body is received into RAM first (true) or streamed onto the
-// NAND with the deferred engine drop (false). Every decision is logged.
-func (s *Server) ramFirstRoute(need int64) bool {
+// whether the body is received into RAM first (the answer is the stage for it,
+// which the caller releases with releaseRAMFirstStage) or streamed onto the NAND
+// with the deferred engine drop (""). Every decision is logged.
+//
+// The question and the claim on the memory are one step: uploads that start
+// close together would otherwise all find the same memory free. What the other
+// stages still expect counts as used. A single upload finds nothing expected.
+func (s *Server) ramFirstRoute(need int64) (stage string) {
 	st, fx := s.otaSt(), s.otaFx()
 	stageDir := filepath.Dir(fx.paths.ramStageTarget)
 	// Stages left behind by an earlier attempt would only make the figures
@@ -416,8 +461,11 @@ func (s *Server) ramFirstRoute(need int64) bool {
 	if st.receivesActive.Load() <= 1 && !st.swapArmed.Load() && !st.swapStageHeld.Load() {
 		_ = os.Remove(fx.paths.ramStageTarget)
 	}
+	st.ramFirstActiveMu.Lock()
+	defer st.ramFirstActiveMu.Unlock()
 	stageAvail, stageOK := fx.ramStageAvail(stageDir)
 	memKB := fx.memAvailableKB()
+	expected := st.expectedLocked()
 	reason := ""
 	switch {
 	case need <= 0:
@@ -426,41 +474,49 @@ func (s *Server) ramFirstRoute(need int64) bool {
 		reason = "an earlier RAM-first stage write failed"
 	case !stageOK:
 		reason = "RAM stage free space unknown"
-	case stageAvail < need+ramFirstStageSlack:
+	case stageAvail-expected < need+ramFirstStageSlack:
 		reason = "RAM stage too small"
 	case memKB < 0:
 		reason = "MemAvailable unknown"
-	case memKB*1024 < need+ramFirstMemFloor:
+	case memKB*1024-expected < need+ramFirstMemFloor:
 		reason = "MemAvailable would fall below the floor once the body is staged"
 	}
 	route := "ram-first"
 	if reason != "" {
 		route = "deferred"
+	} else {
+		stage = st.newRAMFirstStage(fx.paths.ramStageTarget, need)
 	}
 	slog.Info("OTA write: statfs predicts a NAND shortage, choosing the receive route",
 		"route", route, "reason", reason, "needKB", need/1024,
 		"memAvailableKB", memKB, "memFloorKB", ramFirstMemFloor/1024,
-		"stageDir", stageDir, "stageAvailKB", stageAvail/1024, "stageAvailKnown", stageOK)
-	return reason == ""
+		"stageDir", stageDir, "stageAvailKB", stageAvail/1024, "stageAvailKnown", stageOK,
+		"otherUploadsExpectKB", expected/1024)
+	return stage
 }
 
 // errRAMFirstStageWrite marks a failure writing the RAM-first stage itself,
 // as opposed to reading the body.
 var errRAMFirstStageWrite = errors.New("RAM-first stage")
 
-// receiveRAMFirst receives the whole body into its own RAM stage, then drops
+// receiveRAMFirst receives the whole body into its RAM stage, then drops
 // the engine, copies the stage onto tmp and installs it over dst. See the file
 // comment for the order and why. On success the stage is still in place and
 // named by receivedAgent.ramFirstStage: the caller keeps it until the flash
 // verify has passed (a mismatch is re-copied from it instead of making the app
-// send the whole binary again) and then calls releaseRAMFirstStage.
-func (s *Server) receiveRAMFirst(tmp, dst, dir string, src io.Reader, h hash.Hash, buf []byte, need, maxSize int64) (receivedAgent, error) {
+// send the whole binary again) and then calls releaseRAMFirstStage. On every
+// other way out, a panic included, the stage and its claim are released here.
+func (s *Server) receiveRAMFirst(stage, tmp, dst, dir string, src io.Reader, h hash.Hash, buf []byte, need, maxSize int64) (got receivedAgent, err error) {
 	ota, fx := s.otaSt(), s.otaFx()
-	stage := ota.newRAMFirstStage(fx.paths.ramStageTarget)
+	defer func() {
+		if got.ramFirstStage == "" {
+			ota.releaseRAMFirstStage(stage)
+		}
+	}()
 	start := time.Now()
-	n, err := streamIntoRAMStage(stage, src, h, buf, maxSize)
+	n, err := streamIntoRAMStage(stage, src, h, buf, maxSize, func(n int64) { ota.stageGot(stage, n) })
+	ota.stageGot(stage, need) // complete or broken off: nothing more is coming
 	if err != nil {
-		ota.releaseRAMFirstStage(stage)
 		if errors.Is(err, errRAMFirstStageWrite) {
 			ota.ramFirstStageFailed.Store(true)
 		}
@@ -486,18 +542,18 @@ func (s *Server) receiveRAMFirst(tmp, dst, dir string, src io.Reader, h hash.Has
 	if werr == nil {
 		werr = temp.install(dst, n, n, st)
 	} else {
-		temp.discard()
+		if !errors.Is(werr, errReceiveSuperseded) {
+			temp.discard()
+		}
 		werr = classifyNANDWriteErr("copy RAM stage", werr, dir, n, st.engineStopped, st.engineReclaim, st.predictedFull)
 	}
 	if errors.Is(werr, errReceiveSuperseded) || werr != nil && !temp.owned() {
-		// A newer upload has the file now, whatever went wrong with it here.
-		ota.releaseRAMFirstStage(stage)
+		// Somebody else has the file now, whatever went wrong with it here.
 		return receivedAgent{size: n}, uploadReadError{errReceiveSuperseded}
 	}
 	if werr != nil {
 		if errors.Is(werr, errInsufficientNAND) {
 			if herr := s.handStageToSwap(stage); herr != nil {
-				ota.releaseRAMFirstStage(stage)
 				slog.Warn("OTA write: the NAND refused the copy from the RAM stage and the stage could not be handed to the swap",
 					"bytes", n, "err", werr, "handoffErr", herr)
 				return receivedAgent{size: n}, fmt.Errorf("%w (hand over to the swap: %w)", werr, herr)
@@ -508,7 +564,6 @@ func (s *Server) receiveRAMFirst(tmp, dst, dir string, src io.Reader, h hash.Has
 				"bytes", n, "err", werr)
 			return receivedAgent{sum: sum, size: n, ramStaged: true}, nil
 		}
-		ota.releaseRAMFirstStage(stage)
 		return receivedAgent{size: n}, werr
 	}
 	slog.Info("OTA write: RAM-first receive copied onto the NAND; the stage stays until the flash verify",
@@ -549,7 +604,9 @@ func (s *Server) reinstallFromRAMFirstStage(stage, dst string) error {
 		return err
 	}
 	if err = s.otaFx().stageToNAND(stage, out, make([]byte, 32*1024)); err != nil {
-		temp.discard()
+		if !errors.Is(err, errReceiveSuperseded) {
+			temp.discard()
+		}
 		return err
 	}
 	return temp.install(dst, fi.Size(), fi.Size(), nandWriteState{})
@@ -557,8 +614,9 @@ func (s *Server) reinstallFromRAMFirstStage(stage, dst string) error {
 
 // streamIntoRAMStage writes src into stage, hashing into h, and enforces the
 // size limits. It returns the bytes received; on error the caller removes the
-// stage. A failure on the speaker's side wraps errRAMFirstStageWrite.
-func streamIntoRAMStage(stage string, src io.Reader, h hash.Hash, buf []byte, maxSize int64) (int64, error) {
+// stage. A failure on the speaker's side wraps errRAMFirstStageWrite. wrote is
+// called with the bytes of each write.
+func streamIntoRAMStage(stage string, src io.Reader, h hash.Hash, buf []byte, maxSize int64, wrote func(int64)) (int64, error) {
 	out, err := os.OpenFile(stage, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
 	if err != nil {
 		return 0, fmt.Errorf("%w: %w", errRAMFirstStageWrite, err)
@@ -577,6 +635,7 @@ func streamIntoRAMStage(stage string, src io.Reader, h hash.Hash, buf []byte, ma
 				return n, fmt.Errorf("%w: %w", errRAMFirstStageWrite, werr)
 			}
 			n += int64(nr)
+			wrote(int64(nr))
 		}
 		if rerr == io.EOF {
 			break

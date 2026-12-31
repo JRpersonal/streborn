@@ -2,6 +2,7 @@ package webui
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"io"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"runtime"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -148,8 +150,9 @@ func TestAnOvertakenCopyStopsWriting(t *testing.T) {
 	if err := copyStageToNAND(stage, out, make([]byte, 32<<10)); !errors.Is(err, errReceiveSuperseded) {
 		t.Errorf("err = %v, want errReceiveSuperseded", err)
 	}
-	if n := written(); n == 0 || n == size {
-		t.Errorf("the overtaken copy wrote %d bytes, want it stopped in the middle", n)
+	// The newer upload has emptied the file, and a last step can have followed.
+	if n := written(); n == size {
+		t.Error("the overtaken copy wrote on to the end")
 	}
 }
 
@@ -246,4 +249,227 @@ func TestTheInstalledAgentIsExecutable(t *testing.T) {
 			check("the second copy")
 		}
 	}
+}
+
+// A copy that finds no room because a newer one is being written must not take
+// the swap: that would replace the newer agent after all.
+func TestAnOvertakenCopyThatFindsNoRoomIsNotSwappedIn(t *testing.T) {
+	t.Parallel()
+	rig := newRAMFirstRig(t, 60<<20, 60<<10)
+	body := patternBytes(2 << 20)
+	rig.fx.stageToNAND = func(_ string, out *os.File, _ []byte) error {
+		_ = out.Close()
+		newer, err := rig.s.ota.takeTemp(out.Name()).create()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = newer.Close()
+		return &os.PathError{Op: "write", Path: out.Name(), Err: syscall.ENOSPC}
+	}
+	got, err := rig.s.receiveAgentBinary(rig.dst, bytes.NewReader(body), int64(len(body)), 30<<20)
+	if !errors.Is(err, errReceiveSuperseded) || got.ramStaged {
+		t.Errorf("got %+v, %v, want errReceiveSuperseded and no swap", got, err)
+	}
+	if rig.s.ota.swapStageHeld.Load() {
+		t.Error("the swap stage is still claimed")
+	}
+	assertGone(t, "the swap stage", rig.stage)
+	assertNoRAMFirstStages(t, rig.stageDir)
+	if _, err := os.Stat(rig.dst + ".new"); err != nil {
+		t.Errorf("the newer upload's file: %v", err)
+	}
+}
+
+// The file of an overtaken upload gives its room back at once, also while that
+// upload only waits for its next bytes. A file somebody has moved elsewhere, over
+// the agent for example, stays whole.
+func TestANewerUploadEmptiesOnlyTheRemovedFile(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS != "linux" {
+		t.Skip("needs the link count")
+	}
+	for _, moved := range []bool{false, true} {
+		dst := filepath.Join(t.TempDir(), "agent")
+		st := &ramFirstState{}
+		old, err := st.takeTemp(dst + ".new").create()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Write(make([]byte, 1000)); err != nil {
+			t.Fatal(err)
+		}
+		if moved { // as a push over SSH does with the file it wrote into
+			if err := os.Rename(dst+".new", dst); err != nil {
+				t.Fatal(err)
+			}
+		}
+		newer, err := st.takeTemp(dst + ".new").create()
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := int64(0)
+		if moved {
+			want = 1000
+		}
+		if fi, err := old.Stat(); err != nil || fi.Size() != want {
+			t.Errorf("moved %v: the older file: %v, %v, want %d bytes", moved, fi, err, want)
+		}
+		_ = old.Close()
+		_ = newer.Close()
+	}
+}
+
+// Three uploads that start close together: the memory is enough for two whole
+// ones. The third must see what the first two still expect, not only what has
+// arrived, and take the way straight onto the flash.
+func TestUploadsAtOnceDoNotPromiseTheSameMemoryTwice(t *testing.T) {
+	t.Parallel()
+	const need = 4 << 20
+	for name, c := range map[string]struct{ stageAvail, memKB int64 }{
+		"memory":       {1 << 30, (2*need + ramFirstMemFloor + need/2) / 1024},
+		"the RAM disk": {2*need + ramFirstStageSlack + need/2, 1 << 20},
+	} {
+		rig := newRAMFirstRig(t, 0, 0)
+		var dropped atomic.Bool
+		rig.fx.nandHasRoom = func(string, int64) bool { return dropped.Load() }
+		rig.fx.nandAvail = func(string) (int64, int64, bool) { return 0, 1 << 30, true }
+		rig.s.spotifyStop = func() bool { dropped.Store(true); return true }
+		inRAM := func() (sum int64) { // what has arrived is no longer free
+			for _, p := range ramFirstStages(t, rig.stageDir) {
+				if fi, err := os.Stat(p); err == nil {
+					sum += fi.Size()
+				}
+			}
+			return sum
+		}
+		rig.fx.ramStageAvail = func(string) (int64, bool) { return c.stageAvail - inRAM(), true }
+		rig.fx.memAvailableKB = func() int64 { return c.memKB - inRAM()/1024 }
+
+		release := make(chan struct{})
+		var wg sync.WaitGroup
+		for i := range 3 {
+			begun := make(chan struct{})
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				first := true
+				src := io.MultiReader(bytes.NewReader(make([]byte, 64<<10)), readerFunc(func([]byte) (int, error) {
+					if first {
+						first = false
+						close(begun)
+					}
+					<-release
+					return 0, errors.New("connection reset by peer")
+				}))
+				_, _ = rig.s.receiveAgentBinary(rig.dst, src, need, 30<<20)
+			}()
+			<-begun
+			if got, want := len(ramFirstStages(t, rig.stageDir)), min(i+1, 2); got != want {
+				t.Errorf("%s: %d uploads in memory after %d have begun, want %d", name, got, i+1, want)
+			}
+		}
+		close(release)
+		wg.Wait()
+		if n := len(rig.s.ota.ramFirstActive); n != 0 {
+			t.Errorf("%s: %d claims are left after all have ended", name, n)
+		}
+		if stage := rig.s.ramFirstRoute(need); stage == "" {
+			t.Errorf("%s: a single upload after them no longer goes into memory", name)
+		}
+	}
+}
+
+// A claim on the memory ends with its upload, also when that panics, and counts
+// down as the bytes arrive.
+func TestTheClaimOnTheMemoryEndsWithItsUpload(t *testing.T) {
+	t.Parallel()
+	rig := newRAMFirstRig(t, 60<<20, 60<<10)
+	expected := func() int64 {
+		rig.s.ota.ramFirstActiveMu.Lock()
+		defer rig.s.ota.ramFirstActiveMu.Unlock()
+		return rig.s.ota.expectedLocked()
+	}
+	const need = 4 << 20
+	src := io.MultiReader(bytes.NewReader(make([]byte, 1<<20)), readerFunc(func([]byte) (int, error) {
+		if got := expected(); got != need-1<<20 {
+			t.Errorf("after 1 MB of 4: %d bytes expected", got)
+		}
+		panic("in the middle of the body")
+	}))
+	func() {
+		defer func() { _ = recover() }()
+		_, _ = rig.s.receiveAgentBinary(rig.dst, src, need, 30<<20)
+	}()
+	assertNoRAMFirstStages(t, rig.stageDir)
+	if n := len(rig.s.ota.ramFirstActive); n != 0 {
+		t.Errorf("%d claims left after the panic", n)
+	}
+
+	// A whole one expects nothing more, even if it was shorter than announced.
+	body := patternBytes(1 << 20)
+	got, err := rig.s.receiveAgentBinary(rig.dst, bytes.NewReader(body), need, 30<<20)
+	if err != nil || got.ramFirstStage == "" {
+		t.Fatalf("%+v, %v", got, err)
+	}
+	if n := expected(); n != 0 {
+		t.Errorf("a whole upload still expects %d bytes", n)
+	}
+
+	// An upload that goes on into the swap stage claims its share as well.
+	rig.s.ota.releaseRAMFirstStage(got.ramFirstStage)
+	src = io.MultiReader(bytes.NewReader(body[:64<<10]), readerFunc(func([]byte) (int, error) {
+		if got := expected(); got != need-64<<10 {
+			t.Errorf("the swap stage after 64 KB: %d bytes expected", got)
+		}
+		return 0, errors.New("connection reset by peer")
+	}))
+	_, _ = rig.s.spillToRAMStage(nil, 0, nil, src, sha256.New(), make([]byte, 32<<10), need, 30<<20, errInsufficientNAND)
+	if n := len(rig.s.ota.ramFirstActive); n != 0 {
+		t.Errorf("%d claims left after the spill", n)
+	}
+}
+
+// A push over SSH that has put its own file at the name does not take the
+// ownership. The copy it stops must leave that file alone.
+func TestAnOvertakenCopyLeavesTheSSHFileAlone(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("an open file cannot be removed there")
+	}
+	rig := newRAMFirstRig(t, 60<<20, 60<<10)
+	body := patternBytes(2 << 20)
+	tmp := rig.dst + ".new"
+	rig.fx.stageToNAND = func(stage string, out *os.File, buf []byte) error {
+		if err := os.Remove(tmp); err != nil {
+			t.Error(err)
+		}
+		mustWrite(t, tmp, []byte("ssh"), 0o755)
+		return copyStageToNAND(stage, out, buf)
+	}
+	check := func(way string, err error) {
+		if !errors.Is(err, errReceiveSuperseded) {
+			t.Errorf("%s: err = %v, want errReceiveSuperseded", way, err)
+		}
+		if b, _ := os.ReadFile(tmp); string(b) != "ssh" {
+			t.Errorf("%s: the pushed file holds %q", way, b)
+		}
+	}
+	_, err := rig.s.receiveAgentBinary(rig.dst, bytes.NewReader(body), int64(len(body)), 30<<20)
+	check("memory first", err)
+	stage := filepath.Join(rig.stageDir, "whole")
+	mustWrite(t, stage, body, 0o600)
+	check("the second copy", rig.s.reinstallFromRAMFirstStage(stage, rig.dst))
+}
+
+// What an interrupted update left behind goes as soon as the next one begins,
+// also when that one is received into memory first.
+func TestAnUploadRemovesTheLeftoverOfAnEarlierOne(t *testing.T) {
+	t.Parallel()
+	rig := newRAMFirstRig(t, 60<<20, 60<<10)
+	mustWrite(t, rig.dst+".new", []byte("left behind"), 0o755)
+	src := &failingReader{r: bytes.NewReader(make([]byte, 1<<20)), left: 64 << 10}
+	if _, err := rig.s.receiveAgentBinary(rig.dst, src, 1<<20, 30<<20); err == nil {
+		t.Fatal("precondition: the upload breaks off")
+	}
+	assertGone(t, "the leftover", rig.dst+".new")
 }

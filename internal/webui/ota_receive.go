@@ -91,8 +91,10 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 	}
 	// RAM first: when the speaker has the memory, the whole body lands in the
 	// RAM stage before the engine is touched at all (ota_ramfirst.go).
-	if st.enginePending && s.ramFirstRoute(need) {
-		return s.receiveRAMFirst(tmp, dst, dir, src, h, buf, need, maxSize)
+	if st.enginePending {
+		if stage := s.ramFirstRoute(need); stage != "" {
+			return s.receiveRAMFirst(stage, tmp, dst, dir, src, h, buf, need, maxSize)
+		}
 	}
 	gate := &engineReclaimGate{s: s, dir: dir, need: need}
 	temp := ota.takeTemp(tmp)
@@ -147,6 +149,11 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 					res, serr := s.spillToRAMStage(f, n, buf[nw:nr], src, h, buf, need, maxSize, cerr)
 					_ = f.Close()
 					temp.remove(n)
+					if serr != nil && !temp.owned() {
+						// The newer upload has emptied this one's file. The app
+						// repeats a 507, and this must end.
+						serr = uploadReadError{errReceiveSuperseded}
+					}
 					return res, serr
 				}
 				_ = f.Close()
@@ -209,6 +216,11 @@ func (s *Server) spillToRAMStage(part *os.File, written int64, pending []byte, s
 		ota.releaseSwapStage()
 		return receivedAgent{}, fmt.Errorf("%w (RAM stage: %w)", nandErr, err)
 	}
+	// ramFirstRoute counts what is still to come as used.
+	ota.ramFirstActiveMu.Lock()
+	ota.expectLocked(stage, need)
+	ota.ramFirstActiveMu.Unlock()
+	defer ota.forgetRAMFirstStage(stage)
 	fail := func(e error) (receivedAgent, error) {
 		_ = out.Close()
 		_ = os.Remove(stage)
@@ -224,6 +236,7 @@ func (s *Server) spillToRAMStage(part *os.File, written int64, pending []byte, s
 			return fail(fmt.Errorf("%w (RAM stage: copy partial write: %d of %d bytes, %w)", nandErr, c, written, err))
 		}
 		n = c
+		ota.stageGot(stage, c)
 	}
 	if len(pending) > 0 {
 		// pending aliases buf; write it before buf is reused below.
@@ -243,6 +256,7 @@ func (s *Server) spillToRAMStage(part *os.File, written int64, pending []byte, s
 				return fail(fmt.Errorf("%w (RAM stage: %w)", nandErr, werr))
 			}
 			n += int64(nr)
+			ota.stageGot(stage, int64(nr))
 		}
 		if rerr == io.EOF {
 			break

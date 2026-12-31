@@ -163,6 +163,10 @@ func TestSpillToRAMStageReassemblesTheWholeUpload(t *testing.T) {
 		}
 		mustWrite(t, tmp, make([]byte, written), 0o755)
 	}
+	// The handle stands where the write ended.
+	if _, err := part.Seek(written, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
 	got, err := s.spillToRAMStage(part, written, pending, rest, h, make([]byte, 32<<10), int64(len(body)), 30<<20, errInsufficientNAND)
 	if err != nil {
 		t.Fatalf("spill: %v", err)
