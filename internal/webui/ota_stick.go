@@ -1,6 +1,7 @@
 package webui
 
 import (
+	"compress/gzip"
 	"io"
 	"log/slog"
 	"os"
@@ -118,11 +119,21 @@ func copyFileSynced(src, dst string, perm os.FileMode) (int64, error) {
 		return 0, err
 	}
 	defer func() { _ = in.Close() }()
+	var r io.Reader = in
+	if isPackedFile(src) {
+		// The stick gets the agent itself (ota_packed.go).
+		if _, err = in.Seek(packedHeaderSize, io.SeekStart); err == nil {
+			r, err = gzip.NewReader(in)
+		}
+		if err != nil {
+			return 0, err
+		}
+	}
 	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, perm)
 	if err != nil {
 		return 0, err
 	}
-	n, err := io.CopyBuffer(out, in, make([]byte, 64*1024))
+	n, err := io.CopyBuffer(out, r, make([]byte, 64*1024))
 	if err == nil {
 		err = out.Sync()
 	}

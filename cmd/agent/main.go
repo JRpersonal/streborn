@@ -47,6 +47,10 @@ func main() {
 				os.Exit(1)
 			}
 			return
+		case "str-unpack", "str-check":
+			// Meant for a packed agent (internal/webui/ota_packed.go); this
+			// one is unpacked already.
+			return
 		}
 	}
 

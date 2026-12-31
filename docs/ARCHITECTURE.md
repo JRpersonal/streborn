@@ -859,7 +859,7 @@ sequenceDiagram
     Note over App,Stick: otherwise the next boot's stick->NAND sync<br/>would revert the freshly updated binary
     App->>Agent: POST /api/agent/sidecar<br/>(Spotify engine staged before the push, where it fits)
     App->>Agent: HTTP preflight, then POST /api/agent/update<br/>(raw ARM binary, ELF-checked, with an SSH-OTA fallback<br/>on preflight rejection or mid-upload failure)
-    Note over Agent,NAND: tight NAND: the body is received into RAM first,<br/>the engine is dropped only once it is complete,<br/>then the agent is written and verified
+    Note over Agent,NAND: tight NAND: the body is received into RAM first,<br/>the engine is dropped only once it is complete,<br/>then the agent is written and verified<br/>(a packed one: see "A packed update" below)
     Agent->>NAND: write new binary, chmod +x
     Agent->>Agent: respond {action: reboot},<br/>reboot the whole box ~1.5 s later<br/>(self-restart only if reboot fails)
     App->>Agent: poll /api/agent/version<br/>until the new build answers
@@ -877,6 +877,67 @@ the pre-checks and dialogs, maps the `box:update:phase` events to
 text, and renders them. The live harnesses
 (`ota_live_contract_test.go`, `ota_live_fleet_test.go`) drive the
 same two methods headless.
+
+#### A packed update
+
+An agent that answers `agentUpload: "gzip-1"` on `/api/agent/version` also
+takes the update gzip-packed (`internal/webui/ota_packed.go`): one gzip
+member as the body, its exact `Content-Length`, and the headers
+`X-STR-Packed-Sha256`, `X-STR-Agent-Sha256` and `X-STR-Agent-Size` (the
+hash of the gzip data, and hash and size of the agent in it). A sender
+never guesses: without the field it sends the plain binary, and the plain
+upload stays exactly as it was. The endpoint's LAN gate applies to both;
+the hashes guard against damage, they do not prove who sent it.
+
+About 8 MB wait in RAM instead of 19, so the transfer is complete and
+both hashes are checked before the Spotify engine is dropped or the flash
+changes. When even that does not fit in RAM, or the flash has plenty of
+room, the body is unpacked as it arrives and takes the plain way.
+
+Where the unpacked agent next to the old one would leave less than 3 MB,
+the **packed file itself** is installed, under the agent's own name. It is
+a program: a 4 KB `sh` script in front of the gzip data. Whatever starts
+the agent (`run.sh`, its watchdogs, a hand-over helper, any older version
+of them) starts it, and it unpacks itself to `streborn-armv7l.new`, syncs,
+drops the page cache, compares the SHA-256, renames the result over itself
+and becomes the agent with the same PID. `run.sh` knows nothing about it
+on purpose: a boot script that has to be able to restore an agent is one
+the speaker may not have yet.
+
+| Step | On flash at the agent's path | A power cut here starts |
+|---|---|---|
+| Receive into RAM, check both hashes, test-unpack with the speaker's own tools | old agent, engine | old agent |
+| Drop the engine | old agent | old agent |
+| Write `.new` (packed), sync, verify | old agent | old agent |
+| Rename over the agent, sync the directory | packed agent (or still the old one) | whichever is there; the packed one unpacks |
+| Old agent exits, its blocks are free | packed agent | packed agent, unpacks |
+| Write `.new` (unpacked), sync, verify | packed agent | packed agent, starts over |
+| Rename over itself, sync, reboot | new agent (or still the packed one) | new agent |
+
+Each change of that path is one rename of a synced and verified file. Every
+upload writes a file of its own, and asking whether it is still the newest and
+renaming it are one step (`tempFile`), so two uploads at once cannot mix. On a
+speaker that reboots after an update a helper does the unpacking before
+the reboot, so it does not run into the boot watchdog; the boot does it
+only after a power cut. Started twice, the later script waits for the
+earlier. It does so from a 4 KB copy of itself in `/dev/shm`, so that it does
+not hold the packed file on the flash, and under the agent's name, so that
+whoever stops the agent by name stops it too. The helper's unpacking gives up
+the wait once the file is unpacked, after two minutes at most, so the reboot
+always comes. Without room for the unpacked agent it drops the engine, then
+runs the agent from `/dev/shm/streborn-packed/` and stays in place for the
+next start. If the speaker's `sh`, `dd`, `gzip` and `sha256sum` do not
+pass the test, only the unpacked agent is ever written.
+
+If neither form fits next to the old agent, the speaker answers 507 and
+keeps the old one. The sender then sends the plain binary at once, and that
+goes through the tier-3 swap. A packed file never does: where it does not fit
+next to the old agent, the unpacked one would not fit next to it either, and
+the speaker would run from RAM for good.
+
+The number in `gzip-1` is the revision of the receiving side. An app sends
+packed only to the revisions it lists, and can leave out agent versions
+(`desktop-app/otapacked.go`).
 
 Every run writes down what each speaker should end up running
 (`update-intent.json`, `desktop-app/updateintent.go`) before the
@@ -1100,7 +1161,9 @@ picture.
 /mnt/nv/streborn/             persistent across reboots and Bose factory reset
   run-override.sh             NAND copy that takes priority over the stick's run.sh
   bin/streborn-armv7l         agent binary; replaced by an OTA and then verified
-                              on flash (sync + drop_caches + re-read)
+                              on flash (sync + drop_caches + re-read). During an
+                              update of a tight flash it is a script with the
+                              gzip-packed agent behind it, until its first start
   bin/go-librespot            Spotify Connect engine; from the stick or pushed
                               over HTTP by the desktop app, and re-pushed after
                               the agent drops it to make room for an update
@@ -1171,6 +1234,10 @@ cut.
                               came up with no usable nameserver
 /tmp/streborn-agent-heartbeat.json, per-boot guard flags, trust-store overlays
 /dev/shm/streborn-ota.stage   OTA staging when NAND cannot hold two agent copies
+/dev/shm/streborn-wait.<pid>/ a second packed agent waiting for the first; the
+                              folder goes as soon as it runs
+/dev/shm/streborn-packed/     where a packed agent runs from when the flash has
+                              no room to unpack it (internal/webui/ota_packed.go)
 /dev/shm/streborn-rescue/streborn-armv7l
                               the staged agent, moved here and run from RAM when
                               that swap could not write it to NAND; it retries
