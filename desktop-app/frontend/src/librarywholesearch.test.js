@@ -59,6 +59,38 @@ describe('the whole-library search', () => {
   });
 });
 
+// #2967: with one server open its search answers from that server alone, and
+// the search row says which servers it asks.
+describe('the server a search is limited to', () => {
+  const run = (libState) => new Function('t', 'libState', `${srcOf('librarySearchServer')}\n${srcOf('librarySearchScopeText')}\n${srcOf('librarySearchLabel')}
+    return { srv: librarySearchServer(), text: librarySearchScopeText(), label: librarySearchLabel() };`)(
+    (k, v) => (v ? `${k}:${v.name}` : k), libState);
+  const servers = [{ udn: 'a', friendlyName: 'NAS' }, { udn: 'b', friendlyName: 'Soundbar' }];
+  const idle = { active: false, udn: '' };
+
+  it('is the open server, and every server while none is open', () => {
+    expect(run({ servers, currentUDN: 'a', search: idle })).toEqual({ srv: servers[0], text: 'library.searchesOnly:NAS', label: 'library.searchIn: NAS' });
+    expect(run({ servers, currentUDN: '', search: idle })).toEqual({ srv: null, text: 'library.searchesAll', label: 'ui2.library.searchLabel' });
+  });
+
+  it('stays what the results on screen are from', () => {
+    expect(run({ servers, currentUDN: 'a', search: { active: true, udn: '' } }).text).toBe('library.searchesAll');
+    expect(run({ servers, currentUDN: 'b', search: { active: true, udn: 'a' } }).text).toBe('library.searchesOnly:NAS');
+  });
+
+  it('says nothing about it with one server', () => {
+    expect(run({ servers: servers.slice(0, 1), currentUDN: 'a', search: idle }).text).toBe('');
+  });
+
+  it('has its lines in every language', () => {
+    for (const f of readdirSync(bundleDir).filter((n) => n.endsWith('.json'))) {
+      const b = JSON.parse(readFileSync(join(bundleDir, f), 'utf8'));
+      expect(b['library.searchesOnly'], f).toContain('{{name}}');
+      expect(b['library.searchesAll'], f).toBeTruthy();
+    }
+  });
+});
+
 // #1705: a search that finds nothing, or finds something on one server only,
 // says which servers it asked and which of them had nothing.
 describe('the servers a whole-library search asked', () => {
@@ -75,6 +107,13 @@ describe('the servers a whole-library search asked', () => {
   it('leaves out a server that did not answer, and one cut short keeps its own note', () => {
     expect(coverage(SERVERS, { unanswered: ['PC two'], incomplete: ['NAS'], items: [{ server: 'PC one' }, { server: 'http://192.0.2.1:8200/' }] }))
       .toBe('library.wholeSearchAsked:PC one, NAS, http://192.0.2.1:8200/');
+  });
+
+  it('names only the server that was searched (#2967)', () => {
+    const S = [{ udn: 'a', friendlyName: 'NAS' }, { udn: 'b', friendlyName: 'Soundbar' }];
+    expect(coverage(S, { udn: 'a', items: [{ server: 'NAS' }] })).toBe('library.wholeSearchAsked:NAS');
+    expect(coverage(S, { udn: 'a' })).not.toContain('Soundbar');
+    expect(coverage(S, { udn: '', items: [{ server: 'NAS' }] })).toBe('library.wholeSearchAsked:NAS, Soundbar library.wholeSearchNoHits:Soundbar');
   });
 
   it('says nothing while searching or with no server', () => {

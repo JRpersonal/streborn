@@ -249,6 +249,8 @@
   "library.wholeSearchBtn": "Ara",
   "library.wholeSearching": "Aranıyor…",
   "library.searchIn": "Ara",
+  "library.searchesOnly": "Yalnızca şurada arar: {{name}}.",
+  "library.searchesAll": "Tüm müzik sunucularında arar.",
   "library.fieldAll": "Tümü",
   "library.fieldAlbum": "Albüm",
   "library.fieldArtist": "Sanatçı",

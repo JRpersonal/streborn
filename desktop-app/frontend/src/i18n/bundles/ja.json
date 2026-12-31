@@ -249,6 +249,8 @@
   "library.wholeSearchBtn": "検索",
   "library.wholeSearching": "検索中…",
   "library.searchIn": "検索対象",
+  "library.searchesOnly": "{{name}} だけを検索します。",
+  "library.searchesAll": "すべての音楽サーバーを検索します。",
   "library.fieldAll": "すべて",
   "library.fieldAlbum": "アルバム",
   "library.fieldArtist": "アーティスト",

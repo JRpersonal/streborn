@@ -947,12 +947,13 @@ func librarySearchField(raw string) string {
 	return dlna.SearchAny
 }
 
-// SearchLibrary searches the WHOLE library of EVERY media server the app
-// knows, not only the folder that is open (#1325), for tracks whose field
-// contains query. field is any, title, artist or album (dlna.SearchAny and
-// friends). The servers are asked in parallel, each with its own timeout, and
-// the hits come back merged, each naming its server.
-func (a *App) SearchLibrary(query, field string) (LibrarySearchResult, error) {
+// SearchLibrary searches a WHOLE library, not only the folder that is open
+// (#1325), for tracks whose field contains query. field is any, title, artist
+// or album (dlna.SearchAny and friends). udn is the one media server to search,
+// the one opened in the Library (discussion #2967); "" searches every server
+// the app knows, in parallel, each with its own timeout, and the hits come
+// back merged, each naming its server.
+func (a *App) SearchLibrary(query, field, udn string) (LibrarySearchResult, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
 		return LibrarySearchResult{}, nil
@@ -960,9 +961,14 @@ func (a *App) SearchLibrary(query, field string) (LibrarySearchResult, error) {
 	a.libraryMu.Lock()
 	servers := make([]dlna.Server, 0, len(a.libraryServers))
 	for _, s := range a.libraryServers {
-		servers = append(servers, s)
+		if udn == "" || s.UDN == udn {
+			servers = append(servers, s)
+		}
 	}
 	a.libraryMu.Unlock()
+	if len(servers) == 0 && udn != "" {
+		return LibrarySearchResult{}, fmt.Errorf("media server %q unknown, call ListMediaServers first", udn)
+	}
 	if len(servers) == 0 {
 		return LibrarySearchResult{}, fmt.Errorf("no media server known, call ListMediaServers first")
 	}

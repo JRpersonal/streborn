@@ -249,6 +249,8 @@
   "library.wholeSearchBtn": "Zoeken",
   "library.wholeSearching": "Zoeken…",
   "library.searchIn": "Zoeken in",
+  "library.searchesOnly": "Doorzoekt alleen {{name}}.",
+  "library.searchesAll": "Doorzoekt al je muziekservers.",
   "library.fieldAll": "Alles",
   "library.fieldAlbum": "Album",
   "library.fieldArtist": "Artiest",

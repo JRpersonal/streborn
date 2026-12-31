@@ -76,9 +76,49 @@ func TestSearchServersMergesEveryServerAndNamesTheMissingOnes(t *testing.T) {
 
 func TestSearchLibraryIgnoresAnEmptyQuery(t *testing.T) {
 	a := &App{}
-	out, err := a.SearchLibrary("   ", dlna.SearchAny)
+	out, err := a.SearchLibrary("   ", dlna.SearchAny, "")
 	if err != nil || len(out.Items) != 0 || out.Searched != 0 {
 		t.Fatalf("got %+v, %v; want nothing asked", out, err)
+	}
+}
+
+// Discussion #2967: with one server opened in the Library, a hit from another
+// server showed up. The search asks only the server it is given; without one
+// it asks all of them.
+func TestSearchLibraryAsksOnlyTheChosenServer(t *testing.T) {
+	old := librarySearchFn
+	t.Cleanup(func() { librarySearchFn = old })
+	var mu sync.Mutex
+	var asked []string
+	librarySearchFn = func(_ context.Context, srv dlna.Server, _, _ string) serverSearch {
+		mu.Lock()
+		asked = append(asked, srv.FriendlyName)
+		mu.Unlock()
+		return serverSearch{Path: searchPathSearch, Items: []dlna.Item{
+			{ID: "1", Title: "Limelight", Class: "object.item.audioItem.musicTrack", StreamURL: "http://192.0.2.1/" + srv.UDN},
+		}}
+	}
+	a := &App{libraryServers: map[string]dlna.Server{
+		"uuid:nas":       {UDN: "uuid:nas", FriendlyName: "NAS"},
+		"uuid:soundbar":  {UDN: "uuid:soundbar", FriendlyName: "Soundbar"},
+		"uuid:media-box": {UDN: "uuid:media-box", FriendlyName: "Media box"},
+	}}
+	out, err := a.SearchLibrary("limelight", dlna.SearchAny, "uuid:nas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(asked) != 1 || asked[0] != "NAS" || out.Searched != 1 || len(out.Items) != 1 || out.Items[0].Server != "NAS" {
+		t.Fatalf("asked %v, got %+v; want the NAS only", asked, out)
+	}
+	asked = nil
+	out, err = a.SearchLibrary("limelight", dlna.SearchAny, "")
+	if err != nil || len(asked) != 3 || out.Searched != 3 || len(out.Items) != 3 {
+		t.Fatalf("asked %v, got %+v, %v; want all three", asked, out, err)
+	}
+	// A server that is gone is an error, never a silent search of the others.
+	asked = nil
+	if _, err = a.SearchLibrary("limelight", dlna.SearchAny, "uuid:gone"); err == nil || len(asked) != 0 {
+		t.Fatalf("asked %v, err %v; want an error and nothing asked", asked, err)
 	}
 }
 

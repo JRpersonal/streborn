@@ -84,6 +84,82 @@ test.describe('UI 2.0 Library search', () => {
   });
 });
 
+// Discussion #2967: with one server open, its search also listed hits from
+// another one.
+const OTHER = { udn: 'uuid:demo-soundbar', friendlyName: 'Soundbar', manufacturer: 'Demo', modelName: 'Soundbar', iconURL: '', address: '192.0.2.61' };
+const TWO = { bindings: { ListMediaServers: { value: [MEDIA_SERVERS[0], OTHER] } } };
+const hit = (server) => ({ id: `h-${server}`, title: 'Blue Hour', artist: 'Ada Demo Trio', album: 'Evening Sessions', durationSec: 200, mimeType: 'audio/flac', albumArtURL: '', streamURL: `http://192.0.2.60/${encodeURIComponent(server)}.flac`, server });
+const both = { value: { items: [hit(NAS), hit(OTHER.friendlyName)], unanswered: [], partial: false } };
+
+test.describe('two servers', () => {
+  test.use({ ui2: true, scenario: TWO });
+
+  test('5. the open server limits the search, and the others are one button away', async ({ app, mock }) => {
+    const { page } = app;
+    await page.locator('#ui2Tabs .ui2-nav-item[data-view="library"]').click();
+    const scope = lib(page).locator('.lib2-search-scope');
+    await expect(scope).toHaveText(en('library.searchesAll'));
+    await lib(page).locator('.lib2-server', { hasText: NAS }).click();
+    await expect(heading(page)).toHaveText(NAS);
+    await expect(scope).toHaveText(en('library.searchesOnly', { name: NAS }));
+    await expect(lib(page).locator('#libWholeQ')).toHaveAccessibleName(`${en('library.searchIn')}: ${NAS}`);
+
+    await search(page, 'blue', 'any');
+    await mock.expectCalled('SearchLibrary', { pred: (c) => c.args[2] === MEDIA_SERVERS[0].udn, times: 1 });
+    await expect(lib(page).locator('.lib2-search-coverage')).toHaveText(en('library.wholeSearchAsked', { names: NAS }));
+    await expect(lib(page).locator('.lib2-track').first()).toBeVisible();
+    await expect(lib(page).locator('.lib2-level')).not.toContainText(OTHER.friendlyName);
+
+    await mock.set('SearchLibrary', both);
+    await mock.resetCalls();
+    await lib(page).locator('#libWholeAll').click();
+    await mock.expectCalled('SearchLibrary', { pred: (c) => c.args[0] === 'blue' && c.args[2] === '', times: 1 });
+    await expect(lib(page).locator('.lib2-track')).toHaveCount(2);
+    await expect(scope).toHaveText(en('library.searchesAll'));
+    await expect(lib(page).locator('#libWholeAll')).toHaveCount(0);
+    // Hits from every server are no step below the open one.
+    await expect(lib(page).locator('.lib2-crumbs > li')).toHaveText([en('ui2.library.servers'), en('ui2.library.results', { q: 'blue' })]);
+    // Another field keeps asking all of them.
+    await mock.resetCalls();
+    await lib(page).locator('#libWholeField').selectOption('artist');
+    await mock.expectCalled('SearchLibrary', { pred: (c) => c.args[1] === 'artist' && c.args[2] === '', times: 1 });
+  });
+
+  test('6. from the list of servers the search asks all of them', async ({ app, mock }) => {
+    const { page } = app;
+    await mock.set('SearchLibrary', both);
+    await page.locator('#ui2Tabs .ui2-nav-item[data-view="library"]').click();
+    await expect(lib(page).locator('.lib2-server')).toHaveCount(2);
+    await search(page, 'blue', 'any');
+    await mock.expectCalled('SearchLibrary', { pred: (c) => c.args[2] === '', times: 1 });
+    await expect(lib(page).locator('.lib2-track')).toHaveCount(2);
+  });
+});
+
+test.describe('two servers, current layout', () => {
+  test.use({ scenario: TWO });
+
+  test('7. the server in the picker limits the search, and picking another puts its hits away', async ({ app, mock }) => {
+    const { page } = app;
+    const view = page.locator('#view-library');
+    await page.locator('.tab-btn[data-view="library"]').first().click();
+    await expect(view.locator('.library-search-scope')).toHaveText(en('library.searchesAll'));
+    await view.locator('#libServerSelect').selectOption(MEDIA_SERVERS[0].udn);
+    await expect(view.locator('.library-search-scope')).toHaveText(en('library.searchesOnly', { name: NAS }));
+    await view.locator('#libWholeQ').fill('blue');
+    await view.locator('#libWholeQ').press('Enter');
+    await mock.expectCalled('SearchLibrary', { pred: (c) => c.args[2] === MEDIA_SERVERS[0].udn, times: 1 });
+    await expect(view.locator('.lib-ws-play')).toHaveCount(2);
+    await mock.set('SearchLibrary', both);
+    await view.locator('#libWholeAll').click();
+    await expect(view.locator('.library-search-scope')).toHaveText(en('library.searchesAll'));
+    await mock.expectCalled('SearchLibrary', { pred: (c) => c.args[2] === '', times: 1 });
+    await view.locator('#libServerSelect').selectOption(OTHER.udn);
+    await expect(view.locator('.lib-ws-play')).toHaveCount(0);
+    await expect(view.locator('.library-search-scope')).toHaveText(en('library.searchesOnly', { name: OTHER.friendlyName }));
+  });
+});
+
 test.describe('current layout', () => {
   test.use({ scenario: { bindings: { SearchLibrary: { error: 'library search: context deadline exceeded' } } } });
 

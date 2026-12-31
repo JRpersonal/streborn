@@ -264,6 +264,8 @@
   "library.wholeSearchBtn": "Søk",
   "library.wholeSearching": "Søker…",
   "library.searchIn": "Søk i",
+  "library.searchesOnly": "Søker bare på {{name}}.",
+  "library.searchesAll": "Søker på alle musikkserverne dine.",
   "library.fieldAll": "Alle",
   "library.fieldAlbum": "Album",
   "library.fieldArtist": "Artist",

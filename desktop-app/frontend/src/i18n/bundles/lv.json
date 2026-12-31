@@ -249,6 +249,8 @@
   "library.wholeSearchBtn": "Meklēt",
   "library.wholeSearching": "Meklē…",
   "library.searchIn": "Meklēt",
+  "library.searchesOnly": "Meklē tikai šeit: {{name}}.",
+  "library.searchesAll": "Meklē visos tavos mūzikas serveros.",
   "library.fieldAll": "Viss",
   "library.fieldAlbum": "Albums",
   "library.fieldArtist": "Izpildītājs",

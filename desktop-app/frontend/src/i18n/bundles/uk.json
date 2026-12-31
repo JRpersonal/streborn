@@ -249,6 +249,8 @@
   "library.wholeSearchBtn": "Пошук",
   "library.wholeSearching": "Пошук…",
   "library.searchIn": "Шукати в",
+  "library.searchesOnly": "Пошук лише на {{name}}.",
+  "library.searchesAll": "Пошук на всіх твоїх музичних серверах.",
   "library.fieldAll": "Усе",
   "library.fieldAlbum": "Альбом",
   "library.fieldArtist": "Виконавець",

@@ -323,11 +323,11 @@ export function LibraryFolder(udn, objectID) {
   return callOptionalBinding('LibraryFolder', [udn, objectID]);
 }
 
-// SearchLibrary searches the whole library of every media server the app
-// knows, narrowed to any, album, artist or title (#1325). Optional binding,
-// per the note above.
-export function SearchLibrary(query, field) {
-  return callOptionalBinding('SearchLibrary', [query, field]);
+// SearchLibrary searches the whole library of the media server udn, or of every
+// server the app knows without one, narrowed to any, album, artist or title
+// (#1325, #2967). Optional binding, per the note above.
+export function SearchLibrary(query, field, udn) {
+  return callOptionalBinding('SearchLibrary', [query, field, udn || '']);
 }
 
 // CheckFirewall reports whether Windows Firewall blocks this app (cached on the

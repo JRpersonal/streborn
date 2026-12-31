@@ -264,6 +264,8 @@
   "library.wholeSearchBtn": "搜尋",
   "library.wholeSearching": "搜尋中…",
   "library.searchIn": "搜尋範圍",
+  "library.searchesOnly": "僅搜尋 {{name}}。",
+  "library.searchesAll": "搜尋你的所有音樂伺服器。",
   "library.fieldAll": "全部",
   "library.fieldAlbum": "專輯",
   "library.fieldArtist": "演出者",

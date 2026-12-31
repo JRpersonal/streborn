@@ -264,6 +264,8 @@
   "library.wholeSearchBtn": "Hae",
   "library.wholeSearching": "Haetaan…",
   "library.searchIn": "Hae kohteesta",
+  "library.searchesOnly": "Hakee vain palvelimelta {{name}}.",
+  "library.searchesAll": "Hakee kaikilta musiikkipalvelimiltasi.",
   "library.fieldAll": "Kaikki",
   "library.fieldAlbum": "Albumi",
   "library.fieldArtist": "Esittäjä",

@@ -264,6 +264,8 @@
   "library.wholeSearchBtn": "搜索",
   "library.wholeSearching": "正在搜索……",
   "library.searchIn": "搜索范围",
+  "library.searchesOnly": "仅搜索 {{name}}。",
+  "library.searchesAll": "搜索你的所有音乐服务器。",
   "library.fieldAll": "全部",
   "library.fieldAlbum": "专辑",
   "library.fieldArtist": "艺人",

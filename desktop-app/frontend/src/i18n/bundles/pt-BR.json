@@ -264,6 +264,8 @@
   "library.wholeSearchBtn": "Buscar",
   "library.wholeSearching": "Buscando…",
   "library.searchIn": "Buscar em",
+  "library.searchesOnly": "Busca somente em {{name}}.",
+  "library.searchesAll": "Busca em todos os seus servidores de música.",
   "library.fieldAll": "Tudo",
   "library.fieldAlbum": "Álbum",
   "library.fieldArtist": "Artista",

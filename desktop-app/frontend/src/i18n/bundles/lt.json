@@ -249,6 +249,8 @@
   "library.wholeSearchBtn": "Ieškoti",
   "library.wholeSearching": "Ieškoma…",
   "library.searchIn": "Ieškoti",
+  "library.searchesOnly": "Ieškoma tik čia: {{name}}.",
+  "library.searchesAll": "Ieškoma visuose tavo muzikos serveriuose.",
   "library.fieldAll": "Viskas",
   "library.fieldAlbum": "Albumas",
   "library.fieldArtist": "Atlikėjas",

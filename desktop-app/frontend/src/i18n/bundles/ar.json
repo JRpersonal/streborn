@@ -249,6 +249,8 @@
   "library.wholeSearchBtn": "بحث",
   "library.wholeSearching": "جارٍ البحث…",
   "library.searchIn": "البحث في",
+  "library.searchesOnly": "يبحث في {{name}} فقط.",
+  "library.searchesAll": "يبحث في كل خوادم الموسيقى لديك.",
   "library.fieldAll": "الكل",
   "library.fieldAlbum": "الألبوم",
   "library.fieldArtist": "الفنان",

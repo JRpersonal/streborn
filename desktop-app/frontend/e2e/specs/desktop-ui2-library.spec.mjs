@@ -293,12 +293,14 @@ test.describe('UI 2.0 Library', () => {
     await mock.expectCalled('MovePreset', { times: 1, pred: (c) => c.args[0] === LR.host && c.args[2] === 1 && c.args[3] === 2 });
   });
 
-  test('9. the search across every server is one more step, and Back returns without a new browse', async ({ app, mock }) => {
+  test('9. the search of the open server is one more step, and Back returns without a new browse', async ({ app, mock }) => {
     const { page } = app;
     await openLibrary(page);
     await mock.resetCalls();
     const q = lib(page).locator('#libWholeQ');
-    await expect(q).toHaveAccessibleName(en('ui2.library.searchLabel'));
+    await expect(q).toHaveAccessibleName(`${en('library.searchIn')}: ${NAS}`);
+    // One server only: no line on which servers are searched.
+    await expect(lib(page).locator('.lib2-search-scope')).toHaveCount(0);
     await q.fill('blue');
     await q.press('Enter');
     await expect(heading(page)).toHaveText(en('ui2.library.results', { q: 'blue' }));

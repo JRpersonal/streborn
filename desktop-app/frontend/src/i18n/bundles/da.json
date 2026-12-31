@@ -264,6 +264,8 @@
   "library.wholeSearchBtn": "Søg",
   "library.wholeSearching": "Søger…",
   "library.searchIn": "Søg i",
+  "library.searchesOnly": "Søger kun på {{name}}.",
+  "library.searchesAll": "Søger på alle dine musikservere.",
   "library.fieldAll": "Alle",
   "library.fieldAlbum": "Album",
   "library.fieldArtist": "Kunstner",
