@@ -88,12 +88,12 @@ func writeKnownServers(list []knownMediaServer) error {
 }
 
 // mergeKnownServers upserts this scan's live responders into the
-// persisted list, keyed by UDN, and evicts the longest-unseen entries
+// persisted list, keyed by UDN whatever its case, and evicts the longest-unseen entries
 // past knownServersCap. Pure so the merge policy is unit-testable.
 func mergeKnownServers(list []knownMediaServer, servers []dlna.Server, now time.Time) []knownMediaServer {
 	byUDN := make(map[string]int, len(list))
 	for i, k := range list {
-		byUDN[k.UDN] = i
+		byUDN[mediaServerKey(k.UDN)] = i
 	}
 	for _, s := range servers {
 		if s.UDN == "" || s.Location == "" {
@@ -105,11 +105,12 @@ func mergeKnownServers(list []knownMediaServer, servers []dlna.Server, now time.
 			FriendlyName: s.FriendlyName,
 			LastSeen:     now,
 		}
-		if i, ok := byUDN[s.UDN]; ok {
+		key := mediaServerKey(s.UDN)
+		if i, ok := byUDN[key]; ok {
 			list[i] = entry
 			continue
 		}
-		byUDN[s.UDN] = len(list)
+		byUDN[key] = len(list)
 		list = append(list, entry)
 	}
 	if len(list) > knownServersCap {
