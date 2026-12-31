@@ -22,6 +22,12 @@
 // Then the line gets the player's whole width, above the buttons
 // (.is-stacked on the player, shell2.css). It stays there until the window, the
 // text size or the link changes, so pausing does not move the pause button.
+// Nor does it move there on a press: whether the line fits is asked for the
+// line as it is while the music plays, the widest it gets, also while it is
+// paused or starting and has no time yet (.is-fitting, shell2.css). "Paused"
+// and "stopped" give way like "playing", the title's glyph says them too. Asked
+// of the line on screen, a pause at 1000px lifted it for good, and the
+// group's mute stood where the pause button had been.
 //
 // The measure is in fractions of a pixel. scrollWidth and clientWidth are
 // whole pixels, and a bitrate 0.3px short of its words ("320 kbit/s" needing
@@ -43,6 +49,7 @@ export const BRIEF_CLASS = 'is-brief';
 export const CUT_CLASS = 'is-cut';
 export const MEASURE_CLASS = 'is-measuring';
 export const STACKED_CLASS = 'is-stacked';
+export const FITTING_CLASS = 'is-fitting';
 // Under this many CSS pixels a title is a handful of letters.
 export const MIN_ZONE_W = 180;
 
@@ -93,6 +100,17 @@ function fitPieces(zone) {
   return fits();
 }
 
+// fitsPlaying reports whether the line fits beside the buttons while the music
+// plays. A word that is news stands in place of the time, not beside it.
+function fitsPlaying(zone, player) {
+  const word = zone.querySelector(STATE_SEL);
+  const timed = !word || [SPARE_CLASS, BRIEF_CLASS].some((c) => word.classList.contains(c));
+  if (timed) player.classList.add(FITTING_CLASS);
+  const fits = fitPieces(zone);
+  player.classList.remove(FITTING_CLASS);
+  return fits;
+}
+
 // What the stacked layout was chosen for, per player.
 const stackedFor = new WeakMap();
 
@@ -113,9 +131,10 @@ export function fitLine(zone) {
   // for its own name. (At the normal size the speaker list needs the height more,
   // and the slider is longer there instead, shell2.css.)
   const name = typeof player.querySelector === 'function' ? player.querySelector('.group-vol-label') : null;
-  if (fitPieces(zone) && zone.clientWidth >= MIN_ZONE_W && !(name && player.clientWidth < 1000 && isCut(name))) return;
-  stackedFor.set(player, now);
-  player.classList.add(STACKED_CLASS);
+  if (!fitsPlaying(zone, player) || zone.clientWidth < MIN_ZONE_W || (name && player.clientWidth < 1000 && isCut(name))) {
+    stackedFor.set(player, now);
+    player.classList.add(STACKED_CLASS);
+  }
   fitPieces(zone);
 }
 

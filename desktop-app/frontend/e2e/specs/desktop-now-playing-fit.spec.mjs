@@ -90,14 +90,87 @@ test.describe('now playing over the whole width', () => {
   });
 });
 
-test.describe('now playing in a group, Ukrainian, Extra large text', () => {
-  const LR = ROSTER.livingRoom;
-  const members = [LR, ROSTER.bedroom].map((b) => ({ deviceID: b.deviceID, ip: b.host }));
-  const group = { master: LR.deviceID, senderIP: LR.host, members };
-  test.use({
-    ui2: true, fakeClock: true, appLocale: 'uk', scale: '3', viewport: { width: 1000, height: 536 },
-    scenario: { playing: { livingRoom: 'PLAY_STATE', bedroom: 'PLAY_STATE' }, zones: { livingRoom: group, bedroom: group } },
+const LR = ROSTER.livingRoom;
+const members = [LR, ROSTER.bedroom].map((b) => ({ deviceID: b.deviceID, ip: b.host }));
+const group = { master: LR.deviceID, senderIP: LR.host, members };
+const GROUP = { playing: { livingRoom: 'PLAY_STATE', bedroom: 'PLAY_STATE' }, zones: { livingRoom: group, bedroom: group } };
+
+// A press must not move the button it was made on: at 1000px, in a group, the
+// bar moved over the buttons on a pause and stayed there, and the group's mute
+// came to stand under the pointer. From the first press on play as well, when
+// there is no time on the line yet.
+for (const [scale, scenario, places] of [
+  ['1', GROUP, [['en', 1000], ['de', 1000], ['es', 1000], ['pl', 1000], ['lv', 1000], ['ar', 1000], ['es', 1040], ['lv', 1040], ['ar', 1040]]],
+  ['2', {}, [['en', 1000], ['de', 1000], ['ar', 1000]]],
+]) {
+  for (const [locale, width] of places) {
+    test.describe(`play and pause, ${scale === '1' ? 'in a group' : 'one speaker, text size 2'}, ${locale}, ${width}px`, () => {
+      test.use({ ui2: true, fakeClock: true, appLocale: locale, scale, viewport: { width, height: 536 }, scenario });
+
+      test('the pause button stays where it is', async ({ app }) => {
+        test.setTimeout(90_000);
+        const { page } = app;
+        await settle(page, 9_000);
+        await page.addStyleTag({ content: KILL_ANIM });
+        // One speaker's line is only too long with a key and a Mac's wider
+        // letters, and only while it has the time on it.
+        const long = scale !== '1';
+        if (long) await page.addStyleTag({ content: '#ui2Player :is(small, .ui2-go-source-text, .track-time) { letter-spacing: .6px; }' });
+        const at = [];
+        for (const what of long ? ['paused', 'playing', 'paused'] : ['paused', 'playing', 'paused', 'starting', 'playing']) {
+          await play(page, `spotify ${what}`);
+          // Second by second: a place it only passes through counts too.
+          for (let i = 0; i < 33; i++) {
+            await runFor(page, 1_000);
+            if (long) await fromKey(page, bundle(locale)['preset.key'].replace('{{n}}', '11'));
+            at.push(await page.locator('#pauseBtn').evaluate((el) => Math.round(el.getBoundingClientRect().left)));
+          }
+          // The first line drawn is still the one before.
+          if (at.length === 33) at.splice(0, 32);
+        }
+        expect([...new Set(at)]).toHaveLength(1);
+        const a = await page.evaluate(auditNow, '#ui2Player');
+        expect([a.overlap, a.cut, a.outside]).toEqual([[], [], []]);
+      });
+    });
+  }
+}
+
+test.describe('the words for a state', () => {
+  test.use({ ui2: true, fakeClock: true });
+
+  test('say which of them may give way', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    const word = page.locator('#statusMain .now-state');
+    for (const [what, cls] of [['spotify playing', 'now-state is-spare'], ['spotify starting', 'now-state is-brief'], ['spotify paused', 'now-state is-spare'], ['library server gone', 'now-state']]) {
+      await play(page, what);
+      await runFor(page, 33_000);
+      expect((await word.getAttribute('class')).replace(/ is-cut/, ''), what).toBe(cls);
+    }
   });
+});
+
+test.describe('now playing in a group, 760 x 620, Extra large text', () => {
+  test.use({ ui2: true, fakeClock: true, scale: '3', viewport: { width: 760, height: 620 }, scenario: GROUP });
+
+  test('the pause button is clear of the name of the group slider', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    await page.addStyleTag({ content: KILL_ANIM });
+    await play(page, 'spotify playing');
+    await runFor(page, 33_000);
+    await fromKey(page, 'Key 11');
+    await runFor(page, 100);
+    const a = await page.evaluate(auditNow, '#ui2Player');
+    expect(a.stacked).toBe(true);
+    expect(a.pieces['group-name']).toBeTruthy();
+    expect([a.overlap, a.cut, a.outside]).toEqual([[], [], []]);
+  });
+});
+
+test.describe('now playing in a group, Ukrainian, Extra large text', () => {
+  test.use({ ui2: true, fakeClock: true, appLocale: 'uk', scale: '3', viewport: { width: 1000, height: 536 }, scenario: GROUP });
 
   test('the group slider keeps its whole name', async ({ app }) => {
     const { page } = app;

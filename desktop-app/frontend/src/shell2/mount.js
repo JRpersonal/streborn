@@ -531,6 +531,7 @@ function paintGoSource() {
   if (btn.getAttribute('aria-label') !== name) btn.setAttribute('aria-label', name);
   if (btn.title !== name) btn.title = name;
   btn.dataset.view = tgt.view;
+  btn.dataset.list = tgt.list || '';
 }
 
 // goTargetNow is where the button leads for the current speaker right now,

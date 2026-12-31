@@ -107,6 +107,16 @@ export function auditNow(rootSel) {
   add('refused', q('#spotifyRefusedRow')[0]);
   q('.controls > .btn').forEach((el) => add(el.id || el.className, el));
   q('#ui2MoreBtn, #muteBtn, #volDown, #volUp, #musicVolume, #musicVolumeVal, #ui2GroupVolSlot input, #ui2LevelsBtn, .ui2-player-power #powerBtn, .volume-control button').forEach((el) => { if (!pieces.some((p) => p.el === el)) add(el.id || el.className, el); });
+  // The name of the group slider is drawn over the row's top: its words count,
+  // not the box, which is as wide as the slider, nor the empty 2px over and
+  // under the letters.
+  const name = q('.ui2-player-groupvol .group-vol-label')[0];
+  if (name && seen(name)) {
+    const [box, rg] = [name.getBoundingClientRect(), document.createRange()];
+    rg.selectNodeContents(name);
+    const w = rg.getBoundingClientRect();
+    pieces.push({ label: 'group-name', el: name, r: { left: Math.max(w.left, box.left), right: Math.min(w.right, box.right), top: w.top + 2 * zoom, bottom: w.bottom - 2 * zoom } });
+  }
   const out = { overlap: [], cut: [], outside: [], pieces: {} };
   const round = (r) => [r.left, r.top, r.right, r.bottom].map((n) => Math.round(n * 10) / 10);
   for (const p of pieces) out.pieces[p.label] = round(p.r);
@@ -117,6 +127,8 @@ export function auditNow(rootSel) {
       const y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
       // The link's own 40px target may reach under the title; its words do not.
       if (a.label === 'title' && b.label === 'link' && y <= 14 * zoom) continue;
+      // The group slider's name stands in the top of the slider's own row.
+      if ([a, b].some((p) => p.label === 'group-name') && [a, b].some((p) => p.el.closest('.group-vol-row') && p.label !== 'group-name')) continue;
       if (x > 0.5 && y > 0.5) out.overlap.push(`${a.label} x ${b.label} (${Math.round(x)}x${Math.round(y)})`);
     }
   }

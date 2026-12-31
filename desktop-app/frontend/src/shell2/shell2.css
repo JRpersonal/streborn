@@ -2003,6 +2003,13 @@ html.ui2 .ui2-player .status-main > small.now-state.is-cut + small { margin-inli
 /* For one measure, never painted: a piece at the width of its words. */
 html.ui2 .ui2-player .status-main > small.is-measuring,
 html.ui2 .ui2-player :is(.ui2-go-source-text, .group-vol-label).is-measuring { flex: none; width: max-content; min-width: max-content; max-width: none; }
+/* For the same measure: the time as it comes with the music, on a line that has
+   none yet, with a bar for all but a station. */
+html.ui2 .ui2-player.is-fitting:has(.ui2-go-source:not([hidden])) .track-progress.hidden { display: flex !important; }
+html.ui2 .ui2-player.is-fitting .track-progress.hidden .track-bar { display: block !important; }
+html.ui2 .ui2-player.is-fitting .track-progress.hidden .track-time:empty { display: block; }
+html.ui2 .ui2-player.is-fitting .track-progress.hidden .track-time:empty::before { content: "0:00"; }
+html.ui2 .ui2-player.is-fitting:has(.ui2-go-source[data-view="box"][data-list=""]) .track-progress.hidden :is(.track-bar, .track-bar + .track-time) { display: none !important; }
 html.ui2 .ui2-player .status-bar:has(.now-cover:not(.hidden)) { padding-inline-start: 58px; min-height: 48px; }
 /* In the smallest window the words need the room more. */
 @container ui2np (width < 320px) {
@@ -2020,7 +2027,7 @@ html.ui2 .ui2-player .status-bar:has(.now-cover:not(.hidden)) { padding-inline-s
 @container ui2shell (1000px <= width < 1100px) {
   html.ui2 .ui2-player { column-gap: var(--u-space-1); padding-inline: var(--u-space-3); }
   html.ui2 :is(.ui2-player-side, .ui2-player-sound, .ui2-player .controls, .ui2-player .volume-control) { gap: var(--u-space-1); }
-  html.ui2 .ui2-player-groupvol .group-vol-row { min-width: 140px; }
+  html.ui2 .ui2-player-groupvol .group-vol-row { min-width: 148px; }
 }
 
 /* What plays over the whole width of the player, above the buttons, where its
@@ -2048,6 +2055,8 @@ html.ui2 .ui2-player.is-stacked .now-cover { width: 36px; height: 36px; }
 @container ui2shell ((width < 1000px) and (height >= 560px)) or (width < 760px) {
   html.ui2 .ui2-player.is-stacked { grid-template-columns: minmax(0, 1fr) auto; }
   html.ui2 .ui2-player.is-stacked .ui2-player-transport { justify-self: start; }
+  /* The name of the group slider stands above it: clear of the pause button. */
+  html.ui2 .ui2-player.is-stacked.is-grouped :is(.ui2-player-sound, .ui2-player-power) { margin-block-start: 8px; }
 }
 
 /* The "still updating" strip (.ua-mini, style.css) floats at the bottom of the
