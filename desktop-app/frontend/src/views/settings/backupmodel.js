@@ -10,6 +10,7 @@
 
 import { escapeHtml, escapeAttr } from '../../utils.js';
 import { t, getLocale } from '../../i18n/index.js';
+import { isPortableSpeaker } from '../../speakercheck.js';
 
 // The settings a backup can carry, in the order Go restores them
 // (backup_settings.go). Each has a backup.setting.<key> label.
@@ -179,6 +180,12 @@ function skippedLabel(o) {
   return reason ? `${settingLabel(o.key)} (${reason})` : settingLabel(o.key);
 }
 
+// noAnswerText: how to restart a speaker that does not say who it is. A
+// Portable runs on its battery, so unplugging it does nothing (powercycle.js).
+function noAnswerText(r) {
+  return isPortableSpeaker({ model: r.targetModel }) ? t('backup.resultNoAnswerPortable') : t('backup.resultNoAnswer');
+}
+
 // restoreResultHTML draws RestoreBackup's per-speaker outcome: what was written,
 // what already matched, what was skipped and why, what failed.
 export function restoreResultHTML(results, favAdded = 0) {
@@ -188,7 +195,7 @@ export function restoreResultHTML(results, favAdded = 0) {
       : r.target;
     const lines = [];
     if (r.error === 'offline') lines.push(`<div class="setup-warn">${escapeHtml(t('backup.resultOffline'))}</div>`);
-    else if (r.error === 'no answer') lines.push(`<div class="setup-warn">${escapeHtml(t('backup.resultNoAnswer'))}</div>`);
+    else if (r.error === 'no answer') lines.push(`<div class="setup-warn">${escapeHtml(noAnswerText(r))}</div>`);
     else if (r.error) lines.push(`<div class="setup-err">${escapeHtml(t('backup.resultNotFound'))}</div>`);
     if (r.presetsWritten) lines.push(`<div class="setup-ok">${escapeHtml(t('backup.resultPresets', { n: r.presetsWritten }))}</div>`);
     if (r.presetsSkipped) lines.push(`<div class="setup-warn">${escapeHtml(t('backup.resultPresetsSkipped', { n: r.presetsSkipped }))}</div>`);

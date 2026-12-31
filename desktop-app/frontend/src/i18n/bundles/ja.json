@@ -2608,6 +2608,7 @@
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "オフラインのため何も復元されませんでした。電源を入れてもう一度復元してください。",
   "backup.resultNoAnswer": "このスピーカーが正しく応答しないため、何も復元されませんでした。電源プラグを少しの間抜いてから、もう一度復元してください。",
+  "backup.resultNoAnswerPortable": "このスピーカーが正しく応答しないため、何も復元されませんでした。Portable を充電器につなぎ、再起動するまで AUX を約 10 秒長押ししてから、もう一度復元してください。",
   "backup.resultNotFound": "このスピーカーは見つかりませんでした。",
   "backup.resultPresets": "{{n}} 件のプリセットキーを書き込みました。",
   "backup.resultPresetsSkipped": "2段目のキー {{n}} 件を省きました：このスピーカーは1段です。",

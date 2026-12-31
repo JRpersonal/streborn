@@ -2608,6 +2608,7 @@
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "离线，没有恢复任何内容。请打开它后再恢复一次。",
   "backup.resultNoAnswer": "这台音箱没有正常响应，没有恢复任何内容。请拔下它的电源片刻，然后再恢复一次。",
+  "backup.resultNoAnswerPortable": "这台音箱没有正常响应，没有恢复任何内容。请把 Portable 放到充电器上，按住 AUX 约十秒，直到它重启，然后再恢复一次。",
   "backup.resultNotFound": "已经找不到这台音箱了。",
   "backup.resultPresets": "已写入 {{n}} 个预设键。",
   "backup.resultPresetsSkipped": "第二排的 {{n}} 个预设键被略过：这台音箱只有一排。",

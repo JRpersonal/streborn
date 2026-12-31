@@ -2608,6 +2608,7 @@
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "Çevrimdışı, hiçbir şey geri yüklenmedi. Açın ve tekrar geri yükleyin.",
   "backup.resultNoAnswer": "Bu hoparlör düzgün yanıt vermiyor, hiçbir şey geri yüklenmedi. Fişini kısa süreliğine çekin, ardından tekrar geri yükleyin.",
+  "backup.resultNoAnswerPortable": "Bu hoparlör düzgün yanıt vermiyor, hiçbir şey geri yüklenmedi. Portable’ı şarj cihazına takın, yeniden başlayana kadar AUX’u yaklaşık on saniye basılı tutun, ardından tekrar geri yükleyin.",
   "backup.resultNotFound": "Bu hoparlör artık bulunamadı.",
   "backup.resultPresets": "{{n}} ön ayar tuşu yazıldı.",
   "backup.resultPresetsSkipped": "İkinci sıradaki {{n}} tuş atlandı: bu hoparlörde tek sıra var.",

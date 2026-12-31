@@ -2608,6 +2608,7 @@
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "Hors ligne, rien n’a été restauré. Allumez-la et restaurez à nouveau.",
   "backup.resultNoAnswer": "Cette enceinte ne répond pas correctement, rien n’a été restauré. Débranchez-la un instant, puis restaurez à nouveau.",
+  "backup.resultNoAnswerPortable": "Cette enceinte ne répond pas correctement, rien n’a été restauré. Mettez la Portable sur son chargeur, maintenez AUX enfoncé une dizaine de secondes jusqu’à ce qu’elle redémarre, puis restaurez à nouveau.",
   "backup.resultNotFound": "Cette enceinte est introuvable.",
   "backup.resultPresets": "{{n}} touches de présélection écrites.",
   "backup.resultPresetsSkipped": "{{n}} touches de la deuxième rangée omises : cette enceinte n’a qu’une rangée.",
