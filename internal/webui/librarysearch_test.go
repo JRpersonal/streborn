@@ -33,6 +33,8 @@ type fakeCDS struct {
 	narrowHits []fakeTrack
 	// searchFaults makes Search answer a SOAP fault, the Synology shape.
 	searchFaults bool
+	// wideFaults fails only a query that names the artist: titles are indexed.
+	wideFaults bool
 	// children maps an object id to its children. Items are paged with the
 	// StartingIndex the caller sends.
 	children map[string]fakeContainer
@@ -79,7 +81,7 @@ func (f *fakeCDS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if strings.Contains(action, "#Search") {
 		f.searches++
-		if f.searchFaults {
+		if f.searchFaults || f.wideFaults && strings.Contains(string(body), "upnp:artist") {
 			// UPnPError 501, what a server without SearchCaps answers.
 			w.WriteHeader(http.StatusInternalServerError)
 			io.WriteString(w, `<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>s:Client</faultcode><detail><UPnPError xmlns="urn:schemas-upnp-org:control-1-0"><errorCode>501</errorCode></UPnPError></detail></s:Fault></s:Body></s:Envelope>`)
@@ -403,6 +405,11 @@ func TestLibrarySearchReportsPartialOnBudget(t *testing.T) {
 	srv.ModelName = "MinimServer"
 	if items, partial := s.searchOneServer(context.Background(), srv, "no such song"); len(items) != 0 || partial {
 		t.Errorf("MinimServer: got %d items, partial %v; want its empty answer as complete", len(items), partial)
+	}
+	// Only the title-only retry answered: artists and albums were not searched.
+	f.wideFaults = true
+	if _, partial := s.searchOneServer(context.Background(), srv, "no such song"); !partial {
+		t.Error("MinimServer that searched titles only: a walk cut short is partial")
 	}
 	f.searchFaults = true
 	if _, partial := s.searchOneServer(context.Background(), srv, "no such song"); !partial {

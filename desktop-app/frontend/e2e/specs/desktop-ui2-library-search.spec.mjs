@@ -116,6 +116,8 @@ test.describe('two servers', () => {
     await expect(heading(page)).toHaveText(NAS);
     await expect(scope).toHaveText(en('library.searchesOnly', { name: NAS }));
     await expect(lib(page).locator('#libWholeQ')).toHaveAccessibleName(`${en('library.searchIn')}: ${NAS}`);
+    await lib(page).locator('.lib2-folder', { hasText: 'Music' }).click();
+    await expect(heading(page)).toHaveText('Music');
 
     await search(page, 'blue', 'any');
     await mock.expectCalled('SearchLibrary', { pred: (c) => c.args[2] === MEDIA_SERVERS[0].udn, times: 1 });
@@ -130,12 +132,16 @@ test.describe('two servers', () => {
     await expect(lib(page).locator('.lib2-track')).toHaveCount(2);
     await expect(scope).toHaveText(en('library.searchesAll'));
     await expect(lib(page).locator('#libWholeAll')).toHaveCount(0);
-    // Hits from every server are no step below the open one.
-    await expect(lib(page).locator('.lib2-crumbs > li')).toHaveText([en('ui2.library.servers'), en('ui2.library.results', { q: 'blue' })]);
     // Another field keeps asking all of them.
     await mock.resetCalls();
     await lib(page).locator('#libWholeField').selectOption('artist');
     await mock.expectCalled('SearchLibrary', { pred: (c) => c.args[1] === 'artist' && c.args[2] === '', times: 1 });
+    // Back leads to the folder the search started from, without a new browse.
+    await mock.resetCalls();
+    await lib(page).locator('.lib2-back').click();
+    await expect(heading(page)).toHaveText('Music');
+    await expect(scope).toHaveText(en('library.searchesOnly', { name: NAS }));
+    expect(await mock.count('BrowseLibrary')).toBe(0);
   });
 
   test('6. from the list of servers the search asks all of them', async ({ app, mock }) => {
@@ -170,6 +176,22 @@ test.describe('two servers, current layout', () => {
     await view.locator('#libServerSelect').selectOption(OTHER.udn);
     await expect(view.locator('.lib-ws-play')).toHaveCount(0);
     await expect(view.locator('.library-search-scope')).toHaveText(en('library.searchesOnly', { name: OTHER.friendlyName }));
+  });
+
+  test('9. a refresh without the searched server puts its results away', async ({ app, mock }) => {
+    const { page } = app;
+    const view = page.locator('#view-library');
+    await page.locator('.tab-btn[data-view="library"]').first().click();
+    await view.locator('#libServerSelect').selectOption(MEDIA_SERVERS[0].udn);
+    await mock.set('SearchLibrary', { value: { items: [], unanswered: [], partial: false } });
+    await view.locator('#libWholeQ').fill('xz');
+    await view.locator('#libWholeQ').press('Enter');
+    await expect(view.locator('.library-empty-folder')).toHaveText(en('library.wholeSearchNoHits', { names: NAS }));
+    await mock.set('ListMediaServers', { value: [OTHER, { ...OTHER, udn: 'uuid:demo-third', friendlyName: 'Third' }] });
+    await view.locator('#libRefreshBtn').click();
+    await expect(view.locator('.library-pick-server')).toBeVisible();
+    await expect(view.locator('#libWholeClose')).toHaveCount(0);
+    await expect(view).not.toContainText(en('library.wholeSearchNoHits', { names: '' }));
   });
 });
 

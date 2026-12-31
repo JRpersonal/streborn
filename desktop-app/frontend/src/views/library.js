@@ -452,6 +452,9 @@ async function loadMediaServers(opts = {}) {
   try {
     const list = await ListMediaServers(3);
     libState.servers = localizeUSBServers(list || []);
+    // Results of a server that is gone have no name to stand under.
+    const s = libState.search;
+    if (s.active && s.udn && !libState.servers.some((srv) => srv.udn === s.udn)) closeWholeSearch();
     // A stick in a speaker that cannot be offered says why, in one line.
     try {
       libState.usbNotices = (await LibraryUSBNotices()) || [];
@@ -2068,8 +2071,8 @@ function ui2Crumbs() {
   const s = libState.search;
   return libraryTrail(libState.stack, {
     serverName: ui2ServerName(),
-    // Hits from every server are no step below the one that is open.
-    inServer: !!libState.currentUDN && (!s.active || s.udn === libState.currentUDN),
+    // Also over hits from every server: Back leads to the open folder.
+    inServer: !!libState.currentUDN,
     searchQuery: s.active ? (s.query || '').trim() : null,
   });
 }

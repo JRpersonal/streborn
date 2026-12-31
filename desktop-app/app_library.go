@@ -881,8 +881,9 @@ func librarySearchOne(ctx context.Context, srv dlna.Server, query, field string)
 
 	out = librarySearchWalk(ctx, srv, query, field, out)
 	// The server searched everything itself and found nothing: a walk cut
-	// short takes nothing away from that answer (discussion #2967).
-	if err == nil && out.Err == nil && len(out.Items) == 0 && dlna.SearchesWholeLibrary(srv) {
+	// short takes nothing away from that answer (discussion #2967). SearchErr
+	// is a wide query that failed: only titles were searched then.
+	if out.SearchErr == nil && out.Err == nil && len(out.Items) == 0 && dlna.SearchesWholeLibrary(srv) {
 		out.Incomplete = false
 	}
 	return out

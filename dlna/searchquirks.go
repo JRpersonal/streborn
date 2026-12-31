@@ -75,7 +75,7 @@ func TrustsEmptySearch(srv Server) bool { return IsSTRUSBStick(srv) }
 // cannot search or that only part of the library was covered. It still runs,
 // so a hit its Search missed is not lost.
 func SearchesWholeLibrary(srv Server) bool {
-	return strings.EqualFold(strings.TrimSpace(srv.ModelName), "MinimServer")
+	return srv.ModelName == "MinimServer"
 }
 
 // TrackKey is what makes two hits from ONE server the same track. The stream

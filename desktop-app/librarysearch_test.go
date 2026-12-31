@@ -139,17 +139,19 @@ func TestLibrarySearchOneEmptyMinimServerAnswerIsComplete(t *testing.T) {
 	for _, c := range []struct {
 		model      string
 		faults     bool
+		wideFaults bool
 		incomplete bool
 	}{
-		{"MinimServer", false, false},
-		{"MinimServer", true, true}, // no answer from its Search: the walk is all there is
-		{"FRITZ!Box", false, true},
+		{"MinimServer", false, false, false},
+		{"MinimServer", true, false, true}, // no answer from its Search: the walk is all there is
+		{"MinimServer", false, true, true}, // only the title-only retry answered
+		{"FRITZ!Box", false, false, true},
 	} {
-		srv := fakeLibraryServer(t, "server", &dlnatest.FakeCDS{SearchFaults: c.faults, Children: children})
+		srv := fakeLibraryServer(t, "server", &dlnatest.FakeCDS{SearchFaults: c.faults, WideSearchFaults: c.wideFaults, Children: children})
 		srv.ModelName = c.model
 		res := librarySearchOne(context.Background(), srv, "xz", dlna.SearchAny)
 		if res.Err != nil || len(res.Items) != 0 || res.Path != searchPathWalk || res.Incomplete != c.incomplete {
-			t.Errorf("%s, Search faults %v: got %+v, want incomplete=%v", c.model, c.faults, res, c.incomplete)
+			t.Errorf("%+v: got %+v", c, res)
 		}
 	}
 }

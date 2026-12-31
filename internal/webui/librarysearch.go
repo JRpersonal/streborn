@@ -424,6 +424,7 @@ func (s *Server) searchOneServerBy(ctx context.Context, srv dlna.Server, q, fiel
 	actx, acancel := context.WithTimeout(ctx, librarySearchActionShare)
 	defer acancel()
 	res, err := dlna.SearchBy(actx, srv, q, field, librarySearchMax)
+	wideErr := err // the title-only retry below clears err
 	if err != nil && errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
 		// No answer at all, not a refusal: a title-only retry would only
 		// queue behind the query the server is still busy with.
@@ -475,9 +476,9 @@ func (s *Server) searchOneServerBy(ctx context.Context, srv dlna.Server, q, fiel
 		s.logger.Info("library search: Search answered nothing, walking the tree (bounded)",
 			"server", srv.FriendlyName, "q", q, "field", field)
 		items, partial := s.walkOneServerBy(ctx, srv, q, field)
-		// The server searched everything itself: a walk cut short takes nothing
-		// away from its answer (discussion #2967).
-		return items, partial && (len(items) > 0 || !dlna.SearchesWholeLibrary(srv))
+		// The server searched everything itself, not titles only: a walk cut
+		// short takes nothing away from its answer (discussion #2967).
+		return items, partial && (len(items) > 0 || wideErr != nil || !dlna.SearchesWholeLibrary(srv))
 	}
 	return s.walkOneServerBy(ctx, srv, q, field)
 }
