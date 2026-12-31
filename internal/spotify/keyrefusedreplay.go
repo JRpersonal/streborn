@@ -45,7 +45,12 @@ import (
 func (m *Manager) engineRunNow() engineRunAccount {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return engineRunAccount{run: m.engineRun, user: m.productUser}
+	return m.engineRunNowLocked()
+}
+
+// engineRunNowLocked is engineRunNow for a caller that holds m.mu.
+func (m *Manager) engineRunNowLocked() engineRunAccount {
+	return engineRunAccount{run: m.engineRun, switches: m.accountSwitches, user: m.productUser}
 }
 
 // replayKeyAfterOwnAccountRefused is the replay described above. key is the
