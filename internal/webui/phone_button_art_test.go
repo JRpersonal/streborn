@@ -111,3 +111,35 @@ func TestPhoneHasNoEmojiForAButton(t *testing.T) {
 		}
 	}
 }
+
+// One action, one symbol: a cross on a button closes, dismisses or takes a
+// speaker out of a group. Whatever removes a saved entry shows TRASH_ICON.
+func TestPhoneCrossOnlyClosesOrLeavesAGroup(t *testing.T) {
+	cross := regexp.MustCompile(`>\x{00D7}</|["']\x{00D7}["']`)
+	want := map[string]int{`class="ab-close"`: 1, `class="rh-x"`: 1, "leavebtn": 2, "x.textContent": 1}
+	got := map[string]int{}
+	for _, line := range strings.Split(indexHTML, "\n") {
+		// "2×" on the switch of the second row of keys is a number, not a cross.
+		if !cross.MatchString(shownText(line)) || strings.Contains(line, "textContent = row + ") {
+			continue
+		}
+		known := false
+		for k := range want {
+			if strings.Contains(line, k) {
+				got[k]++
+				known = true
+			}
+		}
+		if !known {
+			t.Errorf("a new cross on the phone page; if it removes a saved entry it needs TRASH_ICON: %.160s", strings.TrimSpace(line))
+		}
+	}
+	for k, n := range want {
+		if got[k] != n {
+			t.Errorf("%s: %d crosses, want %d", k, got[k], n)
+		}
+	}
+	if !strings.Contains(phoneFn(t, "function paintKeyNotes("), "key-note-dismiss") {
+		t.Error("the cross that dismisses a key's note is gone; move this test with it")
+	}
+}

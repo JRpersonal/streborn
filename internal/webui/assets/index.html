@@ -885,7 +885,8 @@ a.btn:not(.active), select, .xfsel, .slotpick button { border-color:var(--ctl-ed
 .station.now .sname small { font-weight:400; }
 .station.now .sname::before { content:""; display:inline-block; width:14px; height:12px; margin-right:7px; background:linear-gradient(currentColor,currentColor) 0 100% / 3px 45% no-repeat, linear-gradient(currentColor,currentColor) 50% 100% / 3px 100% no-repeat, linear-gradient(currentColor,currentColor) 100% 100% / 3px 70% no-repeat; animation:nowbars .7s ease-in-out 12 alternate; }
 @keyframes nowbars { to { background-size:3px 100%, 3px 40%, 3px 95%; } }
-.station .btn.rec-del { min-width:44px; padding:8px; font-size:18px; line-height:1; color:var(--muted); }
+.station .btn.rec-del { min-width:44px; padding:8px; line-height:1; color:var(--muted); }
+.trash-ic { display:block; margin:0 auto; }
 /* A Recently played or Pandora row that can play is played with a tap on its
    name (discussions #1587 and #2796), like a favourite: the name is a button
    without a button's frame, as tall as a finger needs, its focus ring visible. */
@@ -11865,11 +11866,15 @@ function alarmRunEnd(iso) {
   } catch (e) { return String(iso); }
 }
 
+// TRASH_ICON takes a saved entry off a list, the desktop app's drawing. The
+// cross only closes, dismisses, or takes a speaker out of a group.
+var TRASH_ICON = '<svg class="trash-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>';
+
 // The runs whose single days are open, by their first day.
 var alarmOpenRuns = {};
 
 function alarmSkipChip(label, from, to, inner, extra) {
-  // A chip of its own rather than a .btn: the date and its remove cross
+  // A chip of its own rather than a .btn: the date and its wastebasket
   // have to stay side by side, which the button's own layout does not keep.
   // Only a date wider than the card breaks, inside the chip.
   return '<span style="display:inline-flex;align-items:center;gap:2px;' +
@@ -11879,7 +11884,7 @@ function alarmSkipChip(label, from, to, inner, extra) {
     (inner || escapeHtml(label)) +
     '<button type="button" data-skip-del="' + escapeHtml(from) + '" data-skip-del-to="' + escapeHtml(to) + '" aria-label="' +
       escapeHtml(T.alarmSkipRemove + ' ' + label) +
-      '" style="min-height:44px;min-width:44px;padding:0;border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer">&times;</button>' +
+      '" style="min-height:44px;min-width:44px;padding:0;border:0;background:none;color:inherit;line-height:1;cursor:pointer">' + TRASH_ICON + '</button>' +
   '</span>';
 }
 
@@ -14440,7 +14445,7 @@ function ssPaintThumbs() {
 // The player's 👍 or heart: shown while a song plays, unless the switch in the
 // Saved songs card turned it off (discussion #2796). The same switch takes the
 // 👍 and the Spotify search off the Recently played rows (html.ss-off), so a
-// row is down to its name, its star and the x. The choice stays on this phone,
+// row is down to its name, its star and the wastebasket. The choice stays on this phone,
 // like the theme; the list of saved songs is not touched by it.
 var ssNowSong = null;
 var SS_NOW_OFF_KEY = 'str.ssNowOff';
@@ -14540,7 +14545,7 @@ async function loadRecent() {
   /* A row whose content did not change stays the very element it was. The
      list is read again on every song change and twice while the page opens,
      and it used to be drawn from scratch each time: a tap that landed on Play
-     or x in that moment hit a row that was gone, an open "Clear the list?"
+     or Remove in that moment hit a row that was gone, an open "Clear the list?"
      question snapped shut and an open star question vanished. Now only a
      changed row is drawn again. The signature holds everything a row shows or
      its buttons send, its position included (Play replays recentCards[idx]). */
@@ -14700,13 +14705,13 @@ function recentRow(e, idx, acct, spSlot) {
     btns.appendChild(tb);
   }
   /* Remove this station from the list, the same call the desktop app's
-     per-card x makes. This is the only control here that touches the list;
+     per-card wastebasket makes. This is the only control here that touches the list;
      the star above never does (#1339). */
   var db = document.createElement('button');
   db.className = 'btn rec-del'; db.type = 'button';
   db.setAttribute('aria-label', (T.recDel || 'Remove from the list') + ': ' + (e.cardName || ''));
   db.title = T.recDel || 'Remove from the list';
-  db.innerHTML = '&times;';
+  db.innerHTML = TRASH_ICON;
   db.addEventListener('click', function(){ deleteRecent(e, db); });
   btns.appendChild(db);
   return row;

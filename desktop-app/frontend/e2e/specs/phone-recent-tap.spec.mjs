@@ -73,6 +73,26 @@ test('the thumb, the Spotify search and the remove button never play the row', a
   expect(plays(handler, before)).toBe(0);
 });
 
+for (const lang of ['en', 'ar']) {
+  test.describe(`at 320 px, ${lang}`, () => {
+    test.use({ viewport: { width: 320, height: 844 }, phoneLang: lang });
+    test('a row is removed with the wastebasket, not a cross', async ({ phone }) => {
+      const { page } = phone;
+      await ready(page);
+      const label = await page.evaluate(() => window.T.recDel);
+      const del = page.locator(ROWS).getByRole('button', { name: `${label}: Jazz24` });
+      await expect(del).toHaveText('');
+      await expect(del.locator('svg path')).toHaveAttribute('d', 'M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5');
+      const b = await del.boundingBox();
+      const g = await del.locator('svg').boundingBox();
+      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(b.x + b.width / 2 - g.x - g.width / 2)).toBeLessThan(1);
+      expect(Math.abs(b.y + b.height / 2 - g.y - g.height / 2)).toBeLessThan(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    });
+  });
+}
+
 test('a row the page cannot start stays plain history', async ({ phone }) => {
   const { page, handler } = phone;
   await ready(page);
