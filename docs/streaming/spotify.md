@@ -957,6 +957,15 @@ out is shorter than a second fetch, and the re-point took the new song away
 again after it had begun to play. The old song's unsent batch is thrown away and
 the new song goes to the connection that is waiting. In a bundle: `Spotify-app
 skip on a speaker that has just joined`.
+The 3 s are audio sent, counted when the new song's boundary is reached, and not
+the time since the speaker joined: a speaker gets some ten seconds ahead at once,
+so in practice this is a skip before or with its first audio. Any later one is
+re-pointed.
+
+A recall owns the song changes of its window only until its own song has started,
+or not at all when it resumes the song the engine holds (`recallOwnsStreamLocked`).
+A skip in the Spotify app after that is read ahead for and re-pointed like any
+other, and does not count as the boundary the recall's own re-push waits for.
 
 Where the time of a re-point goes: `spotify: speaker pointed at the stream`
 (`stateMs` and `sourceMs` are the two now_playing reads, `pushMs` the rest) and

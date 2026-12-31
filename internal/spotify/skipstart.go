@@ -73,7 +73,7 @@ type skipStart struct {
 // engine's pause lands only while the pipe is read, so the drain must not wait
 // at the bound. mu held.
 func (m *Manager) skipStartEndedLocked(now time.Time, s *skipStart) bool {
-	return s.asked != m.busy.asked || !s.opening && now.Before(m.recallUntil) || now.Before(m.skipCutUntil) ||
+	return s.asked != m.busy.asked || !s.opening && m.recallOwnsStreamLocked(now) || now.Before(m.skipCutUntil) ||
 		!m.userStopAt.IsZero() || now.Before(m.pauseHoldUntil) || m.resumeGate != nil || m.pauseStandsLocked(now)
 }
 
@@ -82,7 +82,7 @@ func (d *oggDrain) beginSkipStart(sink io.Writer) {
 	now := d.now()
 	d.m.mu.Lock()
 	asked := d.m.busy.asked
-	ended := now.Before(d.m.recallUntil) || d.m.resumeGate != nil || d.m.pauseStandsLocked(now)
+	ended := d.m.recallOwnsStreamLocked(now) || d.m.resumeGate != nil || d.m.pauseStandsLocked(now)
 	d.m.mu.Unlock()
 	if !ended {
 		d.start = skipStart{active: true, asked: asked, sink: sink, until: now.Add(skipStartWindow)}

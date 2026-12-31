@@ -373,14 +373,14 @@ func (m *Manager) noteTrackBoundaryCutOwn(prevGran, prevBody int64, own, fresh b
 	// A recall in flight is STR's own doing, even after its skip cut was
 	// consumed by the preamble's boundary: the real track start follows a
 	// moment later and must not read as an app skip (#1077, v1.0.9).
-	armed := own || now.Before(m.skipCutUntil) || now.Before(m.recallUntil)
+	armed := own || now.Before(m.skipCutUntil) || m.recallOwnsStreamLocked(now)
+	if armed && m.recallStage == recallStarting {
+		m.recallStage = recallDone // the boundary its song came with
+	}
 	m.mu.Unlock()
 	if armed || prevGran < minAppSkipPlayedSec*vorbisRate || !cutShortOfDuration(prevGran, prevBody, endedMs) {
 		return false
 	}
-	// Stamp the boundary like an STR skip would, so the webui's soft-skip
-	// bookkeeping (LastSkipBoundary consumers) sees a consistent timeline.
-	m.noteSkipBoundary()
 	if fresh {
 		// A re-point only took the new song away again once it had begun to
 		// play (discussion #1761).
@@ -388,8 +388,7 @@ func (m *Manager) noteTrackBoundaryCutOwn(prevGran, prevBody int64, own, fresh b
 		// A context change that comes with this skip must not re-point the
 		// speaker either, so the shared debounce starts here. A further skip
 		// is not held back by it (repointForForeignSkip).
-		m.beforeFreshSkip, m.freshSkipAt = m.lastSkipRepointLocked(), now
-		m.lastActivate = now
+		m.stampQuietActivateLocked(now)
 		m.mu.Unlock()
 		m.logger.Info("spotify: Spotify-app skip on a speaker that has just joined, the new song goes to it directly",
 			"playedSec", prevGran/vorbisRate, "durationSec", endedMs/1000)
