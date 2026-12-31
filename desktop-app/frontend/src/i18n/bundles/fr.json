@@ -427,7 +427,7 @@
   "speakerCheck.lead.pcOffline": "Cet ordinateur n'a pas de connexion réseau en ce moment, la vérification n'a donc pas pu joindre {{name}}. L'enceinte va probablement bien.",
   "speakerCheck.lead.hung": "{{name}} est sur le réseau, mais son logiciel Bose ne répond pas. En général l'enceinte est bloquée, et un redémarrage règle le problème.",
   "speakerCheck.lead.restartHung": "{{name}} ne répond plus depuis que ST Reborn l'a redémarrée pour une installation ou une mise à jour. Elle reste probablement bloquée au démarrage. Ton Wi-Fi n'est pas en cause.",
-  "speakerCheck.lead.otherNetwork": "{{name}} a l'adresse {{host}}, qui se trouve dans un autre réseau que cet ordinateur ({{networks}}). Cet ordinateur ne peut pas la joindre là. Cela vient en général d'un second routeur, d'un répéteur ou d'un Wi-Fi invité.",
+  "speakerCheck.lead.otherNetwork": "{{name}} a l'adresse {{host}}, qui se trouve dans un autre réseau que cet ordinateur ({{networks}}). Cet ordinateur ne peut pas la joindre là. Cela vient en général d'un nouveau ou d'un second routeur, d'un répéteur ou d'un Wi-Fi invité.",
   "speakerCheck.lead.offNetwork": "Rien ne répond à {{host}}, pas même un ping. {{name}} est probablement éteinte ou n'est plus sur ton Wi-Fi.",
   "speakerCheck.lead.noAnswer": "Rien ne répond à {{host}}. {{name}} est probablement éteinte ou n'est plus sur ton Wi-Fi.",
   "speakerCheck.lead.stockBack": "{{name}} répond de nouveau. Tu peux la configurer maintenant.",

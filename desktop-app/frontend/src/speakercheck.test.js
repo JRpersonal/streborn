@@ -77,28 +77,28 @@ describe('verdict to steps', () => {
     // Ping could not run, or an address table entry is left over: the same
     // steps, without the "not even a ping" claim.
     expect(checkSteps(res('no-answer'))).toEqual(CHECK_STEP_KEYS['off-network']);
-    expect(checkSteps(res('other-network'))[0]).toBe('speakerCheck.step.sameWifi');
+    expect(checkSteps(res('other-network')).slice(0, 2)).toEqual(['speakerCheck.step.wifiChanged', 'speakerCheck.step.sameWifi']);
     expect(checkSteps(res('hung'))[0]).toBe('speakerCheck.step.unplugFirst');
     expect(checkSteps(res('ok'))).toEqual([]);
     expect(checkSteps(null)).toEqual([]);
     expect(checkSteps(res('weird'))).toEqual([]);
   });
 
-  it('asks about a changed Wi-Fi for the two silent verdicts only, and never for a speaker on a cable', () => {
+  it('asks about a changed Wi-Fi where nothing answers only, and never for a speaker on a cable', () => {
     const wifi = 'speakerCheck.step.wifiChanged';
     for (const v of CHECK_VERDICTS) {
-      expect(checkSteps(res(v)).includes(wifi), v).toBe(['off-network', 'no-answer'].includes(v));
+      expect(checkSteps(res(v)).includes(wifi), v).toBe(['off-network', 'no-answer', 'other-network'].includes(v));
     }
     const box = { host: '192.0.2.20', lanAddrs: '192.0.2.20,192.0.2.21' };
-    for (const v of ['off-network', 'no-answer']) {
+    for (const v of ['off-network', 'no-answer', 'other-network']) {
       const steps = checkSteps(res(v), { ...box, wiredAddrs: '192.0.2.20' });
       expect(steps, v).toEqual(CHECK_STEP_KEYS[v].filter((k) => k !== wifi));
       expect(checkSteps(res(v), { ...box, wifiLink: 'wired' }), v).not.toContain(wifi);
       // The cable is the other address: this one is its Wi-Fi.
       expect(checkSteps(res(v), { ...box, wiredAddrs: '192.0.2.21' }), v).toContain(wifi);
-      // The text says "as in the next step": the Bose app step has to follow.
+      // The text says "as in the next step": the step with the Bose app has to follow.
       const all = checkSteps(res(v), box);
-      expect(all[all.indexOf(wifi) + 1], v).toBe('speakerCheck.step.boseApp');
+      expect(all[all.indexOf(wifi) + 1], v).toBe(v === 'other-network' ? 'speakerCheck.step.sameWifi' : 'speakerCheck.step.boseApp');
     }
   });
 
@@ -181,7 +181,7 @@ describe('verdict to steps', () => {
 
   it('words the lead with the name, the address and this computer\'s networks', () => {
     expect(checkLeadText(res('other-network'), 'Kitchen', tEn))
-      .toBe('Kitchen has the address 192.0.2.20, which is in a different network than this computer (192.0.2.0/24 on WLAN). This computer cannot reach it there. That usually comes from a second router, a repeater or a guest Wi-Fi.');
+      .toBe('Kitchen has the address 192.0.2.20, which is in a different network than this computer (192.0.2.0/24 on WLAN). This computer cannot reach it there. That usually comes from a new or second router, a repeater or a guest Wi-Fi.');
     expect(checkLeadText(res('off-network'), 'Kitchen', tEn)).toBe('Nothing answers at 192.0.2.20, not even a ping. Kitchen is probably switched off or no longer on your Wi-Fi.');
     expect(checkLeadText(res('no-answer'), 'Kitchen', tEn)).toBe('Nothing answers at 192.0.2.20. Kitchen is probably switched off or no longer on your Wi-Fi.');
     for (const [code, b] of Object.entries(bundles)) expect(b['speakerCheck.lead.noAnswer'], code).not.toMatch(/ping/i);

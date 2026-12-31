@@ -455,7 +455,7 @@
   "speakerCheck.lead.pcOffline": "This computer has no network connection right now, so the check could not reach {{name}}. The speaker is probably fine.",
   "speakerCheck.lead.hung": "{{name}} is on the network, but its Bose software does not answer. Usually the speaker has hung, and a restart fixes it.",
   "speakerCheck.lead.restartHung": "{{name}} has not answered since ST Reborn restarted it for an install or an update. It is probably hanging while it starts. Your Wi-Fi is not the cause.",
-  "speakerCheck.lead.otherNetwork": "{{name}} has the address {{host}}, which is in a different network than this computer ({{networks}}). This computer cannot reach it there. That usually comes from a second router, a repeater or a guest Wi-Fi.",
+  "speakerCheck.lead.otherNetwork": "{{name}} has the address {{host}}, which is in a different network than this computer ({{networks}}). This computer cannot reach it there. That usually comes from a new or second router, a repeater or a guest Wi-Fi.",
   "speakerCheck.lead.offNetwork": "Nothing answers at {{host}}, not even a ping. {{name}} is probably switched off or no longer on your Wi-Fi.",
   "speakerCheck.lead.noAnswer": "Nothing answers at {{host}}. {{name}} is probably switched off or no longer on your Wi-Fi.",
   "speakerCheck.lead.stockBack": "{{name}} answers again. You can set it up now.",

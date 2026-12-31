@@ -455,7 +455,7 @@
   "speakerCheck.lead.pcOffline": "Questo computer al momento non ha una connessione di rete, quindi il controllo non ha potuto raggiungere {{name}}. L'altoparlante probabilmente è a posto.",
   "speakerCheck.lead.hung": "{{name}} è in rete, ma il suo software Bose non risponde. Di solito l'altoparlante si è bloccato e un riavvio risolve.",
   "speakerCheck.lead.restartHung": "{{name}} non risponde da quando ST Reborn lo ha riavviato per un'installazione o un aggiornamento. Probabilmente si blocca durante l'avvio. Il tuo Wi-Fi non c'entra.",
-  "speakerCheck.lead.otherNetwork": "{{name}} ha l'indirizzo {{host}}, che si trova in una rete diversa da quella di questo computer ({{networks}}). Da qui il computer non riesce a raggiungerlo. Di solito dipende da un secondo router, un ripetitore o un Wi-Fi ospiti.",
+  "speakerCheck.lead.otherNetwork": "{{name}} ha l'indirizzo {{host}}, che si trova in una rete diversa da quella di questo computer ({{networks}}). Da qui il computer non riesce a raggiungerlo. Di solito dipende da un router nuovo o da un secondo router, un ripetitore o un Wi-Fi ospiti.",
   "speakerCheck.lead.offNetwork": "Nessuna risposta a {{host}}, nemmeno a un ping. {{name}} probabilmente è spento o non è più nel tuo Wi-Fi.",
   "speakerCheck.lead.noAnswer": "Nessuna risposta a {{host}}. {{name}} probabilmente è spento o non è più nel tuo Wi-Fi.",
   "speakerCheck.lead.stockBack": "{{name}} risponde di nuovo. Ora puoi configurarlo.",

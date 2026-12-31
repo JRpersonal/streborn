@@ -455,7 +455,7 @@
   "speakerCheck.lead.pcOffline": "Denne datamaskinen har ingen nettverksforbindelse akkurat nå, så sjekken nådde ikke {{name}}. Høyttaleren er sannsynligvis i orden.",
   "speakerCheck.lead.hung": "{{name}} er i nettverket, men Bose-programvaren svarer ikke. Som regel har høyttaleren hengt seg opp, og en omstart løser det.",
   "speakerCheck.lead.restartHung": "{{name}} har ikke svart siden ST Reborn startet den på nytt for en installasjon eller oppdatering. Den henger sannsynligvis under oppstarten. Wi-Fi-nettet ditt er ikke årsaken.",
-  "speakerCheck.lead.otherNetwork": "{{name}} har adressen {{host}}, som er i et annet nettverk enn denne datamaskinen ({{networks}}). Denne datamaskinen kan ikke nå den der. Det skyldes som regel en ekstra ruter, en repeater eller et gjeste-Wi-Fi.",
+  "speakerCheck.lead.otherNetwork": "{{name}} har adressen {{host}}, som er i et annet nettverk enn denne datamaskinen ({{networks}}). Denne datamaskinen kan ikke nå den der. Det skyldes som regel en ny eller ekstra ruter, en repeater eller et gjeste-Wi-Fi.",
   "speakerCheck.lead.offNetwork": "Ingenting svarer på {{host}}, ikke engang på ping. {{name}} er sannsynligvis slått av eller ikke lenger på Wi-Fi-en din.",
   "speakerCheck.lead.noAnswer": "Ingenting svarer på {{host}}. {{name}} er sannsynligvis slått av eller ikke lenger på Wi-Fi-en din.",
   "speakerCheck.lead.stockBack": "{{name}} svarer igjen. Du kan sette den opp nå.",

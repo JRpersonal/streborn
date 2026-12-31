@@ -427,7 +427,7 @@
   "speakerCheck.lead.pcOffline": "このコンピューターは今ネットワークに接続されていないため、チェックは {{name}} に届きませんでした。スピーカー自体はおそらく問題ありません。",
   "speakerCheck.lead.hung": "{{name}} はネットワーク上にありますが、Bose のソフトウェアが応答しません。たいていはスピーカーが固まっていて、再起動で直ります。",
   "speakerCheck.lead.restartHung": "{{name}} は、インストールまたはアップデートのために ST Reborn が再起動してから応答していません。起動の途中で固まっている可能性が高いです。Wi-Fi が原因ではありません。",
-  "speakerCheck.lead.otherNetwork": "{{name}} のアドレスは {{host}} で、このコンピューターとは別のネットワーク ({{networks}}) にあります。このコンピューターからはそこに届きません。たいていは 2 台目のルーター、中継器、またはゲスト Wi-Fi が原因です。",
+  "speakerCheck.lead.otherNetwork": "{{name}} のアドレスは {{host}} で、このコンピューターとは別のネットワーク ({{networks}}) にあります。このコンピューターからはそこに届きません。たいていは新しいルーター、2 台目のルーター、中継器、またはゲスト Wi-Fi が原因です。",
   "speakerCheck.lead.offNetwork": "{{host}} では何も応答せず、ping にも応答しません。{{name}} はおそらく電源が切れているか、Wi-Fi から外れています。",
   "speakerCheck.lead.noAnswer": "{{host}} では何も応答しません。{{name}} はおそらく電源が切れているか、Wi-Fi から外れています。",
   "speakerCheck.lead.stockBack": "{{name}} が再び応答しています。今すぐセットアップできます。",

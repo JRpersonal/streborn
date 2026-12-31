@@ -427,7 +427,7 @@
   "speakerCheck.lead.pcOffline": "Bu bilgisayarın şu anda ağ bağlantısı yok, bu yüzden kontrol {{name}} hoparlörüne ulaşamadı. Hoparlörde büyük ihtimalle sorun yok.",
   "speakerCheck.lead.hung": "{{name}} ağda, ancak Bose yazılımı yanıt vermiyor. Genellikle hoparlör takılmıştır ve yeniden başlatmak sorunu çözer.",
   "speakerCheck.lead.restartHung": "{{name}}, ST Reborn onu bir kurulum veya güncelleme için yeniden başlattığından beri yanıt vermiyor. Büyük olasılıkla açılırken takılıyor. Sorun Wi-Fi ağında değil.",
-  "speakerCheck.lead.otherNetwork": "{{name}} hoparlörünün adresi {{host}} ve bu adres bu bilgisayardan farklı bir ağda ({{networks}}). Bu bilgisayar ona oradan ulaşamaz. Bu genellikle ikinci bir modemden, bir menzil genişleticiden veya misafir Wi-Fi ağından kaynaklanır.",
+  "speakerCheck.lead.otherNetwork": "{{name}} hoparlörünün adresi {{host}} ve bu adres bu bilgisayardan farklı bir ağda ({{networks}}). Bu bilgisayar ona oradan ulaşamaz. Bu genellikle yeni veya ikinci bir modemden, bir menzil genişleticiden veya misafir Wi-Fi ağından kaynaklanır.",
   "speakerCheck.lead.offNetwork": "{{host}} adresinde hiçbir şey yanıt vermiyor, ping bile. {{name}} büyük ihtimalle kapalı veya artık Wi-Fi ağında değil.",
   "speakerCheck.lead.noAnswer": "{{host}} adresinde hiçbir şey yanıt vermiyor. {{name}} büyük ihtimalle kapalı veya artık Wi-Fi ağında değil.",
   "speakerCheck.lead.stockBack": "{{name}} yeniden yanıt veriyor. Şimdi kurabilirsin.",

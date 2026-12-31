@@ -46,7 +46,7 @@ export const CHECK_STEP_KEYS = Object.freeze({
   // STR restarted it for an install or update and it has not answered since. A
   // short power cut does not free it, hours without power do.
   'restart-hung': ['speakerCheck.step.powerOffLong', 'speakerCheck.step.powerBackOn'],
-  'other-network': ['speakerCheck.step.sameWifi', 'speakerCheck.step.refreshOwnNetwork', 'speakerCheck.step.power', 'speakerCheck.step.unplugLast'],
+  'other-network': ['speakerCheck.step.wifiChanged', 'speakerCheck.step.sameWifi', 'speakerCheck.step.refreshOwnNetwork', 'speakerCheck.step.power', 'speakerCheck.step.unplugLast'],
   'off-network': ['speakerCheck.step.power', 'speakerCheck.step.wifiChanged', 'speakerCheck.step.boseApp', 'speakerCheck.step.newAddress', 'speakerCheck.step.unplugLast'],
   'no-answer': ['speakerCheck.step.power', 'speakerCheck.step.wifiChanged', 'speakerCheck.step.boseApp', 'speakerCheck.step.newAddress', 'speakerCheck.step.unplugLast'],
 });
@@ -65,7 +65,8 @@ const PORTABLE_STEPS = Object.freeze({
 
 // WIFI_STEP: a router that got a new name or password locks the speaker out,
 // which only knows the old ones. Left out for a speaker on a network cable. Its
-// text points at the Bose app step, so it stands right before that one.
+// text points at the step with the Bose app (boseApp, or sameWifi for another
+// network, which a new router causes too), so it stands right before that one.
 const WIFI_STEP = 'speakerCheck.step.wifiChanged';
 
 // onCable: the speaker's own report puts the address the list holds on its

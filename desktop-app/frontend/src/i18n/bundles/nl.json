@@ -427,7 +427,7 @@
   "speakerCheck.lead.pcOffline": "Deze computer heeft nu geen netwerkverbinding, dus de controle kon {{name}} niet bereiken. Met de speaker is waarschijnlijk niets aan de hand.",
   "speakerCheck.lead.hung": "{{name}} is op het netwerk, maar zijn Bose-software antwoordt niet. Meestal is de speaker vastgelopen en lost een herstart het op.",
   "speakerCheck.lead.restartHung": "{{name}} reageert niet meer sinds ST Reborn hem voor een installatie of update opnieuw heeft opgestart. Waarschijnlijk blijft hij hangen tijdens het opstarten. Aan je wifi ligt het niet.",
-  "speakerCheck.lead.otherNetwork": "{{name}} heeft het adres {{host}}, en dat ligt in een ander netwerk dan deze computer ({{networks}}). Daar kan deze computer hem niet bereiken. Dat komt meestal door een tweede router, een repeater of een gastnetwerk.",
+  "speakerCheck.lead.otherNetwork": "{{name}} heeft het adres {{host}}, en dat ligt in een ander netwerk dan deze computer ({{networks}}). Daar kan deze computer hem niet bereiken. Dat komt meestal door een nieuwe of tweede router, een repeater of een gastnetwerk.",
   "speakerCheck.lead.offNetwork": "Op {{host}} antwoordt niets, zelfs geen ping. {{name}} staat waarschijnlijk uit of zit niet meer op je wifi.",
   "speakerCheck.lead.noAnswer": "Op {{host}} antwoordt niets. {{name}} staat waarschijnlijk uit of zit niet meer op je wifi.",
   "speakerCheck.lead.stockBack": "{{name}} antwoordt weer. Je kunt hem nu instellen.",

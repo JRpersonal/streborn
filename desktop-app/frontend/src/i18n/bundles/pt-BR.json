@@ -455,7 +455,7 @@
   "speakerCheck.lead.pcOffline": "Este computador está sem conexão de rede agora, então a verificação não conseguiu alcançar {{name}}. A caixa de som provavelmente está bem.",
   "speakerCheck.lead.hung": "{{name}} está na rede, mas o software da Bose dela não responde. Geralmente a caixa de som travou, e reiniciar resolve.",
   "speakerCheck.lead.restartHung": "{{name}} não responde desde que o ST Reborn reiniciou a caixa de som para uma instalação ou atualização. Provavelmente ela trava ao iniciar. O seu Wi-Fi não é a causa.",
-  "speakerCheck.lead.otherNetwork": "{{name}} tem o endereço {{host}}, que está em uma rede diferente da deste computador ({{networks}}). Este computador não consegue alcançá-la lá. Isso costuma acontecer por causa de um segundo roteador, um repetidor ou um Wi-Fi de convidados.",
+  "speakerCheck.lead.otherNetwork": "{{name}} tem o endereço {{host}}, que está em uma rede diferente da deste computador ({{networks}}). Este computador não consegue alcançá-la lá. Isso costuma acontecer por causa de um roteador novo ou de um segundo roteador, um repetidor ou um Wi-Fi de convidados.",
   "speakerCheck.lead.offNetwork": "Nada responde em {{host}}, nem mesmo a um ping. {{name}} provavelmente está desligada ou não está mais no seu Wi-Fi.",
   "speakerCheck.lead.noAnswer": "Nada responde em {{host}}. {{name}} provavelmente está desligada ou não está mais no seu Wi-Fi.",
   "speakerCheck.lead.stockBack": "{{name}} está respondendo de novo. Você já pode configurá-la.",

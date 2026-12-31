@@ -427,7 +427,7 @@
   "speakerCheck.lead.pcOffline": "Šim datoram šobrīd nav tīkla savienojuma, tāpēc pārbaude nevarēja sasniegt {{name}}. Ar skaļruni droši vien viss ir kārtībā.",
   "speakerCheck.lead.hung": "{{name}} ir tīklā, bet tā Bose programmatūra neatbild. Parasti skaļrunis ir uzkāries, un restartēšana to novērš.",
   "speakerCheck.lead.restartHung": "{{name}} neatbild, kopš ST Reborn to restartēja instalēšanai vai atjaunināšanai. Visticamāk, tas iestrēgst startējoties. Tavs Wi-Fi nav vainīgs.",
-  "speakerCheck.lead.otherNetwork": "{{name}} adrese ir {{host}}, un tā ir citā tīklā nekā šis dators ({{networks}}). Tur šis dators to nevar sasniegt. Parasti tas ir otra maršrutētāja, atkārtotāja vai viesu Wi-Fi dēļ.",
+  "speakerCheck.lead.otherNetwork": "{{name}} adrese ir {{host}}, un tā ir citā tīklā nekā šis dators ({{networks}}). Tur šis dators to nevar sasniegt. Parasti tas ir jauna vai otra maršrutētāja, atkārtotāja vai viesu Wi-Fi dēļ.",
   "speakerCheck.lead.offNetwork": "Adresē {{host}} nekas neatbild, pat uz ping. {{name}} droši vien ir izslēgts vai vairs nav tavā Wi-Fi.",
   "speakerCheck.lead.noAnswer": "Adresē {{host}} nekas neatbild. {{name}} droši vien ir izslēgts vai vairs nav tavā Wi-Fi.",
   "speakerCheck.lead.stockBack": "{{name}} atkal atbild. Tagad vari to iestatīt.",

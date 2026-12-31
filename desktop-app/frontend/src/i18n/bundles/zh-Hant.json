@@ -455,7 +455,7 @@
   "speakerCheck.lead.pcOffline": "這台電腦目前沒有網路連線，所以檢查無法連到 {{name}}。喇叭本身大概沒問題。",
   "speakerCheck.lead.hung": "{{name}} 在網路上，但它的 Bose 軟體沒有回應。通常是喇叭當住了，重新啟動就能解決。",
   "speakerCheck.lead.restartHung": "自從 ST Reborn 為了安裝或更新而重新啟動 {{name}} 之後，它就沒有再回應。它很可能卡在啟動過程中。問題不在你的 Wi-Fi。",
-  "speakerCheck.lead.otherNetwork": "{{name}} 的位址是 {{host}}，和這台電腦在不同的網路（{{networks}}）。這台電腦連不到那裡。通常是因為第二台路由器、訊號延伸器或訪客 Wi-Fi。",
+  "speakerCheck.lead.otherNetwork": "{{name}} 的位址是 {{host}}，和這台電腦在不同的網路（{{networks}}）。這台電腦連不到那裡。通常是因為新的路由器、第二台路由器、訊號延伸器或訪客 Wi-Fi。",
   "speakerCheck.lead.offNetwork": "{{host}} 沒有任何回應，連 ping 都沒有。{{name}} 大概已關機，或已不在你的 Wi-Fi 上。",
   "speakerCheck.lead.noAnswer": "{{host}} 沒有任何回應。{{name}} 大概已關機，或已不在你的 Wi-Fi 上。",
   "speakerCheck.lead.stockBack": "{{name}} 又有回應了。現在可以開始設定。",

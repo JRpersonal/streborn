@@ -455,7 +455,7 @@
   "speakerCheck.lead.pcOffline": "这台电脑目前没有网络连接，所以检查无法连接到 {{name}}。音箱本身很可能没问题。",
   "speakerCheck.lead.hung": "{{name}} 在网络上，但它的 Bose 软件没有响应。通常是音箱卡死了，重启即可解决。",
   "speakerCheck.lead.restartHung": "自从 ST Reborn 为安装或更新重启 {{name}} 之后，它就没有再响应。它很可能卡在了启动过程中。这不是你的 Wi-Fi 造成的。",
-  "speakerCheck.lead.otherNetwork": "{{name}} 的地址是 {{host}}，与这台电脑（{{networks}}）不在同一个网络中，这台电脑无法连接到它。这通常是由第二台路由器、中继器或访客 Wi-Fi 造成的。",
+  "speakerCheck.lead.otherNetwork": "{{name}} 的地址是 {{host}}，与这台电脑（{{networks}}）不在同一个网络中，这台电脑无法连接到它。这通常是由新路由器、第二台路由器、中继器或访客 Wi-Fi 造成的。",
   "speakerCheck.lead.offNetwork": "{{host}} 上没有任何响应，连 ping 也不通。{{name}} 很可能已关机，或者已不在你的 Wi-Fi 中。",
   "speakerCheck.lead.noAnswer": "{{host}} 上没有任何响应。{{name}} 很可能已关机，或者已不在你的 Wi-Fi 中。",
   "speakerCheck.lead.stockBack": "{{name}} 又有响应了。你现在可以设置它。",
