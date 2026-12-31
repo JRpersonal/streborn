@@ -122,6 +122,12 @@ func startLostLoad(t *testing.T, e *lostLoadEngine) *syncBuf {
 	logBuf := &syncBuf{}
 	m.logger = slog.New(slog.NewTextHandler(logBuf, nil))
 	m.noteEngineAccount("u")
+	// The log hook's own decision (onTransferredAway) stands down during a
+	// recall anyway. Off, so its goroutine does not outlive the test and read
+	// the timings the next one changes. The take-back asks either way.
+	if err := m.SetBusyCheckEnabled(false); err != nil {
+		t.Fatal(err)
+	}
 	e.m = m
 	return logBuf
 }
