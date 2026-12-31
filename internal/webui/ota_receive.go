@@ -96,10 +96,13 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 	}
 	gate := &engineReclaimGate{s: s, dir: dir, need: need}
 	temp := ota.takeTemp(tmp)
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
+	f, err := temp.create()
 	if err != nil && isNoSpaceErr(err) && st.enginePending {
 		gate.run(&st, 0, true)
-		f, err = os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
+		f, err = temp.create()
+	}
+	if errors.Is(err, errReceiveSuperseded) {
+		return receivedAgent{}, err
 	}
 	if err != nil {
 		cerr := classifyNANDWriteErr("open tmp", err, dir, need, st.engineStopped, st.engineReclaim, st.predictedFull)
@@ -174,10 +177,7 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 		temp.remove(n)
 		return receivedAgent{size: n}, classifyNANDWriteErr("write tmp", err, dir, need, st.engineStopped, st.engineReclaim, st.predictedFull)
 	}
-	if !temp.owned() {
-		return receivedAgent{size: n}, uploadReadError{errReceiveSuperseded}
-	}
-	if err := finishBinaryWrite(tmp, dst, dir, need, st); err != nil {
+	if err := temp.install(dst, n, need, st); err != nil {
 		return receivedAgent{size: n}, err
 	}
 	return receivedAgent{sum: hex.EncodeToString(h.Sum(nil)), size: n}, nil
