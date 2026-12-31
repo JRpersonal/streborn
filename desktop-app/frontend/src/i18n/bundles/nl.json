@@ -471,6 +471,7 @@
   "controls.unmute": "Dempen opheffen",
   "controls.volumeUp": "Harder",
   "controls.volumeWheelHint": "Klik op de schuifregelaar en scrol om het volume aan te passen",
+  "controls.volumeNoAnswer": "{{name}} antwoordde niet op tijd, dus het volume daar blijft zoals het is. Druk zo nog eens.",
   "controls.volumeValTitle": "Volume {{n}} van 100",
   "controls.pairVolumeLabel": "Volume van {{name}}, beide speakers samen",
   "controls.pairVolumeTitle": "Regelt beide speakers van {{name}} samen en behoudt hun balans",

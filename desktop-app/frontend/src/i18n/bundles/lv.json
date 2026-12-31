@@ -471,6 +471,7 @@
   "controls.unmute": "Ieslēgt skaņu",
   "controls.volumeUp": "Skaļāk",
   "controls.volumeWheelHint": "Noklikšķiniet uz slīdņa un pēc tam ritiniet, lai pielāgotu skaļumu",
+  "controls.volumeNoAnswer": "{{name}} laikus neatbildēja, tāpēc skaļums tur paliek nemainīgs. Pēc brīža nospiediet vēlreiz.",
   "controls.volumeValTitle": "Skaļums {{n}} no 100",
   "controls.pairVolumeLabel": "{{name}} skaļums, abi skaļruņi kopā",
   "controls.pairVolumeTitle": "Regulē abus {{name}} skaļruņus kopā un saglabā to līdzsvaru",

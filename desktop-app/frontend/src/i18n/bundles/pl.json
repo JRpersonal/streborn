@@ -471,6 +471,7 @@
   "controls.unmute": "Włącz dźwięk",
   "controls.volumeUp": "Głośniej",
   "controls.volumeWheelHint": "Kliknij suwak, a następnie przewijaj, aby regulować głośność",
+  "controls.volumeNoAnswer": "{{name}} nie odpowiada na czas, więc głośność pozostaje tam bez zmian. Naciśnij ponownie za chwilę.",
   "controls.volumeValTitle": "Głośność {{n}} na 100",
   "controls.pairVolumeLabel": "Głośność {{name}}, oba głośniki razem",
   "controls.pairVolumeTitle": "Reguluje oba głośniki {{name}} razem i zachowuje ich balans",

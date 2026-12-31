@@ -12,11 +12,12 @@ import {
   pairUnitBox,
   pairUnitName,
   resolvePlayTarget,
+  sameBoxIdentity,
 } from '../../groups.js';
 import { t } from '../../i18n/index.js';
-import { setSpeakerVolume, watchSpeakerVolume } from '../../speakervolume.js';
+import { setSpeakerVolume, speakerLevels } from '../../speakervolume.js';
 import { state } from '../../state.js';
-import { WHEEL_END, WHEEL_START, steppedValue } from '../../sliderwheel.js';
+import { WHEEL_END, WHEEL_START } from '../../sliderwheel.js';
 import { $, escapeAttr, escapeHtml, getBoxLabel, showError, showToast } from '../../utils.js';
 // The UI 2.0 sidebar shows the same pending marks and the player the same
 // group volume; both are no-ops while the preview shell is not mounted.
@@ -26,7 +27,7 @@ import { deps } from './deps.js';
 // The stored display name of a stereo pair, for its one group chip.
 import { pairDisplayName } from '../../stereoNames.js';
 import { clearConsoleHint, consoleHintDue, isConsoleBox, noteConsoleForm } from '../../consolehint.js';
-import { groupVolumeRowHTML, GROUP_VOLUME_VALUE_ID, volStepHTML } from '../../groupvolrow.js';
+import { groupVolumeRowHTML, GROUP_VOLUME_ID, GROUP_VOLUME_VALUE_ID, volStepHTML } from '../../groupvolrow.js';
 import {
   GROUP_MUTE_ID,
   groupAllMuted,
@@ -39,7 +40,7 @@ import {
 import { muteAfterPress } from '../../mutebutton.js';
 import { setHTMLIfChanged } from '../../domwrite.js';
 import { paintMainMute, setMainMuteDelegate } from './mainmute.js';
-import { createStepper, markStepsBusy, stepNeedsFreshRead } from './volumestep.js';
+import { markStepsBusy } from './volumestep.js';
 
 // ---- Group control (below the presets, next to Transfer) ----
 // Chips to add/remove the other speakers to a multiroom group led by the
@@ -83,85 +84,20 @@ function groupControlBox() {
   return resolvePlayTarget(state.currentBox, state.zoneLive, state.boxes) || state.currentBox;
 }
 
-// setGroupVolume moves the master AND every follower to pct, so the slider
-// controls the whole group. Sent while the slider moves, like the speaker's
-// own slider: it used to wait for a pause of 120 ms, so the group stood still
-// during a drag and then jumped to wherever the hand happened to rest.
+// The group slider moves the master AND every follower, while it moves, like the
+// speaker's own slider.
 //
-// groupVol holds the per-member levels the user set, plus the group slider
-// position they were captured at.
+// It is RELATIVE, and that is the whole point of #401: speakers of different
+// types need different levels to sound equally loud, and one absolute value for
+// every member destroyed that balance on the first group adjustment. So every
+// speaker moves by as much as the slider did, from its own level
+// (speakerlevels.js), and one that ran into 0 or 100 on the way gets its distance
+// back when the slider returns.
 //
-// The group slider is RELATIVE, and that is the whole point of #401: speakers of
-// different types need different levels to sound equally loud, and the old
-// behaviour of writing one absolute value to every member destroyed that balance
-// on the first group adjustment. Now the group slider shifts every member by the
-// same offset, and the offset is always computed against the captured baseline
-// rather than against the current levels. That matters at the ends: without it,
-// members that hit 0 or 100 would silently lose their spacing and never get it
-// back. Computing from the baseline means returning the slider to where it was
-// restores exactly the levels the user dialled in.
-//
-// levelAt is when each speaker's level was last read or sent. unknown are the
-// speakers whose last read failed: members still holds the old number for their
-// row, but nothing is worked out from it. A speaker turned down on itself while
-// it did not answer was sent the group's old level for it.
-const groupVol = { base: {}, at: null, members: {}, muted: {}, levelAt: {}, missedAt: {}, unknown: new Set() };
-
-// captureGroupBaseline snapshots the members' current levels as the reference
-// the group slider offsets from.
-function captureGroupBaseline(anchor) {
-  groupVol.base = {};
-  Object.keys(groupVol.members).forEach(h => { if (!groupVol.unknown.has(h)) groupVol.base[h] = groupVol.members[h]; });
-  groupVol.at = anchor;
-  groupAnchor = groupKeyOf(groupVolumeBoxes());
-}
-
-// groupAnchor names the speakers the group slider was last set against, '' for
-// a slider that was just drawn anew.
-let groupAnchor = '';
-const groupKeyOf = (boxes) => boxes.map((b) => b.host).join(' ');
-
-// groupDragSent are the speakers the drag that is going on has moved.
-const groupDragSent = new Set();
-
-// noteSpeakerLevel hears every level any slider sends. The music and settings
-// sliders used to leave groupVol behind: a speaker turned down from 40 to 10
-// there went to 39 on the group's next step down. A level the group slider or
-// a speaker's own row sent is in groupVol.members already.
-//
-// A write that failed leaves the level unknown, so the speaker sits out until
-// it is read again. Not within a drag that has moved it: the level the slider
-// is released at still has to reach it.
-function noteSpeakerLevel(host, level) {
-  if (level === null) {
-    delete groupVol.members[host];
-    delete groupVol.levelAt[host];
-    if (!groupDragSent.has(host)) delete groupVol.base[host];
-    return;
-  }
-  groupVol.levelAt[host] = Date.now();
-  if (!groupVol.unknown.delete(host) && groupVol.members[host] === level) return;
-  groupVol.members[host] = level;
-  if (groupVol.at === null) return;
-  const slider = $('groupVolume');
-  groupVol.base[host] = level - (slider ? parseInt(slider.value, 10) - groupVol.at : 0);
-}
-watchSpeakerVolume(noteSpeakerLevel);
-
-// noteLevelMissed: this speaker's level was asked for and did not come. It
-// stays where it is until it is read again, and joins from there.
-function noteLevelMissed(host) {
-  groupVol.unknown.add(host);
-  groupVol.missedAt[host] = Date.now();
-  if (!groupDragSent.has(host)) delete groupVol.base[host];
-}
-
-// levelIsFresh reports whether a step may start from what is known of a
-// speaker. A level on its way to it is ahead of what a read would say.
-function levelIsFresh(host, now = Date.now()) {
-  return typeof groupVol.members[host] === 'number' && !groupVol.unknown.has(host)
-    && (setSpeakerVolume.touchedSince(now - 1200, host) || !stepNeedsFreshRead(now, groupVol.levelAt[host] || 0));
-}
+// groupAt is the level the group slider was last put at. muted holds each
+// speaker's mute (below).
+let groupAt = 0;
+const groupVol = { muted: {} };
 
 // groupVolumeBoxes are the speakers the group slider moves, groupDragBoxes
 // those of the drag that is going on (beginGroupDrag), or null.
@@ -179,54 +115,77 @@ function paintGroupVolumeValue() {
   if (slider && val) val.textContent = slider.value;
 }
 
+// loudestOf is where the group slider stands: the level of the loudest member.
+// If it sat at 0 while the members are at 29 it could only ADD, never subtract,
+// and the group could not be turned down at all (screenshot 2026-09-03).
+const loudestOf = (boxes) => speakerLevels.loudest(boxes.map((b) => b.host));
+
+// paintGroupLevels puts the group slider and the rows where the speakers are,
+// but for the one that is held.
+function paintGroupLevels() {
+  document.querySelectorAll('.group-member-vol input[type=range]').forEach((el) => {
+    const v = speakerLevels.shown(el.dataset.host);
+    if (v === null || state.groupVolBusy === el.id) return;
+    if (el.value !== String(v)) el.value = String(v);
+    const lbl = document.getElementById('memberVolVal-' + cssId(el.dataset.host));
+    if (lbl && lbl.textContent !== String(v)) lbl.textContent = String(v);
+  });
+  const slider = $(GROUP_VOLUME_ID);
+  if (!slider || state.groupVolBusy === slider.id) return;
+  const v = loudestOf(groupVolumeBoxes());
+  if (v === null) return;
+  groupAt = v;
+  if (slider.value !== String(v)) slider.value = String(v);
+  paintGroupVolumeValue();
+}
+speakerLevels.onChange(paintGroupLevels);
+
+// The buttons of a speaker that a press waits for, and the group's with them.
+function paintGroupWaits() {
+  markStepsBusy([$('groupVolDown'), $('groupVolUp')], groupVolumeBoxes().some((b) => speakerLevels.waits(b.host)));
+  document.querySelectorAll('.group-member-vol .vol-step').forEach((el) => markStepsBusy([el], speakerLevels.waits(el.dataset.host)));
+}
+speakerLevels.onWait(paintGroupWaits);
+
+// stillThere is the question of a waiting press: is the speaker still in the
+// group on screen, with no slider held meanwhile?
+function stillThere(host) {
+  const cur = state.currentBox;
+  return () => sameBoxIdentity(state.currentBox, cur) && !state.groupVolBusy && groupVolumeBoxes().some((b) => b.host === host);
+}
+
+// liftGroupMute: moving a muted group means "I want to hear it", as on the
+// speaker's own slider. The group's mute goes, once per gesture.
+function liftGroupMute() {
+  if (groupMutedNow()) setGroupMute(false);
+}
+
+// groupSliderMoved moves the speakers by as much as the group slider moved,
+// whatever moved it.
 //
 // A drag moves the speakers that were in the group when it began, to its end:
 // one zone answer without the group used to leave the others on the level the
-// slider was passing at that moment. A speaker whose level is not known yet
-// stays where it is, because a guess can be louder than what was asked for.
-function setGroupVolume(pct) {
-  const all = groupDragBoxes || groupVolumeBoxes();
-  if (groupVol.at === null) captureGroupBaseline(pct);
-  const delta = pct - groupVol.at;
-  askMissedAgain(all);
-  all.forEach(b => {
-    const base = groupVol.base[b.host];
-    if (typeof base !== 'number') return;
-    const v = Math.max(0, Math.min(100, Math.round(base + delta)));
-    groupVol.members[b.host] = v;
-    if (groupDragBoxes) groupDragSent.add(b.host);
-    setSpeakerVolume(b.host, b.port, v);
-    const el = document.getElementById('memberVol-' + cssId(b.host));
-    if (el && document.activeElement !== el) {
-      el.value = String(v);
-      const lbl = document.getElementById('memberVolVal-' + cssId(b.host));
-      if (lbl) lbl.textContent = String(v);
-    }
-  });
-}
-
-// setMemberVolume sets ONE speaker in the group and makes that the new balance:
-// the baseline is re-captured so the next group move offsets from what the user
-// just dialled in.
-function setMemberVolume(host, port, pct) {
-  groupVol.members[host] = pct;
-  groupVol.unknown.delete(host);
-  const slider = $('groupVolume');
-  captureGroupBaseline(slider ? parseInt(slider.value, 10) : pct);
-  setSpeakerVolume(host, port, pct);
-}
-
-// groupSliderMoved sends the group slider's level, whatever moved it.
+// slider was passing at that moment. A speaker whose level is not known stays
+// where it is, because a guess can be louder than what was asked for. But 0 is 0
+// for all of them.
 function groupSliderMoved(vol) {
   noteGroupPanelWrite();
   paintGroupVolumeValue();
-  // Moving a muted group means "I want to hear it", as on the speaker's
-  // own slider: the group's mute goes, once per gesture.
-  if (groupMutedNow()) setGroupMute(false);
-  setGroupVolume(parseInt(vol.value, 10));
+  liftGroupMute();
+  const pct = parseInt(vol.value, 10);
+  const by = pct - groupAt;
+  groupAt = pct;
+  if (!by) return;
+  const cur = state.currentBox;
+  const drag = state.groupVolBusy === vol.id;
+  (groupDragBoxes || groupVolumeBoxes()).forEach((b) => {
+    if (pct === 0) speakerLevels.zero(b, by);
+    else speakerLevels.shift(b, by, { drag, group: true, still: drag ? () => sameBoxIdentity(state.currentBox, cur) : stillThere(b.host) });
+  });
 }
 
-// memberSliderMoved is the same for a speaker's own row.
+// memberSliderMoved sets ONE speaker of the group; the others stay, and the group
+// moves on with the new distance.
 function memberSliderMoved(el) {
   const { host } = el.dataset;
   const port = parseInt(el.dataset.port, 10);
@@ -235,84 +194,38 @@ function memberSliderMoved(el) {
   if (lbl) lbl.textContent = el.value;
   // A muted speaker's level moved: its own mute goes, once per gesture.
   if (groupVol.muted[host] === true) setMemberMute(host, port, false);
-  setMemberVolume(host, port, parseInt(el.value, 10));
+  speakerLevels.set({ host, port }, parseInt(el.value, 10));
 }
 
-const sentTo = (boxes) => boxes.map((b) => setSpeakerVolume.asks(b.host)).join();
-
-// A press on - or + beside the group slider reads the speakers whose level is
-// too old first (volumestep.js). Those that did not answer in time stay where
-// they are, and later presses do not wait for them again while the others are
-// known.
-const stepGroup = createStepper({
-  target: () => {
-    const boxes = groupVolumeBoxes();
-    return boxes.length > 1 ? boxes : null;
-  },
-  same: (boxes) => groupKeyOf(boxes) === groupKeyOf(groupVolumeBoxes()),
-  touched: sentTo,
-  needsRead: (boxes, now) => groupAnchor !== groupKeyOf(boxes)
-    || !boxes.some((b) => levelIsFresh(b.host, now))
-    || boxes.some((b) => !groupVol.unknown.has(b.host) && !levelIsFresh(b.host, now)),
-  read: (boxes) => Promise.all(boxes.filter((b) => !levelIsFresh(b.host)).map(readSpeakerLevel)),
-  ready: (boxes) => {
-    const vol = $('groupVolume');
-    if (!vol || state.groupVolBusy) return false;
-    boxes.forEach((b) => { if (!levelIsFresh(b.host)) noteLevelMissed(b.host); });
-    const rep = loudestKnown(boxes);
-    // No level of this group is known: a step from a guess can be louder than
-    // what was asked for.
-    if (rep === null) return false;
-    // Also when the slider has the focus.
-    vol.value = String(rep);
-    paintGroupVolumeValue();
-    captureGroupBaseline(rep);
-    return true;
-  },
-  move: (_, by) => {
-    const vol = $('groupVolume');
-    if (!vol) return;
-    const next = String(steppedValue(vol, by));
-    if (next === vol.value) return;
-    vol.value = next;
-    groupSliderMoved(vol);
-  },
-  busy: (on) => markStepsBusy([$('groupVolDown'), $('groupVolUp')], on),
-});
-
-// One stepper per speaker, so presses on two rows never add up. It reads and
-// waits for its own speaker only.
-const memberSteppers = new Map();
-function stepMember(host, by) {
-  if (!memberSteppers.has(host)) {
-    const row = () => groupVolumeBoxes().find((b) => b.host === host) || null;
-    memberSteppers.set(host, createStepper({
-      target: row,
-      same: () => !!row(),
-      touched: (b) => sentTo([b]),
-      needsRead: (b, now) => !levelIsFresh(host, now),
-      read: readSpeakerLevel,
-      ready: () => {
-        if (state.groupVolBusy) return false;
-        if (levelIsFresh(host)) return true;
-        noteLevelMissed(host);
-        return false;
+// stepGroup is a press on - or + beside the group slider.
+function stepGroup(by) {
+  const boxes = groupVolumeBoxes();
+  if (boxes.length < 2 || state.groupVolBusy) return;
+  // At the end of the scale already: the speakers would only lose their distance.
+  if (boxes.every((b) => speakerLevels.isFresh(b.host)) && loudestOf(boxes) === (by < 0 ? 0 : 100)) return;
+  for (const b of boxes) {
+    speakerLevels.shift(b, by, {
+      group: true,
+      still: stillThere(b.host),
+      moved: () => {
+        noteGroupPanelWrite();
+        liftGroupMute();
       },
-      move: (_, n) => {
-        const el = document.getElementById('memberVol-' + cssId(host));
-        const level = groupVol.members[host];
-        if (!el || typeof level !== 'number') return;
-        // The row does not follow every other slider at once.
-        el.value = String(level);
-        const next = String(steppedValue(el, n));
-        if (next === el.value) return;
-        el.value = next;
-        memberSliderMoved(el);
-      },
-      busy: (on) => markStepsBusy([...document.querySelectorAll('.group-member-vol .vol-step')].filter((el) => el.dataset.host === host), on),
-    }));
+    });
   }
-  memberSteppers.get(host)(by);
+}
+
+// stepMember is a press in one speaker's own row.
+function stepMember(host, by) {
+  const box = groupVolumeBoxes().find((b) => b.host === host);
+  if (!box || state.groupVolBusy) return;
+  speakerLevels.shift(box, by, {
+    still: stillThere(host),
+    moved: () => {
+      noteGroupPanelWrite();
+      if (groupVol.muted[host] === true) setMemberMute(host, box.port, false);
+    },
+  });
 }
 
 // ---- Group mute (#2113) ----
@@ -423,76 +336,15 @@ async function setMemberMute(host, port, want) {
 // cssId makes a host safe to embed in an element id.
 function cssId(host) { return String(host).replace(/[^a-zA-Z0-9]/g, '_'); }
 
-// readSpeakerLevel reads one speaker's level and mute into groupVol and its row.
-// A read that is still out is waited for, not repeated.
-const levelReads = new Map();
-function readSpeakerLevel(b) {
-  if (levelReads.has(b.host)) return levelReads.get(b.host);
-  const askedAt = Date.now();
-  const read = (async () => {
-    let v;
-    try {
-      const data = await BoxSettings(b.host, b.port);
-      const mu = data && data.volume && data.volume.muted;
-      if (typeof mu === 'boolean' && Date.now() >= groupMuteUntil) groupVol.muted[b.host] = mu;
-      v = data && data.volume && data.volume.actual;
-    } catch {}
-    // Asked before this speaker was sent a level: the next move would start from
-    // one it has left (#2929). What was sent to another speaker does not count,
-    // or one slider touched during the read threw every fresh level away.
-    if (setSpeakerVolume.touchedSince(askedAt, b.host)) return;
-    if (typeof v !== 'number') { noteLevelMissed(b.host); return; }
-    noteSpeakerLevel(b.host, v);
-    const el = document.getElementById('memberVol-' + cssId(b.host));
-    if (el && document.activeElement !== el) {
-      el.value = String(v);
-      const lbl = document.getElementById('memberVolVal-' + cssId(b.host));
-      if (lbl) lbl.textContent = String(v);
-    }
-  })().finally(() => { levelReads.delete(b.host); });
-  levelReads.set(b.host, read);
-  return read;
-}
-
-// askMissedAgain asks the speakers that sit out for their level once more while
-// the group slider moves, so they come along as soon as they answer.
-function askMissedAgain(boxes) {
-  const now = Date.now();
-  boxes.forEach((b) => {
-    if (groupVol.unknown.has(b.host) && stepNeedsFreshRead(now, groupVol.missedAt[b.host])) readSpeakerLevel(b);
-  });
-}
-
-// loudestKnown is where the group slider stands: the level of the loudest
-// member. The slider is relative, so if it sits at 0 while the members are at 29
-// it can only ADD an offset, never subtract, and the group cannot be turned down
-// at all (screenshot 2026-09-03: group slider 0, members 29, and every box had
-// to be lowered by hand). From the loudest member, dragging the slider down
-// lowers every speaker. Only these: groupVol.members knows other speakers too.
-function loudestKnown(members) {
-  const levels = members.filter((b) => !groupVol.unknown.has(b.host)).map((b) => groupVol.members[b.host]).filter((v) => typeof v === 'number' && v >= 0);
-  return levels.length ? Math.max(...levels) : null;
-}
-
-// loadGroupMemberVolumes reads each member's current level so the per-speaker
-// sliders start where the speakers actually are, not at a guess.
+// loadGroupMemberVolumes reads every speaker's level and mute, so the sliders
+// start where the speakers are, not at a guess.
 async function loadGroupMemberVolumes(members) {
-  await Promise.all(members.map(readSpeakerLevel));
+  await Promise.all(members.map(async (b) => {
+    const { data } = await speakerLevels.read(b);
+    const muted = data && data.volume && data.volume.muted;
+    if (typeof muted === 'boolean' && Date.now() >= groupMuteUntil) groupVol.muted[b.host] = muted;
+  }));
   paintGroupMute();
-  // Re-anchor from the freshly read levels, but never while the user is
-  // touching the panel: doing that mid-drag measured the next move against
-  // levels our own writes had already changed, which is how a drag gave away
-  // most of its travel.
-  if (groupPanelBusy()) return;
-  const rep = loudestKnown(members);
-  const slider = $('groupVolume');
-  if (slider && rep !== null && document.activeElement !== slider) {
-    slider.value = String(rep);
-    paintGroupVolumeValue();
-    captureGroupBaseline(rep);
-  } else {
-    captureGroupBaseline(slider ? parseInt(slider.value, 10) : 0);
-  }
 }
 
 // toggleGroupMember adds/removes the speaker at host to/from the group led by
@@ -893,7 +745,7 @@ async function runGroupMemberToggle(edits, masterHost, report) {
               !missingIPs.has(tgt.host) &&
               !missingIDs.has(String(tgt.deviceID || '').toLowerCase()));
             await Promise.allSettled(joined.map(tgt => SetBoxVolume(tgt.host, tgt.port, mv)));
-            joined.forEach(tgt => { groupVol.members[tgt.host] = mv; });
+            joined.forEach(tgt => { speakerLevels.note(tgt.host, mv); });
           }
         } catch { /* the agent is the authority; this is only the seed */ }
       }
@@ -959,6 +811,10 @@ function noteGroupPanelWrite() { groupPanelState.wroteAt = Date.now(); }
 function beginGroupDrag(el) {
   state.groupVolBusy = el.id;
   groupDragBoxes = groupVolumeBoxes();
+  if (el.id !== GROUP_VOLUME_ID) return;
+  groupAt = parseInt(el.value, 10) || 0;
+  // An old level is read as soon as the slider is grabbed.
+  groupDragBoxes.forEach((b) => { if (!speakerLevels.isFresh(b.host)) speakerLevels.read(b); });
 }
 
 // endGroupDrag is its release: a repaint that came in during the drag happens
@@ -967,9 +823,9 @@ function endGroupDrag(el) {
   if (state.groupVolBusy !== el.id) return;
   state.groupVolBusy = '';
   groupDragBoxes = null;
-  groupDragSent.forEach(h => { if (typeof groupVol.members[h] !== 'number') delete groupVol.base[h]; });
-  groupDragSent.clear();
   noteGroupPanelWrite();
+  speakerLevels.release();
+  paintGroupLevels();
   // The sidebar and the player's Levels button waited too (shell2/mount.js).
   renderShellSpeakers();
   if (!groupPanelState.heldBack) return;
@@ -1037,7 +893,7 @@ export function renderGroupControl() {
   const members = slaves.length > 0 ? [box, ...slaves] : [];
   const memberRows = members.map(b => {
     const id = cssId(b.host);
-    const v = typeof groupVol.members[b.host] === 'number' ? groupVol.members[b.host] : 0;
+    const v = speakerLevels.shown(b.host) || 0;
     const name = groupUnitLabel(b);
     // The speaker's own mute (#2113): the one way to mute a single speaker
     // inside a group. paintGroupMute keeps its state.
@@ -1100,23 +956,19 @@ export function renderGroupControl() {
   const vol = $('groupVolume');
   const seed = $('musicVolume');
   if (vol && seed && seed.value && !groupPanelBusy()) vol.value = seed.value; // start at the master's level
+  if (vol) groupAt = parseInt(vol.value, 10) || 0;
   paintGroupVolumeValue();
-  groupAnchor = '';
+  paintGroupLevels();
+  paintGroupWaits();
   if (vol) {
-    vol.onpointerdown = () => {
-      beginGroupDrag(vol);
-      captureGroupBaseline(parseInt(vol.value, 10));
-    };
+    vol.onpointerdown = () => beginGroupDrag(vol);
     const endDrag = () => endGroupDrag(vol);
     vol.onpointerup = endDrag;
     vol.onpointercancel = endDrag;
     vol.onblur = endDrag;
-    // A wheel or touchpad gesture in UI 2.0 (sliderwheel.js) is a drag too:
-    // the baseline is the level it starts from, and the poll waits for it.
-    vol.addEventListener(WHEEL_START, () => {
-      beginGroupDrag(vol);
-      captureGroupBaseline(parseInt(vol.value, 10));
-    });
+    // A wheel or touchpad gesture in UI 2.0 (sliderwheel.js) is a drag too, and
+    // the poll waits for it.
+    vol.addEventListener(WHEEL_START, () => beginGroupDrag(vol));
     vol.addEventListener(WHEEL_END, endDrag);
     vol.oninput = () => groupSliderMoved(vol);
     // The slider's own row, in the panel or in the player's slot.

@@ -471,6 +471,7 @@
   "controls.unmute": "ミュート解除",
   "controls.volumeUp": "大きく",
   "controls.volumeWheelHint": "スライダーをクリックし、スクロールで音量を調整します",
+  "controls.volumeNoAnswer": "{{name}} から時間内に応答がなかったため、音量はそのままです。少ししてからもう一度押してください。",
   "controls.volumeValTitle": "音量 {{n}} / 100",
   "controls.pairVolumeLabel": "{{name}} の音量（両方のスピーカー）",
   "controls.pairVolumeTitle": "{{name}} の両方のスピーカーをまとめて調整し、バランスを保ちます",

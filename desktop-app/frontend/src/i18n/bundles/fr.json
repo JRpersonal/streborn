@@ -471,6 +471,7 @@
   "controls.unmute": "Rétablir le son",
   "controls.volumeUp": "Plus fort",
   "controls.volumeWheelHint": "Cliquez sur le curseur, puis faites défiler pour régler le volume",
+  "controls.volumeNoAnswer": "{{name}} n'a pas répondu à temps, son volume reste donc inchangé. Appuyez à nouveau dans un instant.",
   "controls.volumeValTitle": "Volume {{n}} sur 100",
   "controls.pairVolumeLabel": "Volume de {{name}}, les deux enceintes ensemble",
   "controls.pairVolumeTitle": "Règle les deux enceintes de {{name}} ensemble et conserve leur équilibre",

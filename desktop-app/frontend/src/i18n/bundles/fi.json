@@ -499,6 +499,7 @@
   "controls.unmute": "Poista mykistys",
   "controls.volumeUp": "Kovemmalle",
   "controls.volumeWheelHint": "Napsauta liukusäädintä ja säädä sitten äänenvoimakkuutta vierittämällä",
+  "controls.volumeNoAnswer": "{{name}} ei vastannut ajoissa, joten sen äänenvoimakkuus pysyy ennallaan. Paina hetken kuluttua uudelleen.",
   "controls.volumeValTitle": "Äänenvoimakkuus {{n}}/100",
   "controls.pairVolumeLabel": "Kohteen {{name}} äänenvoimakkuus, molemmat kaiuttimet yhdessä",
   "controls.pairVolumeTitle": "Säätää kohteen {{name}} molempia kaiuttimia yhdessä ja säilyttää niiden tasapainon",

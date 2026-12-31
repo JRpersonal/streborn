@@ -499,6 +499,7 @@
   "controls.unmute": "Slå lyden til",
   "controls.volumeUp": "Højere",
   "controls.volumeWheelHint": "Klik på skyderen, og rul så for at justere lydstyrken",
+  "controls.volumeNoAnswer": "{{name}} svarede ikke i tide, så lydstyrken der er uændret. Tryk igen om et øjeblik.",
   "controls.volumeValTitle": "Lydstyrke {{n}} af 100",
   "controls.pairVolumeLabel": "Lydstyrke for {{name}}, begge højttalere sammen",
   "controls.pairVolumeTitle": "Justerer begge højttalere i {{name}} sammen og bevarer deres balance",

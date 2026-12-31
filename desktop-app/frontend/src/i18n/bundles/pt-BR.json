@@ -499,6 +499,7 @@
   "controls.unmute": "Ativar som",
   "controls.volumeUp": "Mais alto",
   "controls.volumeWheelHint": "Clique no controle deslizante e role para ajustar o volume",
+  "controls.volumeNoAnswer": "{{name}} não respondeu a tempo, então o volume continua como está. Pressione de novo em instantes.",
   "controls.volumeValTitle": "Volume {{n}} de 100",
   "controls.pairVolumeLabel": "Volume de {{name}}, as duas caixas de som juntas",
   "controls.pairVolumeTitle": "Ajusta as duas caixas de som de {{name}} juntas e mantém o equilíbrio entre elas",

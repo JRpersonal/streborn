@@ -499,6 +499,7 @@
   "controls.unmute": "取消靜音",
   "controls.volumeUp": "調大",
   "controls.volumeWheelHint": "點一下滑桿，再滾動調整音量",
+  "controls.volumeNoAnswer": "{{name}} 未及時回應，音量維持不變。請稍後再按一次。",
   "controls.volumeValTitle": "音量 {{n}} / 100",
   "controls.pairVolumeLabel": "{{name}} 的音量（兩個喇叭一起）",
   "controls.pairVolumeTitle": "同時調整 {{name}} 的兩個喇叭，並保持兩者的平衡",

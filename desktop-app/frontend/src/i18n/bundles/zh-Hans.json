@@ -499,6 +499,7 @@
   "controls.unmute": "取消静音",
   "controls.volumeUp": "调高音量",
   "controls.volumeWheelHint": "点击滑块，然后滚动鼠标滚轮调节音量",
+  "controls.volumeNoAnswer": "{{name}} 未及时响应，音量保持不变。请稍后再按一次。",
   "controls.volumeValTitle": "音量 {{n}}/100",
   "controls.pairVolumeLabel": "{{name}} 的音量，两台音箱一起调节",
   "controls.pairVolumeTitle": "同时调节 {{name}} 的两台音箱，并保持它们的平衡",

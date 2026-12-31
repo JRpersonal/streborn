@@ -1,13 +1,9 @@
 // One volume control for a stereo pair (idea #1093): which speakers the slider
-// moves, what it reads, and how a move keeps the halves' spacing.
+// moves and what it shows. How it moves them: speakerlevels.test.js.
 import { describe, it, expect, vi } from 'vitest';
 import {
   pairVolumeTarget,
   pairShownLevel,
-  createPairVolume,
-  notePairRead,
-  pairLevelsFor,
-  pairAnchored,
   makePerHostThrottle,
 } from './pairVolume.js';
 
@@ -68,60 +64,6 @@ describe('pairShownLevel', () => {
   });
 });
 
-describe('pair slider moves', () => {
-  const hosts = [L.host, R.host];
-
-  it('shifts both halves by the same offset from the read levels', () => {
-    const st = createPairVolume();
-    expect(notePairRead(st, 'AAA+BBB', { [L.host]: 40, [R.host]: 36 })).toBe(40);
-    expect(pairLevelsFor(st, 'AAA+BBB', hosts, 30)).toEqual({ [L.host]: 30, [R.host]: 26 });
-    expect(pairLevelsFor(st, 'AAA+BBB', hosts, 45)).toEqual({ [L.host]: 45, [R.host]: 41 });
-  });
-
-  it('gives the spacing back after a half was pinned at 0', () => {
-    const st = createPairVolume();
-    notePairRead(st, 'AAA+BBB', { [L.host]: 20, [R.host]: 10 });
-    expect(pairLevelsFor(st, 'AAA+BBB', hosts, 5)).toEqual({ [L.host]: 5, [R.host]: 0 });
-    expect(pairLevelsFor(st, 'AAA+BBB', hosts, 20)).toEqual({ [L.host]: 20, [R.host]: 10 });
-  });
-
-  it('clamps at 100', () => {
-    const st = createPairVolume();
-    notePairRead(st, 'AAA+BBB', { [L.host]: 90, [R.host]: 80 });
-    expect(pairLevelsFor(st, 'AAA+BBB', hosts, 100)).toEqual({ [L.host]: 100, [R.host]: 90 });
-  });
-
-  it('leaves a half that did not answer where it is', () => {
-    const st = createPairVolume();
-    notePairRead(st, 'AAA+BBB', { [L.host]: 30, [R.host]: -1 });
-    expect(pairLevelsFor(st, 'AAA+BBB', hosts, 25)).toEqual({ [L.host]: 25 });
-  });
-
-  it('refuses to move a pair whose levels were never read, so its balance cannot be flattened', () => {
-    const st = createPairVolume();
-    expect(pairAnchored(st, 'AAA+BBB')).toBe(false);
-    expect(pairLevelsFor(st, 'AAA+BBB', hosts, 27)).toBeNull();
-    notePairRead(st, 'AAA+BBB', { [L.host]: 34, [R.host]: 28 });
-    expect(pairAnchored(st, 'AAA+BBB')).toBe(true);
-    expect(pairLevelsFor(st, 'AAA+BBB', hosts, 33)).toEqual({ [L.host]: 33, [R.host]: 27 });
-  });
-
-  it('does not carry one pair\'s baseline over to another pair', () => {
-    const st = createPairVolume();
-    notePairRead(st, 'AAA+BBB', { [L.host]: 40, [R.host]: 10 });
-    expect(pairLevelsFor(st, 'CCC+DDD', ['x', 'y'], 30)).toBeNull();
-  });
-
-  it('re-anchors on a fresh read so the next move starts from the speakers', () => {
-    const st = createPairVolume();
-    notePairRead(st, 'AAA+BBB', { [L.host]: 40, [R.host]: 36 });
-    pairLevelsFor(st, 'AAA+BBB', hosts, 30);
-    // Somebody turned the right half up on the speaker itself.
-    expect(notePairRead(st, 'AAA+BBB', { [L.host]: 30, [R.host]: 34 })).toBe(34);
-    expect(pairLevelsFor(st, 'AAA+BBB', hosts, 24)).toEqual({ [L.host]: 20, [R.host]: 24 });
-  });
-});
-
 describe('makePerHostThrottle', () => {
   it('never lets one half drop the other half\'s pending level', async () => {
     const calls = [];
@@ -162,7 +104,9 @@ describe('makePerHostThrottle', () => {
     send('b', 1, 5);
     expect(send.touchedSince(later, 'b')).toBe(true);
     expect(send.touchedSince(later, 'a')).toBe(false);
-    expect([send.asks('a'), send.asks('b'), send.asks('c')]).toEqual([2, 1, 0]);
+    // The level that is on its way, for a speaker that has one.
+    expect(send.open('b')).toMatchObject({ level: 5 });
+    expect([send.open('a'), send.open('c')]).toEqual([null, null]);
     quiet.mockRestore();
   });
 });

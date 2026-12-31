@@ -11,11 +11,10 @@
 //   - it READS the louder half, like the phone's pair scope and the group
 //     slider, because that is how loud the room actually is. Halves at 40 and
 //     36 read 40, not 38.
-//   - it WRITES both halves by the same offset from a baseline captured at the
-//     last read, the way setGroupVolume does for a group (#401). Halves that
-//     are deliberately set apart keep that spacing, and because the offset is
-//     measured from the baseline rather than from the last write, a half that
-//     hit 0 or 100 on the way gets its spacing back when the slider returns.
+//   - it MOVES both halves by the same offset, each from its own level, the way
+//     the group slider does (#401, speakerlevels.js). Halves that are
+//     deliberately set apart keep that spacing, and a half that does not answer
+//     is left where it is.
 //
 // Stereo balance is NOT touched: it is a read-out (see multiroom.js), and the
 // relative levels of the two halves are left exactly as the user set them.
@@ -53,73 +52,6 @@ export function pairShownLevel(levels) {
   return vals.length ? Math.max(...vals) : null;
 }
 
-const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
-
-// createPairVolume holds the baseline the pair slider offsets from.
-//   key    the pair the baseline belongs to; a different pair starts over
-//   levels the last known level per host (read or written)
-//   base   the levels captured at the anchor
-//   at     the slider position the baseline was captured at, or null
-export function createPairVolume() {
-  return { key: '', levels: {}, base: {}, at: null };
-}
-
-function capture(st, anchor) {
-  st.base = { ...st.levels };
-  st.at = anchor;
-}
-
-// notePairRead records levels read from the speakers and re-anchors the
-// baseline at the louder half. Returns the level the slider should show, or
-// null when nothing usable was read. The caller must not call this while the
-// user is touching the slider: re-anchoring mid-drag measures the next move
-// against levels our own writes already changed.
-export function notePairRead(st, key, levels) {
-  if (st.key !== key) {
-    st.key = key;
-    st.levels = {};
-    st.at = null;
-    st.base = {};
-  }
-  for (const [host, v] of Object.entries(levels || {})) {
-    if (typeof v === 'number' && v >= 0) st.levels[host] = v;
-  }
-  const shown = pairShownLevel(st.levels);
-  if (shown !== null) capture(st, shown);
-  return shown;
-}
-
-// pairAnchored reports whether the pair slider has a baseline for this pair,
-// that is whether the halves' levels have been read since the pair appeared.
-export function pairAnchored(st, key) {
-  return st.key === key && st.at !== null;
-}
-
-// pairLevelsFor moves the pair to slider position pct and returns the level
-// each host should get, {host: level}. Both halves shift by pct minus the
-// anchor.
-//
-// Returns null while the pair has no baseline. Moving then would have to guess
-// the halves' levels, and the obvious guess (both at the slider position) is
-// exactly what wipes out a balance the user set: in a headless run a pair at
-// 34/28 stepped down to 27/27 on the first press, because the zone poll had
-// named the pair before anything had read its levels. The caller moves the
-// selected speaker alone in that case and asks for a read.
-//
-// A half that did not answer the last read is left where it is and is not in
-// the result, the way the agent's group step leaves a silent member alone.
-export function pairLevelsFor(st, key, hosts, pct) {
-  if (!pairAnchored(st, key)) return null;
-  const delta = pct - st.at;
-  const out = {};
-  for (const h of hosts) {
-    if (typeof st.base[h] !== 'number') continue;
-    out[h] = clamp(st.base[h] + delta);
-    st.levels[h] = out[h];
-  }
-  return out;
-}
-
 // makePerHostThrottle is the one-in-flight throttle the music slider uses, kept
 // per speaker. The shared app-wide throttle holds ONE pending call, so feeding
 // it two halves in turn would drop whichever half was queued first and leave it
@@ -131,22 +63,23 @@ export function pairLevelsFor(st, key, hosts, pct) {
 // one the user has already moved past. With a host it says so for that speaker
 // alone: a level just sent to one says nothing about the others.
 //
-// asks(host) counts the levels asked for that speaker, so a caller can tell
-// whether one came in while it waited.
+// open(host) is the level that is on its way to that speaker and since when, or
+// null.
 //
-// note(host, level) hears every level as it is asked for, and null when the
-// newest one for that speaker was not taken: its level is then unknown.
+// note(host, level, port) hears every level as it is asked for, and null when
+// the newest one for that speaker was not taken: its level is then unknown.
 export function makePerHostThrottle(fn, note = () => {}) {
   const slots = new Map();
   let lastAt = 0;
   const fire = async (host, args) => {
     const slot = slots.get(host);
     slot.inFlight = true;
+    slot.open = { at: Date.now(), level: args[2] };
     try {
       await fn(...args);
     } catch (e) {
       console.warn('volume update failed', e);
-      if (!slot.pending) note(host, null);
+      if (!slot.pending) note(host, null, args[1]);
     } finally {
       slot.inFlight = false;
       lastAt = Date.now();
@@ -161,11 +94,10 @@ export function makePerHostThrottle(fn, note = () => {}) {
   const send = (...args) => {
     const host = args[0];
     lastAt = Date.now();
-    note(host, args[2]);
-    if (!slots.has(host)) slots.set(host, { inFlight: false, pending: null, at: 0, asks: 0 });
+    note(host, args[2], args[1]);
+    if (!slots.has(host)) slots.set(host, { inFlight: false, pending: null, at: 0, open: null });
     const slot = slots.get(host);
     slot.at = lastAt;
-    slot.asks++;
     if (slot.inFlight) { slot.pending = args; return; }
     fire(host, args);
   };
@@ -174,6 +106,6 @@ export function makePerHostThrottle(fn, note = () => {}) {
     const slot = slots.get(host);
     return !!slot && (slot.at >= at || slot.inFlight);
   };
-  send.asks = (host) => (slots.has(host) ? slots.get(host).asks : 0);
+  send.open = (host) => (slots.has(host) && slots.get(host).inFlight ? slots.get(host).open : null);
   return send;
 }

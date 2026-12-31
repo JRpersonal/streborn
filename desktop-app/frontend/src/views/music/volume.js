@@ -1,31 +1,22 @@
 // views/music/volume.js: the volume slider of the Music view with its +/- buttons,
 // wheel, mute, the stereo-pair scope and the sync from the speaker.
 
-import { BoxSettings, setBoxMute } from '../../api.js';
+import { setBoxMute } from '../../api.js';
 import { sameBoxIdentity } from '../../groups.js';
 import { t } from '../../i18n/index.js';
 import { muteAfterPress, muteView } from '../../mutebutton.js';
 import { mainMuteIsGroups, pressGroupMute, setMainMutePainter } from './mainmute.js';
-import {
-  createPairVolume,
-  notePairRead,
-  pairAnchored,
-  pairLevelsFor,
-  pairVolumeTarget,
-} from '../../pairVolume.js';
+import { pairShownLevel, pairVolumeTarget } from '../../pairVolume.js';
 import { state } from '../../state.js';
 import { playerOnScreen } from '../../statusrefreshscope.js';
 import { pairDisplayName } from '../../stereoNames.js';
-import { WHEEL_END, WHEEL_MIN_STEP_MS, WHEEL_START, steppedValue } from '../../sliderwheel.js';
-import { $ } from '../../utils.js';
+import { WHEEL_END, WHEEL_MIN_STEP_MS, WHEEL_START } from '../../sliderwheel.js';
+import { $, getBoxLabel, showToast } from '../../utils.js';
 import { setHTMLIfChanged } from '../../domwrite.js';
-import { setSpeakerVolume } from '../../speakervolume.js';
-import { createStepper, markStepsBusy, showVolumeValue, stepNeedsFreshRead } from './volumestep.js';
+import { setSpeakerVolume, speakerLevels } from '../../speakervolume.js';
+import { markStepsBusy, showVolumeValue } from './volumestep.js';
 import { scheduleWakeVolumeRereads } from './wakevolume.js';
 
-// Volume slider in the music tab. Uses SetBoxVolume, debounced so a
-// drag does not fire a hundred API calls.
-let musicVolBox = null;
 // Filled by mountVolume once #view-box exists.
 export let musicVolEl = null;
 // Filled by mountVolume once #view-box exists.
@@ -36,22 +27,17 @@ export let musicVolValEl = null;
 // pair's name, the way the phone remote's "Pair" scope does. Everything else
 // (a single speaker, a member of an ordinary multiroom group) keeps the slider
 // moving the selected speaker alone; a group has its own panel for the rest.
-const pairVol = createPairVolume();
+//
+// The slider shows what speakerlevels.js knows of the speaker, and follows every
+// level any slider sends to it: turned down from 40 to 25 with the group, it
+// used to stand at 40 and one press on - sent 39.
+//
+// musicAt is the level the slider was last put at, for a pair's relative move.
+let musicAt = 0;
+// musicHeld is a pointer or a wheel gesture on the slider, from its start to its
+// end. (state.musicVolBusy ends already when the pointer leaves the slider.)
+let musicHeld = false;
 
-// musicVolSyncedAt is when the slider last matched the speaker: a read of its
-// level, or a level this slider sent itself. A +/- step or a wheel notch
-// starts from the slider's number, and with the speaker's level moving under
-// a stale number the step sends a level far off the one playing (#2181: a
-// preset out of standby played at the start volume 25, the slider still showed
-// 60 from before standby, and one press of "-" sent 59). stepVolume reads the
-// level first when this is too old (volumestep.js).
-let musicVolSyncedAt = 0;
-// The speaker it matched: another one's level is no start for a step.
-let musicVolSyncedHost = '';
-function noteMusicSynced(box) {
-  musicVolSyncedAt = Date.now();
-  musicVolSyncedHost = box.host;
-}
 // musicVolUserAt is when the user last sent a level with the slider, its +/-
 // buttons or the wheel (sendMusicVolume). The re-reads after a wake leave a
 // level the user set since alone (rereadMusicVolumeAfterWake).
@@ -87,62 +73,125 @@ function renderVolumeScope(target = currentPairTarget()) {
   return target;
 }
 
-// sendMusicVolume is the one write path of the music slider, its +/- buttons
-// and its wheel. On a pair both halves shift by the same offset from the
-// baseline the last read captured, so their balance stays as the user set it.
-function sendMusicVolume(box, pct) {
-  state.desiredVolume = pct;
-  noteMusicSynced(box);
-  musicVolUserAt = musicVolSyncedAt;
-  const target = currentPairTarget();
-  if (target) {
-    const levels = pairLevelsFor(pairVol, target.key, target.halves.map(b => b.host), pct);
-    if (levels) {
-      target.halves.forEach(b => {
-        if (typeof levels[b.host] === 'number') pairSetVolume(b.host, b.port, levels[b.host]);
-      });
-      state.desiredPairLevels = { key: target.key, levels };
-      return;
-    }
-    // The pair was named before its levels were read (pairLevelsFor says why
-    // guessing is wrong). Move the selected speaker alone, as before, and read
-    // both halves so the next move carries the pair.
-    syncMusicTabVolumeFromBox();
-  }
-  state.desiredPairLevels = null;
-  setSpeakerVolume(box.host, box.port, pct);
+// The speakers this slider moves: the selected one, or both halves of its pair.
+function musicBoxes(box = state.currentBox, target = currentPairTarget()) {
+  if (target) return target.halves;
+  return box ? [box] : [];
 }
 
-// readMusicVolume reads what the slider should show for box: its own settings,
-// and on a pair both halves' levels too. data is the selected speaker's
-// settings (for mute), or null when it did not answer. into is filled as the
-// answers come in, for a caller that does not wait for the last one.
-async function readMusicVolume(box, into = {}) {
-  const target = renderVolumeScope();
-  Object.assign(into, { target, data: null, levels: target ? {} : null });
+// musicLevel is what the slider shows: the speaker's level, or a pair's louder
+// half, because that is how loud the room is.
+const musicLevel = (boxes = musicBoxes()) => speakerLevels.loudest(boxes.map((b) => b.host));
+
+// paintMusicVolume puts the slider where the speaker is, unless it is held.
+function paintMusicVolume() {
+  if (!musicVolEl || state.musicVolBusy || musicHeld) return;
+  const v = musicLevel();
+  if (v === null) return;
+  musicAt = v;
+  if (musicVolEl.value !== String(v)) musicVolEl.value = String(v);
+  showVolumeValue(musicVolValEl, String(v), t);
+}
+speakerLevels.onChange((host, cause) => {
+  if (!musicBoxes().some((b) => b.host === host)) return;
+  // A read leaves a level the user just set alone for a moment.
+  if (cause === 'read' && Date.now() < (state.musicVolUntil || 0)) return;
+  paintMusicVolume();
+});
+speakerLevels.onWait(() => markStepsBusy([$('volDown'), $('volUp')], musicBoxes().some((b) => speakerLevels.waits(b.host))));
+
+// A speaker that did not say its level, or did not take one, is named: the press
+// did nothing there. Several at once share one note.
+const silent = new Set();
+speakerLevels.onSay((host) => {
+  // The slider goes back to where the speaker is with the next read.
+  if (musicBoxes().some((b) => b.host === host)) state.musicVolUntil = 0;
+  if (!silent.size) {
+    setTimeout(() => {
+      const names = [...silent].map((h) => getBoxLabel((state.boxes || []).find((b) => b && b.host === h) || { host: h }));
+      silent.clear();
+      showToast(t('controls.volumeNoAnswer', { name: names.join(', ') }));
+    }, 100);
+  }
+  silent.add(host);
+});
+
+// noteMoved keeps what the user set, for a speaker that wakes to another level
+// (play.js).
+function noteMoved(target, host, v) {
+  musicVolUserAt = Date.now();
   if (!target) {
-    into.data = await BoxSettings(box.host, box.port);
-    return into;
+    state.desiredVolume = v;
+    state.desiredPairLevels = null;
+    return;
   }
-  await Promise.all(target.halves.map(async (b) => {
-    try {
-      const d = await BoxSettings(b.host, b.port);
-      if (sameBoxIdentity(b, box)) into.data = d;
-      const v = d && d.volume && d.volume.actual;
-      if (typeof v === 'number') into.levels[b.host] = v;
-    } catch {}
-  }));
-  return into;
+  const levels = {};
+  for (const b of target.halves) {
+    const at = b.host === host ? v : speakerLevels.level(b.host);
+    if (typeof at === 'number') levels[b.host] = at;
+  }
+  state.desiredVolume = pairShownLevel(levels);
+  state.desiredPairLevels = { key: target.key, levels };
 }
 
-// musicVolumeLevel turns a read into the level the slider shows: the speaker's
-// own, or for a pair the louder half (re-anchoring the pair baseline there, so
-// the caller must only ask while the user is not touching the slider).
-function musicVolumeLevel(r) {
-  if (r.target) return notePairRead(pairVol, r.target.key, r.levels);
-  const v = r.data && r.data.volume && r.data.volume.actual;
-  return typeof v === 'number' ? v : null;
+// moveMusicVolume is the slider at pct. One speaker is set to that level. A pair
+// moves by as much as the slider did, so its balance stays as the user set it.
+function moveMusicVolume(box, pct) {
+  const target = currentPairTarget();
+  if (!target) {
+    noteMoved(null, box.host, pct);
+    speakerLevels.set(box, pct);
+    return;
+  }
+  const by = pct - musicAt;
+  musicAt = pct;
+  if (!by) return;
+  for (const b of target.halves) {
+    if (pct === 0) {
+      noteMoved(target, b.host, 0);
+      speakerLevels.zero(b, by);
+    } else {
+      speakerLevels.shift(b, by, {
+        drag: musicHeld,
+        group: true,
+        still: () => sameBoxIdentity(state.currentBox, box),
+        moved: (v) => noteMoved(target, b.host, v),
+      });
+    }
+  }
 }
+
+// stepVolume is one press on - or +, or one wheel notch in the classic layout.
+function stepVolume(by) {
+  const box = state.currentBox;
+  if (!box || !musicVolEl || state.musicVolBusy || musicHeld) return;
+  const target = currentPairTarget();
+  const boxes = musicBoxes(box, target);
+  // At the end of the scale already: a pair would only lose its distance.
+  if (target && boxes.every((b) => speakerLevels.isFresh(b.host)) && musicLevel(boxes) === (by < 0 ? 0 : 100)) return;
+  for (const b of boxes) {
+    speakerLevels.shift(b, by, {
+      group: !!target,
+      still: () => sameBoxIdentity(state.currentBox, box) && !musicHeld,
+      moved: (v) => {
+        liftMuteForVolumeGesture();
+        state.musicVolUntil = Date.now() + 1200;
+        noteMoved(target, b.host, v);
+      },
+    });
+  }
+}
+
+// readMusicVolume reads what the slider shows: the selected speaker, and on a
+// pair both halves. It answers the selected speaker's settings (for mute), or
+// null. The levels go to speakerlevels.js.
+async function readMusicVolume(box) {
+  const target = renderVolumeScope();
+  const answers = await Promise.all(musicBoxes(box, target).map(async (b) => [b, await speakerLevels.read(b)]));
+  const own = answers.find(([b]) => sameBoxIdentity(b, box));
+  return own ? own[1].data : null;
+}
+
 // Mute, which STR could not do at all until a user asked for it and pointed at
 // this very symbol. It is the speaker's own MUTE key, not a volume pulled to
 // zero and remembered here: the box's remote and its physical buttons set the
@@ -225,33 +274,17 @@ export async function syncMusicTabVolumeFromBox() {
   // A speaker that takes seconds to answer still reports the level from before
   // the write, and painting it sent the thumb back to a level the drag had
   // only passed through (#2929).
-  const askedAt = Date.now();
-  if (setSpeakerVolume.touchedSince(askedAt - 1200)) return;
+  if (musicBoxes().some((b) => setSpeakerVolume.touchedSince(Date.now() - 1200, b.host))) return;
   try {
     // On a stereo pair this reads both halves (readMusicVolume).
-    const r = await readMusicVolume(box);
-    const data = r.data;
-    // Guard against a box switch while the request was in flight: a late
-    // reply from the previous speaker would show ITS volume for the new one,
-    // and the user's first slider touch would then send that stale level.
+    const data = await readMusicVolume(box);
+    // Guard against a box switch while the request was in flight.
     if (!sameBoxIdentity(state.currentBox, box)) return;
-    // Mute first, and on its own guard: it has to follow the speaker's own
-    // remote and buttons, and it must still update on a speaker whose volume
-    // the poll is holding off or whose level has not changed.
+    // Mute on its own guard: it has to follow the speaker's own remote and
+    // buttons, and it must still update on a speaker whose volume the poll is
+    // holding off or whose level has not changed.
     if (data && Date.now() >= (state.muteUntil || 0) && !mainMuteIsGroups()) {
       renderMuteState(data.volume && data.volume.muted);
-    }
-    // The user may have started dragging during the round trip; re-check the
-    // drag guards so the reply cannot yank the thumb from under them.
-    if (state.musicVolBusy || Date.now() < (state.musicVolUntil || 0)) return;
-    if (setSpeakerVolume.touchedSince(askedAt)) return;
-    const vol = musicVolumeLevel(r);
-    if (typeof vol !== 'number') return;
-    noteMusicSynced(box);
-    const current = parseInt(musicVolEl.value, 10);
-    if (current !== vol) {
-      musicVolEl.value = String(vol);
-      showVolumeValue(musicVolValEl, String(vol), t);
     }
   } catch {}
 }
@@ -274,18 +307,19 @@ export function rereadMusicVolumeAfterWake(box) {
 export async function loadMusicTabVolume() {
   const box = state.currentBox;
   if (!box || !musicVolEl) return;
+  // Until it answers: what is known of this speaker, not the one before.
+  paintMusicVolume();
   try {
-    const r = await readMusicVolume(box);
-    const data = r.data;
+    const data = await readMusicVolume(box);
     // Guard against a box switch while the request was in flight: two quick
-    // speaker clicks race their replies, and the slower (previous) speaker's
-    // volume must not land on the newly selected one — the first slider
-    // touch would send it there (a sudden loud jump).
+    // speaker clicks race their replies.
     if (!sameBoxIdentity(state.currentBox, box)) return;
-    const vol = musicVolumeLevel(r) || 0;
-    noteMusicSynced(box);
-    musicVolEl.value = String(vol);
-    showVolumeValue(musicVolValEl, String(vol), t);
+    if (musicLevel() === null && !state.musicVolBusy) {
+      musicAt = 0;
+      musicVolEl.value = '0';
+      showVolumeValue(musicVolValEl, '--', t);
+    }
+    paintMusicVolume();
     if (data && !mainMuteIsGroups()) renderMuteState(data.volume && data.volume.muted);
   } catch {}
 }
@@ -298,29 +332,9 @@ export async function loadMusicTabVolume() {
 // the next status poll, so the slider reads the pair before it is touched.
 export function syncVolumeScopeOnZoneLive() {
   const target = renderVolumeScope();
-  if (target && !pairAnchored(pairVol, target.key)) syncMusicTabVolumeFromBox();
-}
-
-// The speakers a step on this slider moves, and how many levels they were sent.
-function stepHosts(box) {
-  const target = currentPairTarget();
-  return target ? target.halves.map((b) => b.host) : [box.host];
-}
-function stepAsks(box) {
-  return stepHosts(box).map((h) => `${h} ${setSpeakerVolume.asks(h)}`).join();
-}
-
-// stepRead is the read a press waits or waited for. takeStepRead puts the slider
-// where it says, unless the speaker was sent a level since it was asked.
-let stepRead = null;
-function takeStepRead(box, r) {
-  if (!sameBoxIdentity(state.currentBox, box) || r.host !== box.host || state.musicVolBusy || stepAsks(box) !== r.asks) return false;
-  const vol = musicVolumeLevel(r);
-  if (typeof vol !== 'number') return false;
-  musicVolEl.value = String(vol);
-  showVolumeValue(musicVolValEl, String(vol), t);
-  noteMusicSynced(box);
-  return true;
+  if (!target) return;
+  paintMusicVolume();
+  if (target.halves.some((b) => speakerLevels.level(b.host) === null)) syncMusicTabVolumeFromBox();
 }
 
 // mountVolume attaches the handlers that used to be wired at module scope in
@@ -367,32 +381,53 @@ export function mountVolume() {
       const box = state.currentBox;
       if (!box) return;
       liftMuteForVolumeGesture();
-      musicVolBox = box;
-      sendMusicVolume(box, parseInt(musicVolEl.value, 10));
+      moveMusicVolume(box, parseInt(musicVolEl.value, 10));
     };
     // Keyboard arrows fire only `change`, not `input`, so we still
     // dispatch on change as a safety net for that path.
     musicVolEl.onchange = () => {
-      musicVolBox = state.currentBox;
-      if (!musicVolBox) return;
+      const box = state.currentBox;
+      if (!box) return;
       liftMuteForVolumeGesture();
-      sendMusicVolume(musicVolBox, parseInt(musicVolEl.value, 10));
+      moveMusicVolume(box, parseInt(musicVolEl.value, 10));
     };
     // pointerdown/up flag is the most reliable cross-device drag
     // signal. Keyboard arrows fire only `change`, which is already
     // wired above, so the busy flag is unnecessary there. Add a
     // ~1.2 s grace period after release so the network round-trip
     // to the box (and its own state update) does not race with us.
-    const beginBusy = () => { state.musicVolBusy = true; };
+    //
+    // An old level is read when the slider is grabbed, so a pair moves from
+    // where its halves are.
+    const beginBusy = () => {
+      state.musicVolBusy = true;
+      musicHeld = true;
+      musicAt = parseInt(musicVolEl.value, 10) || 0;
+      musicBoxes().forEach((b) => { if (!speakerLevels.isFresh(b.host)) speakerLevels.read(b); });
+    };
     const endBusy = () => {
+      if (musicHeld) {
+        musicHeld = false;
+        speakerLevels.release();
+      }
       state.musicVolBusy = false;
       state.musicVolUntil = Date.now() + 1200;
     };
-    musicVolEl.addEventListener('pointerdown', beginBusy);
-    musicVolEl.addEventListener('pointerup', endBusy);
-    musicVolEl.addEventListener('pointercancel', endBusy);
+    // Let go beside the slider, only the window hears it.
+    musicVolEl.addEventListener('pointerdown', () => {
+      beginBusy();
+      const letGo = () => {
+        window.removeEventListener('pointerup', letGo);
+        window.removeEventListener('pointercancel', letGo);
+        endBusy();
+      };
+      window.addEventListener('pointerup', letGo);
+      window.addEventListener('pointercancel', letGo);
+    });
     musicVolEl.addEventListener('pointerleave', () => {
-      if (state.musicVolBusy) endBusy();
+      if (!state.musicVolBusy) return;
+      state.musicVolBusy = false;
+      state.musicVolUntil = Date.now() + 1200;
     });
     // A wheel or touchpad gesture in UI 2.0 (sliderwheel.js) is held like a
     // drag: the status poll keeps its hands off the thumb while it runs and
@@ -401,51 +436,7 @@ export function mountVolume() {
     musicVolEl.addEventListener(WHEEL_END, endBusy);
 
     // Precise stepping: the +/- buttons and the mouse wheel both nudge the volume
-    // by exactly one, sharing one clamped helper. stepVolume mirrors what an
-    // oninput drag does (move the thumb, update the label, push to the box) and
-    // holds off the periodic auto-refresh for the same grace period so it does not
-    // snap the thumb back before the box has applied the change. The step itself
-    // is sliderwheel.js steppedValue, the one UI 2.0's wheel uses on every
-    // slider, so both layouts clamp and round a step the same way.
-    //
-    // A slider number older than a few seconds is read from the speaker first
-    // (musicVolSyncedAt, createStepper).
-    const stepVolume = createStepper({
-      target: () => state.currentBox,
-      busy: (on) => markStepsBusy([$('volDown'), $('volUp')], on),
-      // While a level is on its way the slider is ahead of the speaker, and a
-      // read would step from the level before it: one press of "-" after a drag
-      // from 60 down to 20 sent 59 (#2929).
-      needsRead: (box, now) => musicVolSyncedHost !== box.host
-        || (!stepHosts(box).some((h) => setSpeakerVolume.touchedSince(now - 1200, h)) && stepNeedsFreshRead(now, musicVolSyncedAt)),
-      same: (box) => sameBoxIdentity(state.currentBox, box),
-      touched: stepAsks,
-      // A read that is still out for this speaker is waited for, not repeated.
-      read: (box) => {
-        if (stepRead && stepRead.host === box.host) return stepRead.done;
-        const r = { host: box.host, asks: stepAsks(box) };
-        stepRead = r;
-        r.done = readMusicVolume(box, r)
-          .then(() => { takeStepRead(box, r); })
-          .finally(() => { if (stepRead === r) stepRead = null; });
-        return r.done;
-      },
-      // Of a pair, the half that answered moves without the other.
-      ready: (box) => !state.musicVolBusy
-        && ((musicVolSyncedHost === box.host && !stepNeedsFreshRead(Date.now(), musicVolSyncedAt)) || (!!stepRead && takeStepRead(box, stepRead))),
-      move: (box, delta) => {
-        const cur = parseInt(musicVolEl.value, 10) || 0;
-        const next = steppedValue(musicVolEl, delta);
-        if (next === cur) return;
-        liftMuteForVolumeGesture();
-        musicVolEl.value = String(next);
-        showVolumeValue(musicVolValEl, String(next), t);
-        musicVolBox = box;
-        state.musicVolBusy = false;
-        state.musicVolUntil = Date.now() + 1200;
-        sendMusicVolume(box, next);
-      },
-    });
+    // by exactly one (stepVolume).
     const volDown = $('volDown');
     const volUp = $('volUp');
     // Focusing the slider on a button press also arms the wheel gesture below, so
