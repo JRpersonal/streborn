@@ -39,6 +39,7 @@ func TestStripPage(t *testing.T) {
 		{"arrows that are no comment", "while (n-->0) a();\nx = '<!--';\n// c", "while (n-->0) a();\nx = '<!--';\n"},
 		{"division by a property named like a keyword", "x = o.in / 2; y = '/`';\n// c", "x = o.in / 2; y = '/`';\n"},
 		{"licence", "// one\n\n// Copyright Someone\n// more of it\na();\n// c", "\n\n// Copyright Someone\n// more of it\na();\n"},
+		{"licence by name", "// MIT, by Someone\na();\n/* based on code by Someone */\n// mit x\n\n// submit\n", "// MIT, by Someone\na();\n/* based on code by Someone */\n// mit x\n\n\n"},
 		{"directive", "a();\n//# sourceURL=x.js", "a();\n//# sourceURL=x.js"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -93,6 +94,14 @@ func TestStripPageLeavesOtherScriptsAlone(t *testing.T) {
 	}
 	got, err := StripPage([]byte("<script>\n// a\n</script><SCRIPT type=module>\n// b\n</SCRIPT>"))
 	if err != nil || strings.Contains(string(got), "//") {
+		t.Errorf("got %q, %v", got, err)
+	}
+}
+
+func TestStripPageSkipsTagsInHTMLComments(t *testing.T) {
+	const in = "<!-- a <style>\n and a <script> -->\n<p>\n// text\n</p><script>\n// c\na();</script>"
+	want := strings.Replace(in, "// c", "", 1)
+	if got, err := StripPage([]byte(in)); err != nil || string(got) != want {
 		t.Errorf("got %q, %v", got, err)
 	}
 }

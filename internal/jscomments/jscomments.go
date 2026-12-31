@@ -32,7 +32,9 @@ import (
 )
 
 var (
-	blockOpen = regexp.MustCompile(`(?i)<(script|style)\b[^>]*>`)
+	// blockOpen matches the tag of a script or a style sheet, or a whole HTML
+	// comment, so that a tag inside one is not taken for the real thing.
+	blockOpen = regexp.MustCompile(`(?is)<!--.*?-->|<(script|style)\b[^>]*>`)
 	scriptEnd = regexp.MustCompile(`(?i)</script`)
 	styleEnd  = regexp.MustCompile(`(?i)</style`)
 	// otherType matches the tag of a script that is not run as JavaScript, or of
@@ -41,7 +43,7 @@ var (
 	javaScript = regexp.MustCompile(`(?i)\btype\s*=\s*["']?(module|text/javascript|application/javascript)\b`)
 	// keep matches a comment that has to stay: a licence or attribution, or a
 	// directive to a tool (//# sourceURL, //! and /*! by convention).
-	keep = regexp.MustCompile(`(?i)licen[cs]e|copyright|©|\(c\) \d{4}|SPDX|@preserve|attribution|^\s*(//[#@!]|/\*!)`)
+	keep = regexp.MustCompile(`(?i)licen[cs]e|copyright|©|\(c\) \d{4}|SPDX|@preserve|attribution|based on|(?-i:\bMIT\b|\bBSD\b|\bApache\b)|^\s*(//[#@!]|/\*!)`)
 )
 
 // StripPage returns page with the comment lines of its scripts and style sheets
@@ -55,6 +57,10 @@ func StripPage(page []byte) ([]byte, error) {
 			return append(out, page...), nil
 		}
 		out = append(out, page[:tag[1]]...)
+		if tag[2] < 0 { // an HTML comment
+			page = page[tag[1]:]
+			continue
+		}
 		open := page[tag[0]:tag[1]]
 		name := strings.ToLower(string(page[tag[2]:tag[3]]))
 		endTag, find, strip := scriptEnd, commentLines, !otherType.Match(open) || javaScript.Match(open)
