@@ -315,3 +315,106 @@ func TestAResumeDoesNotReplayTheKeptStart(t *testing.T) {
 		t.Fatal("the resumed speaker got the song's start again, or not the resume's audio")
 	}
 }
+
+// keptStart is a speaker that has just heard the first pages of a song, on a
+// clock the test moves on by *off.
+func keptStart(t *testing.T) (m *Manager, d *oggDrain, first *fakeSink, song [][]byte, h int, off *time.Duration) {
+	t.Helper()
+	m, d, first = newWaitingSpeaker(t, 0)
+	off = new(time.Duration)
+	d.now = func() time.Time { return time.Now().Add(*off) }
+	d.sleep = func(x time.Duration) { *off += x }
+	song = realisticTrack(0xA, 400)
+	h = headerPageCount(song)
+	feed(d, song[:h+10])
+	d.flushTo(first)
+	if !d.start.active || !oggCarriesAudio(first.buf.Bytes()) {
+		t.Fatal("no kept start behind the first audio, the test proves nothing")
+	}
+	return m, d, first, song, h, off
+}
+
+func joinAt(m *Manager, d *oggDrain) *fakeSink {
+	fs := &fakeSink{}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.attachSinkLocked(fs, d.now())
+	return fs
+}
+
+// The speaker leaves in the window and comes back 30 s later: it goes on where
+// the engine is, whether the engine played on meanwhile or stood still.
+func TestASpeakerBackAfterTheWindowGoesOnLive(t *testing.T) {
+	for _, played := range []int{0, 8} {
+		m, d, _, song, h, off := keptStart(t)
+		dropSpeaker(m)
+		feed(d, song[h+10:h+10+played])
+		*off += 30 * time.Second
+		box := joinAt(m, d)
+		live := song[h+10+played:]
+		feed(d, live)
+		d.flushTo(box)
+		if want := append(concatPages(song[:h]), concatPages(live)...); !bytes.Equal(box.buf.Bytes(), want) {
+			t.Fatalf("%d pages in between: got %d bytes, want the headers and the live audio (%d)", played, box.buf.Len(), len(want))
+		}
+		if d.start.active {
+			t.Fatal("the kept start is still held")
+		}
+	}
+}
+
+// A pause in the Spotify app in the window only stops the engine's pages. The
+// speaker that stays on hears nothing twice; one that fetches again in the
+// window gets the song once, from its start; a later one goes on live.
+func TestAnAppPauseInTheWindow(t *testing.T) {
+	for name, c := range map[string]struct {
+		away, fetchAt time.Duration // 0: the speaker stays on
+		fromStart     bool
+	}{
+		"stays on":                    {away: time.Minute},
+		"fetches again in the window": {away: time.Minute, fetchAt: time.Second, fromStart: true},
+		"fetches again later":         {away: time.Minute, fetchAt: 20 * time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, d, first, song, h, off := keptStart(t)
+			m.mu.Lock()
+			m.lastConnectPauseAt = time.Now()
+			m.mu.Unlock()
+			box := first
+			if c.fetchAt > 0 {
+				dropSpeaker(m)
+				*off += c.fetchAt
+				box = joinAt(m, d)
+			}
+			*off += c.away
+			feed(d, song[h+10:])
+			d.flushTo(box)
+			want := concatPages(song)
+			if c.fetchAt > 0 && !c.fromStart {
+				want = append(concatPages(song[:h]), concatPages(song[h+10:])...)
+			}
+			if !bytes.Equal(box.buf.Bytes(), want) {
+				t.Fatalf("the speaker got %d bytes, want %d", box.buf.Len(), len(want))
+			}
+		})
+	}
+}
+
+// Standby in the window: the drain keeps reading, or the engine's pause cannot
+// land, and the speaker that wakes later does not get the old start.
+func TestStandbyInTheWindowEndsTheKeptStart(t *testing.T) {
+	m, d, _, song, h, off := keptStart(t)
+	m.armUserStop(time.Now())
+	dropSpeaker(m)
+	feed(d, song[h+10:h+11])
+	if d.start.active {
+		t.Fatal("the kept start outlived the standby")
+	}
+	*off += time.Second
+	box := joinAt(m, d)
+	feed(d, song[h+11:])
+	d.flushTo(box)
+	if sinkHas(box, song[h]) || !sinkHas(box, song[h+11]) {
+		t.Fatal("the woken speaker got the song's start, or not the live audio")
+	}
+}

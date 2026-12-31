@@ -66,10 +66,12 @@ type skipStart struct {
 }
 
 // skipStartEndedLocked reports whether something other than the re-fetch the
-// keep waits for has taken over. mu held.
+// keep waits for has taken over. A stop or standby is one: the engine's pause
+// lands only while the pipe is read, so the drain must not wait at the bound.
+// mu held.
 func (m *Manager) skipStartEndedLocked(now time.Time, opening bool) bool {
 	return !opening && now.Before(m.recallUntil) || now.Before(m.skipCutUntil) ||
-		now.Before(m.pauseHoldUntil) || m.resumeGate != nil || m.pauseStandsLocked(now)
+		!m.userStopAt.IsZero() || now.Before(m.pauseHoldUntil) || m.resumeGate != nil || m.pauseStandsLocked(now)
 }
 
 // beginSkipStart starts the keep at the skipped-to song's BOS.
