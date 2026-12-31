@@ -301,7 +301,8 @@ button.btn.armed { border-color:var(--accent); color:var(--accent); font-weight:
 .peerrow .peer { flex:1; min-width:0; }
 .joinbtn, .leavebtn { flex:0 0 auto; width:46px; padding:0; font-size:22px; line-height:1; }
 .joinbtn { border-color:var(--accent); color:var(--accent); }
-.leavebtn { width:38px; font-size:20px; color:var(--muted); margin-left:auto; }
+.leavebtn { width:38px; color:var(--muted); margin-left:auto; }
+.btn.leavebtn { font-size:20px; }
 .joinbtn[disabled], .leavebtn[disabled] { opacity:.55; }
 /* The speaker is gone: its name goes to --muted, never the whole card to an
    opacity, which left the text at 2.9:1 (docs/UI-2.0.md). */
@@ -1140,6 +1141,12 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 /* Outlines in the text colour, filled in the accent while pressed. */
 .ss-thumb svg { display:block; margin:auto; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
 .ss-thumb[aria-pressed="true"] svg { fill:var(--accent); stroke:var(--accent); }
+/* The same drawings inside a text that names the buttons (ssArtText), as tall
+   as the text and in the colours they have on the buttons. */
+.ss-ico { position:relative; color:var(--fg); white-space:nowrap; }
+.ss-ico.heart { color:var(--accent); }
+.ss-ico svg { width:1.3em; height:1.3em; vertical-align:-.3em; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+.ss-ico.down svg { transform:rotate(180deg); }
 /* The switch in the Saved songs card is off: no 👍 and no Spotify search on
    the Recently played rows either (discussion #2796). */
 html.ss-off #recentList .ss-thumb, html.ss-off #recentList .rec-spsearch { display:none; }
@@ -1594,7 +1601,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <span class="now-art" id="nowArt" hidden></span>
 <div class="now-main">
 <div id="status"><span class="now">Loading&hellip;</span></div>
-<div class="now-acts"><button type="button" class="btn fav-star" id="nowFav" hidden></button><span id="ssNow" hidden><button type="button" class="ss-thumb" id="ssNowBtn" aria-pressed="false" aria-label="Save song" title="Save song"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M7 10.5l4.1-7.3c1.7 0 2.8 1.3 2.5 3l-.6 3.3h5.4a2.2 2.2 0 0 1 2.2 2.6l-1.2 6.6a2.4 2.4 0 0 1-2.4 2H5a2 2 0 0 1-2-2v-6.2a2 2 0 0 1 2-2h2v10.2"/></svg></button></span></div>
+<div class="now-acts"><button type="button" class="btn fav-star" id="nowFav" hidden></button><span id="ssNow" hidden><button type="button" class="ss-thumb" id="ssNowBtn" aria-pressed="false" aria-label="Save song" title="Save song"></button></span></div>
 </div>
 </div>
 <div class="trackprog" id="trackProg" style="display:none">
@@ -1708,7 +1715,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div class="card" id="savedSongsCard">
 <div class="label" id="lblSaved">Saved songs</div>
 <div id="savedSongsBody"></div>
-<label class="msg dsopt"><input type="checkbox" id="ssNowShow" checked style="width:22px;height:22px;accent-color:var(--accent)"> <span id="lblSsNowShow">Show 👍/♥ and 🔍 under Now playing and Recently played</span></label>
+<label class="msg dsopt"><input type="checkbox" id="ssNowShow" checked style="width:22px;height:22px;accent-color:var(--accent)"> <span id="lblSsNowShow"></span></label>
 </div>
 
 <div class="card">
@@ -2977,7 +2984,7 @@ function applyStaticI18n() {
   if (bs) [['server',T.brSortServer],['az',T.brSortAZ]].forEach(function(p){
     var o = bs.querySelector('option[value="' + p[0] + '"]'); if (o && p[1]) o.textContent = p[1];
   });
-  set('lblSaved', T.ssTitle); set('lblSsNowShow', T.ssNowShow);
+  set('lblSaved', T.ssTitle); ssSwitchText();
   set('lblSavedGroups', T.sgHead); renderSavedGroups();
   set('lblStereo', T.stpHead); renderStereo();
   set('lblRemember', T.rgHead); set('btnReform', T.rgBtn);
@@ -8710,8 +8717,9 @@ function ui2MemberOf(p) {
     return !m.isSelf && ((id && String(m.deviceID || '').toUpperCase() === id) || (ip && m.ip === ip));
   })[0] || null;
 }
-// A speaker that plays along keeps its minus (the group card shows a cross
-// there, beside the volume steppers); one that could join keeps its plus (peerRow).
+// A speaker that plays along gets the cross that takes it out of the group, the
+// same as in the group card (discussion #2796); one that could join keeps its
+// plus (peerRow).
 function ui2PeerRow(p) {
   var el = peerRow(p);
   var m = ui2MemberOf(p);
@@ -8719,7 +8727,7 @@ function ui2PeerRow(p) {
   var row = document.createElement('div');
   row.className = 'peerrow';
   var rm = document.createElement('button');
-  rm.type = 'button'; rm.className = 'btn leavebtn'; rm.textContent = '−';
+  rm.type = 'button'; rm.className = 'btn leavebtn'; rm.textContent = '×';
   rm.setAttribute('aria-label', fmt(T.leaveAria || 'Remove {{name}} from the group', { name: m.name || m.ip }));
   rm.addEventListener('click', function(){ leavePeer(m, rm); });
   row.appendChild(el);
@@ -9100,7 +9108,7 @@ function renderMembers() {
         var rm = document.createElement('button');
         // A cross, not a minus: the member's volume stepper below is a minus
         // too, and two minuses stacked read as the same control.
-        rm.type = 'button'; rm.className = 'btn leavebtn'; rm.textContent = '✕';
+        rm.type = 'button'; rm.className = 'btn leavebtn'; rm.textContent = '×';
         rm.setAttribute('aria-label', fmt(T.leaveAria || 'Remove {{name}} from the group', { name: m.name || m.ip }));
         rm.addEventListener('click', function(){ leavePeer(m, rm); });
         top.appendChild(rm);
@@ -14228,7 +14236,7 @@ function ssRemoteArt(label) {
     + '</svg>';
 }
 function ssHowtoHTML(open) {
-  var body = '<div class="ss-howto-body">' + ssRemoteArt(T.ssRemoteAlt) + '<div><p>' + escapeHtml(T.ssHowto) + '</p><p class="ss-howto-old">' + escapeHtml(T.ssHowtoOld) + '</p></div></div>';
+  var body = '<div class="ss-howto-body">' + ssRemoteArt(T.ssRemoteAlt) + '<div><p>' + ssArtText(T.ssHowto) + '</p><p class="ss-howto-old">' + ssArtText(T.ssHowtoOld) + '</p></div></div>';
   return open ? '<div class="ss-howto ss-howto--empty">' + body + '</div>'
     : '<details class="ss-howto" id="ssHowto"><summary>' + escapeHtml(T.ssHowtoTitle) + '</summary>' + body + '</details>';
 }
@@ -14259,7 +14267,6 @@ function renderSavedSongs() {
   var body = document.getElementById('savedSongsBody');
   if (!body) return;
   var lbl = document.getElementById('lblSaved'); if (lbl) lbl.textContent = T.ssTitle;
-  var sw = document.getElementById('lblSsNowShow'); if (sw) sw.textContent = T.ssNowShow;
   var songs = ssData.songs || [];
   if (!songs.length) { body.innerHTML = '<p class="ss-note">' + escapeHtml(T.ssEmpty) + '</p>' + ssHowtoHTML(true); return; }
   var wasOpen = !!(document.getElementById('ssHowto') || {}).open;
@@ -14358,6 +14365,24 @@ async function ssLikeToggle(btn, song) {
 // Drawn, not the emoji: that one looks different on every phone and brings its
 // own colours.
 var SS_THUMB = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M7 10.5l4.1-7.3c1.7 0 2.8 1.3 2.5 3l-.6 3.3h5.4a2.2 2.2 0 0 1 2.2 2.6l-1.2 6.6a2.4 2.4 0 0 1-2.4 2H5a2 2 0 0 1-2-2v-6.2a2 2 0 0 1 2-2h2v10.2"/></svg>';
+var SS_HEART = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 20.5S3.5 15.6 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.3-8.5 11.2-8.5 11.2z"/></svg>';
+var SS_FIND = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>';
+// ssArtText is a text that names these buttons, with the buttons' own drawings
+// in place of the symbols the translations carry for them (discussion #2796).
+// The text is escaped first and only the symbols below are replaced, so a
+// string can never bring markup. The drawing is hidden from a screen reader,
+// which gets the word from words, else the symbol itself ("thumbs up").
+function ssArtText(text, words) {
+  return escapeHtml(text || '').replace(/\uD83D\uDC4D|\uD83D\uDC4E|\uD83D\uDD0D|\u2665/g, function(c){
+    var art = c === '\u2665' ? SS_HEART : c === '\uD83D\uDD0D' ? SS_FIND : SS_THUMB;
+    return '<span class="ss-ico' + (c === '\u2665' ? ' heart' : c === '\uD83D\uDC4E' ? ' down' : '') + '">' + art + '<span class="vh">' + escapeHtml((words && words[c]) || c) + '</span></span>';
+  });
+}
+// ssSwitchText writes the switch's label; spoken, it says what each button does.
+function ssSwitchText() {
+  var el = document.getElementById('lblSsNowShow');
+  if (el) el.innerHTML = ssArtText(T.ssNowShow, { '\uD83D\uDC4D': T.ssSave, '\u2665': T.ssLike, '\uD83D\uDD0D': T.ssSearch });
+}
 function ssThumbHTML(pressed, extra) {
   return '<button type="button" class="ss-thumb"' + (extra || '') + ' aria-pressed="' + (pressed ? 'true' : 'false') + '" aria-label="' + escapeHtml(T.ssSave) + '" title="' + escapeHtml(pressed ? T.ssUnsave : T.ssSave) + '">' + SS_THUMB + '</button>';
 }
@@ -14402,7 +14427,6 @@ try { ssNowOff = localStorage.getItem(SS_NOW_OFF_KEY) === '1'; } catch (e) {}
     ssPaintNow(ssNowSong);
   });
 })();
-var SS_HEART = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 20.5S3.5 15.6 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.3-8.5 11.2-8.5 11.2z"/></svg>';
 // ssPaintNow shows the button for the playing song: the 👍, or the heart for a
 // song of STR's own Spotify. The heart is pressed only when the song is known
 // to be in Liked Songs; not known says nothing at all, neither to the eye nor
@@ -14414,7 +14438,7 @@ function ssPaintNow(song) {
   var heart = !!song && !!song.spotify && !engineNow.noLike;
   wrap.hidden = !song || ssNowOff;
   if (!song) return;
-  if (heart !== btn.classList.contains('heart')) {
+  if (!btn.firstChild || heart !== btn.classList.contains('heart')) {
     btn.classList.toggle('heart', heart);
     btn.innerHTML = heart ? SS_HEART : SS_THUMB;
   }
@@ -14568,7 +14592,7 @@ function recentRow(e, idx, acct, spSlot) {
     sa.href = 'https://open.spotify.com/search/' + encodeURIComponent([sgq.artist, sgq.title].filter(Boolean).join(' '));
     sa.setAttribute('aria-label', T.ssSearch + ': ' + ssLabel(sgq));
     sa.title = T.ssSearch;
-    sa.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>';
+    sa.innerHTML = SS_FIND;
     btns.appendChild(sa);
   }
   if (e.track && ssRowSong(e).title) {
