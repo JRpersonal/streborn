@@ -126,8 +126,8 @@ installs() {
     if cmp -s "$STK/rc.local" "$NV/rc.local" && cmp -s "$STK/run.sh" "$NV/streborn/run-override.sh"; then ok; else fail "$1: the new scripts are not in place"; fi
 }
 refuses() {
-    # $1 = what, $2 = the damaged file
-    run_install ""
+    # $1 = what, $2 = the damaged file, $3 = stand-ins as for run_install
+    run_install "${3:-}"
     if [ "$rc" = "1" ]; then ok; else fail "$1: want exit 1, got $rc"; fi
     if grep -q "^ERROR: $STK/$2 is damaged (stick I/O error?)\$" "$WORK/out.txt"; then ok; else fail "$1: the app's words are missing: $(cat "$WORK/out.txt")"; fi
     if [ "$(tail -n 1 "$NV/rc.local")" = "# old rc" ] && [ "$(tail -n 1 "$NV/streborn/run-override.sh")" = "# old run" ]; then ok; else fail "$1: a working script was replaced"; fi
@@ -170,6 +170,8 @@ installs "tail is missing" 'tail() { return 127; }'
 installs "tail ignores -c" 'tail() { command tail -n 10 "$3"; }'
 installs "sh is missing" 'sh() { echo "sh: not found" >&2; return 127; }'
 installs "sh has no -n" 'sh() { echo "illegal option -n" >&2; return 2; }'
+refuses "bash's unexpected EOF" rc.local 'sh() { echo "unexpected EOF while looking for matching" >&2; return 2; }'
+refuses "a shell that speaks German unless told" rc.local 'sh() { [ "${LC_ALL:-}" = C ] && echo "syntax error" >&2 || echo "Syntaxfehler" >&2; return 2; }'
 installs "sh is killed" 'sh() { echo "syntax error" >&2; return 137; }'
 
 cleanup

@@ -25,6 +25,10 @@ func TestDamagedStickScriptLeadsToTheNetworkInstall(t *testing.T) {
 	if m == nil {
 		t.Fatal("install.sh no longer refuses a damaged boot script")
 	}
+	// The test below replaces this one, and a test build carries no agent.
+	if !strings.Contains(readInstallSrc(t), "return len(agentbin.Bytes()) > 0 && tcpReachable(host, 22, 4*time.Second)") {
+		t.Error("stickBypassPossible must ask for an embedded agent and an open SSH port")
+	}
 	damaged := strings.ReplaceAll(string(m[1]), "$f", "/media/sda1/run.sh") + "\n"
 
 	for _, c := range []struct {
