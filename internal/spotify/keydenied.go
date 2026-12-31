@@ -118,10 +118,13 @@ const keyDeniedBackoffHint = "Spotify refused the audio key for several tracks i
 // a play that just failed, and those questions are about what happened, not
 // about what the apps should show.
 //
+// A held-back refusal (refusalhold.go) ends with this audio too, so the time is
+// also stamped while one is held.
+//
 // Cheap, because it runs on the drain path: a few field reads under the lock
 // the caller already holds. Caller holds m.mu.
 func (m *Manager) noteKeyRefusalStreamedLocked(now time.Time) bool {
-	if m.keyRefusalRun == 0 && !m.engineKeyDeniedAt.After(m.keyRefusalClearedAt) {
+	if m.keyRefusalRun == 0 && !m.engineKeyDeniedAt.After(m.keyRefusalClearedAt) && m.refusalHold == nil {
 		return false
 	}
 	showing := m.audioKeyRefusedLocked(now)
