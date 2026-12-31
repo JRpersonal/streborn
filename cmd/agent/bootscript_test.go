@@ -399,7 +399,11 @@ func TestFailedBootScriptInstallShowsInDebugState(t *testing.T) {
 	writers := map[string]func(){
 		bootScriptFromStick: func() { syncRunOverride(logger, stick, nand) },
 		bootScriptFromAgent: func() {
-			syncBootFiles(logger, fstest.MapFS{"run.sh": {Data: []byte(goodScript)}}, []bootstrapTarget{{"run.sh", nand, "a"}})
+			changed := syncBootFiles(logger, fstest.MapFS{"run.sh": {Data: []byte(goodScript)}}, []bootstrapTarget{{"run.sh", nand, "a"}})
+			b, _ := os.ReadFile(nand)
+			if written := string(b) == goodScript; changed != written {
+				t.Errorf("reports changed=%v, written=%v: a full NAND must not cost a reboot", changed, written)
+			}
 		},
 	}
 	realWrite, realSync := bootScriptWrite, bootScriptSync
