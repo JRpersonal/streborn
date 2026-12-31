@@ -188,6 +188,7 @@ export function restoreResultHTML(results, favAdded = 0) {
       : r.target;
     const lines = [];
     if (r.error === 'offline') lines.push(`<div class="setup-warn">${escapeHtml(t('backup.resultOffline'))}</div>`);
+    else if (r.error === 'no answer') lines.push(`<div class="setup-warn">${escapeHtml(t('backup.resultNoAnswer'))}</div>`);
     else if (r.error) lines.push(`<div class="setup-err">${escapeHtml(t('backup.resultNotFound'))}</div>`);
     if (r.presetsWritten) lines.push(`<div class="setup-ok">${escapeHtml(t('backup.resultPresets', { n: r.presetsWritten }))}</div>`);
     if (r.presetsSkipped) lines.push(`<div class="setup-warn">${escapeHtml(t('backup.resultPresetsSkipped', { n: r.presetsSkipped }))}</div>`);

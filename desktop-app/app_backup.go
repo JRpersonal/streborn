@@ -486,8 +486,8 @@ type restoreDeps struct {
 	maxSlot      func(b BoxInfo) int
 	writePresets func(b BoxInfo, ps []Preset) (int, error)
 	io           func(b BoxInfo) settingsIO
-	// speakerID asks the speaker at host for its id, "" when it gives none.
-	speakerID func(host string) string
+	// ask asks the speaker at b's address who it is, looking for id.
+	ask func(b BoxInfo, id string) whoAnswer
 	// refresh asks the known speakers where they are now.
 	refresh func() []BoxInfo
 }
@@ -496,6 +496,8 @@ type restoreDeps struct {
 const (
 	restoreNotFound = "not found"
 	restoreOffline  = "offline"
+	// STR answers there, but nothing says which speaker it is.
+	restoreNoAnswer = "no answer"
 )
 
 // readSpeakerID reads the id from the speaker's own firmware, twice when the
@@ -509,38 +511,100 @@ var readSpeakerID = func(ctx context.Context, host string) string {
 	return ""
 }
 
+// whoAnswer is who a speaker says it is: every id it gives (a speaker with
+// two network chips has two), and whether it answered at all.
+type whoAnswer struct {
+	ids      []string
+	answered bool
+}
+
+func (s whoAnswer) is(id string) bool { return id != "" && overlapIDs(s.ids, []string{id}) }
+
+// askWhoItIs asks the speaker at b's address whether it is id: its firmware
+// first, and STR's agent when that does not settle it: the firmware is silent,
+// or it and the list name different ids, which may be those of two chips.
+func (a *App) askWhoItIs(b BoxInfo, id string) whoAnswer {
+	fw := readSpeakerID(a.appCtx(), b.Host)
+	if boxIsDevice(b, id) && boxIsDevice(b, fw) {
+		return whoAnswer{ids: []string{fw}, answered: true}
+	}
+	v, err := a.BoxAgentVersion(b.Host, b.Port)
+	ans := whoAnswer{ids: appendIDs(nil, fw, v["deviceID"], v["boxDeviceID"]), answered: fw != "" || err == nil}
+	a.logger.Info("backup: asked the agent who it is before a restore", "host", b.Host, "firmwareAnswered", fw != "", "agentErr", err, "ids", len(ans.ids))
+	return ans
+}
+
 // restoreTarget finds the speaker a row names among boxes and asks it who it
 // is, so that nothing is written onto the speaker that has its address now. A
 // row without an id, for a speaker that has none, goes by the address alone.
-func restoreTarget(r restoreRow, boxes []BoxInfo, speakerID func(host string) string) (*BoxInfo, string) {
-	if r.DeviceID == "" {
+// The answer is what the speaker said, for a caller that compares ids.
+func restoreTarget(r restoreRow, boxes []BoxInfo, ask func(b BoxInfo, id string) whoAnswer) (*BoxInfo, whoAnswer, string) {
+	// The records at the picked address first.
+	order := make([]*BoxInfo, 0, len(boxes))
+	for _, atHost := range []bool{true, false} {
 		for i := range boxes {
-			if boxes[i].Host == r.Host {
-				return &boxes[i], ""
+			if (boxes[i].Host == r.Host) == atHost {
+				order = append(order, &boxes[i])
 			}
 		}
-		return nil, restoreNotFound
+	}
+	if r.DeviceID == "" {
+		if len(order) == 0 || order[0].Host != r.Host {
+			return nil, whoAnswer{}, restoreNotFound
+		}
+		return order[0], whoAnswer{}, ""
 	}
 	var target *BoxInfo
-	for i := range boxes {
-		if boxIsDevice(boxes[i], r.DeviceID) && (target == nil || boxes[i].Host == r.Host) {
-			target = &boxes[i]
+	var others []*BoxInfo
+	why := restoreNotFound
+	for _, b := range order {
+		if !boxIsDevice(*b, r.DeviceID) {
+			others = append(others, b)
+			continue
+		}
+		ans, no := whoAnswer{}, restoreOffline
+		if !b.Offline {
+			ans = ask(*b, r.DeviceID)
+			no = answerRefusal(*b, r.DeviceID, ans)
+		}
+		if no == "" {
+			return b, ans, ""
+		}
+		if target == nil {
+			target, why = b, no
 		}
 	}
-	if target == nil {
-		return nil, restoreNotFound
+	// A speaker with two ids may be on the list under the one the row does not
+	// have. Its own record must fit the answer too: one that names another
+	// speaker is out of date, and the refresh sorts that out.
+	for _, b := range others {
+		if b.Offline {
+			continue
+		}
+		ans := ask(*b, r.DeviceID)
+		if ans.is(r.DeviceID) && (b.DeviceID == "" || ans.is(b.DeviceID) || ans.is(b.BoxDeviceID)) {
+			return b, ans, ""
+		}
 	}
-	if target.Offline {
-		return target, restoreOffline
-	}
-	switch id := speakerID(target.Host); {
-	case id == "" && target.BoxDeviceID != "":
+	return target, whoAnswer{}, why
+}
+
+// answerRefusal is why nothing may be written to b, on the list as the speaker
+// id, after its answer; "" when it is the one.
+func answerRefusal(b BoxInfo, id string, ans whoAnswer) string {
+	switch {
+	case !ans.answered:
+		return restoreOffline
+	case len(ans.ids) == 0:
+		if b.BoxDeviceID == "" {
+			return "" // it never told its firmware's id: by what is known
+		}
 		// It has told its id before, so this address cannot be trusted now.
-		return target, restoreOffline
-	case id != "" && !boxIsDevice(*target, id):
-		return target, restoreNotFound
+		return restoreNoAnswer
+	case ans.is(id) || ans.is(b.DeviceID) || ans.is(b.BoxDeviceID):
+		return ""
 	}
-	return target, ""
+	return restoreNotFound
 }
 
 // validateRestoreRows refuses a choice that would write two backed-up
@@ -564,8 +628,8 @@ func validateRestoreRows(rows []restoreRow, doc backupFile) error {
 
 // restoreBackup writes the chosen rows. Presets first (alarms need their
 // keys), then the settings; every speaker reports on its own, and one that
-// is offline or gone is reported, not guessed at. A speaker that is not where
-// the list has it is looked for once more after a refresh of the list.
+// is offline or gone is reported, not guessed at. A speaker that does not
+// answer where the list has it is looked for once more after a refresh.
 func restoreBackup(doc backupFile, rows []restoreRow, boxes []BoxInfo, deps restoreDeps) []speakerRestoreResult {
 	var out []speakerRestoreResult
 	refreshed := false
@@ -576,11 +640,11 @@ func restoreBackup(doc backupFile, rows []restoreRow, boxes []BoxInfo, deps rest
 		}
 		src := doc.Speakers[r.Index]
 		res := speakerRestoreResult{Source: src.Name, SourceModel: src.Model, Settings: []settingOutcome{}}
-		target, why := restoreTarget(r, boxes, deps.speakerID)
-		if why == restoreNotFound && r.DeviceID != "" && !refreshed {
+		target, ans, why := restoreTarget(r, boxes, deps.ask)
+		if why != "" && r.DeviceID != "" && !refreshed {
 			refreshed = true
 			boxes = deps.refresh()
-			target, why = restoreTarget(r, boxes, deps.speakerID)
+			target, ans, why = restoreTarget(r, boxes, deps.ask)
 		}
 		if target == nil {
 			res.Target, res.Error = r.Host, restoreNotFound
@@ -593,7 +657,7 @@ func restoreBackup(doc backupFile, rows []restoreRow, boxes []BoxInfo, deps rest
 			why = restoreNotFound
 		}
 		res.Target, res.TargetModel = boxLabel(*target), target.Model
-		res.Transfer = src.DeviceID == "" || !strings.EqualFold(src.DeviceID, target.DeviceID)
+		res.Transfer = src.DeviceID == "" || (!boxIsDevice(*target, src.DeviceID) && !ans.is(src.DeviceID))
 		res.ModelDiffers = src.Model != "" && target.Model != "" && !strings.EqualFold(src.Model, target.Model)
 		if why == "" && target.Offline {
 			why = restoreOffline
@@ -666,10 +730,10 @@ func (a *App) RestoreBackup(rowsJSON string) (map[string]any, error) {
 			}
 			return wrote, slotErr
 		},
-		io:        func(b BoxInfo) settingsIO { return appSettingsIO{a: a, host: b.Host, port: b.Port} },
-		speakerID: func(host string) string { return readSpeakerID(a.appCtx(), host) },
+		io:  func(b BoxInfo) settingsIO { return appSettingsIO{a: a, host: b.Host, port: b.Port} },
+		ask: a.askWhoItIs,
 		refresh: func() []BoxInfo {
-			a.logger.Info("backup: a speaker chosen for the restore is not at its address any more, asking the known speakers again")
+			a.logger.Info("backup: a speaker chosen for the restore does not answer at its address, asking the known speakers again")
 			if _, err := a.RefreshKnownBoxes(); err != nil {
 				a.logger.Warn("backup: asking the speakers again failed", "err", err)
 			}

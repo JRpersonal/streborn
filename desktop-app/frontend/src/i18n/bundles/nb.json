@@ -2607,6 +2607,7 @@
   "backup.resultTitle": "Resultat",
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "Frakoblet, ingenting gjenopprettet. Slå den på og gjenopprett igjen.",
+  "backup.resultNoAnswer": "Denne høyttaleren svarer ikke som den skal, ingenting gjenopprettet. Trekk ut støpselet et øyeblikk, og gjenopprett så igjen.",
   "backup.resultNotFound": "Denne høyttaleren ble ikke funnet lenger.",
   "backup.resultPresets": "{{n}} forhåndsinnstillingsknapper skrevet.",
   "backup.resultPresetsSkipped": "{{n}} knapper i andre rad utelatt: denne høyttaleren har én rad.",

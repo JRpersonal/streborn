@@ -2607,6 +2607,7 @@
   "backup.resultTitle": "Ergebnis",
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "Offline, nichts wiederhergestellt. Schalte ihn ein und stelle noch einmal wieder her.",
+  "backup.resultNoAnswer": "Dieser Lautsprecher antwortet nicht richtig, nichts wiederhergestellt. Zieh kurz den Netzstecker und stelle dann noch einmal wieder her.",
   "backup.resultNotFound": "Dieser Lautsprecher wurde nicht mehr gefunden.",
   "backup.resultPresets": "{{n}} Preset-Tasten geschrieben.",
   "backup.resultPresetsSkipped": "{{n}} Tasten der zweiten Reihe ausgelassen: Dieser Lautsprecher hat eine Reihe.",

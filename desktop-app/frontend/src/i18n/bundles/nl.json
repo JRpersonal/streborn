@@ -2607,6 +2607,7 @@
   "backup.resultTitle": "Resultaat",
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "Offline, niets hersteld. Zet hem aan en herstel opnieuw.",
+  "backup.resultNoAnswer": "Deze speaker reageert niet goed, niets hersteld. Haal de stekker er even uit en herstel dan opnieuw.",
   "backup.resultNotFound": "Deze speaker is niet meer gevonden.",
   "backup.resultPresets": "{{n}} presettoetsen geschreven.",
   "backup.resultPresetsSkipped": "{{n}} toetsen van de tweede rij weggelaten: deze speaker heeft één rij.",

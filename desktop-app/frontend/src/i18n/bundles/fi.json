@@ -2607,6 +2607,7 @@
   "backup.resultTitle": "Tulos",
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "Ei yhteyttä, mitään ei palautettu. Kytke se päälle ja palauta uudelleen.",
+  "backup.resultNoAnswer": "Tämä kaiutin ei vastaa kunnolla, mitään ei palautettu. Irrota se hetkeksi pistorasiasta ja palauta sitten uudelleen.",
   "backup.resultNotFound": "Tätä kaiutinta ei enää löytynyt.",
   "backup.resultPresets": "{{n}} pikavalintapainiketta kirjoitettu.",
   "backup.resultPresetsSkipped": "{{n}} toisen rivin painiketta jätetty pois: tässä kaiuttimessa on yksi rivi.",

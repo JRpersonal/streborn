@@ -210,6 +210,12 @@ describe('after a backup was saved', () => {
     expect(exportDoneTone(r)).toBe('warn');
   });
 
+  it('a speaker that is on but does not answer properly is not called offline', () => {
+    const html = restoreResultHTML([{ source: 'Kitchen', target: 'Kitchen', error: 'no answer', settings: [] }]);
+    expect(html).toContain('This speaker does not answer properly, nothing restored. Unplug it for a moment, then restore again.');
+    expect(html).not.toContain('Offline');
+  });
+
   it('says so when no speaker was known, and that stays on screen', () => {
     const r = { favorites: 3, speakers: 0, presets: 0, settings: 0, skipped: [] };
     expect(exportDoneHTML(r)).toContain('No speaker with ST Reborn was found, so this backup holds only your favorites.');

@@ -2607,6 +2607,7 @@
   "backup.resultTitle": "Rezultāts",
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "Bezsaistē, nekas netika atjaunots. Ieslēdziet to un atjaunojiet vēlreiz.",
+  "backup.resultNoAnswer": "Šis skaļrunis neatbild pareizi, nekas netika atjaunots. Uz brīdi atvienojiet to no strāvas un tad atjaunojiet vēlreiz.",
   "backup.resultNotFound": "Šis skaļrunis vairs netika atrasts.",
   "backup.resultPresets": "Ierakstīti iepriekšnoteikto staciju taustiņi: {{n}}.",
   "backup.resultPresetsSkipped": "Izlaisti otrās rindas taustiņi: {{n}}. Šim skaļrunim ir viena rinda.",
