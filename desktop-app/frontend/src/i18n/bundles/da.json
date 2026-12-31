@@ -2607,6 +2607,8 @@
   "backup.resultTitle": "Resultat",
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "Offline, intet gendannet. Tænd den, og gendan igen.",
+  "backup.resultNoAnswer": "Denne højttaler svarer ikke ordentligt, intet gendannet. Tag stikket ud et øjeblik, og gendan så igen.",
+  "backup.resultNoAnswerPortable": "Denne højttaler svarer ikke ordentligt, intet gendannet. Sæt Portable i opladeren, hold AUX inde i ca. ti sekunder, indtil den genstarter, og gendan så igen.",
   "backup.resultNotFound": "Denne højttaler blev ikke fundet længere.",
   "backup.resultPresets": "{{n}} forudindstillingsknapper skrevet.",
   "backup.resultPresetsSkipped": "{{n}} knapper fra anden række udeladt: denne højttaler har én række.",

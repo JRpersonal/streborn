@@ -2607,6 +2607,8 @@
   "backup.resultTitle": "Resultado",
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "Offline, nada foi restaurado. Ligue-a e restaure de novo.",
+  "backup.resultNoAnswer": "Esta caixa de som não responde direito, nada foi restaurado. Tire-a da tomada por um momento e restaure de novo.",
+  "backup.resultNoAnswerPortable": "Esta caixa de som não responde direito, nada foi restaurado. Coloque a Portable no carregador, segure AUX por uns dez segundos até ela reiniciar e restaure de novo.",
   "backup.resultNotFound": "Esta caixa de som não foi mais encontrada.",
   "backup.resultPresets": "{{n}} botões de predefinição gravados.",
   "backup.resultPresetsSkipped": "{{n}} botões da segunda fileira ficaram de fora: esta caixa de som tem uma fileira só.",

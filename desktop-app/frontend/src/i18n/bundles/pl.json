@@ -2607,6 +2607,8 @@
   "backup.resultTitle": "Wynik",
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "Offline, nic nie przywrócono. Włącz go i przywróć ponownie.",
+  "backup.resultNoAnswer": "Ten głośnik nie odpowiada prawidłowo, nic nie przywrócono. Odłącz go na chwilę od prądu, a potem przywróć ponownie.",
+  "backup.resultNoAnswerPortable": "Ten głośnik nie odpowiada prawidłowo, nic nie przywrócono. Podłącz Portable do ładowarki, przytrzymaj AUX przez około dziesięć sekund, aż się zrestartuje, a potem przywróć ponownie.",
   "backup.resultNotFound": "Tego głośnika już nie znaleziono.",
   "backup.resultPresets": "Zapisano {{n}} przycisków presetów.",
   "backup.resultPresetsSkipped": "Pominięto {{n}} przycisków drugiego rzędu: ten głośnik ma jeden rząd.",

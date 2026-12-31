@@ -2607,6 +2607,8 @@
   "backup.resultTitle": "Resultat",
   "backup.resultTransfer": "{{from}} → {{to}}",
   "backup.resultOffline": "Offline, inget återställdes. Slå på den och återställ igen.",
+  "backup.resultNoAnswer": "Den här högtalaren svarar inte som den ska, inget återställdes. Dra ur kontakten en stund och återställ sedan igen.",
+  "backup.resultNoAnswerPortable": "Den här högtalaren svarar inte som den ska, inget återställdes. Sätt Portable i laddaren, håll in AUX i ungefär tio sekunder tills den startar om och återställ sedan igen.",
   "backup.resultNotFound": "Den här högtalaren hittades inte längre.",
   "backup.resultPresets": "{{n}} förvalsknappar skrivna.",
   "backup.resultPresetsSkipped": "{{n}} knappar i den andra raden utelämnades: den här högtalaren har en rad.",
