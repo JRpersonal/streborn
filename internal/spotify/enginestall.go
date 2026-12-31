@@ -27,6 +27,10 @@ import "time"
 // holds, so the line appears before or as the speaker runs dry.
 const engineStallWarn = 5 * time.Second
 
+// engineGapNote is the shorter gap that gets a quiet line: at a song's start
+// the speaker has no lead yet, and a slow engine is all it waits for.
+const engineGapNote = 2 * time.Second
+
 // engineGapClock is the drain's clock, a seam for the tests.
 func (d *oggDrain) engineGapClock() time.Time {
 	if d.now != nil {
@@ -43,7 +47,7 @@ func (d *oggDrain) noteEngineGap(page []byte) {
 	}
 	now := d.engineGapClock()
 	gap := now.Sub(d.gapFrom)
-	if gap < engineStallWarn {
+	if gap < engineGapNote {
 		return
 	}
 	m := d.m
@@ -55,6 +59,11 @@ func (d *oggDrain) noteEngineGap(page []byte) {
 		return
 	}
 	trackStart := len(page) > 5 && page[5]&0x02 != 0
+	if gap < engineStallWarn {
+		m.logger.Info("spotify: a gap in the engine's audio",
+			"gapSec", gap.Round(100*time.Millisecond).Seconds(), "track", d.trackNum, "nextIsTrackStart", trackStart)
+		return
+	}
 	m.logger.Warn("spotify: the engine sent no audio for a while in the middle of playback; the speaker runs dry once that outlasts what it has buffered",
 		"gapSec", gap.Round(100*time.Millisecond).Seconds(), "track", d.trackNum, "nextIsTrackStart", trackStart,
 		"leadCapSec", d.leadCapSec)

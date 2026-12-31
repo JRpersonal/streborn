@@ -1336,6 +1336,9 @@ func (a *agent) buildBoxLink() error {
 	// WebSocket on 8080 (gabbo protocol) when the user physically presses a
 	// button. We hook the event and trigger our UPnP player.
 	renderer := upnp.NewBoseRenderer(a.flags.boxHost)
+	renderer.OnPushed = func(setURI, play time.Duration) {
+		logger.Info("upnp: the speaker took a stream", "setURIms", setURI.Milliseconds(), "playMs", play.Milliseconds())
+	}
 	// A renderer that answers 404 to everything did not come up at boot; a
 	// speaker name with "&" or invalid UTF-8 does that (#1582). The hook probes
 	// once (rate-limited) and names the cause in the log and to the apps.
@@ -1667,13 +1670,17 @@ func (a *agent) buildBoxLink() error {
 		// A sleeping speaker resumes its own last station on power-on, which
 		// played for seconds before the push took over: muted through the
 		// wake, its level comes back once the push is done.
+		asked := time.Now()
 		restoreLevel := webuiSrv.WakeSilentlyForPlay(cbCtx)
 		defer restoreLevel()
+		awake := time.Now()
+		var push time.Time
 		pctx, cancel := context.WithTimeout(cbCtx, 15*time.Second)
 		// A native station the speaker is playing swallows the push while the
 		// SOAP calls answer success (#1065); the shared helper stops it first
 		// and checks the speaker really switched over.
 		if err := webuiSrv.PushOverNativeStation(pctx, "Spotify", func() error {
+			push = time.Now()
 			return renderer.PlayURLMime(pctx, spotifyStreamURL, "Spotify", "", "audio/ogg")
 		}); err != nil {
 			// A speaker that is a MEMBER of a group refuses transport control
@@ -1688,6 +1695,8 @@ func (a *agent) buildBoxLink() error {
 			}
 		} else {
 			spotifyMgr.ClearGroupedRefusal()
+			logger.Info("spotify: speaker pointed at the stream", "stateMs", awake.Sub(asked).Milliseconds(),
+				"sourceMs", push.Sub(awake).Milliseconds(), "pushMs", time.Since(push).Milliseconds())
 			// The speaker now plays what the Spotify app chose, not the key,
 			// station or library track STR started before: the record the
 			// drop recovery and the skip recovery act on says so (#1077).
