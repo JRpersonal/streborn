@@ -239,7 +239,7 @@ describe('speakerListHTML', () => {
 
   it('explains an offline speaker in its own card', () => {
     expect(html).toContain('Not reachable, last seen 10 minutes ago.');
-    expect(html).toContain('Check that it has power and is in the same network as this computer, then search again.');
+    expect(html).toContain('Check that it has power and is in the same network as this computer, then search again. If your Wi-Fi changed, press Check.');
     const busy = speakerListHTML(speakerListModel(BOXES, ctx({ search: new Map([[OFF.host, 'busy']]) })));
     expect(busy).toContain('aria-disabled="true" aria-busy="true"');
     const still = speakerListHTML(speakerListModel(BOXES, ctx({ search: new Map([[OFF.host, 'still']]) })));
@@ -315,6 +315,11 @@ describe('the speaker check on the cards', () => {
     const off = speakerListHTML(speakerListModel(BOXES, ctx({ checks: new Map([[OFF.host, { ...found('off-network'), host: OFF.host }]]) })));
     expect(off).toContain('Nothing answers at 192.0.2.53, not even a ping. Office is probably switched off or no longer on your Wi-Fi.');
     expect(off).toContain('Add speaker');
+    expect(off).toContain('New router, Wi-Fi name or password?');
+    const wired = BOXES.map((b) => (b.host === OFF.host ? { ...b, wiredAddrs: OFF.host } : b));
+    const cable = speakerListHTML(speakerListModel(wired, ctx({ checks: new Map([[OFF.host, { ...found('off-network'), host: OFF.host }]]) })));
+    expect(cable).toContain('Add speaker');
+    expect(cable).not.toContain('New router');
   });
 
   it('tells an offline Bose original that answers again it can be set up, not installed "again"', () => {
