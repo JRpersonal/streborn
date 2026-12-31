@@ -8,7 +8,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -152,12 +151,16 @@ func trustStoresHealthy(results []tlsgen.TrustRepairResult) bool {
 //
 // If the files are identical: no-op (no flash writes).
 func syncRunOverrideFromStick(logger *slog.Logger) {
-	const stickPath = "/media/sda1/run.sh"
-	const nandPath = "/mnt/nv/streborn/run-override.sh"
-
-	time.Sleep(5 * time.Second) // give the stick time to mount
-	syncRunOverride(logger, stickPath, nandPath)
+	time.Sleep(stickMountWait)
+	syncRunOverride(logger, stickRunScript, nandRunOverride)
 }
+
+// Variables so the test can point the sync at temp files.
+var (
+	stickRunScript  = "/media/sda1/run.sh"
+	nandRunOverride = "/mnt/nv/streborn/run-override.sh"
+	stickMountWait  = 5 * time.Second // the stick needs time to mount
+)
 
 func syncRunOverride(logger *slog.Logger, stickPath, nandPath string) {
 	stickData, err := os.ReadFile(stickPath)
@@ -175,69 +178,22 @@ func syncRunOverride(logger *slog.Logger, stickPath, nandPath string) {
 		if len(stickData) < len(nandData)/2 {
 			logger.Warn("run.sh on the stick is far shorter than the working run-override.sh, keeping the working one",
 				"stickBytes", len(stickData), "nandBytes", len(nandData))
+			noteBootScript(nandPath, bootScriptFromStick,
+				"far shorter than the working script: "+strconv.Itoa(len(stickData))+" of "+strconv.Itoa(len(nandData))+" bytes")
 			return
 		}
 		if msg := bootScriptSyntaxError(bootScriptShell, stickData); msg != "" {
 			logger.Warn("run.sh on the stick does not parse, keeping the working run-override.sh", "shell", msg)
+			noteBootScript(nandPath, bootScriptFromStick, msg)
 			return
 		}
 	}
-	tmp := nandPath + ".new"
-	if err := os.WriteFile(tmp, stickData, 0o755); err != nil {
-		logger.Warn("run-override.sh sync write failed", "err", err)
-		return
-	}
-	if err := os.Rename(tmp, nandPath); err != nil {
-		logger.Warn("run-override.sh sync rename failed", "err", err)
-		os.Remove(tmp)
+	noteBootScript(nandPath, bootScriptFromStick, "")
+	if err := installBootScript(nandPath+".new", nandPath, stickData); err != nil {
+		logger.Warn("run-override.sh sync failed, leaving the old one in place", "err", err)
 		return
 	}
 	logger.Info("run-override.sh updated on NAND from stick", "bytes", len(stickData))
-}
-
-// bootScriptShell is what the boot scripts' own "#!/bin/sh" line runs.
-const bootScriptShell = "/bin/sh"
-
-// bootScriptSyntaxError has shell parse script without running it and returns
-// the shell's message if it finds a syntax error, "" otherwise.
-//
-// A start script the speaker cannot parse leaves it without STR on the next
-// boot, and the CI gate parses with BusyBox while a speaker's /bin/sh is bash.
-//
-// Only the shell's own words "syntax error" (or "unexpected EOF") count as a
-// refusal. A shell that is missing, hangs, is killed or fails for any other
-// reason says nothing about the script, and a good script must still get in.
-// The copy it reads lies in RAM (/tmp), so a refusal repeated on every boot
-// costs no NAND write.
-func bootScriptSyntaxError(shell string, script []byte) string {
-	f, err := os.CreateTemp("", "str-boot-script-*")
-	if err != nil {
-		return ""
-	}
-	defer func() { _ = os.Remove(f.Name()) }()
-	_, werr := f.Write(script)
-	if cerr := f.Close(); werr != nil || cerr != nil {
-		return "" // a short copy would fail the check for the wrong reason
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, shell, "-n", f.Name())
-	cmd.Env = append(os.Environ(), "LC_ALL=C")
-	cmd.WaitDelay = time.Second
-	out, err := cmd.CombinedOutput()
-	var exit *exec.ExitError
-	if !errors.As(err, &exit) || !exit.Exited() {
-		return ""
-	}
-	msg := strings.TrimSpace(string(out))
-	low := strings.ToLower(msg)
-	if !strings.Contains(low, "syntax error") && !strings.Contains(low, "unexpected eof") {
-		return ""
-	}
-	if len(msg) > 300 {
-		msg = msg[:300]
-	}
-	return msg
 }
 
 func bytesEqual(a, b []byte) bool {
@@ -373,26 +329,20 @@ func syncBootFiles(logger *slog.Logger, files fs.FS, targets []bootstrapTarget) 
 			if msg := bootScriptSyntaxError(bootScriptShell, embedded); msg != "" {
 				logger.Error("bootstrap sync: the embedded script does not parse on this speaker, keeping the old one",
 					"target", t.target, "desc", t.desc, "shell", msg)
+				noteBootScript(t.target, bootScriptFromAgent, msg)
 				continue
 			}
 		}
+		noteBootScript(t.target, bootScriptFromAgent, "")
 		// Ensure parent directory exists. /mnt/nv/streborn may be
 		// missing on a freshly-flashed-and-reset box that still has
 		// the old rc.local but no streborn dir tree yet.
 		if i := strings.LastIndex(t.target, "/"); i > 0 {
 			_ = os.MkdirAll(t.target[:i], 0o755)
 		}
-		tmp := t.target + ".str-bootstrap-sync"
-		_ = os.Remove(tmp) // tolerate stale tmp from a previous crashed run
-		if err := os.WriteFile(tmp, embedded, 0o755); err != nil {
-			logger.Warn("bootstrap sync: write failed",
-				"tmp", tmp, "err", err)
-			continue
-		}
-		if err := os.Rename(tmp, t.target); err != nil {
-			logger.Warn("bootstrap sync: atomic rename failed, leaving old in place",
-				"tmp", tmp, "target", t.target, "err", err)
-			_ = os.Remove(tmp)
+		if err := installBootScript(t.target+".str-bootstrap-sync", t.target, embedded); err != nil {
+			logger.Warn("bootstrap sync: write failed, leaving old in place",
+				"target", t.target, "err", err)
 			continue
 		}
 		// WARN so a diagnostic bundle pinpoints the boot where the
@@ -536,7 +486,8 @@ func stickReadThisBootAt(path string) (stickVersion string, read bool) {
 //   - If we already rebooted for exactly this fingerprint (marker
 //     matches) yet the sync still reported a change, the NAND write is
 //     not persisting; rebooting again would loop, so we stay up in a
-//     degraded state and log loudly instead.
+//     degraded state and log loudly instead. A script that was refused
+//     back then and got in only now is told apart (claimBootstrapReboot).
 func maybeRebootAfterBootstrapSync(logger *slog.Logger) {
 	if mode := coprocessorWLANMode(); mode != "" {
 		logger.Warn("bootstrap reboot: skipped on a coprocessor Wi-Fi chassis, the refreshed boot path takes effect on this speaker's next boot instead",
@@ -563,15 +514,7 @@ func maybeRebootAfterBootstrapSync(logger *slog.Logger) {
 		logger.Warn("bootstrap reboot: skipped, cannot fingerprint embedded boot files (no loop guard possible)")
 		return
 	}
-	if prev, err := os.ReadFile(bootstrapRebootStampPath); err == nil &&
-		strings.TrimSpace(string(prev)) == stamp {
-		logger.Error("bootstrap reboot: on-NAND boot files STILL differ after a prior reboot for this exact version - the NAND write is not persisting; refusing to reboot again to avoid a boot loop, continuing on the stale boot path",
-			"stamp", stamp)
-		return
-	}
-	if err := os.WriteFile(bootstrapRebootStampPath, []byte(stamp+"\n"), 0o644); err != nil {
-		logger.Warn("bootstrap reboot: could not persist loop-guard stamp, refusing to reboot",
-			"path", bootstrapRebootStampPath, "err", err)
+	if !claimBootstrapReboot(logger, bootstrapRebootStampPath, stamp) {
 		return
 	}
 	logger.Warn("bootstrap reboot: boot path was refreshed, rebooting once so the new run-override.sh/rc.local run this cycle instead of waiting for a manual power-cycle",
