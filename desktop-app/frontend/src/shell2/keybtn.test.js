@@ -2,7 +2,7 @@
 // "+" and name pattern in Radio, Library and Recently played.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { PLUS_ICON, keyButtonHTML, keyButtonName } from './keybtn.js';
+import { KEY_PLUS, keyButtonHTML, keyButtonName } from './keybtn.js';
 import { countText } from './library.js';
 import { setLocale } from '../i18n/index.js';
 
@@ -22,7 +22,7 @@ describe('Save to key', () => {
     expect(html).toContain('id="recPick3"');
     expect(html).toContain('aria-label="Save to key: A &quot;B&quot; &lt;C&gt; on Kitchen"');
     expect(html).toContain('title="Save to key: A &quot;B&quot; &lt;C&gt; on Kitchen"');
-    expect(html).toContain(PLUS_ICON);
+    expect(html).toContain(KEY_PLUS);
     expect(html).not.toContain('u-keybtn-text');
   });
 

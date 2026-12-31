@@ -30,20 +30,6 @@ import { isMacOS } from './shared.js';
 import { wireOutdatedFirmwareLinks, foldStickSection } from './installhelp.js';
 import { showAwaitBoxReadyPanel } from './await.js';
 
-export function togglePasswordVisibility() {
-  const input = $('wlanPass');
-  const btn = $('wlanShowPass');
-  if (input.type === 'password') {
-    input.type = 'text';
-    btn.innerHTML = '&#128064;';
-    btn.title = t('setup.hidePassword');
-  } else {
-    input.type = 'password';
-    btn.innerHTML = '&#128065;';
-    btn.title = t('settingsView.wlanShowPass');
-  }
-}
-
 export async function loadWifiProfiles() {
   const sel = $('wlanSelect');
   if (!sel) return; // shell not mounted yet

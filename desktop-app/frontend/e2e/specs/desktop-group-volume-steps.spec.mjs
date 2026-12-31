@@ -43,6 +43,8 @@ for (const ui2 of [true, false]) {
   test.describe(ui2 ? 'UI 2.0' : 'classic', () => {
     test.use({ ui2, fakeClock: true });
 
+    const choose = (page, b) => page.locator(ui2 ? `#ui2SpkLists .ui2-spk-pick[data-host="${b.host}"]` : `.box-btn[data-host="${b.host}"]`).first().click();
+
     test.describe('a group', () => {
       test.use({ scenario: GROUPED });
 
@@ -301,6 +303,24 @@ for (const ui2 of [true, false]) {
         expect(await box.at()).toEqual([21, 7, 7]);
       });
 
+      test('a press that waits is dropped for good when another speaker is chosen, also one of the group', async ({ app }) => {
+        const { page } = app;
+        const box = await start(page, ALL, [32, 18, 24]);
+        for (const other of [DR, BR]) {
+          for (const sel of ['#groupVolUp', '#groupVolDown']) {
+            await box.set({ readMs: all(ALL, 0) });
+            await box.old();
+            await box.set({ readMs: all(ALL, 900) });
+            await page.locator(sel).click();
+            await choose(page, other);
+            await runFor(page, 200);
+            await choose(page, LR);
+            await runFor(page, 3_000);
+            expect(await box.sent(), `${sel}, ${other.friendlyName}`).toEqual([]);
+          }
+        }
+      });
+
       test('the keyboard reaches minus, the slider and plus in that order', async ({ app }) => {
         const { page } = app;
         const box = await start(page, ALL, [32, 18, 24]);
@@ -387,7 +407,6 @@ for (const ui2 of [true, false]) {
 
     test.describe('one speaker', () => {
       test.use({ scenario: ALONE });
-      const choose = (page, b) => page.locator(ui2 ? `#ui2SpkLists .ui2-spk-pick[data-host="${b.host}"]` : `.box-btn[data-host="${b.host}"]`).first().click();
 
       test('every minus counts on a slow speaker, however long it takes', async ({ app }) => {
         const { page } = app;

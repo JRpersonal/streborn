@@ -30,7 +30,6 @@ import { goSourceLabelKey, goSourceListWords, goSourceTarget } from './gotosourc
 import { openMusicService } from '../views/musicservices.js';
 import { wirePopover } from './popover.js';
 import { refreshSleepMore, wireSleepMore } from './sleepmore.js';
-import { transportGlyph, transportLabel } from './transport.js';
 import { watchLineFit } from './bitratefit.js';
 import { rovingIndex, sidebarHTML, sidebarModel, sidebarSignature } from './speakers.js';
 import { morphHTML } from './morph.js';
@@ -302,23 +301,21 @@ function quietPlayerClock() {
   main.setAttribute('aria-live', 'polite');
 }
 
-// nameTransport keeps the player's round transport buttons told apart and
-// named. The preview draws Play, Pause and Stop as glyphs (shell2.css); the
-// words nowplaying.js writes into the buttons stay their accessible names and
-// become their tooltips here, and the Play/Pause button says which glyph it
-// shows (data-ui2-glyph), on every change of its words. The classic layout
-// never runs this.
+// nameTransport keeps the player's round transport buttons named. The preview
+// shows only the icon nowplaying.js and the markup write into them (glyphs.js);
+// the words beside it are drawn at size 0 (shell2.css), stay the accessible
+// names and become the tooltips here, on every change. The classic layout never
+// runs this.
 function nameTransport() {
   const pp = byId('pauseBtn');
   const stop = byId('stopBtn');
   if (stop) {
-    const label = transportLabel(stop.textContent);
+    const label = stop.textContent.trim();
     if (label) stop.title = label;
   }
   if (!pp) return;
   const sync = () => {
-    pp.dataset.ui2Glyph = transportGlyph(pp.innerHTML);
-    const label = transportLabel(pp.textContent);
+    const label = pp.textContent.trim();
     if (label && pp.title !== label) pp.title = label;
   };
   sync();
