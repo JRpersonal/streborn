@@ -2059,6 +2059,27 @@ the case the song is not known), never with the re-press skip. And a resume
 point whose load only came to nothing because of the transfer is kept
 instead of being forgotten as stale.
 
+**When the take-back happens** (`reclaimLostLoad`, `waitSessionBack`). On a
+transfer the engine drops the running load with the session (`stopPlayback`),
+signs in again and holds nothing. Until 2026-12-31 the recall did not know that:
+it waited 5 s and then 8 s for the load, and only the check after its resume saw
+the transfer and waited 3 s more. A key press on a Portable took 21 s to its
+first audio, twice, when the account was last used on another STR speaker that
+had been switched off; the transfer was in the log one second after the press.
+A recall with a resume point even played again from the top after those waits,
+without asking who plays the account. Now the wait for the load ends as soon as
+the engine, after a transfer, reports no track and no load running. The decision
+is asked as soon as the engine has its new session (`playback_ready`), at the
+latest 3 s after the transfer, or up to 12 s while the engine is still signing
+in. A device the engine named always gets the full 3 s to show up as playing.
+Who may be taken back from is unchanged (`reclaimIsSafe`).
+
+The other speaker's side: its power key pauses the engine there, and a paused
+engine stays the account's active device until another one takes over. The
+engine could let go (`POST /player/stop`), but it would then hold nothing, and
+the resume at the next power-on only points the speaker at the stream and
+counts on the engine still holding the song. So the agent does not do that.
+
 **How "playing elsewhere" is found out, and what it costs.**
 
 | Account | Source | Cost |

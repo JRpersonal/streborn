@@ -410,6 +410,9 @@ type Manager struct {
 	// lastTransferNamed: that transfer line named the device the session went
 	// to ("<unknown>" when the device is not in the account's cluster).
 	lastTransferNamed bool
+	// engineReadyAt is when the engine last reported playback_ready: it has a
+	// session, the account's cluster and can play (waitSessionBack).
+	engineReadyAt time.Time
 	// busy is the busy-account check's memory (busyaccount.go).
 	busy busyState
 	// planLearn is the background read of the stored accounts' plans
