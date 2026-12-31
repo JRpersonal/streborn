@@ -631,7 +631,8 @@ unlock, whose order lost those two stock values.
 One attempt (12-29 11:38) is **not** explained by the write order: it began with
 the WHOLE injection back, all five values, not just the two orderless ones, and
 `:22` was closed, eleven minutes after the restart. Other attempts (11:24 and
-12:00) began fully stock. Why these differ is unknown.
+12:00) began fully stock. That does not show that the old restore worked: 11:24
+fits a speaker that never restarted, 12:00 probably followed a factory reset.
 
 STR now sends the restore's four `sys configuration` stock writes first and an
 `envswitch` last (it still opens with one too, so a dropped session leaves the

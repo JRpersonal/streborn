@@ -75,6 +75,14 @@ func (s *fakeUnlockSpeaker) liveNow() bool {
 	return !time.Now().Before(s.downUntil)
 }
 
+// quickConn ends a reply after 60 ms of silence instead of the 400 ms a real
+// speaker gets, so a test's :17000 dialogue does not take seconds.
+type quickConn struct{ net.Conn }
+
+func (c quickConn) SetReadDeadline(time.Time) error {
+	return c.Conn.SetReadDeadline(time.Now().Add(60 * time.Millisecond))
+}
+
 type noHTTP struct{}
 
 func (noHTTP) RoundTrip(*http.Request) (*http.Response, error) {
@@ -241,7 +249,7 @@ func (s *fakeUnlockSpeaker) testSeams() *unlockSeams {
 		dial: func(string) (*tapConn, error) {
 			mine, theirs := net.Pipe()
 			go s.serve(theirs)
-			c := &tapConn{conn: mine, idle: 60 * time.Millisecond}
+			c := &tapConn{conn: quickConn{mine}}
 			c.drain(60 * time.Millisecond)
 			return c, nil
 		},

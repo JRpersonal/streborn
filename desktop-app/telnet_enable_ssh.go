@@ -137,9 +137,6 @@ func buildResetBoseURLCommands() []string {
 // tapConn is a thin client for the Bose :17000 TAP command shell.
 type tapConn struct {
 	conn net.Conn
-	// idle is the silence that ends a reply, 0 for the default. A "->" alone
-	// does not: a getpdo reply carries one before its closing prompt too.
-	idle time.Duration
 }
 
 // dialTAP connects to :17000 and drains the initial "->" banner.
@@ -159,12 +156,8 @@ func (t *tapConn) drain(maxWindow time.Duration) string {
 	var sb strings.Builder
 	buf := make([]byte, 4096)
 	deadline := time.Now().Add(maxWindow)
-	idle := t.idle
-	if idle == 0 {
-		idle = 400 * time.Millisecond
-	}
 	for time.Now().Before(deadline) {
-		_ = t.conn.SetReadDeadline(time.Now().Add(idle))
+		_ = t.conn.SetReadDeadline(time.Now().Add(400 * time.Millisecond))
 		n, err := t.conn.Read(buf)
 		if n > 0 {
 			sb.Write(buf[:n])
