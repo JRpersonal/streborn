@@ -1547,6 +1547,7 @@ func (h *presetWsHandler) actOnStandbyExit() {
 
 // standbyExit is what a standby exit does, whichever origin reported it.
 func (h *presetWsHandler) standbyExit() {
+	h.resync.noteSourceChange()
 	h.resync.request(h.logger, "standby-exit")
 	// A chassis whose syslog ring is not read still gets the clock check
 	// here; the keeper's rate limit drops the twin of a ring wake.

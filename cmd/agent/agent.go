@@ -1179,6 +1179,17 @@ func (a *agent) buildWebui() error {
 		}
 		return webuiSrv.GroupFollower()
 	})
+	// ... and whether it is in a group in any role, before keys are written
+	// into a running station (reassertdrop.go). Unreadable counts as grouped.
+	a.reconciler.setGrouped(func() bool {
+		if _, _, pair := margeSrv.GroupPair(); pair {
+			return true
+		}
+		zctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+		defer cancel()
+		z, err := boxapi.New(a.flags.boxHost).GetZone(zctx)
+		return err != nil || z.Master != "" || len(z.Members) > 0
+	})
 
 	// Re-assert a persisted multiroom group (native or mirror) so it survives
 	// reboot/standby/Wi-Fi outage without the user re-grouping (#70 beta).

@@ -228,6 +228,10 @@ type resyncAsks struct {
 	// the dead-key ask's own budget (unix seconds).
 	deadKeyAt   atomic.Int64
 	deadKeyLast atomic.Int64
+	// sourceChanges counts the source changes and standby exits the speaker
+	// reported, so two looks at a playing station can tell whether it left
+	// that station in between (reassertdrop.go).
+	sourceChanges atomic.Int64
 }
 
 // deadKeyConsentWindow bounds how long a dead-key press lets a forced pass
@@ -664,8 +668,11 @@ type reconciler struct {
 	defaultGateway     func() string
 	// keysMissing is the /presets read the hold ceiling decides on, pass is
 	// one reconcile pass; both default to the reconciler's own methods.
-	keysMissing func() ([]int, error)
-	pass        func(forceFull bool) bool
+	// nativeStationNow is the now_playing read the writes into a running
+	// native station go by (reassertdrop.go).
+	keysMissing      func() ([]int, error)
+	pass             func(forceFull bool) bool
+	nativeStationNow func(boxHost string) (location string, ok bool)
 
 	// The late-bound seams. The agent starts the loop in buildMedia; the
 	// webui server and the marge pair record these three ask are built later
@@ -678,6 +685,7 @@ type reconciler struct {
 	quietWakeEpisodeActive atomic.Pointer[func() bool]
 	groupFollower          atomic.Pointer[func() (bool, string)]
 	libraryQueueBusy       atomic.Pointer[func() bool]
+	grouped                atomic.Pointer[func() bool]
 	// libraryHoldLogged: the line saying STR's library queue held a write
 	// was logged for the current stretch of it.
 	libraryHoldLogged atomic.Bool
@@ -723,6 +731,12 @@ type reconciler struct {
 	// saw dead keys the list still shows (askerExpectsDeadKeys). Such a pass
 	// runs at the hold ceiling without consulting the list.
 	forceKeysDead bool
+	// nativePlay is the native station the held pass has seen running in the
+	// current unbroken run of looks. dropSettled is the account POST whose
+	// dropped keys need no more early writes: they are listed, or one try did
+	// not work out. Both: reassertdrop.go.
+	nativePlay  nativeStation
+	dropSettled time.Time
 	// userHeldSrc is the listener's source the forced pass is currently held
 	// on (#1035), "" when it is not. It keeps the hold line to one per source
 	// and lets the release say what was protected.
@@ -772,6 +786,7 @@ func newReconciler(store *presets.Store, boxHost string, logger *slog.Logger, wh
 		defaultGateway:     dnsboot.DefaultGateway,
 	}
 	r.keysMissing = r.keysMissingOnBox
+	r.nativeStationNow = boxNativeStation
 	r.pass = r.reconcileOnce
 	return r
 }
@@ -994,6 +1009,7 @@ func (r *reconciler) waitOutRetryHold(retryHeldSrc string) {
 	// into the morning's wake resume ("heldFor=9h51m36s", #1322) and
 	// pulled the box off the song. The wait starts over after a wake.
 	r.forceHeldSince = time.Time{}
+	r.nativePlay = nativeStation{}
 	r.sleep(10 * time.Second)
 	// Maintenance cadence, but wake early on a fresh ask (= the box
 	// woke up).
@@ -1013,6 +1029,7 @@ func (r *reconciler) waitOutRetryHold(retryHeldSrc string) {
 func (r *reconciler) forcedPassMayRun() bool {
 	r.waitOutRecall()
 	if r.heldForGroupWake() {
+		r.nativePlay = nativeStation{}
 		return false
 	}
 	// ... and it must not run into live AUDIO either, nor into a
@@ -1020,6 +1037,7 @@ func (r *reconciler) forcedPassMayRun() bool {
 	// station plays for hours and a pairing session is mid-handshake,
 	// and the write ends both.
 	src, playing, paused, playKnown := r.sourcePlayStateNow(r.boxHost)
+	r.noteNativePlay(src, playing, playKnown)
 	if r.heldForStartingPlay(src, playing, playKnown) {
 		return false
 	}
@@ -1178,6 +1196,11 @@ func (r *reconciler) heldForPlaybackOrSource(src string, playing, paused, playKn
 		return true
 	case hold:
 		r.userHeldSrc = ""
+		if r.writeDroppedKeys(src) {
+			// Answered. The next iteration is an ordinary pass.
+			r.releaseForcedPass(src)
+			return true
+		}
 		if r.forceHeldSince.IsZero() {
 			r.forceHeldSince = time.Now()
 			r.logger.Info("preset reconcile: forced pass held, the write would take the box off what it is doing",
@@ -1261,6 +1284,7 @@ func (r *reconciler) releaseForcedPass(src string) {
 	r.userHeldSrc = ""
 	r.forceHeld = false
 	r.forceHeldSince = time.Time{}
+	r.nativePlay = nativeStation{}
 }
 
 // placeholderSig names the placeholder keys the store and the webhook config
@@ -1496,6 +1520,10 @@ const userPlayStartHoldRetry = 5 * time.Second
 // the music stops: a rewrite of listed keys is not worth an interruption, and
 // writing them into a playing speaker every five minutes is what the
 // 2026-10-26 bundles caught.
+//
+// One case does not wait for the ceiling: keys STR's own account re-assert
+// dropped, all in the native form, on a native station that has settled. They
+// are written on their own (writeDroppedKeys, reassertdrop.go, #2829).
 //
 // The FIRST full registration after the agent starts is not held for STR's own
 // playback. A just-started agent may find the box already playing, and holding

@@ -238,6 +238,34 @@ does not write every slot a second time behind the reconcile's pass. A
 second account read of the same boot can wipe the keys again; the
 account-read recheck (`accountresync.go`) writes them back after it.
 
+### What a preset write does to a speaker that plays
+
+Read from the agent logs of field bundles (2026-09-08 to 2026-12-30): the
+gabbo source frames and the stream proxy's connection in the 12 s after
+each full key write.
+
+| Speaker state at the write | Keys written | What happened | Seen on |
+|---|---|---|---|
+| native station (`LOCAL_INTERNET_RADIO`) playing for 34 s or more | all native | no source change, no stream drop, 6 of 6 | ST10 (rhino, 2; the keys were missing from its list), ST20 (spotty, 3), Wave SoundTouch III (scm lisa, 1) |
+| native station playing | mostly UPnP form (Spotify keys) | source goes to `UPNP` 0.3 s later | ST30 (sm2 mojo) |
+| `UPNP` | native | source goes to `LOCAL_INTERNET_RADIO` | ST10 |
+| native station started 1 to 4 s before | either | the start breaks off, the source flips several times | ST10, ST20, Wave |
+| `STANDBY` | either | a source frame out of standby within 0.1 to 1.2 s | ST10, ST20, ST30 |
+
+So a write takes the speaker to the source it names. It is harmless only
+when that is the source already playing and the start is over. Not seen
+yet: taigan, an all-native write on mojo, and a speaker leading a group.
+No row says what a listener hears; an open stream connection and an
+unchanged source are what the logs can show.
+
+STR uses the first row once (`cmd/agent/reassertdrop.go`, #2829): keys its
+own re-assert dropped while the speaker slept are written back about 30 s
+into the native station that woke it, when every key is a radio station
+and the speaker is in no group. Those writes use the native form or
+nothing, each after a `now_playing` read that still shows the station.
+Every other write into STR's own playback waits for
+`forcedPlayHoldCeiling`.
+
 ## Reaching the agent on BCO speakers (chipset whitelist)
 
 On the newer "BCO" chassis (the Portable, and every `scm`-module
