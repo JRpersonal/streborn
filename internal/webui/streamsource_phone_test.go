@@ -199,6 +199,7 @@ function findFail() { return T.cantStart; }
 function playRefusal() { return ''; }
 var tabs = [], postPlays = [], nowTexts = [], refreshes = 0;
 function showTab(n) { tabs.push(n); }
+function showListen() { showTab('Play'); }
 function setNow(a, b) { nowTexts.push(a + '|' + b); }
 function refreshStatus() { refreshes++; }
 function setTimeout() {}

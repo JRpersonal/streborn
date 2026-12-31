@@ -41,7 +41,7 @@ func TestPhoneRemotePandoraCoverAndStar(t *testing.T) {
 // uses, without a Play button of its own.
 func TestPhonePandoraRowPlaysByItsName(t *testing.T) {
 	list := pageSection(t, "function renderPandora(", "function pandoraStar(")
-	if !strings.Contains(list, "rowName(st.name || st.itemName || st.location, function (btn) { return startPandora(st, btn); })") {
+	if !strings.Contains(list, "rowName(st.name || st.itemName || st.location, function (btn, say) { return startPandora(st, btn, say); }, 'pandora:' + st.location)") {
 		t.Error("a Pandora row does not play by a tap on its name")
 	}
 	for _, gone := range []string{"'Pandora'", "setPlayIcon("} {
@@ -49,7 +49,7 @@ func TestPhonePandoraRowPlaysByItsName(t *testing.T) {
 			t.Errorf("a Pandora row still has %s", gone)
 		}
 	}
-	if !strings.Contains(pageSection(t, "function recentRow(", "function recentPlayFor("), "rowName(e.cardName || e.cardURL || '', play)") {
+	if !strings.Contains(pageSection(t, "function recentRow(", "function recentPlayFor("), "rowName(e.cardName || e.cardURL || '', play, e.cardKey)") {
 		t.Error("Recently played no longer shares its row name with the Pandora list")
 	}
 }

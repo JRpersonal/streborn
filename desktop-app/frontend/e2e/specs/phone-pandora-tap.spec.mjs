@@ -57,7 +57,7 @@ test('a double tap starts the station once, and the row can be tapped again', as
   await expect(page.locator('#panelPlay')).toBeVisible();
   // The answer is in, the double tap may still be under way.
   await name.evaluate((n) => n.click());
-  await expect.poll(() => name.evaluate((n) => n.starting)).toBe(false);
+  await expect.poll(() => page.evaluate(() => Object.keys(window.rowStarts).length)).toBe(0);
   expect(sent(handler)).toHaveLength(1);
   await page.evaluate(() => window.showTab('Browse'));
   await name.click();
@@ -145,11 +145,12 @@ test.describe('the speaker refuses', () => {
       expect(b.y).toBeGreaterThanOrEqual(s.y + s.height);
     }
     const row = page.locator('#pandoraResults > .station').first();
-    await expect.poll(() => row.locator('.rec-play').evaluate((n) => n.starting)).toBe(false);
+    await expect.poll(() => page.evaluate(() => Object.keys(window.rowStarts).length)).toBe(0);
     handler.options.overrides = { ...handler.options.overrides, '/api/pandora/play': { body: { ok: true } } };
     await row.locator('.rec-play').click();
     await expect(page.locator('#panelPlay')).toBeVisible();
-    await expect(row.getByRole('status')).toHaveCount(0);
+    // The Find tab is hidden now, so the line is looked for by its class.
+    await expect(page.locator('#pandoraResults .rec-err')).toHaveCount(0);
     expect(sent(handler)).toHaveLength(3);
   });
 
@@ -160,7 +161,7 @@ test.describe('the speaker refuses', () => {
     const row = page.locator('#pandoraResults > .station').first();
     await row.locator('.rec-play').click();
     await expect(row.getByRole('status')).toHaveText('Could not start');
-    await expect.poll(() => row.locator('.rec-play').evaluate((n) => n.starting)).toBe(false);
+    await expect.poll(() => page.evaluate(() => Object.keys(window.rowStarts).length)).toBe(0);
   });
 
   test('a Recently played station says so in its row', async ({ phone }) => {

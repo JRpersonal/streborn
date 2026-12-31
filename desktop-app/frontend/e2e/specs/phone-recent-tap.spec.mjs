@@ -43,7 +43,7 @@ test('a double tap plays the row once, and it can be tapped again', async ({ pho
   const name = page.locator(ROWS).filter({ hasText: 'Jazz24' }).locator('.rec-play');
   const before = handler.calls.length;
   await name.dblclick();
-  await expect.poll(() => name.evaluate((n) => n.starting)).toBe(false);
+  await expect.poll(() => page.evaluate(() => Object.keys(window.rowStarts).length)).toBe(0);
   expect(plays(handler, before)).toBe(1);
   await name.click();
   await expect.poll(() => plays(handler, before)).toBe(2);
