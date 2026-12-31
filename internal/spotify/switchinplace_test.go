@@ -122,3 +122,58 @@ func TestSwitchInPlace(t *testing.T) {
 		})
 	}
 }
+
+// The running engine answers as the new account a moment before it answers the
+// switch itself. A lookup that asks it in that moment, about a refusal or
+// audio from before the switch, books it on the account that was left.
+func TestALookupDuringASwitchInPlaceKeepsTheAccountThatWasLeft(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		event func(m *Manager)
+		check func(t *testing.T, m *Manager)
+	}{
+		{"a refusal", func(m *Manager) { m.noteLibrespotLine(engineStopLine) }, func(t *testing.T, m *Manager) {
+			if !isRefused(m, "user-a") || isRefused(m, "user-b") {
+				t.Errorf("refused: user-a=%v user-b=%v, want only the account that was left", isRefused(m, "user-a"), isRefused(m, "user-b"))
+			}
+		}},
+		{"audio", func(m *Manager) {
+			m.markAccountRefused("user-b")
+			m.noteAccountStreamed()
+		}, func(t *testing.T, m *Manager) {
+			if !isRefused(m, "user-b") {
+				t.Error("the audio of the account that was left cleared the refusal of the one switched to")
+			}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			prev := storedCredential{Username: "user-a", Data: []byte("a-blob")}
+			m, restarts := switchManager(t, &prev, storedCredential{Username: "user-b", Data: []byte("b-blob")})
+			switched := make(chan struct{})
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/":
+					_, _ = w.Write([]byte(`{"playback_ready":true,"features":["switch_account"]}`))
+				case "/status": // the lookup: answered once the engine has changed
+					<-switched
+					_ = json.NewEncoder(w).Encode(map[string]string{"username": "user-b"})
+				case "/account/switch":
+					close(switched)
+					m.bg.Wait() // the lookup is through before the switch is answered
+				}
+			}))
+			t.Cleanup(ts.Close)
+			m.apiAddr = strings.TrimPrefix(ts.URL, "http://")
+			m.mu.Lock()
+			m.bitrStarted = defaultBitrate
+			m.mu.Unlock()
+			m.noteEngineAccount("user-a")
+			c.event(m)
+			if ok, err := m.switchAccountFrom(context.Background(), "user-a", "user-b"); !ok || err != nil || restarts.Load() != 0 {
+				t.Fatalf("switchAccountFrom = (%v, %v) with %d restarts, want a switch in place", ok, err, restarts.Load())
+			}
+			m.bg.Wait()
+			c.check(t, m)
+		})
+	}
+}

@@ -1827,6 +1827,10 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 		}
 		return
 	}
+	// The apps hear of a refusal of the signed-in account only when no other
+	// one plays the key (spotify refusalhold.go).
+	release := h.spotify.HoldKeyRefusal(p.Account, p.URI)
+	defer release()
 	if !h.spotify.Ready() {
 		// Cold start: pressed right after boot, before go-librespot finished
 		// authenticating. Wait briefly instead of doing nothing (which left the
@@ -1954,6 +1958,7 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 	// (shuffle off, in-order); a shuffle preset starts on a fresh random track.
 	playAt := time.Now()
 	err := h.spotify.PlayAccount(playCtx, p.URI, p.Account, spotify.PlayOptions{Shuffle: p.Shuffle, Repeat: p.Repeat})
+	release()
 	if errors.Is(err, spotify.ErrSpotifyNotReachable) && !h.sessionlessStandDown(seq, gen, pressAt) {
 		// A login is there, Spotify was not reachable yet (a network still
 		// settling after a boot, an engine slow to log in). One more go,
