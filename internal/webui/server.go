@@ -621,6 +621,10 @@ type Server struct {
 	// track from its start instead of resuming mid-position. nil when Spotify is
 	// not configured.
 	spotifySetRecalling func()
+
+	// spotifyHoldKeyRefusal: see SpotifyEngine.HoldKeyRefusal. nil when
+	// Spotify is not configured.
+	spotifyHoldKeyRefusal func(account, uri string) (release func())
 	// spotifySuppressActivate holds go-librespot's auto-repoint (maybeActivate/
 	// repointBox) off for the given window. The hardware-skip recovery calls it so
 	// the competing #14 auto-attach cannot race the clean slot recall while the box

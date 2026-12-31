@@ -535,11 +535,11 @@ export function strSpotifyLocation(loc, boxSpotify) {
 
 // refusalFor is the refusal the now-playing area shows, null for none: only
 // while the selected speaker plays from STR's Spotify, and only from an answer
-// that speaker gave.
+// that speaker gave since it last played something else (over, status.js).
 export function refusalFor(st) {
   const ref = st && st.spotifyRefusal;
   const box = st && st.currentBox;
-  if (!ref || !box || ref.host !== box.host || ref.port !== box.port) return null;
+  if (!ref || ref.over || !box || ref.host !== box.host || ref.port !== box.port) return null;
   if (!strSpotifyLocation(st.nowLocation, st.nowBoxSpotify)) return null;
   return ref;
 }

@@ -370,6 +370,10 @@ export async function refreshStatus() {
       }
     } else {
       state.spotifyNow = null;
+      // The refusal was about the playback that ended: the next Spotify key
+      // must not show it until the speaker has answered about that key
+      // (#1077). Its speaker name stays for the key's note (keynote.js).
+      if (state.spotifyRefusal) state.spotifyRefusal.over = true;
     }
     // The tile adopts state.nowIcon (and persists it) only while the active
     // preset still has no stored art. That render used to come for free from
