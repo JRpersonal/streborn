@@ -3,7 +3,7 @@
 // needing the repo separately.
 //
 // There are two embeds on purpose. raw is the full stick set (scripts,
-// configs and the ~0.9 MB str-shim.so) the desktop app writes; boot holds
+// configs and the ~0.8 MB str-shim.so) the desktop app writes; boot holds
 // only the two boot files the speaker agent re-syncs onto the NAND
 // (cmd/agent/bootstrap.go). The agent calls only BootFiles, so the linker
 // drops raw from the agent binary, and the desktop app calls only
@@ -14,6 +14,7 @@
 package usbstick
 
 import (
+	"bytes"
 	"embed"
 	"io/fs"
 )
@@ -23,6 +24,24 @@ var raw embed.FS
 
 //go:embed run.sh rc.local
 var boot embed.FS
+
+// ShimName is the LD_PRELOAD shim built from shim/shim.c. The repository tracks
+// only an empty stub under this name, so go:embed finds the file on a clean
+// checkout; the release workflow and `make shim-embed` fill it. Whoever hands
+// the stick set on must drop the file while IsShim says no.
+const ShimName = "str-shim.so"
+
+// minShimBytes is far below any real shim (about 800 KB) and only tells a
+// finished build from a cut-off one. shim/check.sh uses the same limit.
+const minShimBytes = 4096
+
+// IsShim reports whether data is a filled shim, a 32-bit little-endian ARM
+// shared object, and not the empty stub or a broken build.
+func IsShim(data []byte) bool {
+	return len(data) >= minShimBytes &&
+		bytes.HasPrefix(data, []byte("\x7fELF\x01\x01\x01")) &&
+		bytes.Equal(data[16:20], []byte{3, 0, 40, 0}) // ET_DYN, EM_ARM
+}
 
 // Files returns all embedded stick template files as an io/fs.FS.
 // Iterate via fs.WalkDir.

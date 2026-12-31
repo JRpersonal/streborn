@@ -417,7 +417,7 @@ export function SaveWebhookConfig(arg1:string,arg2:number,arg3:Record<string, an
 
 export function SavedSongs(arg1:Array<main.SavedSongsBox>):Promise<main.SavedSongsList>;
 
-export function SearchLibrary(arg1:string,arg2:string):Promise<main.LibrarySearchResult>;
+export function SearchLibrary(arg1:string,arg2:string,arg3:string):Promise<main.LibrarySearchResult>;
 
 export function SeekTrack(arg1:string,arg2:number,arg3:number):Promise<void>;
 

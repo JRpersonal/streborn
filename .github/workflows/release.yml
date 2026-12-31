@@ -315,9 +315,8 @@ jobs:
       # It is built BEFORE the agent, on every matrix leg, and copied over
       # usb-stick/str-shim.so: usb-stick/files.go embeds the folder
       # (`*.so` included) for the desktop app, which writes the shim onto the
-      # speaker during the network install. Until 2026-10-04 the shim was
-      # built after the agent, so builds embedded the copy committed to the
-      # repo instead of this attested build. Only the armv7l leg attests
+      # speaker during the network install. The repository itself
+      # tracks only an empty stub. Only the armv7l leg attests
       # and uploads it; the desktop jobs take that artifact for their own
       # embed (sticksetup reads the same folder). The agent itself embeds
       # only run.sh and rc.local (usbstick.BootFiles), not the shim.
@@ -328,16 +327,9 @@ jobs:
 
       - name: Build shim
         run: |
-          mkdir -p out
-          zig cc -target arm-linux-gnueabihf.2.15 -shared -fPIC -O2                  -ldl -lpthread                  -o out/str-shim.so usb-stick/shim/shim.c
-          ls -la out/str-shim.so
-          sha256sum out/str-shim.so > out/str-shim.so.sha256
-          # Sanity check the resulting ELF: must be ARM EABI shared object.
-          # `file` is not on the Go runner image by default; head the magic.
-          if [ "$(head -c 4 out/str-shim.so | xxd -p)" != "7f454c46" ]; then
-            echo "::error::shim build produced something that is not ELF"
-            exit 1
-          fi
+          # build.sh ends with check.sh: size, ELF magic, 32-bit ARM shared object.
+          sh usb-stick/shim/build.sh out/str-shim.so
+          (cd out && sha256sum str-shim.so > str-shim.so.sha256)
           # The desktop app embeds usb-stick/*.so; make it embed THIS build.
           cp out/str-shim.so usb-stick/str-shim.so
 
@@ -713,8 +705,15 @@ jobs:
         run: |
           cp agent-download/streborn-armv7l desktop-app/agentbin/streborn-armv7l
           cp shim-download/str-shim.so usb-stick/str-shim.so
+          sh usb-stick/shim/check.sh usb-stick/str-shim.so
           cp glr-download/go-librespot-armv7l desktop-app/agentbin/go-librespot-armv7l
           ls -la desktop-app/agentbin/ usb-stick/str-shim.so
+
+      # The repository tracks only an empty stub for the shim. This reads the
+      # go:embed copy, so an app or strctl without it cannot be released.
+      - name: Verify shim embed
+        shell: bash
+        run: go test -count=1 -tags=release_assert ./usb-stick/
 
       # The stamp the app is about to get MUST be the one inside the agent it
       # just embedded. They are built in different jobs, and on v0.9.88 they
@@ -1006,8 +1005,15 @@ jobs:
         run: |
           cp agent-download/streborn-armv7l desktop-app/agentbin/streborn-armv7l
           cp shim-download/str-shim.so usb-stick/str-shim.so
+          sh usb-stick/shim/check.sh usb-stick/str-shim.so
           cp glr-download/go-librespot-armv7l desktop-app/agentbin/go-librespot-armv7l
           ls -la desktop-app/agentbin/ usb-stick/str-shim.so
+
+      # The repository tracks only an empty stub for the shim. This reads the
+      # go:embed copy, so an app or strctl without it cannot be released.
+      - name: Verify shim embed
+        shell: bash
+        run: go test -count=1 -tags=release_assert ./usb-stick/
 
       # The stamp the app is about to get MUST be the one inside the agent it
       # just embedded. They are built in different jobs, and on v0.9.88 they
@@ -1305,8 +1311,15 @@ jobs:
         run: |
           cp agent-download/streborn-armv7l desktop-app/agentbin/streborn-armv7l
           cp shim-download/str-shim.so usb-stick/str-shim.so
+          sh usb-stick/shim/check.sh usb-stick/str-shim.so
           cp glr-download/go-librespot-armv7l desktop-app/agentbin/go-librespot-armv7l
           ls -la desktop-app/agentbin/ usb-stick/str-shim.so
+
+      # The repository tracks only an empty stub for the shim. This reads the
+      # go:embed copy, so an app or strctl without it cannot be released.
+      - name: Verify shim embed
+        shell: bash
+        run: go test -count=1 -tags=release_assert ./usb-stick/
 
       # The stamp the app is about to get MUST be the one inside the agent it
       # just embedded. They are built in different jobs, and on v0.9.88 they
@@ -1596,8 +1609,15 @@ jobs:
         run: |
           cp agent-download/streborn-armv7l desktop-app/agentbin/streborn-armv7l
           cp shim-download/str-shim.so usb-stick/str-shim.so
+          sh usb-stick/shim/check.sh usb-stick/str-shim.so
           cp glr-download/go-librespot-armv7l desktop-app/agentbin/go-librespot-armv7l
           ls -la desktop-app/agentbin/ usb-stick/str-shim.so
+
+      # The repository tracks only an empty stub for the shim. This reads the
+      # go:embed copy, so an app or strctl without it cannot be released.
+      - name: Verify shim embed
+        shell: bash
+        run: go test -count=1 -tags=release_assert ./usb-stick/
 
       # The stamp the app is about to get MUST be the one inside the agent it
       # just embedded. They are built in different jobs, and on v0.9.88 they

@@ -28,10 +28,10 @@ func TestPhoneSearchBoxSaysWhatItSearches(t *testing.T) {
 	if n := strings.Count(page, "syncFindPlaceholder();"); n < 3 {
 		t.Fatalf("syncFindPlaceholder is called %d times, want the language pass, the picker and the server count", n)
 	}
-	// Each choice has its own short words since the tester asked for
-	// "Music library", not the picker's "Music library only", and for no
-	// ellipsis in the box (#2615, #1587). A hidden picker (no music server)
-	// asks for the station name only.
+	// Each choice has its own short words that name what can be typed, not
+	// where it is searched, and no ellipsis (#2615, #1587). They are short
+	// because the box is narrow on a 320px phone (phone-find-scope.spec.mjs).
+	// A hidden picker (no music server) asks for the station name only.
 	for _, want := range []string{
 		"var FIND_PLACEHOLDER = { any: 'phAny', stations: 'qph', lib: 'phLib' };",
 		"var key = (!row || row.hidden) ? 'qph' : FIND_PLACEHOLDER[findScope()];",
@@ -40,7 +40,7 @@ func TestPhoneSearchBoxSaysWhatItSearches(t *testing.T) {
 			t.Fatalf("syncFindPlaceholder is missing %q", want)
 		}
 	}
-	for _, want := range []string{`phLib:"Music library"`, `phAny:"Station or music"`, `phLib:"Musikbibliothek"`} {
+	for _, want := range []string{`phLib:"Artist or track"`, `phAny:"Station or track"`, `phLib:"Interpret, Titel"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the placeholder words are missing %s", want)
 		}

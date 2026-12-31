@@ -215,7 +215,7 @@ jobs:
       - name: shellcheck
         run: |
           shellcheck --version
-          shellcheck -s sh --severity=error usb-stick/*.sh usb-stick/tests/*.sh usb-stick/rc.local setup/run.sh
+          shellcheck -s sh --severity=error usb-stick/*.sh usb-stick/shim/*.sh usb-stick/tests/*.sh usb-stick/rc.local setup/run.sh
 
       # CI's own shell, held to a stricter standard than the on-box scripts.
       # These run on a GitHub runner with real bash, not the speaker's BusyBox,
@@ -233,7 +233,7 @@ jobs:
       - name: busybox ash parse gate
         run: |
           sudo apt-get update && sudo apt-get install -y busybox-static
-          for f in usb-stick/*.sh usb-stick/tests/*.sh usb-stick/rc.local setup/run.sh; do
+          for f in usb-stick/*.sh usb-stick/shim/*.sh usb-stick/tests/*.sh usb-stick/rc.local setup/run.sh; do
             busybox sh -n "$f" && echo "ok: $f"
           done
 
@@ -252,6 +252,39 @@ jobs:
             echo "--- $t"
             busybox sh "$t"
           done
+
+  # The speaker shim is not in the repository, only an empty stub is, so a
+  # break in shim.c or its build script would otherwise show in a release for
+  # the first time. Same zig version and same steps as release.yml.
+  shim:
+    name: Speaker shim builds and embeds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "stable"
+          cache: true
+      - name: The release check refuses the empty stub
+        run: |
+          if sh usb-stick/shim/check.sh usb-stick/str-shim.so; then
+            echo "::error::check.sh accepts the empty stub"
+            exit 1
+          fi
+          if go test -count=1 -tags=release_assert ./usb-stick/; then
+            echo "::error::the release_assert test accepts the empty stub"
+            exit 1
+          fi
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.13.0
+      - name: Fill the stub the way a developer does
+        run: make shim-embed
+      - name: The filled shim is embedded and written to a stick
+        run: go test -count=1 -tags=release_assert ./usb-stick/ && go test -count=1 -run 'Shim|Payload' ./sticksetup/
 
   # Lint the workflow files themselves: expression typos, dangling
   # needs/outputs references and invalid runner labels surface at PR
@@ -319,7 +352,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # Three go:embed targets are tracked as EMPTY stubs so a clean checkout
+      # Four go:embed targets are tracked as EMPTY stubs so a clean checkout
       # compiles, and CI overwrites them with the real binaries in a later job.
       # A local `make wails-build` fills them and deletes frontend/dist/.gitkeep,
       # and committing that state puts a 13 MB binary in the history and breaks
@@ -329,7 +362,7 @@ jobs:
         run: |
           set -e
           fail=0
-          for f in desktop-app/agentbin/streborn-armv7l desktop-app/agentbin/go-librespot-armv7l sticksetup/embedded/winformat.exe; do
+          for f in desktop-app/agentbin/streborn-armv7l desktop-app/agentbin/go-librespot-armv7l sticksetup/embedded/winformat.exe usb-stick/str-shim.so; do
             if [ ! -f "$f" ]; then
               echo "::error file=$f::tracked stub is missing"; fail=1; continue
             fi

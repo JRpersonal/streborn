@@ -732,8 +732,9 @@ type LibrarySearchResult struct {
 	// action is missing or broken is NOT in here; it is walked instead (#1705).
 	Unanswered []string `json:"unanswered,omitempty"`
 	// Incomplete names the servers whose folders had to be walked (they cannot
-	// search themselves) and whose walk could not cover the whole library in
-	// the time and reads a search has. Their hits are in Items; more of their
+	// search themselves, or their own search is not to be trusted when it finds
+	// nothing) and whose walk could not cover the whole library in the time and
+	// reads a search has. Their hits are in Items; more of their
 	// library may match.
 	Incomplete []string `json:"incomplete,omitempty"`
 	// Partial is true when the list is not the whole answer: a server had more
@@ -878,7 +879,14 @@ func librarySearchOne(ctx context.Context, srv dlna.Server, query, field string)
 		return out
 	}
 
-	return librarySearchWalk(ctx, srv, query, field, out)
+	out = librarySearchWalk(ctx, srv, query, field, out)
+	// The server searched everything itself and found nothing: a walk cut
+	// short takes nothing away from that answer (discussion #2967). SearchErr
+	// is a wide query that failed: only titles were searched then.
+	if out.SearchErr == nil && out.Err == nil && len(out.Items) == 0 && dlna.SearchesWholeLibrary(srv) {
+		out.Incomplete = false
+	}
+	return out
 }
 
 // errSearchHungBefore is the SearchErr of a server walked without asking,
@@ -947,12 +955,13 @@ func librarySearchField(raw string) string {
 	return dlna.SearchAny
 }
 
-// SearchLibrary searches the WHOLE library of EVERY media server the app
-// knows, not only the folder that is open (#1325), for tracks whose field
-// contains query. field is any, title, artist or album (dlna.SearchAny and
-// friends). The servers are asked in parallel, each with its own timeout, and
-// the hits come back merged, each naming its server.
-func (a *App) SearchLibrary(query, field string) (LibrarySearchResult, error) {
+// SearchLibrary searches a WHOLE library, not only the folder that is open
+// (#1325), for tracks whose field contains query. field is any, title, artist
+// or album (dlna.SearchAny and friends). udn is the one media server to search,
+// the one opened in the Library (discussion #2967); "" searches every server
+// the app knows, in parallel, each with its own timeout, and the hits come
+// back merged, each naming its server.
+func (a *App) SearchLibrary(query, field, udn string) (LibrarySearchResult, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
 		return LibrarySearchResult{}, nil
@@ -960,9 +969,14 @@ func (a *App) SearchLibrary(query, field string) (LibrarySearchResult, error) {
 	a.libraryMu.Lock()
 	servers := make([]dlna.Server, 0, len(a.libraryServers))
 	for _, s := range a.libraryServers {
-		servers = append(servers, s)
+		if udn == "" || s.UDN == udn {
+			servers = append(servers, s)
+		}
 	}
 	a.libraryMu.Unlock()
+	if len(servers) == 0 && udn != "" {
+		return LibrarySearchResult{}, fmt.Errorf("media server %q unknown, call ListMediaServers first", udn)
+	}
 	if len(servers) == 0 {
 		return LibrarySearchResult{}, fmt.Errorf("no media server known, call ListMediaServers first")
 	}
