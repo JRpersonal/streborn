@@ -172,7 +172,7 @@ func syncRunOverride(logger *slog.Logger, stickPath, nandPath string) {
 	if len(nandData) > 0 && bytesEqual(stickData, nandData) {
 		return // already identical
 	}
-	// The same two refusals as install_boot_script in rc.local. Without them
+	// The same refusals as install_boot_script in rc.local. Without them
 	// this put the damaged stick copy in place that rc.local had just refused.
 	if len(nandData) > 0 {
 		if len(stickData) < len(nandData)/2 {
@@ -188,11 +188,12 @@ func syncRunOverride(logger *slog.Logger, stickPath, nandPath string) {
 			return
 		}
 	}
-	noteBootScript(nandPath, bootScriptFromStick, "")
 	if err := installBootScript(nandPath+".new", nandPath, stickData); err != nil {
 		logger.Warn("run-override.sh sync failed, leaving the old one in place", "err", err)
+		noteBootScript(nandPath, bootScriptFromStick, bootScriptNotWritten+err.Error())
 		return
 	}
+	noteBootScript(nandPath, bootScriptFromStick, "")
 	logger.Info("run-override.sh updated on NAND from stick", "bytes", len(stickData))
 }
 
@@ -333,7 +334,6 @@ func syncBootFiles(logger *slog.Logger, files fs.FS, targets []bootstrapTarget) 
 				continue
 			}
 		}
-		noteBootScript(t.target, bootScriptFromAgent, "")
 		// Ensure parent directory exists. /mnt/nv/streborn may be
 		// missing on a freshly-flashed-and-reset box that still has
 		// the old rc.local but no streborn dir tree yet.
@@ -343,8 +343,10 @@ func syncBootFiles(logger *slog.Logger, files fs.FS, targets []bootstrapTarget) 
 		if err := installBootScript(t.target+".str-bootstrap-sync", t.target, embedded); err != nil {
 			logger.Warn("bootstrap sync: write failed, leaving old in place",
 				"target", t.target, "err", err)
+			noteBootScript(t.target, bootScriptFromAgent, bootScriptNotWritten+err.Error())
 			continue
 		}
+		noteBootScript(t.target, bootScriptFromAgent, "")
 		// WARN so a diagnostic bundle pinpoints the boot where the
 		// bootstrap layer caught up. The replacement only takes effect
 		// on the NEXT boot: this boot's already-running shelby_local
@@ -366,7 +368,7 @@ func syncBootFiles(logger *slog.Logger, files fs.FS, targets []bootstrapTarget) 
 // would report "changed" on every boot, and an unconditional
 // post-sync reboot would turn that into a boot loop that bricks the
 // box. We reboot at most once per embedded fingerprint.
-const bootstrapRebootStampPath = "/mnt/nv/streborn/.str-bootstrap-reboot-stamp"
+var bootstrapRebootStampPath = "/mnt/nv/streborn/.str-bootstrap-reboot-stamp"
 
 // embeddedBootstrapStamp is a stable fingerprint of the bootstrap
 // files embedded in THIS binary. It changes only when the embedded
@@ -519,6 +521,11 @@ func maybeRebootAfterBootstrapSync(logger *slog.Logger) {
 	}
 	logger.Warn("bootstrap reboot: boot path was refreshed, rebooting once so the new run-override.sh/rc.local run this cycle instead of waiting for a manual power-cycle",
 		"stamp", stamp)
+	bootstrapReboot(logger)
+}
+
+// bootstrapReboot is a variable so a test can count reboots, not cause them.
+var bootstrapReboot = func(logger *slog.Logger) {
 	// A reboot fired seconds after boot — stacked on the install/bootstrap/OTA
 	// reboot — trips Bose's shepherdd watchdog into --recovery mode, where the
 	// Bose services never start and radio cannot play until a manual power-cycle
