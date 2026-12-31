@@ -148,7 +148,10 @@ func (e *spotifyEngine) CanRecall(ctx context.Context) bool { return e.m.CanReca
 func (e *spotifyEngine) PremiumRequiredFor(account, uri string) (bool, string) {
 	return e.m.PremiumRequiredForKeyWhy(account, uri)
 }
-func (e *spotifyEngine) SetRecalling()                        { e.m.SetRecalling() }
+func (e *spotifyEngine) SetRecalling() { e.m.SetRecalling() }
+func (e *spotifyEngine) HoldKeyRefusal(account, uri string) func() {
+	return e.m.HoldKeyRefusal(account, uri)
+}
 func (e *spotifyEngine) SuppressActivate(d time.Duration)     { e.m.SuppressActivate(d) }
 func (e *spotifyEngine) ExpectReattach(window time.Duration)  { e.m.ExpectReattach(window) }
 func (e *spotifyEngine) HoldSpeaker(max time.Duration) func() { return e.m.HoldSpeaker(max) }

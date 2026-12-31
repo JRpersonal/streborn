@@ -179,14 +179,15 @@ func (m *Manager) refusalAccount() string {
 // Taken on the event's own path, under m.mu, before anything else can restart
 // the engine.
 type engineRunAccount struct {
-	run  uint64
-	user string
+	run      uint64
+	switches uint64 // accountSwitches
+	user     string
 }
 
 // accountOfRun names the account of an event that happened in the engine run
 // at: the engine's fresh answer (refusalAccount) while that run is still the
-// one that answers, otherwise the account at had already seen, "" when it had
-// seen none.
+// one that answers and no account switch has begun since, otherwise the
+// account at had already seen, "" when it had seen none.
 //
 // The lookup runs in the background, a moment after the event. A recall that
 // switches accounts restarts the engine in that moment (a key of another
@@ -199,13 +200,13 @@ type engineRunAccount struct {
 func (m *Manager) accountOfRun(at engineRunAccount) string {
 	user := m.refusalAccount()
 	m.mu.Lock()
-	same := m.engineRun == at.run
+	same := m.engineRun == at.run && m.accountSwitches == at.switches
 	m.mu.Unlock()
 	if same {
 		return user
 	}
 	if user != at.user {
-		m.logger.Info("spotify: the engine restarted before it said which account the event was about; going by the account it ran as",
+		m.logger.Info("spotify: the engine restarted or changed the account before it said which account the event was about; going by the account it ran as",
 			"ran", anonymise.MaskAccount(at.user), "now", anonymise.MaskAccount(user))
 	}
 	return at.user
@@ -228,7 +229,7 @@ func (m *Manager) noteKeyRefusalEpisode() {
 	same := !m.refusalEpisodeAt.IsZero() && now.Sub(m.refusalEpisodeAt) < keyRefusalRunGap &&
 		m.refusalEpisodeAt.After(m.keyRefusalClearedAt)
 	m.refusalEpisodeAt = now
-	at := engineRunAccount{run: m.engineRun, user: m.productUser}
+	at := m.engineRunNowLocked()
 	m.mu.Unlock()
 	if same {
 		return
@@ -270,7 +271,7 @@ func (m *Manager) noteAccountStreamed() {
 	if ask {
 		m.refusedClearBusy = true
 	}
-	at := engineRunAccount{run: m.engineRun, user: m.productUser}
+	at := m.engineRunNowLocked()
 	m.mu.Unlock()
 	if noticeCleared {
 		m.logger.Info("spotify: the engine plays audio again after Spotify refused the audio key; the refusal notice is cleared")
