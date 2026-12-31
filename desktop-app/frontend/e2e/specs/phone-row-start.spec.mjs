@@ -28,20 +28,27 @@ test.use({ phoneOverrides: {
 
 // answers makes the speaker answer a start with each of the given answers in
 // turn (the last one again and again) and returns the bodies it was sent.
-// { ms, status, body } or { abort: true }.
+// { status, body } or { abort: true }; with hold it comes when the test calls
+// release().
 async function answers(page, path, ...list) {
   const got = [];
+  const held = [];
+  got.release = async () => {
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    held.shift()();
+  };
   await page.route((u) => u.pathname === path, async (route) => {
     const a = list[Math.min(got.length, list.length - 1)];
     got.push(route.request().postDataJSON());
-    if (a.ms) await new Promise((r) => { setTimeout(r, a.ms); });
-    // The page may be closed by now, with the test at its end.
+    if (a.hold) await new Promise((r) => { held.push(r); });
     await (a.abort ? route.abort('connectionrefused')
-      : route.fulfill({ status: a.status || 200, contentType: 'application/json', body: JSON.stringify(a.body || { ok: true }) })).catch(() => {});
+      : route.fulfill({ status: a.status || 200, contentType: 'application/json', body: JSON.stringify(a.body || { ok: true }) }));
   });
   return got;
 }
 const REFUSED = { status: 502, body: { error: 'refused' } };
+
+const free = (page) => expect.poll(() => page.evaluate(() => Object.keys(window.rowStarts).length)).toBe(0);
 
 const recentRow = (page, name) => page.locator('#recentList > .station').filter({ hasText: name });
 const pandoraRow = (page, n) => page.locator('#pandoraResults > .station').nth(n - 1);
@@ -107,13 +114,15 @@ test.describe('one start while the speaker has not answered', () => {
   ]) {
     test(`Recently played, ${what}`, async ({ phone }) => {
       const { page } = phone;
-      const got = await answers(page, path, { ms: 1500 }, {});
+      const got = await answers(page, path, { hold: true }, {});
       await listen(page);
+      await page.clock.install();
       const name1 = recentRow(page, name).locator('.rec-play');
       await name1.click();
-      await page.waitForTimeout(1000);
+      await page.clock.runFor(1000);
       await name1.click();
-      await expect.poll(() => page.evaluate(() => Object.keys(window.rowStarts).length)).toBe(0);
+      await got.release();
+      await free(page);
       expect(got).toHaveLength(1);
       await name1.click();
       await expect.poll(() => got.length).toBe(2);
@@ -122,30 +131,34 @@ test.describe('one start while the speaker has not answered', () => {
 
   test('also when the list is drawn again meanwhile, and the new row gets the line', async ({ phone }) => {
     const { page } = phone;
-    const got = await answers(page, '/api/pandora/play', { ms: 1500, ...REFUSED });
+    const got = await answers(page, '/api/pandora/play', { hold: true, ...REFUSED });
     await find(page);
+    await page.clock.install();
     const row = pandoraRow(page, 2);
     await row.locator('.rec-play').click();
     await row.evaluate((n) => { n.dataset.old = '1'; });
     await page.evaluate(() => window.renderPandora());
     await expect(row).not.toHaveAttribute('data-old');
-    await page.waitForTimeout(700);
+    await page.clock.runFor(1000);
     await row.locator('.rec-play').click();
+    await got.release();
     await expect(row.getByRole('status')).toHaveText('Could not start');
     expect(got).toHaveLength(1);
   });
 
   test('also in Recently played, where a new song redraws the row', async ({ phone }) => {
     const { page, handler } = phone;
-    const got = await answers(page, '/api/play', { ms: 1500, ...REFUSED });
+    const got = await answers(page, '/api/play', { hold: true, ...REFUSED });
     await listen(page);
+    await page.clock.install();
     const row = recentRow(page, 'Jazz24');
     await row.locator('.rec-play').click();
     handler.options.overrides = { ...handler.options.overrides, '/api/recent': { body: RECENT.map((e) => (e.cardName === 'Jazz24' ? { ...e, track: 'Another Song' } : e)) } };
     await page.evaluate(() => window.loadRecent());
     await expect(row).toContainText('Another Song');
-    await page.waitForTimeout(700);
+    await page.clock.runFor(1000);
     await row.locator('.rec-play').click();
+    await got.release();
     await expect(row.getByRole('status')).toHaveText('Could not start');
     expect(got).toHaveLength(1);
   });
@@ -154,25 +167,28 @@ test.describe('one start while the speaker has not answered', () => {
 test.describe('a wrong tap is corrected on another row', () => {
   test('at once, and the first row says nothing afterwards', async ({ phone }) => {
     const { page } = phone;
-    const got = await answers(page, '/api/pandora/play', { ms: 1200, ...REFUSED }, { ms: 100 });
+    const got = await answers(page, '/api/pandora/play', { hold: true, ...REFUSED }, {});
     await find(page);
     await pandoraRow(page, 2).locator('.rec-play').click();
     await pandoraRow(page, 3).locator('.rec-play').click();
     await expect(page.locator('#panelPlay')).toBeVisible();
     expect(got.map((b) => b.location)).toEqual(['201', '202']);
-    await expect.poll(() => page.evaluate(() => Object.keys(window.rowStarts).length)).toBe(0);
+    await got.release();
+    await free(page);
     await expect(page.locator(ERR)).toHaveCount(0);
   });
 
   test('the line in the first row goes when the second is tapped', async ({ phone }) => {
     const { page } = phone;
-    await answers(page, '/api/pandora/play', REFUSED, { ms: 1000 });
+    const got = await answers(page, '/api/pandora/play', REFUSED, { hold: true });
     await find(page);
     await pandoraRow(page, 2).locator('.rec-play').click();
     await expect(pandoraRow(page, 2).locator(ERR)).toHaveText('Could not start');
     await pandoraRow(page, 3).locator('.rec-play').click();
-    await expect(page.locator(ERR)).toHaveCount(0, { timeout: 700 });
+    await expect(page.locator(ERR)).toHaveCount(0);
     await expect(page.locator('#panelBrowse')).toBeVisible();
+    await got.release();
+    await expect(page.locator('#panelPlay')).toBeVisible();
   });
 
   test('the line goes when a key or a favourite is started instead', async ({ phone }) => {
@@ -198,24 +214,26 @@ test.describe('a wrong tap is corrected on another row', () => {
 test.describe('a late failure does not move the page', () => {
   test('of a user who has scrolled on', async ({ phone }) => {
     const { page } = phone;
-    await answers(page, '/api/pandora/play', { ms: 800, ...REFUSED });
+    const got = await answers(page, '/api/pandora/play', { hold: true, ...REFUSED });
     await find(page);
     const row = pandoraRow(page, 3);
     await row.locator('.rec-play').click();
     const seen = pandoraRow(page, 18);
     await atTabBar(seen);
     const y = await place(seen);
+    await got.release();
     await expect(row.locator(ERR)).toHaveText('Could not start');
     expect(await place(seen)).toBe(y);
   });
 
   test('of a user who is on the Listen tab by now', async ({ phone }) => {
     const { page } = phone;
-    await answers(page, '/api/pandora/play', { ms: 800, ...REFUSED });
+    const got = await answers(page, '/api/pandora/play', { hold: true, ...REFUSED });
     await find(page);
     await pandoraRow(page, 3).locator('.rec-play').click();
     await page.locator('#tabPlay').click();
     await page.evaluate(() => window.scrollTo(0, 150));
+    await got.release();
     await expect(page.locator(ERR)).toHaveText('Could not start');
     expect(await page.evaluate(() => window.scrollY)).toBe(150);
   });
@@ -223,13 +241,14 @@ test.describe('a late failure does not move the page', () => {
   test('nor does one of a Pandora favourite', async ({ phone }) => {
     const { page, handler } = phone;
     handler.options.favorites = stations.map((s) => ({ stationuuid: `pandora:${s.location}`, name: s.name, source: 'pandora', location: s.location, itemType: s.type }));
-    await answers(page, '/api/pandora/play', { ms: 800, ...REFUSED });
+    const got = await answers(page, '/api/pandora/play', { hold: true, ...REFUSED });
     await find(page);
     await expect(page.locator('#favResults .fav-play')).toHaveCount(stations.length);
     await page.locator('#favResults .fav-play').first().click();
     const seen = pandoraRow(page, 5);
     await atTabBar(seen);
     const y = await place(seen);
+    await got.release();
     await expect(page.locator('#searchMsg')).toHaveText('Could not start');
     expect(await place(seen)).toBe(y);
   });
@@ -238,7 +257,7 @@ test.describe('a late failure does not move the page', () => {
   // rows in view stay. Safari does not, there the rows move instead.
   test('but the page\'s own change above the row does not count as scrolling', async ({ phone }) => {
     const { page } = phone;
-    await answers(page, '/api/pandora/play', REFUSED, REFUSED, { ms: 500, ...REFUSED });
+    const got = await answers(page, '/api/pandora/play', REFUSED, REFUSED, { hold: true, ...REFUSED });
     await find(page);
     await pandoraRow(page, 1).locator('.rec-play').click();
     await expect(pandoraRow(page, 1).locator(ERR)).toBeVisible();
@@ -253,6 +272,7 @@ test.describe('a late failure does not move the page', () => {
     await atTabBar(row);
     await row.locator('.rec-play').click();
     await page.evaluate(() => { document.getElementById('favResults').style.paddingTop = '40px'; });
+    await got.release();
     await expect(row.locator(ERR)).toBeVisible();
     expect(await onScreen(row.locator(ERR))).toBe(true);
   });
@@ -263,8 +283,11 @@ test.describe('the second half of a double tap', () => {
   const starts = (handler) => handler.calls.filter((c) => c.method === 'POST').map((c) => new URL(c.url).pathname);
 
   // Taps a station at 20 heights of the screen, and again at the same place as
-  // soon as the Listen tab is up. targetOf(i) is the station for the i-th.
+  // soon as the Listen tab is up. targetOf(i) is the station for the i-th. The
+  // page's clock stands still between the two, however slow the machine is.
   async function doubleTaps(page, handler, targetOf) {
+    await page.clock.install();
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     for (let i = 0; i < 20; i += 1) {
       const target = targetOf(i);
       await page.evaluate(() => window.showTab('Browse'));
@@ -277,6 +300,7 @@ test.describe('the second half of a double tap', () => {
       await page.touchscreen.tap(x, y);
       await page.waitForFunction(() => !document.getElementById('panelPlay').hidden);
       await page.touchscreen.tap(x, y);
+      await page.clock.runFor(700);
     }
     return starts(handler);
   }
@@ -303,6 +327,7 @@ test.describe('the second half of a double tap', () => {
     await answers(page, '/api/pandora/play', {});
     const keys = await answers(page, '/api/play/1', {});
     await find(page);
+    await page.clock.install();
     const key = page.locator('#presets .preset').first();
     const start = async (n) => {
       await page.evaluate(() => window.showTab('Browse'));
@@ -315,7 +340,7 @@ test.describe('the second half of a double tap', () => {
     await expect.poll(() => keys.length).toBe(1);
     // A finger, half a second later.
     await start(2);
-    await page.waitForTimeout(500);
+    await page.clock.runFor(500);
     let b = await key.boundingBox();
     await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
     await expect.poll(() => keys.length).toBe(2);
