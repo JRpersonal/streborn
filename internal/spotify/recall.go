@@ -1605,10 +1605,11 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 	}
 	retry := passedOver.kase != ""
 	// The same when another account plays the key once Spotify refuses this one.
-	if retry || m.refusalWouldReplay(account, uri, choice) {
+	again := retry || m.refusalWouldReplay(account, uri, choice)
+	if hold != nil {
+		m.noteHeldPlay(hold, !again)
+	} else if again {
 		hold = m.beginRefusalHold()
-	} else if hold != nil {
-		m.noteLastPlay(hold)
 	}
 	// A retry whose account the engine now reports as still free goes back to
 	// the account the key used before, without asking Spotify for audio.

@@ -53,6 +53,8 @@ type refusalHold struct {
 	// replayAt is when the replay with another account began, moved up to
 	// its play once the engine runs as that account. Zero before a replay.
 	replayAt time.Time
+	// playAt is when the first play began on the account the key switched to.
+	playAt time.Time
 	// until is when the hold ends whatever happens.
 	until time.Time
 	// last says that nothing answers a refusal of the play begun at replayAt
@@ -94,11 +96,15 @@ func (m *Manager) noteRefusalReplay() {
 	}
 }
 
-// noteLastPlay marks that the play now starting is the press's last one.
-func (m *Manager) noteLastPlay(h *refusalHold) {
+// noteHeldPlay marks that the first play after the switch starts now, and
+// whether it is the press's last one whatever comes of it.
+func (m *Manager) noteHeldPlay(h *refusalHold, last bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	h.replayAt, h.last = time.Now(), true
+	h.playAt = time.Now()
+	if last {
+		h.replayAt, h.last = h.playAt, true
+	}
 }
 
 // HoldKeyRefusal holds the refusal back from the press of a key saved under
@@ -131,6 +137,9 @@ func (m *Manager) endRefusalHold(ctx context.Context, h *refusalHold, err error)
 		return
 	}
 	now := time.Now()
+	if h.replayAt.IsZero() && !h.playAt.IsZero() {
+		h.replayAt, h.last = h.playAt, true // no replay came
+	}
 	if errors.Is(err, ErrSpotifyNotReachable) {
 		h.replayAt = now // only a refusal from here on is the second try's
 	}

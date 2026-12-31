@@ -238,6 +238,46 @@ func TestSpotifyInfoShowsNoRefusalWhenThePlayAfterASwitchFailsOtherwise(t *testi
 	}
 }
 
+// A third account could play the key if Spotify refused the one it switched to:
+// the refusal of the account that was left stays back until the audio all the
+// same, and a play that fails otherwise does not show it either.
+func TestTheRefusalStaysHeldWhenAThirdAccountCouldPlayTheKey(t *testing.T) {
+	press := func(t *testing.T, fail bool) (*Manager, error) {
+		m, _ := switchHoldWorld(t, []string{keyOwner, thirdAcct}, []string{loggedIn})
+		m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+		m.bg.Wait()
+		if fail {
+			failPlays(t, m)
+		}
+		return m, m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{})
+	}
+	t.Run("until the audio", func(t *testing.T) {
+		m, err := press(t, false)
+		if err != nil {
+			t.Fatalf("PlayAccount: %v", err)
+		}
+		m.mu.Lock()
+		m.recallRestartAt = time.Now().Add(-11 * time.Second)
+		m.mu.Unlock()
+		if got := refusalInfo(t, m); got.any() {
+			t.Errorf("shown before the audio: %+v", got)
+		}
+		m.noteAccountStreamed()
+		if got := refusalInfo(t, m); got.any() || held(m, time.Now()) {
+			t.Errorf("after the audio: held=%v %+v", held(m, time.Now()), got)
+		}
+	})
+	t.Run("the play fails otherwise", func(t *testing.T) {
+		m, err := press(t, true)
+		if err == nil {
+			t.Fatal("the play went through")
+		}
+		if got := refusalInfo(t, m); got.any() {
+			t.Errorf("shown after a failure that is no refusal: %+v", got)
+		}
+	})
+}
+
 // The account the key switched to is refused as well, seconds after the one that
 // was left: stored for it too, however the engine says so.
 func TestARefusalRightAfterASwitchIsStoredForTheNewAccount(t *testing.T) {
@@ -319,7 +359,7 @@ func TestAudioFromBeforeTheSwitchKeepsTheRefusalHold(t *testing.T) {
 		t.Fatal("over before the switch")
 	}
 	time.Sleep(20 * time.Millisecond) // the Windows clock ticks in steps
-	m.noteLastPlay(h)
+	m.noteHeldPlay(h, true)
 	if !held(m, time.Now()) {
 		t.Error("the audio from before the switch ended the hold")
 	}
