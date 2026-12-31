@@ -35,6 +35,7 @@ import {
   resetProgress,
   seekKeyTargetSec,
   seekTargetSec,
+  shownSec,
 } from '../../trackprogress.js';
 import {
   $,
@@ -295,6 +296,29 @@ function spotifyContextLabelKey(uri) {
   return 'status.playlistLabel';
 }
 
+// isUnreachable says whether the speaker you control is listed as offline. What
+// it played last is not what plays then: no song, state word, key or clock.
+// Until it is listed so, the last known line stays: a dropout of a minute looks
+// just the same (#165, #1587).
+function isUnreachable() {
+  return !!(state.currentBox && state.currentBox.offline);
+}
+
+// followReach runs with every new speaker list. A speaker that went offline
+// loses what it played; one that is back is asked at once, so its display
+// returns by itself and starts from what it says now.
+let wasUnreachable = false;
+export function followReach() {
+  const off = isUnreachable();
+  if (off === wasUnreachable) return;
+  wasUnreachable = off;
+  if (!off) { if (state.currentBox) refreshStatus(); return; }
+  resetNowPlaying();
+  resetTrackProgress('');
+  renderNowPlayingBar();
+  if (state.presets.length > 0) renderPresets();
+}
+
 // lastMarqueePlays is whether the speaker played when the marquee last ran
 // over the line (marqueeMayRun).
 let lastMarqueePlays;
@@ -302,6 +326,8 @@ let lastMarqueePlays;
 export function renderNowPlayingBar() {
   const bar = $('statusBar');
   if (!bar) return;
+  // An answer that was still on its way must not bring the song back.
+  if (isUnreachable() && (state.nowPlayState || state.nowSource || state.nowName)) resetNowPlaying();
   const ps = state.nowPlayState || '';
   const src = state.nowSource || '';
   const loc = state.nowLocation || '';
@@ -633,12 +659,12 @@ export function resetTrackProgress(key) {
 export function renderTrackProgress() {
   const wrap = $('trackProgress');
   if (!wrap) return;
-  const playing = isPlaying(state.nowPlayState);
+  const playing = isPlaying(state.nowPlayState) && !isUnreachable();
   if (!playing || !hasClock(trackPos)) { setClassIfChanged(wrap, 'hidden', true); return; }
   // Interpolate forward from the last reading while the speaker is playing.
   // While the bar is being dragged it shows where the pointer is instead.
-  const drift = state.nowPlayState === 'PLAY_STATE' ? (Date.now() - trackPos.at) / 1000 : 0;
-  const shown = seekDragSec >= 0 ? seekDragSec : trackPos.sec + drift;
+  // Never past the end of a track with a known length (11:12 of 8:19, #1587).
+  const shown = seekDragSec >= 0 ? seekDragSec : shownSec(trackPos, state.nowPlayState === 'PLAY_STATE', Date.now());
   setClassIfChanged(wrap, 'hidden', false);
   setTextIfChanged($('trackElapsed'), formatClock(shown));
   const bar = $('trackBar');

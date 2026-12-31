@@ -363,6 +363,7 @@ import {
   effectivePlayTarget,
   groupEditPendingHosts,
   favStationsJSON,
+  followReach,
   initMusicView,
   isFav,
   loadFavStore,
@@ -2581,6 +2582,7 @@ function updateBoxUiVisibility() {
   // come through this function.
   syncShellPlayer(hasBox);
   renderShellSpeakers();
+  followReach();
   const hint = $('boxHint');
   if (!hint) return;
   // Three states, not two. The third is somebody's FIRST time: their speaker is
