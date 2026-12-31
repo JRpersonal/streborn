@@ -65,7 +65,7 @@ export function mountWiring() {
   // A speaker in standby or with nothing loaded gets the third press: wake it
   // and bring back what it played last, like the Play key of the Bose remote
   // (#1920, playbutton.js).
-  $('pauseBtn').onclick = () => action(playButtonAction(state.nowPlayState, state.nowSource));
+  $('pauseBtn').onclick = () => action(playButtonAction(state.nowPlayState, state.nowSource, !!(state.currentBox && state.currentBox.offline)));
   // "Artist and title are the wrong way round for this station": the agent keeps
   // the flag per station and answers with the corrected live title, so the line
   // above flips at once instead of with the next song.

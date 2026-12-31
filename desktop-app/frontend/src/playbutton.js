@@ -32,16 +32,18 @@ const NOTHING_LOADED = new Set(['STANDBY', 'INVALID_SOURCE']);
 // A speaker nothing is known about yet (no play state and no source, the
 // moment before its first answer) keeps 'pause', the button's first state in
 // the markup: the app does not offer to start a speaker it has not heard from.
-export function playButtonAction(playState, nowSource) {
+// One listed as offline (offline) has nothing to pause: Play there wakes it,
+// should it be back.
+export function playButtonAction(playState, nowSource, offline = false) {
   const ps = String(playState || '');
   const src = String(nowSource || '').toUpperCase();
   if (PLAYING.has(ps)) return 'pause';
   if (NOTHING_LOADED.has(src)) return 'wake';
   if (HELD.has(ps)) return 'resume';
-  return 'pause';
+  return offline ? 'wake' : 'pause';
 }
 
 // playButtonOffersPlay says whether the button shows Play (true) or Pause.
-export function playButtonOffersPlay(playState, nowSource) {
-  return playButtonAction(playState, nowSource) !== 'pause';
+export function playButtonOffersPlay(playState, nowSource, offline = false) {
+  return playButtonAction(playState, nowSource, offline) !== 'pause';
 }

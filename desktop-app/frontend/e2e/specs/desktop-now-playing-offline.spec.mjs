@@ -11,7 +11,7 @@ import { test, expect } from '../fixtures.mjs';
 import { settle, runFor } from '../helpers/clock.mjs';
 import { NOW, play } from '../helpers/nowplaying.mjs';
 import { en } from '../helpers/i18n.mjs';
-import { ROSTER } from '../../testkit/demo-data.mjs';
+import { ROSTER, statusXml } from '../../testkit/demo-data.mjs';
 
 const SHOTS = process.env.E2E_SHOTS || '';
 const LR = ROSTER.livingRoom;
@@ -195,8 +195,100 @@ for (const ui2 of [true, false]) {
       await look(page);
       await showsGone(page);
     });
+
+    test('its own Spotify goes too, and the button does not offer to pause it', async ({ app, mock }) => {
+      const { page } = app;
+      await settle(page, 9_000);
+      await play(page, 'own spotify playing');
+      await runFor(page, 33_000);
+      await expect(line(page)).toContainText('Gaslighting');
+      await expect(page.locator('#pauseBtn')).toContainText(en('controls.pause'));
+      await shot(page, `own-spotify-before-${name}`);
+      await silent(mock);
+      await listed(mock, [LR]);
+      await look(page);
+      await showsGone(page);
+      await expect(page.locator('#pauseBtn')).toContainText(en('controls.play'));
+      await shot(page, `own-spotify-${name}`);
+      await runFor(page, 40_000);
+      await showsGone(page);
+    });
+
+    test('an older list after its answer does not blank it until the next poll', async ({ app, mock }) => {
+      const { page } = app;
+      await gone(page, mock);
+      await play(page, 'radio playing');
+      await runFor(page, POLL);
+      await showsRadio(page);
+      // The list still calls it offline: it is asked at once and stays.
+      await look(page);
+      await runFor(page, 500);
+      await showsRadio(page);
+      await runFor(page, 1_000);
+      await expect(page.locator('#trackProgress')).toBeVisible();
+    });
+
+    test('back by the key it played before: the time starts from what it says', async ({ app, mock }) => {
+      const { page } = app;
+      await gone(page, mock);
+      await mock.set('PlaySlot', { value: null });
+      await page.locator('#presets .preset[data-slot="2"]').click();
+      await runFor(page, 200);
+      await expect(page.locator('#trackProgress')).toBeHidden();
+      await play(page, 'radio playing');
+      await mock.set('TrackPosition', { value: { ...NOW['radio playing'].TrackPosition, positionSec: 2 } });
+      await runFor(page, 12_000);
+      await showsRadio(page);
+      await expect(page.locator('#trackProgress')).toBeVisible();
+      expect(await seconds(page)).toBeLessThan(30);
+    });
+
+    test('another speaker chosen while the answer is out does not get its song', async ({ app, mock }) => {
+      const { page } = app;
+      await settle(page, 9_000);
+      await play(page, 'radio playing');
+      await runFor(page, 33_000);
+      await mock.set('Status', { byHost: {
+        [LR.host]: { value: NOW['radio playing'].Status, delayMs: 6_000 },
+        [BR.host]: { value: statusXml({ deviceID: BR.deviceID, source: 'STANDBY', playState: '', itemName: '', location: '' }) },
+      } });
+      const open = () => page.evaluate(() => window.__strMock.openCalls.Status || 0);
+      // Asked every 5 s while it plays: one question is out now.
+      await runFor(page, 5_500);
+      await page.evaluate((h) => {
+        const e = document.querySelector(`#ui2Speakers [data-host="${h}"], #boxSelect [data-host="${h}"]`);
+        (e.matches('button, .box-btn') ? e : e.querySelector('button')).click();
+      }, BR.host);
+      await runFor(page, 500);
+      await expect(line(page)).not.toContainText(STATION);
+      expect(await open(), 'the answer is still on its way').toBeGreaterThan(0);
+      for (let i = 0; i < 14; i++) {
+        await runFor(page, 500);
+        await expect(line(page)).not.toContainText(STATION);
+      }
+    });
   });
 }
+
+test.describe('the only speaker, classic', () => {
+  test.use({ ui2: false, fakeClock: true, scenario: { boxes: ['livingRoom'] } });
+  test('its tile does not say that it plays', async ({ app, mock }) => {
+    const { page } = app;
+    const only = async (offline) => {
+      for (const n of ['RefreshKnownBoxes', 'DiscoverBoxes']) await mock.set(n, { value: [{ ...LR, offline, offlineSinceSec: offline ? 130 : 0 }] });
+    };
+    await only(false);
+    await settle(page, 9_000);
+    await play(page, 'radio playing');
+    await runFor(page, 33_000);
+    await expect(page.locator('#boxSelect .playing-now')).toHaveCount(1);
+    await silent(mock);
+    await only(true);
+    await look(page);
+    await expect(page.locator('#boxSelect .offline')).toHaveCount(1);
+    await expect(page.locator('#boxSelect .playing-now')).toHaveCount(0);
+  });
+});
 
 test.describe('radio has no end', () => {
   test.use({ ui2: true, fakeClock: true });

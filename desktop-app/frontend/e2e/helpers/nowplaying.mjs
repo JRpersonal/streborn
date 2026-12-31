@@ -16,6 +16,9 @@ const xml = (o) => statusXml({ deviceID: LR.deviceID, ...o });
 const spotifyXml = (playState) => xml({ source: 'UPNP', playState, itemName: 'The most coffee shop playlist ever (R)', location: `http://${LR.host}:8888/spotify/stream.ogg` });
 const pandoraXml = (playState) => xml({ source: 'PANDORA', playState, itemName: 'A Composer Radio', location: '100' })
   .replace('<playStatus>', '<track>Symphony No. 2 in E Minor</track><artist>A Symphony Orchestra</artist><album>Symphonies</album><stationName>A Composer Radio</stationName><playStatus>');
+// The speaker's own Spotify, picked in the Spotify app: it names the song itself.
+const ownSpotifyXml = (playState) => xml({ source: 'SPOTIFY', playState, itemName: 'My List', location: '/playback/container/c3BvdGlmeTpwbGF5bGlzdDpkZW1v' })
+  .replace('<playStatus>', `<track>${SONG.track}</track><artist>${SONG.artist}</artist><playStatus>`);
 const radioXml = (playState, source = 'INTERNET_RADIO') => xml({ source, playState, itemName: 'Best Of Rock.FM', location: 'http://demobox.local:8888/stream/2' });
 const [TRACK, TRACK2] = LIBRARY_TREE.c1a.items;
 const QUEUE = {
@@ -32,6 +35,7 @@ export const NOW = {
   'spotify starting': spotify('BUFFERING_STATE'),
   'spotify paused': spotify('PAUSE_STATE'),
   'spotify refused': spotify('STOP_STATE', { accountRefused: true, accountRefusedName: 'Anna' }),
+  'own spotify playing': { Status: ownSpotifyXml('PLAY_STATE'), TrackPosition: { ...CLOCK, clock: 'upnp' } },
   'pandora playing': { Status: pandoraXml('PLAY_STATE'), TrackPosition: CLOCK },
   'pandora starting': { Status: pandoraXml('BUFFERING_STATE'), TrackPosition: CLOCK },
   'radio playing': radio('PLAY_STATE'),

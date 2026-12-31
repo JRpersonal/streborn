@@ -2133,7 +2133,15 @@ async function refreshBoxPlaying(force) {
   // Offline tiles are excluded: every Status() against them just times out
   // and would delay the whole Promise.allSettled round for nothing.
   const polled = strBoxes(state.boxes).filter(b => b.deviceID && b.host && !b.offline);
-  if (!polled.length) return;
+  if (!polled.length) {
+    // Nobody left to ask: what the last round read is not what plays now.
+    if (Object.keys(state.boxPlaying || {}).length) {
+      for (const k of ['boxPlaying', 'boxPaused', 'boxPlayAction', 'boxNow', 'boxNowLine']) state[k] = {};
+      renderBoxSelect();
+      renderShellSpeakers();
+    }
+    return;
+  }
   const now = Date.now();
   if (state.boxPlayingBusy) {
     if (force) _boxPlayingRerun = true;

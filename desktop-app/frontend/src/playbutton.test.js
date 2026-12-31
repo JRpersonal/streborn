@@ -49,15 +49,24 @@ describe('the press of the Play/Pause button', () => {
   }
 });
 
+describe('a speaker listed as offline', () => {
+  it('has nothing to pause: the button offers Play', () => {
+    expect(playButtonAction('', '', true)).toBe('wake');
+    expect(playButtonOffersPlay('', '', true)).toBe(true);
+    // A key just pressed on it shows as on any other.
+    expect(playButtonAction('BUFFERING_STATE', 'UPNP', true)).toBe('pause');
+  });
+});
+
 describe('the desktop app', () => {
   const wiring = read('./views/music/wiring.js');
   const now = read('./views/music/nowplaying.js');
   const sources = read('./views/music/sources.js');
 
   it('asks the rule on every press and for the word on the button', () => {
-    expect(wiring).toContain("$('pauseBtn').onclick = () => action(playButtonAction(state.nowPlayState, state.nowSource));");
+    expect(wiring).toContain("$('pauseBtn').onclick = () => action(playButtonAction(state.nowPlayState, state.nowSource, !!(state.currentBox && state.currentBox.offline)));");
     // Written only on a change (domwrite.js, #2227).
-    expect(now).toContain('setHTMLIfChanged(ppBtn, playButtonOffersPlay(ps, src)');
+    expect(now).toContain('setHTMLIfChanged(ppBtn, playButtonOffersPlay(ps, src, isUnreachable())');
   });
 
   it('wakes through the power toggle path, with the button held meanwhile', () => {

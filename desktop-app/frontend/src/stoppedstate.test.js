@@ -140,7 +140,7 @@ describe('wiring', () => {
     expect(bar).toContain('stateLineHTML(stateLabel, endKey || label.key)');
     // The Play/Pause button still treats stopped like paused: Play resumes.
     // (playbutton.js, which also offers Play on a speaker with nothing loaded).
-    expect(bar).toContain('playButtonOffersPlay(ps, src)');
+    expect(bar).toContain('playButtonOffersPlay(ps, src, isUnreachable())');
   });
 
   it('the AUX/LOCAL branch still fills in "active" when no word was picked', () => {
