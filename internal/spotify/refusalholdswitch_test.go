@@ -144,6 +144,23 @@ func TestSpotifyInfoShowsTheFinalRefusalAfterASwitch(t *testing.T) {
 	}
 }
 
+// A refusal reported in the clock tick the play began in is the play's: the
+// Windows clock ticks in steps of up to 16 ms.
+func TestARefusalInTheTickOfThePlayCounts(t *testing.T) {
+	now := time.Now()
+	for name, m := range map[string]*Manager{
+		"engine report": {engineKeyDeniedAt: now},
+		"gave up":       {keyRefusalGaveUpAt: now},
+	} {
+		if !m.refusedSinceLocked(now) {
+			t.Errorf("%s: not counted", name)
+		}
+		if m.refusedSinceLocked(now.Add(1)) {
+			t.Errorf("%s: counted for a later play", name)
+		}
+	}
+}
+
 // Without an account to switch to nothing is held back.
 func TestSpotifyInfoKeepsTheRefusalWhenTheKeyDoesNotSwitch(t *testing.T) {
 	m, seen := switchHoldWorld(t, nil, []string{loggedIn})

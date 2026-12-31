@@ -122,7 +122,7 @@ func (m *Manager) HoldKeyRefusal(account, uri string) (release func()) {
 // refusedSinceLocked reports whether Spotify refused a play begun at t. Caller
 // holds m.mu.
 func (m *Manager) refusedSinceLocked(t time.Time) bool {
-	return m.engineKeyDeniedAt.After(t) || m.keyRefusalGaveUpAt.After(t)
+	return !m.engineKeyDeniedAt.Before(t) || !m.keyRefusalGaveUpAt.Before(t)
 }
 
 // endRefusalHold ends the hold of a press that returned err. A play that went
