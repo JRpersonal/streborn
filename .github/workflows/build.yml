@@ -43,7 +43,7 @@ jobs:
       # PCM test (internal/spotify TestChainRealVorbisPCM); the test skips
       # itself where the tool is absent, so this only widens coverage.
       - name: Install oggdec for the Vorbis seam test
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq vorbis-tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq vorbis-tools busybox-static
 
       - name: go test
         run: go test ./... -count=1

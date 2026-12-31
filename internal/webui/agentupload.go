@@ -9,6 +9,7 @@ package webui
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -29,6 +30,8 @@ type upload struct {
 	Body   io.Reader
 	Size   int64
 	Remote string
+	// Packed describes a gzip-packed agent (ota_packed.go), nil for a plain one.
+	Packed *packedAgent
 }
 
 // uploadRefusal is why an upload was not installed: the status and the exact
@@ -132,6 +135,12 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 	// and a body that is not a softfloat ARM binary never reaches the flash.
 	br := bufio.NewReaderSize(upr, 4096)
 	hdr, perr := br.Peek(40)
+	if up.Packed != nil {
+		peek, _ := br.Peek(4096)
+		hdr = make([]byte, 40)
+		n, _ := io.ReadFull(newUnpacker(bytes.NewReader(peek), up.Packed), hdr)
+		hdr = hdr[:n]
+	}
 	if perr != nil {
 		return agentInstalled{}, textUploadRefusal(http.StatusBadRequest, "binary too small to be an ELF")
 	}
@@ -162,7 +171,15 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 		return agentInstalled{}, s.agentWriteRefusal()
 	}
 	const dst = agentBinNANDPath
-	got, err := s.receiveAgentBinary(dst, br, up.Size, maxSize)
+	need := up.Size
+	if up.Packed != nil {
+		need = up.Packed.size
+	}
+	got, err := s.receiveAgent(dst, br, need, maxSize, up.Packed)
+	agentSum := got.sum // of the agent itself, also when dst holds it packed
+	if up.Packed != nil {
+		agentSum = up.Packed.sum
+	}
 	memAfter, _ := uploadMemKB()
 	if err != nil {
 		s.otaSt().endUpdate()
@@ -224,7 +241,7 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 			// Refresh a still-inserted stick BEFORE exiting so the boot sync
 			// cannot revert this update (#381). Delaying our exit is safe: the
 			// swap helper waits for this PID.
-			refreshStickAgentBinary(s.otaFx().paths.ramStageTarget, got.sum, !restartOnly, s.logger)
+			refreshStickAgentBinary(s.otaFx().paths.ramStageTarget, agentSum, !restartOnly, s.logger)
 			// Same OTA-reboot marker as the normal reboot path, but fsync'd:
 			// os.Exit skips buffered flushes and the swap helper reboots the
 			// box right after us, so the marker must be on NAND before we go.
@@ -305,7 +322,7 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 		// would silently revert the binary just written to dst (#381). The
 		// desktop app's SSH stick refresh covers this only when SSH is open;
 		// this on-box write needs nothing. The reboot waits for it.
-		refreshStickAgentBinary(dst, got.sum, !s.otaKeepsBoxUp(dst), s.logger)
+		refreshStickAgentBinary(dst, agentSum, !s.otaKeepsBoxUp(dst), s.logger)
 		// Mark this reboot as OUR maintenance OTA so the agent that comes back up
 		// does not immediately blast the room with the automatic power-on resume
 		// (consumed once at the next start, resume_standby.go). A genuine power

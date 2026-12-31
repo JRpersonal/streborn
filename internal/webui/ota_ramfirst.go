@@ -34,7 +34,6 @@ package webui
 
 import (
 	"bytes"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"hash"
@@ -165,6 +164,11 @@ func copyStageToNAND(stage, tmp string, buf []byte) error {
 		return fmt.Errorf("open RAM stage: %w", err)
 	}
 	defer func() { _ = in.Close() }()
+	return writeNANDSteps(in, tmp, buf)
+}
+
+// writeNANDSteps is copyStageToNAND's write.
+func writeNANDSteps(in io.Reader, tmp string, buf []byte) error {
 	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
 	if err != nil {
 		return fmt.Errorf("open tmp: %w", err)
@@ -358,11 +362,19 @@ var errRAMFirstStageWrite = errors.New("RAM-first stage")
 // named by receivedAgent.ramFirstStage: the caller keeps it until the flash
 // verify has passed (a mismatch is re-copied from it instead of making the app
 // send the whole binary again) and then calls releaseRAMFirstStage.
-func (s *Server) receiveRAMFirst(tmp, dst, dir string, src io.Reader, h hash.Hash, buf []byte, need, maxSize int64) (receivedAgent, error) {
+func (s *Server) receiveRAMFirst(tmp, dst, dir string, src io.Reader, h hash.Hash, buf []byte, need, maxSize int64, p *packedAgent) (receivedAgent, error) {
 	ota, fx := s.otaSt(), s.otaFx()
 	stage := ota.newRAMFirstStage(fx.paths.ramStageTarget)
 	start := time.Now()
+	if p != nil {
+		src = io.MultiReader(bytes.NewReader(packedHeader(p.sum)), src)
+	}
 	n, err := streamIntoRAMStage(stage, src, h, buf, maxSize)
+	if err == nil && p != nil {
+		if err = unpackToNAND(stage, "", p, buf); err != nil {
+			err = uploadReadError{err}
+		}
+	}
 	if err != nil {
 		ota.releaseRAMFirstStage(stage)
 		if errors.Is(err, errRAMFirstStageWrite) {
@@ -372,49 +384,88 @@ func (s *Server) receiveRAMFirst(tmp, dst, dir string, src io.Reader, h hash.Has
 			"bytes", n, "err", err)
 		return receivedAgent{size: n}, err
 	}
-	sum := hex.EncodeToString(h.Sum(nil))
+	got := receivedAgent{sum: hexSum(h), size: n}
+	runs := false
+	if p != nil {
+		runs = fx.packedRuns(stage)
+	}
 	memKB := fx.memAvailableKB()
 	slog.Info("OTA write: the whole body is in the RAM stage, dropping the Spotify engine now",
-		"bytes", n, "needKB", need/1024, "memAvailableKB", memKB,
+		"bytes", n, "needKB", need/1024, "memAvailableKB", memKB, "packed", p != nil, "speakerUnpacks", runs,
 		"receiveMs", time.Since(start).Milliseconds())
 	dropStart := time.Now()
-	st := s.reclaimEngineForWrite(dir, n)
+	st := s.reclaimEngineForWrite(dir, need)
 	dropMs := time.Since(dropStart).Milliseconds()
 
 	copyStart := time.Now()
-	temp := ota.takeTemp(tmp) // an upload still streaming into the file stops there
-	werr := fx.stageToNAND(stage, tmp, buf)
-	if !temp.owned() {
-		// A newer upload writes the file now: renaming it would install a mix.
-		ota.releaseRAMFirstStage(stage)
-		return receivedAgent{size: n}, uploadReadError{errReceiveSuperseded}
+	// asIs installs the stage as it is: a plain upload always, a packed one
+	// first where two agents are too tight and second where they did not fit.
+	// The agent takes a little over half its size on UBIFS (9.9 of 19.3 MB).
+	asIs := p == nil
+	if runs {
+		_, avail, ok := fx.nandAvail(dir)
+		asIs = ok && avail < p.size*11/20+nandWriteMargin
 	}
-	if werr != nil {
-		_ = os.Remove(tmp)
-		werr = classifyNANDWriteErr("copy RAM stage", werr, dir, n, st.engineStopped, st.engineReclaim, st.predictedFull)
-	} else {
-		werr = finishBinaryWrite(tmp, dst, dir, n, st)
+	tries := 1
+	if runs {
+		tries = 2
 	}
-	if werr != nil {
-		if errors.Is(werr, errInsufficientNAND) {
-			if herr := s.handStageToSwap(stage); herr != nil {
-				ota.releaseRAMFirstStage(stage)
-				slog.Warn("OTA write: the NAND refused the copy from the RAM stage and the stage could not be handed to the swap",
-					"bytes", n, "err", werr, "handoffErr", herr)
-				return receivedAgent{size: n}, fmt.Errorf("%w (hand over to the swap: %w)", werr, herr)
-			}
-			// The binary is complete in the stage: the tier-3 swap needs only
-			// a single copy on the NAND.
-			slog.Warn("OTA write: the NAND refused the copy from the RAM stage even after the engine drop; taking the RAM-staged swap",
-				"bytes", n, "err", werr)
-			return receivedAgent{sum: sum, size: n, ramStaged: true}, nil
+	var werr error
+	for ; tries > 0; tries-- {
+		temp := ota.takeTemp(tmp) // an upload still streaming into the file stops there
+		sum := got.sum
+		if asIs {
+			werr = fx.stageToNAND(stage, tmp, buf)
+		} else {
+			sum = p.sum
+			werr = fx.unpackToNAND(stage, tmp, p, buf)
 		}
-		ota.releaseRAMFirstStage(stage)
-		return receivedAgent{size: n}, werr
+		if !temp.owned() {
+			// A newer upload writes the file now: renaming it would install a mix.
+			ota.releaseRAMFirstStage(stage)
+			return receivedAgent{size: n}, uploadReadError{errReceiveSuperseded}
+		}
+		if werr == nil && p != nil {
+			werr = verifyBinaryOnFlash(tmp, sum) // nothing unproven replaces the agent
+		}
+		if werr != nil {
+			_ = os.Remove(tmp)
+			werr = classifyNANDWriteErr("copy RAM stage", werr, dir, n, st.engineStopped, st.engineReclaim, st.predictedFull)
+		} else {
+			werr = finishBinaryWrite(tmp, dst, dir, n, st)
+		}
+		if werr == nil {
+			got.sum = sum
+			if asIs {
+				got.ramFirstStage = stage
+			} else {
+				ota.releaseRAMFirstStage(stage)
+			}
+			slog.Info("OTA write: RAM-first receive copied onto the NAND; the stage stays until the flash verify",
+				"bytes", n, "stageAsIs", asIs, "engineDropMs", dropMs, "copyMs", time.Since(copyStart).Milliseconds())
+			return got, nil
+		}
+		asIs = !asIs
 	}
-	slog.Info("OTA write: RAM-first receive copied onto the NAND; the stage stays until the flash verify",
-		"bytes", n, "engineDropMs", dropMs, "copyMs", time.Since(copyStart).Milliseconds())
-	return receivedAgent{sum: sum, size: n, ramFirstStage: stage}, nil
+	// Never a packed stage: where it does not fit next to the old agent, the
+	// unpacked one would never fit next to it either, and the speaker would run
+	// from RAM for good. The sender gets the 507 and sends the plain binary.
+	if errors.Is(werr, errInsufficientNAND) && p == nil {
+		if herr := s.handStageToSwap(stage); herr != nil {
+			ota.releaseRAMFirstStage(stage)
+			slog.Warn("OTA write: the NAND refused the copy from the RAM stage and the stage could not be handed to the swap",
+				"bytes", n, "err", werr, "handoffErr", herr)
+			return receivedAgent{size: n}, fmt.Errorf("%w (hand over to the swap: %w)", werr, herr)
+		}
+		// The binary is complete in the stage: the tier-3 swap needs only
+		// a single copy on the NAND.
+		slog.Warn("OTA write: the NAND refused the copy from the RAM stage even after the engine drop; taking the RAM-staged swap",
+			"bytes", n, "err", werr)
+		got.ramStaged = true
+		return got, nil
+	}
+	ota.releaseRAMFirstStage(stage)
+	return receivedAgent{size: n}, werr
 }
 
 // handStageToSwap moves a complete RAM-first stage onto the shared swap path

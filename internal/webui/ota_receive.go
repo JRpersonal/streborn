@@ -1,8 +1,6 @@
 package webui
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"hash"
@@ -73,10 +71,17 @@ type receivedAgent struct {
 // is moved to the RAM stage instead and receivedAgent.ramStaged is set; dst is
 // then untouched and the caller arms the tier-3 swap.
 func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int64) (receivedAgent, error) {
+	return s.receiveAgent(dst, src, need, maxSize, nil)
+}
+
+// receiveAgent is receiveAgentBinary for a plain upload (p nil) or a packed one
+// (ota_packed.go); need is the size of the agent itself. A packed one that is
+// not staged in RAM is unpacked as it arrives and takes the plain way.
+func (s *Server) receiveAgent(dst string, src io.Reader, need, maxSize int64, p *packedAgent) (receivedAgent, error) {
 	ota := s.otaSt()
 	ota.receivesActive.Add(1)
 	defer ota.receivesActive.Add(-1)
-	h := sha256.New()
+	h := newSHA256()
 	buf := make([]byte, 32*1024)
 
 	// Deferred: a tight speaker keeps its Spotify engine until the body has
@@ -91,8 +96,15 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 	}
 	// RAM first: when the speaker has the memory, the whole body lands in the
 	// RAM stage before the engine is touched at all (ota_ramfirst.go).
-	if st.enginePending && s.ramFirstRoute(need) {
-		return s.receiveRAMFirst(tmp, dst, dir, src, h, buf, need, maxSize)
+	staged := need
+	if p != nil {
+		staged = p.gzSize + packedHeaderSize
+	}
+	if st.enginePending && s.ramFirstRoute(staged) {
+		return s.receiveRAMFirst(tmp, dst, dir, src, h, buf, need, maxSize, p)
+	}
+	if p != nil {
+		src = newUnpacker(src, p)
 	}
 	gate := &engineReclaimGate{s: s, dir: dir, need: need}
 	temp := ota.takeTemp(tmp)
@@ -180,7 +192,7 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 	if err := finishBinaryWrite(tmp, dst, dir, need, st); err != nil {
 		return receivedAgent{size: n}, err
 	}
-	return receivedAgent{sum: hex.EncodeToString(h.Sum(nil)), size: n}, nil
+	return receivedAgent{sum: hexSum(h), size: n}, nil
 }
 
 // spillToRAMStage moves an upload that the NAND could not hold into the RAM
@@ -258,7 +270,7 @@ func (s *Server) spillToRAMStage(tmp string, written int64, pending []byte, src 
 	if err := out.Close(); err != nil {
 		return fail(fmt.Errorf("%w (RAM stage: %w)", nandErr, err))
 	}
-	return receivedAgent{sum: hex.EncodeToString(h.Sum(nil)), size: n, ramStaged: true}, nil
+	return receivedAgent{sum: hexSum(h), size: n, ramStaged: true}, nil
 }
 
 // selfPeakKB returns this process's VmHWM (peak resident set) in KB, or -1.
