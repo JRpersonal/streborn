@@ -51,11 +51,15 @@ jobs:
       # The speaker agent ships built with GOEXPERIMENT=nojsonv2 (binary size,
       # see the Cross Compile job), so its packages are also tested that way:
       # the default run above uses the json/v2-backed encoding/json, which is
-      # not what runs on the speaker.
+      # not what runs on the speaker. The same goes for the two packages that
+      # ship without inlining (AGENT_GCFLAGS in the Makefile).
       - name: go test (agent as shipped, nojsonv2)
         env:
           GOEXPERIMENT: nojsonv2
-        run: go test ./cmd/... ./internal/... -count=1
+        run: |
+          go test ./cmd/... ./internal/... -count=1 \
+            -gcflags=github.com/JRpersonal/streborn/cmd/agent=-l \
+            -gcflags=github.com/JRpersonal/streborn/internal/webui=-l
 
   # The race detector, scoped to the packages where goroutines actually
   # share state (stream proxying, webui zone-verify fan-out, marge
@@ -633,7 +637,12 @@ jobs:
           VERSION: ${{ steps.vars.outputs.version }}
         run: |
           mkdir -p dist
+          # No inlining in the two largest packages: about 410 KB less on
+          # flash. See AGENT_GCFLAGS in the Makefile; keep in sync with it and
+          # release.yml.
           go build -trimpath \
+            -gcflags=github.com/JRpersonal/streborn/cmd/agent=-l \
+            -gcflags=github.com/JRpersonal/streborn/internal/webui=-l \
             -ldflags="-s -w -X main.version=${VERSION}" \
             -o "dist/streborn-${{ matrix.suffix }}" \
             ./cmd/agent

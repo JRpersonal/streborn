@@ -69,6 +69,15 @@ LDFLAGS     := -s -w -X main.version=$(VERSION) -X main.buildStamp=$(BUILD_STAMP
 # Revisit if Go drops the experiment: an unknown GOEXPERIMENT then fails the
 # build loudly rather than silently growing the binary.
 AGENT_GOEXPERIMENT := nojsonv2
+# The agent's two largest packages are compiled without inlining, which makes
+# the armv7l agent about 410 KB smaller on flash. They hold handlers and
+# decisions that run at human speed. Everything that works through audio or data
+# byte by byte lives in other packages (internal/streamproxy, internal/spotify,
+# internal/oled, the standard library) and keeps inlining, so do not widen this
+# to "all" or to the whole module without measuring. Behaviour, function names
+# and line numbers in a stack trace are unaffected. Keep in sync with build.yml
+# and release.yml (agent builds).
+AGENT_GCFLAGS := -gcflags=github.com/JRpersonal/streborn/cmd/agent=-l -gcflags=github.com/JRpersonal/streborn/internal/webui=-l
 # Do not try to keep symbols in the desktop app by removing -s -w here: Wails
 # appends its own "-w -s" after ours whenever it builds in production mode
 # (wails v2.13.0 pkg/commands/build/base.go:255), so the flags come back and the
@@ -117,7 +126,7 @@ all: build
 
 build: phone-page
 	@mkdir -p $(BIN_DIR)
-	GOEXPERIMENT=$(AGENT_GOEXPERIMENT) $(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY) $(PKG)
+	GOEXPERIMENT=$(AGENT_GOEXPERIMENT) $(GO) build -trimpath $(AGENT_GCFLAGS) -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY) $(PKG)
 
 # GOARM=5, not 7, on purpose. Some early SoundTouch units (seen on an
 # older ST20 on 2017 firmware, issue #302) have a CPU/kernel without
@@ -131,12 +140,12 @@ build: phone-page
 build-arm: phone-page
 	@mkdir -p $(BIN_DIR)
 	GOOS=linux GOARCH=arm GOARM=5 CGO_ENABLED=0 GOEXPERIMENT=$(AGENT_GOEXPERIMENT) \
-		$(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY)-armv7l $(PKG)
+		$(GO) build -trimpath $(AGENT_GCFLAGS) -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY)-armv7l $(PKG)
 
 build-arm64: phone-page
 	@mkdir -p $(BIN_DIR)
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 GOEXPERIMENT=$(AGENT_GOEXPERIMENT) \
-		$(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY)-arm64 $(PKG)
+		$(GO) build -trimpath $(AGENT_GCFLAGS) -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY)-arm64 $(PKG)
 
 build-all: build build-arm build-arm64
 
@@ -156,7 +165,7 @@ winformat-embed:
 agent-embed: phone-page
 	@mkdir -p $(dir $(AGENT_EMBED_OUT))
 	GOOS=linux GOARCH=arm GOARM=5 CGO_ENABLED=0 GOEXPERIMENT=$(AGENT_GOEXPERIMENT) \
-		$(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(AGENT_EMBED_OUT) $(PKG)
+		$(GO) build -trimpath $(AGENT_GCFLAGS) -ldflags="$(LDFLAGS)" -o $(AGENT_EMBED_OUT) $(PKG)
 	@echo "embedded $$(stat -c %s $(AGENT_EMBED_OUT) 2>/dev/null || stat -f %z $(AGENT_EMBED_OUT)) bytes into $(AGENT_EMBED_OUT)"
 
 # Pull the latest release's go-librespot Spotify engine into the embed slot so a

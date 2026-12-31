@@ -354,8 +354,13 @@ jobs:
         run: |
           mkdir -p out
           OUT="out/streborn-${{ matrix.suffix }}"
+          # No inlining in the two largest packages: about 410 KB less on
+          # flash. See AGENT_GCFLAGS in the Makefile; keep in sync with it and
+          # build.yml.
           go build \
             -trimpath \
+            -gcflags=github.com/JRpersonal/streborn/cmd/agent=-l \
+            -gcflags=github.com/JRpersonal/streborn/internal/webui=-l \
             -buildvcs=true \
             -ldflags="-s -w -X main.version=${VERSION} -X main.buildStamp=${BUILD_STAMP}" \
             -o "${OUT}" \
