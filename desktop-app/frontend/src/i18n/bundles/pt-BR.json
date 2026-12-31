@@ -2584,6 +2584,7 @@
   "settingsView.backupImportBtn": "Restaurar backup",
   "settingsView.backupExportDone": "Backup feito: {{favs}} favoritos, {{presets}} predefinições de {{speakers}} caixas de som, as configurações de {{settings}} caixas de som.",
   "settingsView.backupNotReached": "Não incluídas: {{names}}. Ligue essas caixas de som e tente de novo para elas.",
+  "settingsView.backupNoSpeakers": "Nenhuma caixa de som com ST Reborn foi encontrada, por isso este backup contém apenas os seus favoritos. Procure as suas caixas de som e salve-o de novo.",
   "settingsView.backupPrivateNote": "Este arquivo também contém os endereços dos seus webhooks. Guarde-o só para você e não compartilhe.",
   "backup.restoreIntro": "Cada caixa de som do backup volta para ela mesma. Para transferir uma para outra caixa de som, por exemplo uma substituta, escolha essa caixa de som.",
   "backup.fileFrom": "Backup de {{date}}",

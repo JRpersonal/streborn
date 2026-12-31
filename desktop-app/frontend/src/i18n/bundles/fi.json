@@ -2584,6 +2584,7 @@
   "settingsView.backupImportBtn": "Palauta varmuuskopio",
   "settingsView.backupExportDone": "Varmuuskopioitu: {{favs}} suosikkia, {{presets}} pikavalintaa {{speakers}} kaiuttimesta, {{settings}} kaiuttimen asetukset.",
   "settingsView.backupNotReached": "Ei mukana: {{names}}. Kytke nämä kaiuttimet päälle ja yritä niiden osalta uudelleen.",
+  "settingsView.backupNoSpeakers": "ST Reborn -kaiuttimia ei löytynyt, joten tämä varmuuskopio sisältää vain suosikkisi. Etsi kaiuttimesi ja tallenna se sitten uudelleen.",
   "settingsView.backupPrivateNote": "Tässä tiedostossa ovat myös webhook-osoitteesi. Pidä se yksityisenä äläkä jaa sitä.",
   "backup.restoreIntro": "Jokainen varmuuskopion kaiutin palautetaan itseensä. Jos haluat siirtää jonkin toiseen kaiuttimeen, esimerkiksi korvaavaan, valitse se kaiutin.",
   "backup.fileFrom": "Varmuuskopio ajalta {{date}}",

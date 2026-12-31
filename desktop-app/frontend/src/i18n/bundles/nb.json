@@ -2584,6 +2584,7 @@
   "settingsView.backupImportBtn": "Gjenopprett sikkerhetskopi",
   "settingsView.backupExportDone": "Sikkerhetskopiert: {{favs}} favoritter, {{presets}} forhåndsinnstillinger fra {{speakers}} høyttalere, innstillingene til {{settings}} høyttalere.",
   "settingsView.backupNotReached": "Ikke med: {{names}}. Slå på disse høyttalerne og prøv igjen for dem.",
+  "settingsView.backupNoSpeakers": "Fant ingen høyttaler med ST Reborn, så denne sikkerhetskopien inneholder bare favorittene dine. Søk etter høyttalerne dine, og lagre den så på nytt.",
   "settingsView.backupPrivateNote": "Denne filen inneholder også webhook-adressene dine. Hold den privat og ikke del den.",
   "backup.restoreIntro": "Hver høyttaler i sikkerhetskopien legges tilbake på seg selv. For å flytte en over til en annen høyttaler, for eksempel en erstatning, velg den høyttaleren.",
   "backup.fileFrom": "Sikkerhetskopi fra {{date}}",

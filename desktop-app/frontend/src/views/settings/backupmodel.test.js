@@ -48,7 +48,7 @@ beforeEach(() => setLocale('en'));
 describe('default plan', () => {
   it('sends each backed-up speaker back onto the speaker its device ID matches, name included', () => {
     const rows = defaultRows(preview());
-    expect(rows[0]).toEqual({ index: 0, host: '192.0.2.10', presets: true, settings: true, name: true });
+    expect(rows[0]).toEqual({ index: 0, host: '192.0.2.10', deviceId: KITCHEN, presets: true, settings: true, name: true });
   });
 
   it('leaves a speaker that is gone unassigned until the user picks one', () => {
@@ -66,7 +66,7 @@ describe('transfer to another speaker', () => {
   it('keeps presets and settings on, and the name off', () => {
     const p = preview();
     const row = rowFor(p.speakers[1], '192.0.2.30', p);
-    expect(row).toEqual({ index: 1, host: '192.0.2.30', presets: true, settings: true, name: false });
+    expect(row).toEqual({ index: 1, host: '192.0.2.30', deviceId: NEWBOX, presets: true, settings: true, name: false });
     expect(isTransfer(p.speakers[1], p.boxes[1])).toBe(true);
     expect(isTransfer(p.speakers[0], p.boxes[0])).toBe(false);
   });
@@ -97,8 +97,8 @@ describe('what goes to RestoreBackup', () => {
     rows[1] = rowFor(p.speakers[1], '192.0.2.30', p);
     rows[1].settings = false;
     expect(JSON.parse(restorePayload(rows))).toEqual([
-      { index: 0, host: '192.0.2.10', presets: true, settings: true, name: true },
-      { index: 1, host: '192.0.2.30', presets: true, settings: false, name: false },
+      { index: 0, host: '192.0.2.10', deviceId: KITCHEN, presets: true, settings: true, name: true },
+      { index: 1, host: '192.0.2.30', deviceId: NEWBOX, presets: true, settings: false, name: false },
     ]);
   });
 
@@ -208,6 +208,14 @@ describe('after a backup was saved', () => {
     const r = { ...done, skipped: ['Office'] };
     expect(exportDoneHTML(r)).toContain('Not included: Office.');
     expect(exportDoneTone(r)).toBe('warn');
+  });
+
+  it('says so when no speaker was known, and that stays on screen', () => {
+    const r = { favorites: 3, speakers: 0, presets: 0, settings: 0, skipped: [] };
+    expect(exportDoneHTML(r)).toContain('No speaker with ST Reborn was found, so this backup holds only your favorites.');
+    expect(exportDoneTone(r)).toBe('warn');
+    expect(exportDoneHTML({ ...r, skipped: ['Office'] })).not.toContain('No speaker with ST Reborn');
+    expect(exportDoneHTML(done)).not.toContain('No speaker with ST Reborn');
   });
 
   it('the note speaks German with du and real umlauts', () => {
