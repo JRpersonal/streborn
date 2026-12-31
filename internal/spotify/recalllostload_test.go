@@ -84,7 +84,7 @@ func (e *lostLoadEngine) moveAway() {
 func (e *lostLoadEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.away && !(e.named && r.URL.Path == "/status") {
+	if e.away && (!e.named || r.URL.Path != "/status") {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
