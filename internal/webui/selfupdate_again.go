@@ -49,7 +49,8 @@ var (
 )
 
 // restartForMemory restarts the speaker when the update, waiting in memory with
-// staged bytes (fewer than its size when it is packed), would leave it short. The restart ends this process, so when it
+// staged bytes (fewer than its size when it is packed), would leave it short.
+// The restart ends this process, so when it
 // returns the update goes on without one. The marker p makes the speaker carry
 // on after the restart. A coprocessor Wi-Fi speaker is never restarted for
 // this: it may stay dark until it is unplugged (otarestart.go). Neither is one

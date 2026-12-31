@@ -100,8 +100,10 @@ type selfUpdatePending struct {
 	Retried bool `json:"retried,omitempty"`
 	// Planned marks a restart the speaker took BEFORE the update, to have the
 	// memory for it, and Resume what it played then.
-	Planned bool                `json:"planned,omitempty"`
-	Resume  *updateResumeMarker `json:"resume,omitempty"`
+	Planned bool `json:"planned,omitempty"`
+	// Plain: that restart was for the plain file, the packed one was refused.
+	Plain  bool                `json:"plain,omitempty"`
+	Resume *updateResumeMarker `json:"resume,omitempty"`
 }
 
 // selfUpdateResult is what the last update ended with.
@@ -622,7 +624,7 @@ func (s *Server) installLatest(again *selfUpdatePending) {
 	// Packed where the release has it (ota_packed.go), the plain file otherwise
 	// and when the packed one does not go in.
 	name := updatesig.AgentFile
-	if _, ok := ix.Files[updatesig.PackedFile]; ok {
+	if _, ok := ix.Files[updatesig.PackedFile]; ok && (again == nil || !again.Plain) {
 		name = updatesig.PackedFile
 	}
 	p := selfUpdatePending{Version: ix.Version, From: from, Base: base, At: time.Now().UTC()}
@@ -647,14 +649,24 @@ func (s *Server) installLatest(again *selfUpdatePending) {
 	s.selfUpd.set("downloading", "agent")
 	dir := base + "download/" + ix.Version + "/"
 	code, body, err := s.installAgentFile(dir, name, ix)
-	if name == updatesig.PackedFile && plainAfterPacked(code, err) {
-		s.logger.Warn("self-update: the packed update did not go in, taking the plain one", "code", code, "body", body, "err", err)
-		name = updatesig.AgentFile
-		code, body, err = s.installAgentFile(dir, name, ix)
-	}
-	// A download the network cut off is tried again once it is back
-	// (selfupdate_netretry.go). The phase tells the phone it is waiting.
-	for attempt := 0; err != nil && isNetworkError(err) && attempt < len(selfUpdateNetRetry); attempt++ {
+	for attempt := 0; ; attempt++ {
+		// Asked after every try: a packed download that lost the network first
+		// can still be refused when it is repeated.
+		if name == updatesig.PackedFile && plainAfterPacked(code, err) {
+			s.logger.Warn("self-update: the packed update did not go in, taking the plain one", "code", code, "body", body, "err", err)
+			name = updatesig.AgentFile
+			if again == nil {
+				// More than twice as much waits in memory now.
+				p.Plain = true
+				s.restartForMemory(p, agent.Size, agent.Size)
+			}
+			code, body, err = s.installAgentFile(dir, name, ix)
+		}
+		// A download the network cut off is tried again once it is back
+		// (selfupdate_netretry.go). The phase tells the phone it is waiting.
+		if err == nil || !isNetworkError(err) || attempt >= len(selfUpdateNetRetry) {
+			break
+		}
 		s.logger.Warn("self-update: the download lost the network, waiting to try again",
 			"attempt", attempt+1, "waitSec", int(selfUpdateNetRetry[attempt]/time.Second), "err", err)
 		s.selfUpd.set("downloading", "network")
