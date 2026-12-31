@@ -128,7 +128,11 @@ export function pairLevelsFor(st, key, hosts, pct) {
 //
 // touchedSince(at) says whether a write is still out or waiting, or was sent or
 // answered at or after that time: a level read from a speaker since then may be
-// one the user has already moved past.
+// one the user has already moved past. With a host it says so for that speaker
+// alone: a level just sent to one says nothing about the others.
+//
+// asks(host) counts the levels asked for that speaker, so a caller can tell
+// whether one came in while it waited.
 //
 // note(host, level) hears every level as it is asked for, and null when the
 // newest one for that speaker was not taken: its level is then unknown.
@@ -146,6 +150,7 @@ export function makePerHostThrottle(fn, note = () => {}) {
     } finally {
       slot.inFlight = false;
       lastAt = Date.now();
+      slot.at = lastAt;
       if (slot.pending) {
         const next = slot.pending;
         slot.pending = null;
@@ -157,11 +162,18 @@ export function makePerHostThrottle(fn, note = () => {}) {
     const host = args[0];
     lastAt = Date.now();
     note(host, args[2]);
-    if (!slots.has(host)) slots.set(host, { inFlight: false, pending: null });
+    if (!slots.has(host)) slots.set(host, { inFlight: false, pending: null, at: 0, asks: 0 });
     const slot = slots.get(host);
+    slot.at = lastAt;
+    slot.asks++;
     if (slot.inFlight) { slot.pending = args; return; }
     fire(host, args);
   };
-  send.touchedSince = (at) => lastAt >= at || [...slots.values()].some((slot) => slot.inFlight);
+  send.touchedSince = (at, host) => {
+    if (host === undefined) return lastAt >= at || [...slots.values()].some((slot) => slot.inFlight);
+    const slot = slots.get(host);
+    return !!slot && (slot.at >= at || slot.inFlight);
+  };
+  send.asks = (host) => (slots.has(host) ? slots.get(host).asks : 0);
   return send;
 }

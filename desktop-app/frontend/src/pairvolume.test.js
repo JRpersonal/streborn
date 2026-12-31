@@ -156,6 +156,13 @@ describe('makePerHostThrottle', () => {
     await new Promise(r => setTimeout(r, 0));
     expect(send.touchedSince(later)).toBe(false);
     expect(send.touchedSince(before)).toBe(true);
+    // Asked for one speaker, another's writes do not count.
+    expect(send.touchedSince(before, 'a')).toBe(true);
+    expect(send.touchedSince(before, 'b')).toBe(false);
+    send('b', 1, 5);
+    expect(send.touchedSince(later, 'b')).toBe(true);
+    expect(send.touchedSince(later, 'a')).toBe(false);
+    expect([send.asks('a'), send.asks('b'), send.asks('c')]).toEqual([2, 1, 0]);
     quiet.mockRestore();
   });
 });

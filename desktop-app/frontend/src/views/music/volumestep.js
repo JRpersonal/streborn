@@ -14,41 +14,80 @@ export function stepNeedsFreshRead(now, syncedAt) {
   return !(syncedAt > 0) || now - syncedAt > STEP_FRESH_MS;
 }
 
+// STEP_READ_MS is how long a press waits for that read. A speaker that is off
+// the network takes 12 s to fail, and presses of 12 s going out at once are the
+// jump in volume nobody asked for.
+export const STEP_READ_MS = 1000;
+
+// STEP_PILE_UP is how far presses made during the read may turn a speaker up,
+// together. Turning down is not limited.
+export const STEP_PILE_UP = 3;
+
+// How often a waiting press looks whether it is still wanted.
+const LOOK_MS = 50;
+
 // createStepper is the way of one press on - or + (and of one wheel notch in
 // the classic layout), for the speaker's own volume, the group's and a
 // speaker's own row under Levels:
-//   target()        what the press acts on, null for nothing
-//   needsRead(now)  whether its level has to be read first
-//   read(who, now)  that read; a failed one leaves the last known level
-//   same(who)       whether who is still what is on screen after the read
-//   move(who, by)   the step itself
+//   target()             what the press acts on, null for nothing
+//   needsRead(who, now)  whether its level has to be read first
+//   read(who)            that read; it notes what it hears, also when it answers
+//                        after the wait is over
+//   same(who)            whether who is still what is on screen
+//   touched(who)         changes with every level sent to it from anywhere
+//   ready(who)           after the read: puts the slider where the speaker is;
+//                        false when its level is not known
+//   move(who, by)        the step itself
+//   busy(on)             shows that a press is waiting
 // Presses that arrive during the read are added up and go out as one move from
-// the fresh level.
-export function createStepper({ target, needsRead, read, same, move }) {
-  let reading = false;
-  let pending = 0;
+// the fresh level. They are dropped when the level did not come, when another
+// slider moved the speaker meanwhile, and for good when something else was on
+// screen meanwhile, also when the first is back.
+export function createStepper({ target, needsRead, read, same, touched = () => 0, ready, move, busy = () => {} }) {
+  let run = null;
   return async (delta) => {
     const who = target();
     if (!who) return;
-    if (reading) {
-      pending += delta;
+    if (run && same(run.who)) {
+      run.sum += delta;
       return;
     }
+    run = null;
     const now = Date.now();
-    if (needsRead(now)) {
-      reading = true;
-      pending = delta;
-      try {
-        await read(who, now);
-      } catch {} finally {
-        reading = false;
+    if (needsRead(who, now)) {
+      const mine = { who, sum: delta };
+      run = mine;
+      busy(true);
+      const before = touched(who);
+      const wanted = () => run === mine && same(who) && touched(who) === before;
+      let done = false;
+      const reading = (async () => {
+        try { await read(who); } catch {}
+        done = true;
+      })();
+      while (!done && wanted() && Date.now() - now < STEP_READ_MS) {
+        await Promise.race([reading, new Promise((resolve) => { setTimeout(resolve, LOOK_MS); })]);
       }
-      delta = pending;
-      pending = 0;
-      if (!delta || !same(who)) return;
+      const go = wanted();
+      if (run === mine) {
+        run = null;
+        busy(false);
+      }
+      if (!go || !ready(who)) return;
+      delta = Math.min(mine.sum, STEP_PILE_UP);
+      if (!delta) return;
     }
     move(who, delta);
   };
+}
+
+// markStepsBusy shows on - and + that their press waits for the speaker.
+export function markStepsBusy(els, on) {
+  for (const el of els) {
+    if (!el) continue;
+    if (on) el.setAttribute('aria-busy', 'true');
+    else el.removeAttribute('aria-busy');
+  }
 }
 
 // volumeValTitle is the tooltip of the number beside the volume slider,

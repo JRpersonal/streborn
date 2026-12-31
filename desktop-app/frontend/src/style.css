@@ -2103,6 +2103,10 @@ html.a11y-contrast .btn-power.on:hover { background: var(--brand-hover); border-
 /* Compact square +/- volume steppers: precise, accident-free adjustment that
    also works on touch, flanking the slider. */
 :is(.volume-control, .group-vol-row, .group-member-vol) .vol-step { flex: 0 0 auto; padding: 4px 8px; min-width: 26px; line-height: 1; font-size: 15px; font-weight: 600; }
+/* A press that waits for the speaker to say how loud it is. Only when that takes
+   long enough to notice. */
+.vol-step[aria-busy="true"] { cursor: progress; animation: vol-step-wait 0.8s 0.15s ease-in-out infinite alternate; }
+@keyframes vol-step-wait { to { color: var(--brand); box-shadow: inset 0 0 0 2px var(--brand); } }
 .btn { background: var(--c-surface-2); color: var(--c-text); border: 1px solid var(--c-edge); border-radius: 6px; padding: 8px 12px; cursor: pointer; font-size: 13px; }
 .btn:hover { background: var(--c-border); }
 .btn-mini { padding: 4px 10px; font-size: 13px; }
@@ -4467,19 +4471,20 @@ html.a11y-contrast *:focus-visible { outline-color: #fff !important; }
 /* Per-speaker volume inside a group (#401). The group slider above moves these
    together; each one sets a single speaker so a mixed group (say a Wave next to
    an ST 20) can be balanced once and then adjusted as a whole. */
-.group-member-vols { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 2px 26px; }
+.group-member-vols { display: flex; flex-direction: column; gap: 4px; margin-block: 6px 2px; margin-inline-start: 26px; }
 .group-member-vol { display: flex; align-items: center; gap: 8px; }
+/* One column for the names, so the sliders line up; name and slider both give
+   way at a large text size, and the row stays inside its panel. */
 .group-member-name {
-  flex: 0 0 auto;
-  min-width: 90px;
-  max-width: 140px;
+  flex: 0 1 140px;
+  min-width: 60px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
   color: var(--c-faint);
 }
-.group-member-vol input[type=range] { flex: 1; }
+.group-member-vol input[type=range] { flex: 1 1 130px; min-width: 60px; }
 /* The group's mute in front of the group slider and each speaker's own mute
    in its row (#2113): the same speaker glyph as the music slider's mute, a
    button only by its cursor and hover. */
