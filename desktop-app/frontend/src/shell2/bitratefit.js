@@ -122,6 +122,19 @@ export function ownToggle(records) {
     && r.target && r.target.classList && ['now-bitrate', 'now-state', 'now-key', 'ui2-go-source-text'].some((c) => r.target.classList.contains(c)));
 }
 
+// clockTick reports whether a batch of mutations is only the playing time
+// counting on (1:05 to 1:06). Its digits are all equally wide (tabular-nums), so
+// as many of them take as much room and nothing on the line can be cut anew. A
+// fit lays the line out several times over, and the clock ticks every second for
+// as long as anything plays.
+export function clockTick(records) {
+  return records.length > 0 && records.every((r) => {
+    if (r.type !== 'childList' || !r.target || !r.target.classList || !r.target.classList.contains('track-time')) return false;
+    const [was, is] = [r.removedNodes, r.addedNodes].map((n) => (n && n.length === 1 ? String(n[0].textContent || '') : ''));
+    return was.length > 0 && was.length === is.length;
+  });
+}
+
 // watchLineFit fits the line now, again whenever anything on its line
 // changes (a new bitrate, the key, the play state, the time's bar coming or
 // going, the link's words), still before that change is painted, and again in
@@ -133,7 +146,7 @@ export function watchLineFit(zone, win = globalThis) {
   if (!zone) return;
   fitLine(zone);
   if (typeof win.MutationObserver === 'function') {
-    new win.MutationObserver((records) => { if (!ownToggle(records)) fitLine(zone); })
+    new win.MutationObserver((records) => { if (!ownToggle(records) && !clockTick(records)) fitLine(zone); })
       .observe(zone, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   }
   if (typeof win.ResizeObserver !== 'function') return;

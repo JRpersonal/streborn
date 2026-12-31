@@ -3,7 +3,7 @@
 // fitLine measures them and hides what would be cut;
 // the layout itself is covered by e2e/specs/desktop-player-bitrate.spec.mjs.
 import { describe, it, expect } from 'vitest';
-import { BITRATE_SEL, BRIEF_CLASS, CUT_CLASS, KEY_SEL, LINK_SEL, MEASURE_CLASS, SPARE_CLASS, STACKED_CLASS, STATE_SEL, fitLine, ownToggle, watchLineFit } from './bitratefit.js';
+import { BITRATE_SEL, BRIEF_CLASS, CUT_CLASS, KEY_SEL, LINK_SEL, MEASURE_CLASS, SPARE_CLASS, STACKED_CLASS, STATE_SEL, clockTick, fitLine, ownToggle, watchLineFit } from './bitratefit.js';
 
 function classes(initial = []) {
   const set = new Set(initial);
@@ -222,6 +222,22 @@ describe('ownToggle', () => {
     expect(ownToggle([{ type: 'attributes', target: other }])).toBe(false);
     expect(ownToggle([{ type: 'attributes', target: brNode }, { type: 'childList', target: other }])).toBe(false);
     expect(ownToggle([])).toBe(false);
+  });
+});
+
+describe('clockTick', () => {
+  const time = { classList: classes(['track-time']) };
+  const tick = (was, is, target = time) => ({ type: 'childList', target, removedNodes: was === '' ? [] : [{ textContent: was }], addedNodes: is === '' ? [] : [{ textContent: is }] });
+  it('is the clock counting on with as many digits', () => {
+    expect(clockTick([tick('1:05', '1:06')])).toBe(true);
+  });
+  it('is not a clock that gets longer, comes or goes, nor anything else on the line', () => {
+    expect(clockTick([tick('9:59', '10:00')])).toBe(false);
+    expect(clockTick([tick('', '3:40')])).toBe(false);
+    expect(clockTick([tick('3:40', '')])).toBe(false);
+    expect(clockTick([tick('1:05', '1:06', { classList: classes(['now']) })])).toBe(false);
+    expect(clockTick([tick('1:05', '1:06'), { type: 'attributes', target: time }])).toBe(false);
+    expect(clockTick([])).toBe(false);
   });
 });
 

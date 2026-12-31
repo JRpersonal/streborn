@@ -874,11 +874,12 @@ a.btn:not(.active), select, .xfsel, .slotpick button { border-color:var(--ctl-ed
    its title in bold with three moving bars in front of it, so it is found at
    a glance in a long folder and not told by colour alone. The title keeps the
    normal text colour, like the name in Now Playing: red read as an error
-   (#1587). The bars are a background, no asset; the reduced-motion rule
-   further down stops them. */
+   (#1587). The bars are a background, no asset. They move for a few seconds and
+   then stand: moving them repaints the page on every frame. The reduced-motion
+   rule further down stops them. */
 .station.now .sname { color:var(--fg); font-weight:600; }
 .station.now .sname small { font-weight:400; }
-.station.now .sname::before { content:""; display:inline-block; width:14px; height:12px; margin-right:7px; background:linear-gradient(currentColor,currentColor) 0 100% / 3px 45% no-repeat, linear-gradient(currentColor,currentColor) 50% 100% / 3px 100% no-repeat, linear-gradient(currentColor,currentColor) 100% 100% / 3px 70% no-repeat; animation:nowbars .7s ease-in-out infinite alternate; }
+.station.now .sname::before { content:""; display:inline-block; width:14px; height:12px; margin-right:7px; background:linear-gradient(currentColor,currentColor) 0 100% / 3px 45% no-repeat, linear-gradient(currentColor,currentColor) 50% 100% / 3px 100% no-repeat, linear-gradient(currentColor,currentColor) 100% 100% / 3px 70% no-repeat; animation:nowbars .7s ease-in-out 12 alternate; }
 @keyframes nowbars { to { background-size:3px 100%, 3px 40%, 3px 95%; } }
 .station .btn.rec-del { min-width:44px; padding:8px; font-size:18px; line-height:1; color:var(--muted); }
 /* A Recently played row that can play is played with a tap on its name

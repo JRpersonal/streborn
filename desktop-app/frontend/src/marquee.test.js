@@ -13,6 +13,7 @@ import {
   MARQUEE_LOOPS,
   MARQUEE_PX_PER_S,
   PLATFORM_MAC_CLASS,
+  SHARP_SCREEN_DPR,
   forgetMarquees,
   marqueeKeyframes,
   marqueePlan,
@@ -175,6 +176,13 @@ describe('marqueeKeyframes on a Mac (transform)', () => {
 
 describe('marqueeUsesTransform', () => {
   const doc = (...classes) => ({ documentElement: { classList: { contains: (c) => classes.includes(c) } } });
+  it('is on for a sharp screen on any system, where the lost ClearType does not show', () => {
+    expect(marqueeUsesTransform(doc(), 3)).toBe(true);
+    expect(marqueeUsesTransform(doc(), SHARP_SCREEN_DPR)).toBe(true);
+    expect(marqueeUsesTransform(doc(), 1.5)).toBe(false);
+    expect(marqueeUsesTransform(doc(), 1)).toBe(false);
+    expect(marqueeUsesTransform(doc(PLATFORM_MAC_CLASS), 1)).toBe(true);
+  });
   it('is on for a window marked as a Mac and off for any other', () => {
     expect(marqueeUsesTransform(doc(PLATFORM_MAC_CLASS))).toBe(true);
     expect(marqueeUsesTransform(doc('app-background'))).toBe(false);

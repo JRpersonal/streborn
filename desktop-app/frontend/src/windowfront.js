@@ -2,8 +2,9 @@
 //
 // An app left open and idle kept the webview busy (#2227: on macOS the WebKit
 // GPU process sat at 24 % and the page at 14 % with nothing happening). The
-// cost was decoration, not work: the "new feature" dots on the tabs pulse
-// forever, and the now-playing line marquees a long title forever. Nobody
+// cost was decoration, not work: the "new feature" dots on the tabs pulsed
+// forever, and the now-playing line marqueed a long title forever. Both end by
+// themselves now, and start again when the window comes to the front. Nobody
 // watches either while another window is in front or the app is minimised, so
 // while the window is in the background <html> carries `app-background` and
 // style.css stops those animations (a scrolling title then shows its start).
