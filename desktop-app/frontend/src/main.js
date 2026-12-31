@@ -2742,8 +2742,8 @@ function worldMapPreviewSVG() {
     + `<g fill="var(--brand,#e0531f)">`
     + pin(52, 34) + pin(72, 72) + pin(170, 36) + pin(186, 88) + pin(196, 30)
     + `<circle cx="112" cy="34" r="3" opacity="0.5">`          // "your pin", pulsing
-    + `<animate attributeName="r" values="3;10;3" dur="2.2s" repeatCount="indefinite"/>`
-    + `<animate attributeName="opacity" values="0.55;0;0.55" dur="2.2s" repeatCount="indefinite"/></circle>`
+    + `<animate attributeName="r" values="3;10;3" dur="2.2s" repeatCount="4"/>`
+    + `<animate attributeName="opacity" values="0.55;0;0.55" dur="2.2s" repeatCount="4"/></circle>`
     + pin(112, 34)
     + `</g></g></svg>`;
 }

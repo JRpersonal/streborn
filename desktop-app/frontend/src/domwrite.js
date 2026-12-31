@@ -1,4 +1,5 @@
-// domwrite.js: write markup into an element only when it changes.
+// domwrite.js: write markup, text or a class into an element only when it
+// changes.
 //
 // The status poll redraws the transport and mute buttons every few seconds
 // with the same words and the same icon. Assigning innerHTML replaces the
@@ -20,5 +21,21 @@ export function setHTMLIfChanged(el, html) {
   if (last && last.html === html && el.innerHTML === last.serialised) return false;
   el.innerHTML = html;
   written.set(el, { html, serialised: el.innerHTML });
+  return true;
+}
+
+// setTextIfChanged is the same for plain text: textContent replaces the text
+// node, and wakes every observer, even for the words already there.
+export function setTextIfChanged(el, text) {
+  if (!el || el.textContent === text) return false;
+  el.textContent = text;
+  return true;
+}
+
+// setClassIfChanged switches a class. classList.add and remove write the class
+// attribute, and report a mutation, even when the class is already as asked.
+export function setClassIfChanged(el, name, on) {
+  if (!el || el.classList.contains(name) === !!on) return false;
+  el.classList.toggle(name, !!on);
   return true;
 }
