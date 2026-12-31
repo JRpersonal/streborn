@@ -421,6 +421,9 @@ type Manager struct {
 	// planLearn is the background read of the stored accounts' plans
 	// (accountplanlearn.go).
 	planLearn planLearnState
+	// profileNameMu is held while the accounts' names are asked for
+	// (accountnameprofile.go).
+	profileNameMu sync.Mutex
 	// speakerAccounts asks the other STR speakers about their Spotify accounts
 	// (householdspeakers.go); nil without a peer list.
 	speakerAccounts func(ctx context.Context) SpeakerAccounts
@@ -436,7 +439,11 @@ type Manager struct {
 	// bracket the latest one (runOnce). A run is live while its exit stamp is
 	// older than its start. The lost-session heal and ensureSession read them
 	// so neither restarts an engine that is already a fresh one.
-	engineRun       uint64
+	engineRun uint64
+	// accountSwitches counts the account switches begun, for accountOfRun: a
+	// running engine can answer as the new account before the switch is
+	// counted as a run of its own (switchInPlace).
+	accountSwitches uint64
 	engineStartedAt time.Time
 	engineExitedAt  time.Time
 	// restartAskedAt is when RestartEngineNow was last called. Until an

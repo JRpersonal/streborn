@@ -1478,6 +1478,13 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 		m.logger.Info("spotify: this start left the session to the device that plays the account; not starting it again", "uri", uri)
 		return ErrStartSuperseded
 	}
+	// Another account than the one signed in plays the key: the apps hear of a
+	// refusal only when that one is refused too (refusalhold.go).
+	var hold *refusalHold
+	defer func() { m.endRefusalHold(ctx, hold, result) }()
+	if m.switchesAccount(account, uri) {
+		hold = m.beginRefusalHold()
+	}
 	cur := m.currentUsername(ctx)
 	// Diagnostic: log the live session state at the recall boundary so a bundle
 	// disambiguates "never logged in" vs "dead session" vs "playing fine" without
@@ -1596,11 +1603,11 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 		}
 	}
 	retry := passedOver.kase != ""
-	// Another account plays the key if Spotify refuses this one: the apps
-	// hear of the refusal only when that fails too (refusalhold.go).
+	// The same when another account plays the key once Spotify refuses this one.
 	if retry || m.refusalWouldReplay(account, uri, choice) {
-		hold := m.beginRefusalHold()
-		defer func() { m.endRefusalHold(ctx, hold, result) }()
+		hold = m.beginRefusalHold()
+	} else if hold != nil {
+		m.noteLastPlay(hold)
 	}
 	// A retry whose account the engine now reports as still free goes back to
 	// the account the key used before, without asking Spotify for audio.
