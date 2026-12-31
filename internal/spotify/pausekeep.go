@@ -525,6 +525,7 @@ func (d *oggDrain) resumeGatePage(ctx context.Context, page []byte) bool {
 	if g == nil {
 		return false
 	}
+	d.start = skipStart{} // the resume goes on where the room was, not at the song's start
 	if attached || !time.Now().Before(g.until) || ctx.Err() != nil {
 		d.endResumeGate(ctx, g, attached)
 		return false

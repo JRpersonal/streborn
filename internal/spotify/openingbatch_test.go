@@ -254,3 +254,64 @@ func TestTheSmallBatchesEndWithoutALead(t *testing.T) {
 		t.Fatal("still small batches after fillMax")
 	}
 }
+
+// The speaker leaves right after the song began and does not come back: the kept
+// start ends with its window, also at the byte bound, where the drain waits.
+func TestAKeptStartEndsWhenTheSpeakerStaysAway(t *testing.T) {
+	m, d, _ := newWaitingSpeaker(t, 0)
+	var slept time.Duration
+	d.now = func() time.Time { return time.Now().Add(slept) }
+	song := realisticTrack(0xA, 400)
+	if sumLen(song) <= skipStartMaxBytes {
+		t.Fatal("the song is too short to reach the bound")
+	}
+	h := headerPageCount(song)
+	feed(d, song[:h+10])
+	dropSpeaker(m)
+	done := make(chan struct{})
+	d.sleep = func(x time.Duration) {
+		if slept += x; slept > 10*time.Minute {
+			close(done)
+			select {} // the drain never goes on: leave it here
+		}
+	}
+	go func() {
+		feed(d, song[h+10:])
+		if !d.start.active {
+			close(done)
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the kept start outlived its window")
+	}
+	if slept > 10*time.Minute {
+		t.Fatal("the drain waits for ever for a speaker that left")
+	}
+}
+
+// A pause from STR right after the song began, and its resume: the speaker goes
+// on with the resume's audio and does not get the song's start again.
+func TestAResumeDoesNotReplayTheKeptStart(t *testing.T) {
+	m, d, _ := newWaitingSpeaker(t, oggLeadCapSec)
+	song := realisticTrack(0xA, 200)
+	h := headerPageCount(song)
+	feed(d, song[:h+10])
+	if !d.start.active {
+		t.Fatal("no kept start, the test proves nothing")
+	}
+	dropSpeaker(m)
+	m.mu.Lock()
+	m.resumeGate = &resumeGate{until: time.Now().Add(time.Minute), heardFrom: -1}
+	m.mu.Unlock()
+	feed(d, song[h+10:h+14])
+	box := &fakeSink{}
+	m.mu.Lock()
+	m.attachSinkLocked(box, time.Now())
+	m.mu.Unlock()
+	feed(d, song[h+14:])
+	if sinkHas(box, song[h]) || !sinkHas(box, song[h+10]) {
+		t.Fatal("the resumed speaker got the song's start again, or not the resume's audio")
+	}
+}

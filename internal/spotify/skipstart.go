@@ -92,7 +92,7 @@ func (d *oggDrain) skipStartPage(ctx context.Context, page []byte, sink io.Write
 		at := d.now()
 		m.mu.Lock()
 		ended := m.skipStartEndedLocked(at, d.start.opening)
-		if sink != d.start.sink && m.sink == sink && m.sinkAttachedAt.Before(at) {
+		if sink != nil && sink != d.start.sink && m.sink == sink && m.sinkAttachedAt.Before(at) {
 			at = m.sinkAttachedAt // in time when it attached in time, not at its first page
 		}
 		m.mu.Unlock()
