@@ -2064,7 +2064,7 @@ html.ui2 .ui2-player.is-stacked .now-cover { width: 36px; height: 36px; }
   html.ui2 .ui2-player.is-stacked { grid-template-columns: minmax(0, 1fr) auto; }
   html.ui2 .ui2-player.is-stacked .ui2-player-transport { justify-self: start; }
   /* The name of the group slider stands above it: clear of the pause button. */
-  html.ui2 .ui2-player.is-stacked.is-grouped :is(.ui2-player-sound, .ui2-player-power) { margin-block-start: 8px; }
+  html.ui2 .ui2-player.is-stacked.is-grouped :is(.ui2-player-sound, .ui2-player-power) { margin-block-start: var(--u-space-2); }
 }
 
 /* The "still updating" strip (.ua-mini, style.css) floats at the bottom of the
