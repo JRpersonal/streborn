@@ -3,7 +3,7 @@
 // fitLine measures them and hides what would be cut;
 // the layout itself is covered by e2e/specs/desktop-player-bitrate.spec.mjs.
 import { describe, it, expect } from 'vitest';
-import { BITRATE_SEL, BRIEF_CLASS, CUT_CLASS, KEY_SEL, LINK_SEL, MEASURE_CLASS, SPARE_CLASS, STACKED_CLASS, STATE_SEL, clockTick, fitLine, ownToggle, watchLineFit } from './bitratefit.js';
+import { BITRATE_SEL, BRIEF_CLASS, CUT_CLASS, FITTING_CLASS, KEY_SEL, LINK_SEL, MEASURE_CLASS, SPARE_CLASS, STACKED_CLASS, STATE_SEL, clockTick, fitLine, ownToggle, watchLineFit } from './bitratefit.js';
 
 function classes(initial = []) {
   const set = new Set(initial);
@@ -194,6 +194,50 @@ describe('fitLine in the player (#1587)', () => {
     fitLine(p.zone);
     expect(p.stacked()).toBe(true);
     expect(p.text.classList.contains(CUT_CLASS)).toBe(false);
+  });
+  it('gives it the whole width where the link runs on under the buttons', () => {
+    const p = inPlayer(120, 90);
+    const at = (left, right) => ({ hidden: false, getBoundingClientRect: () => ({ left, right }) });
+    p.zone.getBoundingClientRect = () => ({ left: 0, right: 260 });
+    p.text.closest = () => at(170, 260);
+    fitLine(p.zone);
+    expect(p.stacked()).toBe(false);
+    p.text.closest = () => at(170, 300);
+    fitLine(p.zone);
+    expect(p.stacked()).toBe(true);
+  });
+  it('gives it the whole width where the title would be a handful of letters', () => {
+    const p = inPlayer(120, 90);
+    Object.defineProperty(p.zone, 'clientWidth', { value: 150 });
+    fitLine(p.zone);
+    expect(p.stacked()).toBe(true);
+  });
+  it('gives it the whole width where the name of the group slider is cut, at a large text size only', () => {
+    for (const [width, stacked] of [[770, true], [1000, false]]) {
+      const p = inPlayer(120, 90);
+      p.player.clientWidth = width;
+      const name = { classList: classes(), getBoundingClientRect() { return { width: this.classList.contains(MEASURE_CLASS) ? 110 : 80 }; } };
+      p.player.querySelector = (sel) => (sel === '.group-vol-label' ? name : null);
+      fitLine(p.zone);
+      expect(p.stacked(), `${width}px`).toBe(stacked);
+    }
+  });
+  // The time comes with the music and is on the line for the measure only.
+  it('asks for the line as it is while the music plays, whatever plays now', () => {
+    for (const [word, stacked] of [[SPARE_CLASS, true], [BRIEF_CLASS, true], ['is-news', false]]) {
+      const p = inPlayer(120, 90);
+      const small = p.text.getBoundingClientRect;
+      p.text.getBoundingClientRect = function rect() {
+        const r = small.call(this);
+        return p.player.classList.contains(FITTING_CLASS) && !this.classList.contains(MEASURE_CLASS) ? { width: r.width - 40 } : r;
+      };
+      const state = { classList: classes(['now-state', word]), getBoundingClientRect: () => ({ width: 0 }) };
+      const link = p.zone.querySelector;
+      p.zone.querySelector = (sel) => (sel === STATE_SEL ? state : link(sel));
+      fitLine(p.zone);
+      expect(p.stacked(), word).toBe(stacked);
+      expect(p.player.classList.contains(FITTING_CLASS)).toBe(false);
+    }
   });
   it('keeps it there until the window or the link changes', () => {
     const p = inPlayer(40, 90);

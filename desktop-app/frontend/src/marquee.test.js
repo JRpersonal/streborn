@@ -257,8 +257,13 @@ describe('runMarquee', () => {
       runMarquee(KEY, next.box, 100);
       expect(head.children).toHaveLength(1);
       expect(head.children[0].textContent).toContain('steps(600)');
+      // Right to left the line moves to the right.
+      globalThis.getComputedStyle = () => ({ direction: 'rtl' });
+      runMarquee(KEY, fakeLine('Another long title').box, 200);
+      expect(head.children[0].textContent).toBe(marqueeKeyframes(marqueeTiming(500), { rtl: true }));
     } finally {
       delete globalThis.document;
+      delete globalThis.getComputedStyle;
     }
   });
 

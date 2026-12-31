@@ -558,11 +558,13 @@ export function renderNowPlayingBar() {
   const keyTag = keyText
     ? ` <small class="now-key" title="${escapeHtml(nowKeyTitle(state.activePresetSlot, t))}">${escapeHtml(keyText)}</small>`
     : '';
-  // "playing" and "active" only repeat the glyph and the bar's edge, so UI 2.0
+  // "playing", "active", "paused" and "stopped" only repeat the glyph, so UI 2.0
   // may leave them out where they do not fit (.is-spare, shell2/bitratefit.js).
   // Any other word ("Music server not responding") is news; "stream starting"
   // is too, but for seconds only (.is-brief).
-  const wordAttrs = stateClass === 'play' ? 'class="now-state is-spare"' : `class="now-state${stateClass === 'buf' ? ' is-brief' : ''}" title="${escapeHtml(stateLabel)}"`;
+  const halted = !endKey && (ps === 'PAUSE_STATE' || ps === 'STOP_STATE');
+  const wordAttrs = stateClass === 'play' ? 'class="now-state is-spare"'
+    : `class="now-state${halted ? ' is-spare' : stateClass === 'buf' ? ' is-brief' : ''}" title="${escapeHtml(stateLabel)}"`;
   let statusHTML;
   if (displayName) {
     // displayName sits in a .track-inner so a too-long "Station: ... · track"
@@ -593,6 +595,9 @@ export function renderNowPlayingBar() {
   // change of that alone, with the line's words the same, still re-runs the
   // marquee on the line as it stands, so a pause parks it at once.
   const marqueePlays = marqueeMayRun(ps, srcU);
+  // The time goes with the line that says so, not a second later on the clock's
+  // own tick: the two together are wider than either line (shell2/bitratefit.js).
+  if (!isPlaying(state.nowPlayState)) renderTrackProgress();
   const lineChanged = statusHTML !== state.lastStatusHTML;
   if (lineChanged) {
     state.lastStatusHTML = statusHTML;
