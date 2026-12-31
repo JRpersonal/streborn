@@ -86,7 +86,7 @@ func TestABusyStageIsNotAFullStorage(t *testing.T) {
 	s.logger = discardLogger()
 	s.ota.claimSwapStage()
 	body := patternBytes(64 << 10)
-	_, err := s.spillToRAMStage("", 0, nil, bytes.NewReader(body), sha256.New(), make([]byte, 4<<10), int64(len(body)), 30<<20, errInsufficientNAND)
+	_, err := s.spillToRAMStage(nil, 0, nil, bytes.NewReader(body), sha256.New(), make([]byte, 4<<10), int64(len(body)), 30<<20, errInsufficientNAND)
 	if !errors.Is(err, errSwapStageBusy) {
 		t.Fatalf("err = %v, want errSwapStageBusy in it", err)
 	}
@@ -165,12 +165,16 @@ func TestAReceiveStopsWhenItsRetryTakesTheFile(t *testing.T) {
 	s.logger = discardLogger()
 	dst := filepath.Join(t.TempDir(), "streborn-armv7l")
 	var retry tempFile
+	late := 0
 	src := io.MultiReader(bytes.NewReader(patternBytes(8<<10)), readerFunc(func(p []byte) (int, error) {
 		if retry.st == nil {
 			retry = s.ota.takeTemp(dst + ".new")
 			mustWrite(t, dst+".new", []byte("retry"), 0o755)
 		}
-		return copy(p, "late bytes"), io.EOF
+		if late++; late == 5 {
+			return copy(p, "late bytes"), io.EOF
+		}
+		return copy(p, "late bytes"), nil
 	}))
 	_, err := s.receiveAgentBinary(dst, src, 16<<10, 1<<20)
 	if !errors.Is(err, errReceiveSuperseded) {
@@ -181,6 +185,9 @@ func TestAReceiveStopsWhenItsRetryTakesTheFile(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(dst + ".new"); !bytes.HasPrefix(b, []byte("retry")) {
 		t.Errorf("the retry's file holds %q", b)
+	}
+	if late != 1 {
+		t.Errorf("the overtaken upload read on %d times, want it to end at once", late)
 	}
 }
 
@@ -214,17 +221,30 @@ func TestARAMFirstCopyIsNotInstalledOnceTheFileIsTaken(t *testing.T) {
 // the new file: whoever takes the file while the lock is held is seen.
 func TestTheTempFileIsCheckedAndRenamedInOneStep(t *testing.T) {
 	t.Parallel()
-	for _, op := range []string{"install", "create"} {
+	for _, op := range []string{"install", "create", "remove", "discard", "stale"} {
 		dst := filepath.Join(t.TempDir(), "agent")
 		mustWrite(t, dst, []byte("old"), 0o755)
-		st := &ramFirstState{}
+		st := &otaState{}
 		first := st.takeTemp(dst + ".new")
 		mustWrite(t, first.path, []byte("first"), 0o755)
 		st.tempMu.Lock()
 		res := make(chan error, 1)
 		go func() {
-			if op == "install" {
+			switch op {
+			case "install":
 				res <- first.install(dst, 5, 5, nandWriteState{})
+				return
+			case "remove":
+				first.remove(5)
+				res <- errReceiveSuperseded
+				return
+			case "discard":
+				first.discard()
+				res <- errReceiveSuperseded
+				return
+			case "stale":
+				st.removeStaleTemp(first.path, 0)
+				res <- errReceiveSuperseded
 				return
 			}
 			f, err := first.create()
@@ -234,6 +254,7 @@ func TestTheTempFileIsCheckedAndRenamedInOneStep(t *testing.T) {
 			res <- err
 		}()
 		time.Sleep(100 * time.Millisecond)
+		st.receivesActive.Add(1)
 		st.takeTemp(dst + ".new")
 		st.tempMu.Unlock()
 		if err := <-res; !errors.Is(err, errReceiveSuperseded) {

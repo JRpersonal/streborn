@@ -85,7 +85,7 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 	tmp, dir, st, err := s.prepareBinaryWriteDeferred(dst, need)
 	if err != nil {
 		if errors.Is(err, errInsufficientNAND) {
-			return s.spillToRAMStage("", 0, nil, src, h, buf, need, maxSize, err)
+			return s.spillToRAMStage(nil, 0, nil, src, h, buf, need, maxSize, err)
 		}
 		return receivedAgent{}, err
 	}
@@ -107,7 +107,7 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 	if err != nil {
 		cerr := classifyNANDWriteErr("open tmp", err, dir, need, st.engineStopped, st.engineReclaim, st.predictedFull)
 		if errors.Is(cerr, errInsufficientNAND) {
-			return s.spillToRAMStage("", 0, nil, src, h, buf, need, maxSize, cerr)
+			return s.spillToRAMStage(nil, 0, nil, src, h, buf, need, maxSize, cerr)
 		}
 		return receivedAgent{}, cerr
 	}
@@ -142,13 +142,14 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 				n += int64(nw2)
 			}
 			if werr != nil {
-				_ = f.Close()
 				if isNoSpaceErr(werr) {
 					cerr := classifyNANDWriteErr("write tmp", werr, dir, need, st.engineStopped, st.engineReclaim, st.predictedFull)
-					res, serr := s.spillToRAMStage(tmp, n, buf[nw:nr], src, h, buf, need, maxSize, cerr)
+					res, serr := s.spillToRAMStage(f, n, buf[nw:nr], src, h, buf, need, maxSize, cerr)
+					_ = f.Close()
 					temp.remove(n)
 					return res, serr
 				}
+				_ = f.Close()
 				temp.remove(n)
 				return receivedAgent{size: n}, classifyNANDWriteErr("write tmp", werr, dir, need, st.engineStopped, st.engineReclaim, st.predictedFull)
 			}
@@ -184,13 +185,14 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 }
 
 // spillToRAMStage moves an upload that the NAND could not hold into the RAM
-// stage: the first `written` bytes from the NAND temp file (if any), then the
-// bytes of the current read that did not fit, then the rest of src. h has
+// stage: the first `written` bytes from part, its open NAND temp file (nil:
+// none), then the bytes of the current read that did not fit, then the rest of
+// src. h has
 // already seen everything read so far and keeps hashing what follows. nandErr
 // is the original no-space error, returned when the stage cannot take the
 // binary either, so the answer still describes the NAND. The stage is claimed
 // for this receive and stays claimed when the whole upload is in it.
-func (s *Server) spillToRAMStage(tmp string, written int64, pending []byte, src io.Reader, h hash.Hash, buf []byte, need, maxSize int64, nandErr error) (receivedAgent, error) {
+func (s *Server) spillToRAMStage(part *os.File, written int64, pending []byte, src io.Reader, h hash.Hash, buf []byte, need, maxSize int64, nandErr error) (receivedAgent, error) {
 	stage := s.otaFx().paths.ramStageTarget
 	stageDir := filepath.Dir(stage)
 	if need > 0 {
@@ -214,13 +216,10 @@ func (s *Server) spillToRAMStage(tmp string, written int64, pending []byte, src 
 		return receivedAgent{}, e
 	}
 	var n int64
-	if tmp != "" && written > 0 {
-		in, err := os.Open(tmp)
-		if err != nil {
-			return fail(fmt.Errorf("%w (RAM stage: reopen partial write: %w)", nandErr, err))
-		}
-		c, err := io.CopyBuffer(out, io.LimitReader(in, written), buf)
-		_ = in.Close()
+	if part != nil && written > 0 {
+		// Through the upload's own handle: at the name there can be a newer
+		// upload's file by now. pending aliases buf, so buf is not used here.
+		c, err := io.Copy(out, io.NewSectionReader(part, 0, written))
 		if err != nil || c != written {
 			return fail(fmt.Errorf("%w (RAM stage: copy partial write: %d of %d bytes, %w)", nandErr, c, written, err))
 		}

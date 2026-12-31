@@ -928,10 +928,12 @@ type nandWriteState struct {
 // makes room. Shared with the streaming variant so the two cannot drift on the
 // space handling, which is the part that took the longest to get right.
 func (s *Server) prepareBinaryWrite(dst string, need int64) (tmp, dir string, st nandWriteState, err error) {
-	tmp, dir, err = prepareBinaryWriteBase(dst)
+	tmp, dir, err = binaryWritePaths(dst)
 	if err != nil {
 		return "", "", st, err
 	}
+	_ = os.Remove(tmp)
+	reclaimNAND(s.otaSt(), 0)
 	if !s.otaFx().nandHasRoom(dir, need) {
 		st = s.reclaimEngineForWrite(dir, need)
 	}
@@ -961,10 +963,12 @@ func (s *Server) prepareBinaryWrite(dst string, need int64) (tmp, dir string, st
 // so the write stays off the sub-megabyte cliff that margin exists for, and a
 // real ENOSPC while the drop is pending runs it at once and retries the bytes.
 func (s *Server) prepareBinaryWriteDeferred(dst string, need int64) (tmp, dir string, st nandWriteState, err error) {
-	tmp, dir, err = prepareBinaryWriteBase(dst)
+	tmp, dir, err = binaryWritePaths(dst)
 	if err != nil {
 		return "", "", st, err
 	}
+	s.otaSt().removeStaleTemp(tmp, 1)
+	reclaimNAND(s.otaSt(), 1)
 	if !s.otaFx().nandHasRoom(dir, need) {
 		_, avail, _ := s.otaFx().nandAvail(dir)
 		st.enginePending = true
@@ -974,22 +978,19 @@ func (s *Server) prepareBinaryWriteDeferred(dst string, need int64) (tmp, dir st
 	return tmp, dir, st, nil
 }
 
-// prepareBinaryWriteBase is the preamble both variants share: the parent
-// directory, this target's stale temp and the cheap reclaim of regenerable junk.
-func prepareBinaryWriteBase(dst string) (tmp, dir string, err error) {
+// binaryWritePaths creates dst's directory and names its temp file.
+//
+// Both variants then drop this target's stale temp and reclaim regenerable junk
+// on EVERY OTA write (not only when already tight), so a previous failed
+// attempt's leftovers, a stale OTHER-binary .new, or oversized logs never eat
+// the headroom this write needs (#ST30 Daniel). reclaimNAND never touches Bose
+// files or the live binaries.
+func binaryWritePaths(dst string) (tmp, dir string, err error) {
 	dir = filepath.Dir(dst)
 	if err = os.MkdirAll(dir, 0o755); err != nil {
 		return "", "", fmt.Errorf("mkdir parent: %w", err)
 	}
-	tmp = dst + ".new"
-	// Drop this target's stale temp, then proactively reclaim regenerable junk on
-	// EVERY OTA write (not only when already tight), so a previous failed
-	// attempt's leftovers, a stale OTHER-binary .new, or oversized logs never eat
-	// the headroom this write needs (#ST30 Daniel). reclaimNAND never touches Bose
-	// files or the live binaries.
-	_ = os.Remove(tmp)
-	reclaimNAND()
-	return tmp, dir, nil
+	return dst + ".new", dir, nil
 }
 
 // engineReclaimCheckEvery is how often (in bytes written) the deferred reclaim
@@ -1859,11 +1860,10 @@ func mountActiveIn(procMounts string) bool {
 // stale .new temps from an interrupted OTA and oversized/rotated logs. The
 // agent-side mirror of run.sh's cleanup_nand for the OTA path, which (unlike a
 // stick boot) does not pass through a reboot. Best-effort throughout; never
-// touches Bose files or the live binaries.
-func reclaimNAND() {
-	binDir := filepath.Join(strNANDDir, "bin")
+// touches Bose files or the live binaries. mine is as in removeStaleTemp.
+func reclaimNAND(st *otaState, mine int32) {
+	st.removeStaleTemps(filepath.Join(strNANDDir, "bin"), mine)
 	for _, pat := range []string{
-		filepath.Join(binDir, "*.new"),
 		// lib/*.new: interrupted shim atomic-replace temps (str-shim.so.new etc.);
 		// cleaned here too so the bin/ and lib/ atomic writes are symmetric.
 		filepath.Join(strNANDDir, "lib", "*.new"),
@@ -1954,7 +1954,7 @@ func capBoseLogs(dir string) {
 // app's staging leftover self-heals on the next agent (re)start, without waiting
 // for a full run.sh reboot or the next OTA write. Best-effort; never touches Bose
 // files or the live binaries.
-func ReclaimNAND() { reclaimNAND() }
+func ReclaimNAND() { reclaimNAND(processOTAState, 0) }
 
 // reclaimSpotifyEngine removes the go-librespot Spotify sidecar binary (and its
 // sha marker) to free the single biggest regenerable block on a tight NAND. The
