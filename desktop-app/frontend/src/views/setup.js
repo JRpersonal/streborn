@@ -25,7 +25,7 @@
 
 import { $, escapeHtml, escapeAttr } from '../utils.js';
 import { REFRESH_ICON } from '../glyphs.js';
-import { hidePassword, showPasswordButtonHTML, wireShowPassword } from '../showpassword.js';
+import { hideShownPasswords, showPasswordButtonHTML, wireShowPassword } from '../showpassword.js';
 import { t, getLocale } from '../i18n/index.js';
 import { COUNTRIES, optFlag } from '../localization.js';
 // langOptionsHtml + wireCombobox are exported by the settings view (the Bose
@@ -46,11 +46,6 @@ import {
 // shell2/setup/wizard.js). They live in the topic modules now.
 export { loadWifiProfiles, refreshDrives, initSetupView };
 
-// hideSetupPasswords hides both password fields of the view when it is opened
-// again: the install card and the stick form stay in the page meanwhile.
-export function hideSetupPasswords() {
-  for (const id of ['netWlanPass', 'wlanPass']) hidePassword($(id));
-}
 export { installRunActive } from './setup/hero.js';
 export { renderSetupTargetPicker } from './setup/picker.js';
 
@@ -201,6 +196,6 @@ function mountSetupShell() {
     try { await loadWifiProfiles(); } finally { rb.classList.remove('spinning'); }
   };
   $('wlanSelect').onchange = onWifiSelect;
-  const hideStickPass = wireShowPassword($('wlanShowPass'), $('wlanPass'));
-  $('setupStickDetails').addEventListener('toggle', hideStickPass);
+  wireShowPassword($('wlanShowPass'), $('wlanPass'));
+  $('setupStickDetails').addEventListener('toggle', (e) => hideShownPasswords(e.currentTarget));
 }

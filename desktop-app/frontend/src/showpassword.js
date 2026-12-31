@@ -30,6 +30,7 @@ export function wireShowPassword(btn, input) {
   btn.onclick = () => set(input.type === 'password');
   const hide = () => { if (input.type !== 'password') set(false); };
   hiders.set(input, hide);
+  input.dataset.showPassword = '';
   return hide;
 }
 
@@ -39,6 +40,13 @@ export function wireShowPassword(btn, input) {
 export function hidePassword(input) {
   const hide = input && hiders.get(input);
   if (hide) hide();
+}
+
+// hideShownPasswords hides every wired field under root. The forms stay in the
+// page when the user turns to another view, speaker tab, wizard step or settings
+// group, so each of those ways off the screen calls this. What was typed stays.
+export function hideShownPasswords(root = document) {
+  root.querySelectorAll('input[data-show-password]').forEach((input) => hidePassword(input));
 }
 
 // fillSavedPassword puts a password into the field that nobody typed (saved on

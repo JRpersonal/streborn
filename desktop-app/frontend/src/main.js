@@ -200,6 +200,7 @@ import { isPlaying, strBoxes } from './boxes.js';
 import { playButtonAction } from './playbutton.js';
 import { statusNowItem } from './shell2/playclaim.js';
 import { boxRecordChange } from './boxstate.js';
+import { hideShownPasswords } from './showpassword.js';
 
 // Group membership (who follows master X) and the shared zoneLive poll live
 // in groups.js: ONE implementation for the selector frames, the group chips
@@ -339,7 +340,6 @@ import { openLibrary, libraryAfterSpeakerSearch, initLibraryView, libraryNowPlay
 // getRoomNames are main.js-local helpers it reuses, injected below.
 import {
   renderSetupTargetPicker,
-  hideSetupPasswords,
   loadWifiProfiles,
   refreshDrives,
   initSetupView,
@@ -1014,6 +1014,7 @@ function renderNavDots() {
 function switchView(view) {
   const prevView = state.view;
   state.view = view;
+  hideShownPasswords();
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.view === view);
   });
@@ -1070,7 +1071,6 @@ function switchView(view) {
     // (shorty310, discussion #852). The panel is cleared on every entry unless
     // an install is actually running, whose live status must stay visible.
     if (!installRunActive()) { const r = $('setupResult'); if (r) r.innerHTML = ''; }
-    hideSetupPasswords();
     refreshDrives();
     // Re-render the target picker on every entry into the Setup
     // tab. The list may have changed (newly powered speaker,

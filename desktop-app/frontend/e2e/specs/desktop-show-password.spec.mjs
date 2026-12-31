@@ -11,7 +11,7 @@ import { settle } from '../helpers/clock.mjs';
 import { en } from '../helpers/i18n.mjs';
 import { expectIcon } from '../helpers/icons.mjs';
 import { openUi2View } from '../helpers/ui2nav.mjs';
-import { STOCK_BOX } from '../../testkit/demo-data.mjs';
+import { ROSTER, STOCK_BOX } from '../../testkit/demo-data.mjs';
 
 const SHOTS = process.env.E2E_SHOTS;
 const TYPED = 'example-typed';
@@ -74,6 +74,50 @@ for (const ui2 of [false, true]) {
       await page.locator('#wlanSwitchToggle').click();
       await expectState(page, 'boxWlanPass', false);
       await expect(page.locator('#boxWlanPass')).toHaveValue(TYPED);
+    });
+
+    // The page keeps the old form while the speaker does not answer.
+    test('leaving the settings hides the password, also when the speaker is silent on return', async ({ app, mock }) => {
+      const { page } = app;
+      await openForm(page);
+      await typeAndShow(page, 'boxWlanPass');
+      await mock.set('BoxSettings', { error: 'timeout' });
+      await page.locator(ui2 ? '#ui2Tabs .ui2-nav-item[data-view="recent"]' : '.tab-btn[data-view="recent"]').click();
+      await expectState(page, 'boxWlanPass', false);
+      if (ui2) {
+        await openUi2View(page, 'settings');
+        await settle(page, 500);
+        await page.locator('#ui2SpkTab-network').click();
+      } else await page.locator('.tab-btn[data-view="settings"]').click();
+      await settle(page, 6_000);
+      await expect(page.locator('#boxWlanPass')).toBeVisible();
+      await expect(page.locator('#boxWlanPass')).toHaveValue(TYPED);
+      await expectState(page, 'boxWlanPass', false);
+    });
+
+    test(ui2 ? 'another tab of the speaker hides the password' : 'folding the Network group hides the password', async ({ app }) => {
+      const { page } = app;
+      await openForm(page);
+      await typeAndShow(page, 'boxWlanPass');
+      const network = page.locator(ui2 ? '#ui2SpkTab-network' : 'details[data-group="network"] > summary');
+      if (ui2) {
+        // The tab that is already open is no other place.
+        await network.click();
+        await expectState(page, 'boxWlanPass', true);
+        await page.locator('#ui2SpkTab-sound').click();
+      } else {
+        // Nor is another group.
+        await page.locator('details[data-group="sound"] > summary').click();
+        await settle(page, 200);
+        await expectState(page, 'boxWlanPass', true);
+        await network.click();
+      }
+      await expect(page.locator('#boxWlanPass')).toBeHidden();
+      await expectState(page, 'boxWlanPass', false);
+      await network.click();
+      await expect(page.locator('#boxWlanPass')).toBeVisible();
+      await expect(page.locator('#boxWlanPass')).toHaveValue(TYPED);
+      await expectState(page, 'boxWlanPass', false);
     });
 
     test('a password saved on the computer arrives hidden', async ({ app }) => {
@@ -184,6 +228,19 @@ test.describe('Set up', () => {
     await expectState(page, 'netWlanPass', false);
   });
 
+  test('the stick form: a password read from the stick arrives hidden', async ({ app, mock }) => {
+    const { page } = app;
+    await openSetup(page);
+    // Only an empty field is filled from the stick, so the eye is pressed on one.
+    await expect(page.locator('#wlanPass')).toHaveValue('');
+    await eye(page, 'wlanPass').click();
+    await expectState(page, 'wlanPass', true);
+    await mock.set('StickConfigs', { value: { wlanSSID: 'HomeWiFi', wlanPass: SAVED } });
+    await page.locator('#drivesRefresh').click();
+    await expect(page.locator('#wlanPass')).toHaveValue(SAVED);
+    await expectState(page, 'wlanPass', false);
+  });
+
   test('the stick form: hidden when it is folded and once the stick has it', async ({ app, mock }) => {
     const { page } = app;
     await openSetup(page);
@@ -200,3 +257,30 @@ test.describe('Set up', () => {
   });
 });
 
+test.describe('Add speaker, UI 2.0', () => {
+  test.use({
+    ui2: true,
+    scenario: { boxes: ['livingRoom', 'bedroom', 'kitchen'], installFlow: true, bindings: { TryWiFiPassword: { value: '' } } },
+  });
+
+  test('Back from the install and forward again hides the password', async ({ app }) => {
+    const { page } = app;
+    const foot = (act) => page.locator(`#w2Foot .w2-act[data-act="${act}"]`);
+    const toInstall = async () => {
+      await expect(foot('install')).not.toHaveAttribute('aria-disabled', 'true');
+      await foot('install').click();
+      await expect(page.locator('#netWlanPass')).toBeVisible();
+    };
+    await openUi2View(page, 'setup');
+    await page.locator(`#w2FindList input.w2-radio[value="${ROSTER.kitchen.host}"]`).check();
+    await foot('next').click();
+    await toInstall();
+    await typeAndShow(page, 'netWlanPass');
+    await foot('back').click();
+    await expect(page.locator('#netWlanPass')).toBeHidden();
+    await expectState(page, 'netWlanPass', false);
+    await toInstall();
+    await expect(page.locator('#netWlanPass')).toHaveValue(TYPED);
+    await expectState(page, 'netWlanPass', false);
+  });
+});
