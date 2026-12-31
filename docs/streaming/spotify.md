@@ -2071,8 +2071,16 @@ without asking who plays the account. Now the wait for the load ends as soon as
 the engine, after a transfer, reports no track and no load running. The decision
 is asked as soon as the engine has its new session (`playback_ready`), at the
 latest 3 s after the transfer, or up to 12 s while the engine is still signing
-in. A device the engine named always gets the full 3 s to show up as playing.
-Who may be taken back from is unchanged (`reclaimIsSafe`).
+in (an engine that never sent `playback_ready` has to show its cluster, the user
+name in `/status` comes too early). A device the engine named always gets the
+full 3 s to show up as playing. A listed device that holds the session without
+playing may be another STR speaker that is still loading, whose key press is the
+newer one: it is asked about again until 10 s after the transfer. Who may be
+taken back from is otherwise unchanged (`reclaimIsSafe`). A key, a stop, another
+source or an input chosen since the transfer ends the take-back, and also going
+on with another account. The last repeat of a start the speaker did not play
+(`recallintent.WithLastResort`) stands down when the start left its session to
+another device.
 
 The other speaker's side: its power key pauses the engine there, and a paused
 engine stays the account's active device until another one takes over. The

@@ -410,6 +410,9 @@ type Manager struct {
 	// lastTransferNamed: that transfer line named the device the session went
 	// to ("<unknown>" when the device is not in the account's cluster).
 	lastTransferNamed bool
+	// lastTransferIntents is busy.intents at that transfer: a choice made since
+	// ends the take-back.
+	lastTransferIntents uint64
 	// engineReadyAt is when the engine last reported playback_ready: it has a
 	// session, the account's cluster and can play (waitSessionBack).
 	engineReadyAt time.Time

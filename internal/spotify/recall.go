@@ -853,32 +853,43 @@ func (m *Manager) loadedAfterTransfer() bool {
 // waiting for the rest of it, unless the engine named the device the session
 // went to: a person who just pressed play there gets the full time to show up
 // as playing. recallReclaimSignIn bounds the wait for an engine that is slow to
-// sign back in. Vars so tests can shorten them.
+// sign back in. recallReclaimStarting is how long after the transfer another
+// device that holds the session without playing may still be starting: another
+// STR speaker loads for 5 to 8 s before it plays, and its key press is the newer
+// one. Vars so tests can shorten them.
 var (
-	recallReclaimSettle = 3 * time.Second
-	recallReclaimSignIn = 12 * time.Second
+	recallReclaimSettle   = 3 * time.Second
+	recallReclaimSignIn   = 12 * time.Second
+	recallReclaimStarting = 10 * time.Second
 )
 
 // waitSessionBack waits after a transfer until the engine can be asked who
-// plays the account and can take a play again. False when the recall was
-// stopped or replaced meanwhile.
-func (m *Manager) waitSessionBack(ctx context.Context, seq uint64, since time.Time) bool {
+// plays the account and can take a play again. That is its playback_ready; the
+// user name in /status comes seconds before the cluster on a slow sign-in, and
+// deciding then took the session from a phone nobody could see yet. An engine
+// that never sent the event has to show its cluster. False when the recall was
+// stopped or replaced, or the user chose something else (intents) meanwhile.
+func (m *Manager) waitSessionBack(ctx context.Context, seq uint64, since time.Time, intents uint64) bool {
 	for {
-		if m.recallStoppedSince(seq, since) {
-			return false
-		}
 		m.mu.Lock()
 		at, named, ready := m.lastTransferAwayAt, m.lastTransferNamed, m.engineReadyAt
+		chosen := m.busy.intents != intents
 		m.mu.Unlock()
+		if chosen || m.recallStoppedSince(seq, since) {
+			return false
+		}
 		gone := time.Since(at)
 		switch {
 		case ready.After(at) && !named, gone >= recallReclaimSignIn:
 			return true
 		case gone >= recallReclaimSettle:
-			sctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-			active := ready.After(at) || m.SessionActive(sctx)
-			cancel()
-			if active {
+			back := ready.After(at)
+			if ready.IsZero() {
+				sctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+				_, back = m.clusterBusy(sctx)
+				cancel()
+			}
+			if back {
 				return true
 			}
 		}
@@ -921,6 +932,14 @@ func (m *Manager) recallStoppedSince(seq uint64, since time.Time) bool {
 	return m.recallSeq != seq || m.userStopAt.After(since)
 }
 
+// recallYielded reports whether the newest recall left its session to another
+// device.
+func (m *Manager) recallYielded() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.busy.yieldedSeq != 0 && m.busy.yieldedSeq == m.recallSeq
+}
+
 // recallReclaim handles a recall whose session Spotify moved to another device
 // while the recall was still starting.
 //
@@ -949,15 +968,24 @@ func (m *Manager) recallReclaim(base context.Context, uri string, opts PlayOptio
 			"uri", uri)
 		return nil
 	}
-	if !m.waitSessionBack(base, seq, since) || m.loadedAfterTransfer() {
+	// Whatever the user chose since the transfer, a radio key or AUX included, wins
+	// over the take-back and over going on with another account.
+	m.mu.Lock()
+	intents := m.lastTransferIntents
+	m.mu.Unlock()
+	back := m.waitSessionBack(base, seq, since, intents)
+	if m.recallStoppedSince(seq, since) || (back && m.loadedAfterTransfer()) {
 		// Stopped, replaced, or something plays here again by now.
 		return nil
+	}
+	if !back {
+		return m.standDown(base, uri)
 	}
 	m.mu.Lock()
 	user, named := m.productUser, m.lastTransferNamed
 	track := m.curTrackURI
 	snap := takeoverSnapshot{account: user, uri: uri, opts: opts, fromRecall: true, playing: true,
-		at: m.lastTransferAwayAt, intents: m.busy.intents}
+		at: m.lastTransferAwayAt, intents: intents}
 	m.mu.Unlock()
 	ctx, cancel := context.WithTimeout(base, takeoverBudget)
 	defer cancel()
@@ -968,13 +996,23 @@ func (m *Manager) recallReclaim(base context.Context, uri string, opts PlayOptio
 	// engine cannot answer yet; a session that went to nobody is taken back
 	// without that wait, as before.
 	var ans busyAnswer
-	if named {
-		var ok bool
-		if ans, ok = m.whoTookTheSession(ctx, snap); !ok {
+	for {
+		if named {
+			ans, _ = m.whoTookTheSession(ctx, snap)
+		} else {
+			ans = m.accountBusyElsewhere(patientWebPlayer(ctx), user, user, true)
+		}
+		// The questions can take seconds; the newest wish counts.
+		if m.recallStoppedSince(seq, since) {
 			return nil
 		}
-	} else {
-		ans = m.accountBusyElsewhere(patientWebPlayer(ctx), user, user, true)
+		if m.takeoverOverrun(snap) {
+			return m.standDown(base, uri)
+		}
+		if !ans.loaded || time.Since(snap.at) >= recallReclaimStarting {
+			break
+		}
+		time.Sleep(500 * time.Millisecond)
 	}
 	if !reclaimIsSafe(ans, named) {
 		msg := "spotify: Spotify moved playback to another device that plays it now while this recall started; not taking it back"
@@ -988,15 +1026,11 @@ func (m *Manager) recallReclaim(base context.Context, uri string, opts PlayOptio
 			track = t
 		}
 		snap.track = track
+		m.mu.Lock()
+		m.busy.yieldedSeq = seq
+		m.mu.Unlock()
 		m.continueWithOtherAccount(ctx, snap, ans, 0)
 		return nil
-	}
-	// The questions above can take seconds; the newest wish counts.
-	if m.recallStoppedSince(seq, since) {
-		return nil
-	}
-	if m.startOvertaken(base) {
-		return m.standDown(base, uri)
 	}
 	m.logger.Info("spotify: Spotify moved playback to another device while this recall started, taking it back",
 		"uri", uri, "sinceRecallMs", time.Since(since).Milliseconds(), "verdict", ans.verdict.String(), "deviceNamed", named)
@@ -1385,6 +1419,10 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 	// re-press, live Portable 2026-08-21).
 	began := time.Now()
 	ctx = m.withStartWanted(ctx)
+	if recallintent.LastResort(ctx) && m.recallYielded() {
+		m.logger.Info("spotify: this start left the session to the device that plays the account; not starting it again", "uri", uri)
+		return ErrStartSuperseded
+	}
 	cur := m.currentUsername(ctx)
 	// Diagnostic: log the live session state at the recall boundary so a bundle
 	// disambiguates "never logged in" vs "dead session" vs "playing fine" without

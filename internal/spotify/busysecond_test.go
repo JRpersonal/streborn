@@ -391,6 +391,7 @@ func TestRecallReclaimAsksAgainWhileTheEngineSignsIn(t *testing.T) {
 	})))
 	m.noteEngineAccount("u")
 	e.m = m
+	noTransferHook(t, m)
 	if err := m.Play(context.Background(), publicList, PlayOptions{}); err != nil {
 		t.Fatalf("Play: %v", err)
 	}
