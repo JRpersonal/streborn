@@ -34,6 +34,33 @@ test('an empty list explains how the remote fills it, with the drawing', async (
   if (SHOTS) await card(page).screenshot({ path: `${SHOTS}/phone-saved-songs-empty.png` });
 });
 
+test('the texts show the drawings of the buttons they name, not emoji', async ({ phone }) => {
+  const { page } = phone;
+  const paths = (loc) => loc.locator('svg').evaluateAll((all) => all.map((x) => x.innerHTML));
+  const [thumb, search] = await Promise.all(['button.ss-thumb', 'a.rec-spsearch'].map((c) => paths(page.locator('#recentList .station').filter({ hasText: 'Jazz24' }).locator(c))));
+  const label = page.locator('#lblSsNowShow');
+  const drawn = await paths(label);
+  expect(drawn).toHaveLength(3);
+  expect(drawn[0]).toBe(thumb[0]);
+  expect(drawn[2]).toBe(search[0]);
+  // Every drawing is silent, and what shows beside it is no emoji.
+  await expect(label.locator('svg:not([aria-hidden="true"])')).toHaveCount(0);
+  await expect(label).not.toContainText(/[\u{1F44D}\u{1F50D}\u2665]/u);
+  const howto = card(page).locator('.ss-howto-body p');
+  expect(await paths(howto)).toEqual([thumb[0], thumb[0], thumb[0]]);
+  // As tall as the text around it, on its line.
+  const h = await label.locator('svg').first().evaluate((x) => x.getBoundingClientRect().height / parseFloat(getComputedStyle(x.parentElement).fontSize));
+  expect(h).toBeGreaterThan(1);
+  expect(h).toBeLessThan(1.6);
+});
+
+test('a translation can bring no markup into the text', async ({ phone }) => {
+  const { page } = phone;
+  const html = await page.evaluate(() => window.ssArtText('<img src=x onerror=alert(1)> \u{1F44D}', { '\u{1F44D}': '<b>x</b>' }));
+  expect(html).not.toMatch(/<img|<b>/);
+  expect(html).toContain('<svg');
+});
+
 test('a list with songs: the how-to one tap away, remove with Undo', async ({ phone }) => {
   const { page, handler } = phone;
   handler.options.savedSongs = SONGS.slice();
@@ -117,7 +144,7 @@ test.describe('the 👍 in Now playing', () => {
     const { page, handler } = phone;
     handler.options.savedSongs = SONGS.slice();
     await page.evaluate(() => window.loadSavedSongs());
-    const sw = card(page).getByLabel('Show 👍/♥ and 🔍 under Now playing and Recently played');
+    const sw = card(page).getByLabel('Show Save song/Add to Liked Songs and Search on Spotify under Now playing and Recently played');
     await expect(sw).toBeChecked();
     await expect(page.locator('#ssNowBtn')).toBeVisible();
     const row = page.locator('#recentList .station').filter({ hasText: 'Jazz24' });

@@ -189,7 +189,7 @@ test.describe('UI 2.0 preview, grouped', () => {
     await expect(page.locator('#u2Status')).toHaveText(/with Kitchen/);
     await page.locator('#dev').click();
     const kitchen = page.locator('#peers .peerrow', { has: page.locator('a.peer', { hasText: 'Kitchen' }) });
-    await expect(kitchen.locator('.leavebtn')).toHaveText('−');
+    await expect(kitchen.locator('.leavebtn')).toHaveText('×');
     await expect(kitchen.locator('.leavebtn')).toHaveAttribute('aria-label', /Kitchen/);
     // The others can still join.
     const bedroom = page.locator('#peers .peerrow', { has: page.locator('a.peer', { hasText: 'Bedroom' }) });
