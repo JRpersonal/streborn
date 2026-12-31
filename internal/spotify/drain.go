@@ -128,6 +128,12 @@ type oggDrain struct {
 	// The start of a song skipped to (skipstart.go), kept for the speaker's
 	// re-fetch of the stream.
 	start skipStart
+	// A connection's first audio (streamheaders.go): the one whose song began at
+	// openSince and has no audio yet, and the one still filling its lead.
+	openSink  io.Writer
+	openSince time.Time
+	fillSink  io.Writer
+	fillUntil time.Time
 	// The engine-stall marker (enginestall.go): when the drain was last done
 	// with a page with a speaker attached, and which speaker that was.
 	gapFrom time.Time
@@ -441,7 +447,9 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	}
 	if gran > 0 {
 		if seekJump(d.lastGran, gran) {
-			d.start = skipStart{} // the room hears the jump's target next
+			if d.lastGran > 0 {
+				d.start = skipStart{} // the room hears the jump's target next
+			} // else the song starts at a position: its start is kept like any
 			d.noteSeekJump(gran)
 		}
 		d.lastGran = gran
@@ -483,8 +491,15 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		// Before the branches below disarm the skip's cut.
 		d.beginSkipStart(sink)
 	}
+	if htype&0x02 != 0 && !d.start.active && sink != nil && m.noAudioYet(sink) {
+		// The speaker's first song: kept as well (skipstart.go).
+		m.mu.Lock()
+		asked := m.busy.asked
+		m.mu.Unlock()
+		d.start = skipStart{active: true, opening: true, asked: asked, sink: sink, until: d.now().Add(skipStartWindow)}
+	}
 	if d.start.active {
-		if skipped {
+		if htype&0x02 != 0 {
 			d.start.pages, d.start.bytes = [][]byte{bytes.Clone(page)}, len(page)
 		} else {
 			sink = d.skipStartPage(ctx, page, sink)
@@ -580,6 +595,9 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		// (box paused or dropped the stream) bails out immediately.
 		if gran > 0 && d.leadCapSec > 0 {
 			timeline := d.granOffset + gran
+			if d.hdrSink != sink && m.noAudioYet(sink) {
+				d.leadAnchored = false // it replaced another connection: a lead of its own
+			}
 			if !d.leadAnchored {
 				d.leadBaseGran, d.leadBaseAt, d.leadAnchored = timeline, time.Now(), true
 			}
@@ -588,6 +606,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 				if ahead <= d.leadCapSec || ctx.Err() != nil {
 					break
 				}
+				d.flushOpening(sink, advance)
 				time.Sleep(min(time.Duration((ahead-d.leadCapSec)*float64(time.Second)), 250*time.Millisecond))
 				m.mu.Lock()
 				stillAttached := m.sink == sink
@@ -654,14 +673,27 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		// recovery recall that read as a double skip). A flush-age bound
 		// keeps the flow continuous; the chunks stay far above the
 		// per-page writes the size threshold exists to prevent.
+		opening := m.noAudioYet(sink)
+		if opening && htype&0x02 != 0 {
+			d.openSink, d.openSince = sink, now
+		}
 		if len(d.pending) == 0 {
 			d.pendingSince = now
+			if opening && d.openSink == sink {
+				d.pendingSince = d.openSince // its headers went ahead, the wait began with them
+			}
 		}
 		d.pending = append(d.pending, page...)
 		d.forwarded += int64(len(page))
 		// A seam flushes at once: the old link ends on a clean chunk, the
 		// same rule as the tail flush before a real BOS above.
-		if seam || len(d.pending) >= d.flushBytes || time.Since(d.pendingSince) > maxFlushAge {
+		// A speaker that has no audio yet, or not its lead, is served sooner
+		// (streamheaders.go).
+		if seam || len(d.pending) >= d.flushBytes || time.Since(d.pendingSince) > d.flushAge(sink) ||
+			opening && (d.capturing || d.delivered-d.flushed >= openingLead) {
+			if opening && !d.capturing {
+				d.firstAudioTo(sink)
+			}
 			d.flushTo(sink)
 		}
 		d.chain.probe(now, "")

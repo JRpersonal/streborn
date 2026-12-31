@@ -527,6 +527,19 @@ func TestTransferOfAnAppSessionIsLeftAlone(t *testing.T) {
 	m.mu.Unlock()
 	m.noteLibrespotLine(`level=info msg="playback was transferred to Alex's Phone"`)
 	time.Sleep(takeoverSettle + 500*time.Millisecond)
+	// The decision's goroutine is past the timings the cleanup puts back once it
+	// has claimed the transfer.
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		m.mu.Lock()
+		claimed := !m.busy.claimedTransfer.IsZero()
+		m.mu.Unlock()
+		if claimed {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("nobody decided about the transfer")
+		}
+	}
 	if plays, _ := e.snapshot(); len(plays) != 0 {
 		t.Fatalf("plays %v", plays)
 	}

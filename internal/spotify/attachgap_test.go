@@ -200,6 +200,7 @@ func TestTheResumeGatesAudioHandedInTheAttachGapCountsForTheNewSpeaker(t *testin
 // write. They are the new speaker's audio, so its baseline lies before them.
 func TestAReattachCountsTheBatchItTakesOver(t *testing.T) {
 	m, d, old := skipCutHarness(t, 1<<20) // one big batch, nothing written yet
+	m.sinkFirstAudioAt = time.Now()       // a speaker that plays already
 	track := synthVorbisTrack(3, 400, false)
 	feed(d, track[:40])
 	if len(d.pending) == 0 || old.buf.Len() > 0 {
@@ -277,6 +278,7 @@ func TestTheFirstAudioStampTakesAWriteThatOpensWithHeaders(t *testing.T) {
 // next song's first page. That tail is the new box's audio as well.
 func TestAReattachCountsTheTailFlushedAtASongBoundary(t *testing.T) {
 	m, d, old := skipCutHarness(t, 1<<20) // one big batch, nothing written yet
+	m.sinkFirstAudioAt = time.Now()       // a speaker that plays already
 	feed(d, synthVorbisTrack(3, 40, false))
 	if len(d.pending) == 0 || old.buf.Len() > 0 {
 		t.Fatal("nothing waits in the batch, the test proves nothing")

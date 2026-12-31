@@ -234,6 +234,9 @@ func (m *Manager) PauseForUser(ctx context.Context) {
 	tm := m.pauseKeepTiming()
 	now := time.Now()
 	mark := pauseMark{at: now, enginePos: -1}
+	// Before anything is asked of the engine: it may answer only while the
+	// drain reads, and the stop ends a wait of the drain (skipstart.go).
+	running, hasEngine := m.armUserStop(now)
 	if m.client != nil {
 		mark.uri, _, _ = m.engineStatusTrack(ctx, tm.status)
 	}
@@ -244,7 +247,6 @@ func (m *Manager) PauseForUser(ctx context.Context) {
 	mark.lag, mark.lagSource = m.heardLag()
 	mark.heard = max(0, mark.delivered-mark.lag)
 
-	running, hasEngine := m.armUserStop(now)
 	var err error
 	if running && hasEngine {
 		for attempt := 1; attempt <= 2; attempt++ {
@@ -525,6 +527,7 @@ func (d *oggDrain) resumeGatePage(ctx context.Context, page []byte) bool {
 	if g == nil {
 		return false
 	}
+	d.start = skipStart{} // the resume goes on where the room was, not at the song's start
 	if attached || !time.Now().Before(g.until) || ctx.Err() != nil {
 		d.endResumeGate(ctx, g, attached)
 		return false

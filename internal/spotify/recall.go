@@ -875,7 +875,7 @@ func (m *Manager) waitSessionBack(ctx context.Context, seq uint64, since time.Ti
 		at, named, ready := m.lastTransferAwayAt, m.lastTransferNamed, m.engineReadyAt
 		chosen := m.busy.intents != intents
 		m.mu.Unlock()
-		if chosen || m.recallStoppedSince(seq, since) {
+		if chosen || m.recallStoppedSince(seq, since) || ctx.Err() != nil {
 			return false
 		}
 		gone := time.Since(at)
@@ -913,8 +913,13 @@ func (m *Manager) reclaimLostLoad(ctx context.Context, uri string, opts PlayOpti
 	if opts.startTrack == "" {
 		opts.startTrack = track
 	}
-	// The recall outlives a caller that stops waiting, as its check does.
-	return m.recallReclaim(context.WithoutCancel(ctx), uri, opts, seq, started)
+	// The recall outlives a caller that stops waiting, as its check does. Not
+	// STR's own last repeat: the app path's holds the lock of every other
+	// command to the speaker (verifyRecall).
+	if !recallintent.LastResort(ctx) {
+		ctx = context.WithoutCancel(ctx)
+	}
+	return m.recallReclaim(ctx, uri, opts, seq, started)
 }
 
 // lastTransferAt is when the engine last reported a transfer away.
@@ -933,11 +938,31 @@ func (m *Manager) recallStoppedSince(seq uint64, since time.Time) bool {
 }
 
 // recallYielded reports whether the newest recall left its session to another
-// device.
-func (m *Manager) recallYielded() bool {
+// device that still plays the account, or may: who plays is asked again, since
+// that device may have been paused meanwhile. One that holds the session without
+// playing may be a speaker whose key is still loading, so it gets the time to
+// start that recallReclaim gives it.
+func (m *Manager) recallYielded(ctx context.Context) bool {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.busy.yieldedSeq != 0 && m.busy.yieldedSeq == m.recallSeq
+	yielded := m.busy.yieldedSeq != 0 && m.busy.yieldedSeq == m.recallSeq
+	account := m.busy.yieldedAccount
+	m.mu.Unlock()
+	if !yielded {
+		return false
+	}
+	var ans busyAnswer
+	for asked := time.Now(); ; time.Sleep(min(500*time.Millisecond, recallReclaimStarting)) {
+		ans = m.accountBusyElsewhere(ctx, account, m.activeAccount(), true)
+		if ctx.Err() != nil || m.startOvertaken(ctx) {
+			return true
+		}
+		if !ans.loaded || time.Since(asked) >= recallReclaimStarting {
+			break
+		}
+	}
+	m.logger.Info("spotify: this start left the session to another device; asked again who plays the account",
+		"verdict", ans.verdict.String(), "why", ans.why)
+	return ans.verdict != busyNo
 }
 
 // recallReclaim handles a recall whose session Spotify moved to another device
@@ -961,7 +986,7 @@ func (m *Manager) recallYielded() bool {
 // confirmed.
 //
 // It returns the error of the repeat, nil when there was none. base carries the
-// start's values (startwanted.go) and no deadline.
+// start's values (startwanted.go), and a deadline only for STR's own last repeat.
 func (m *Manager) recallReclaim(base context.Context, uri string, opts PlayOptions, seq uint64, since time.Time) error {
 	if opts.reclaimed || opts.continued {
 		m.logger.Warn("spotify: the recall lost its session to another device again, giving up",
@@ -978,8 +1003,11 @@ func (m *Manager) recallReclaim(base context.Context, uri string, opts PlayOptio
 		// Stopped, replaced, or something plays here again by now.
 		return nil
 	}
+	if base.Err() != nil {
+		return m.reclaimOutOfTime(base, uri)
+	}
 	if !back {
-		return m.standDown(base, uri)
+		return m.standDownFor(base, uri, m.reclaimEndedBy(base, intents))
 	}
 	m.mu.Lock()
 	user, named := m.productUser, m.lastTransferNamed
@@ -1007,7 +1035,10 @@ func (m *Manager) recallReclaim(base context.Context, uri string, opts PlayOptio
 			return nil
 		}
 		if m.takeoverOverrun(snap) {
-			return m.standDown(base, uri)
+			return m.standDownFor(base, uri, m.reclaimEndedBy(base, intents))
+		}
+		if base.Err() != nil {
+			return m.reclaimOutOfTime(base, uri)
 		}
 		if !ans.loaded || time.Since(snap.at) >= recallReclaimStarting {
 			break
@@ -1027,7 +1058,7 @@ func (m *Manager) recallReclaim(base context.Context, uri string, opts PlayOptio
 		}
 		snap.track = track
 		m.mu.Lock()
-		m.busy.yieldedSeq = seq
+		m.busy.yieldedSeq, m.busy.yieldedAccount = seq, user
 		m.mu.Unlock()
 		m.continueWithOtherAccount(ctx, snap, ans, 0)
 		return nil
@@ -1048,6 +1079,26 @@ func (m *Manager) recallReclaim(base context.Context, uri string, opts PlayOptio
 		m.logger.Warn("spotify: taking the recall back failed", "uri", uri, "err", err)
 	}
 	return err
+}
+
+// reclaimEndedBy names what ended a take-back: what was asked for since the
+// start began, else the choice since the transfer, else a further transfer.
+func (m *Manager) reclaimEndedBy(ctx context.Context, intents uint64) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	switch {
+	case m.startOfLocked(ctx) != m.busy.asked:
+		return m.busy.askedBy
+	case m.busy.intents != intents:
+		return m.busy.choice
+	}
+	return "Spotify moved the session once more"
+}
+
+// reclaimOutOfTime ends a take-back whose caller's time is up.
+func (m *Manager) reclaimOutOfTime(ctx context.Context, uri string) error {
+	m.logger.Info("spotify: no time left to take the session back in this repeat", "uri", uri)
+	return ctx.Err()
 }
 
 // loadCommittedSince reports whether the engine logged a finished track load
@@ -1133,8 +1184,7 @@ func (m *Manager) SwitchedAway(ctx context.Context) {
 	at := time.Now()
 	m.mu.Lock()
 	m.suppressActivateUntil = at.Add(10 * time.Second)
-	m.noteUserIntentLocked()
-	m.busy.asked++
+	m.noteUserIntentLocked("another source", true)
 	running := m.sink != nil || m.cmd != nil
 	// Whether the box was being fed audio right up to now: the engine played,
 	// so the pause below is STR's and not the listener's (switchAwayPausedAt).
@@ -1419,7 +1469,7 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 	// re-press, live Portable 2026-08-21).
 	began := time.Now()
 	ctx = m.withStartWanted(ctx)
-	if recallintent.LastResort(ctx) && m.recallYielded() {
+	if recallintent.LastResort(ctx) && m.recallYielded(ctx) {
 		m.logger.Info("spotify: this start left the session to the device that plays the account; not starting it again", "uri", uri)
 		return ErrStartSuperseded
 	}
@@ -1623,12 +1673,11 @@ func (m *Manager) SetRecalling() { m.setRecalling(true) }
 func (m *Manager) setRecalling(asked bool) {
 	m.mu.Lock()
 	if asked {
-		m.busy.asked++
 		m.busy.starts++
 	}
 	// A recall is a new play intent: an earlier user stop no longer stands.
 	m.clearUserStopLocked()
-	m.noteUserIntentLocked()
+	m.noteUserIntentLocked("a newer Spotify start", asked)
 	now := time.Now()
 	if t := now.Add(recallWindow); t.After(m.recallUntil) {
 		m.recallUntil = t
