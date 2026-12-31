@@ -1,10 +1,22 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"strconv"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/JRpersonal/streborn/discovery"
 )
 
 // backupHousehold is an app whose discovery cache holds the test household:
@@ -97,5 +109,171 @@ func TestOffInTheCacheIsOffInTheServedList(t *testing.T) {
 		if got, want := e.offlineAt(now), seen[host].Offline; got != want {
 			t.Errorf("%s: offlineAt %v, served Offline %v", name, got, want)
 		}
+	}
+}
+
+// runningSpeaker is a speaker on the loopback address with one preset key, and
+// the keys written to it. Every setting answers 404.
+func runningSpeaker(t *testing.T) (BoxInfo, *atomic.Int32) {
+	t.Helper()
+	var writes atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == presetAPIPath:
+			_ = json.NewEncoder(w).Encode(testPresets()[:1])
+		case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, presetAPIPath+"/"):
+			writes.Add(1)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	host, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
+	p, _ := strconv.Atoi(port)
+	return BoxInfo{Host: host, Port: p, PortVerified: true, Kind: "str", DeviceID: idKitchen,
+		FriendlyName: "Küche", Model: "SoundTouch 30", SerialNumber: "serial"}, &writes
+}
+
+// appKnowing is an app with box in its cache in the state of e. probes counts
+// how often it was asked whether it is there, and up says whether it answers.
+func appKnowing(t *testing.T, e discEntry, box BoxInfo, up bool) (a *App, probes *atomic.Int32) {
+	t.Helper()
+	isolateConfigDir(t)
+	probes = &atomic.Int32{}
+	a = fastTestApp()
+	e.box = box
+	a.discCache = map[string]discEntry{box.Host: e}
+	a.peerCatchupAt = time.Now() // not part of this
+	a.portOpenFn = func(string, int, int) bool { return false }
+	a.probeSTRFn = func(_ context.Context, host string) (BoxInfo, bool) {
+		probes.Add(1)
+		return box, up && host == box.Host
+	}
+	return a, probes
+}
+
+// The marks for "off" that a running speaker carries: the refreshes paused (the
+// computer slept, an update ran), or the app just started and its first search
+// missed a speaker it remembers.
+func staleMarks() map[string]discEntry {
+	return map[string]discEntry{
+		"refresh paused": {firstMiss: time.Now().Add(-3 * time.Hour)},
+		"app start":      {firstMiss: time.Now(), neverAnswered: true},
+	}
+}
+
+func TestARunningSpeakerWithAStaleMarkIsBackedUp(t *testing.T) {
+	for name, e := range staleMarks() {
+		box, _ := runningSpeaker(t)
+		a, _ := appKnowing(t, e, box, true)
+		doc, _, skipped, err := a.gatherBackup("[]")
+		if err != nil || len(doc.Speakers) != 1 || len(skipped) != 0 {
+			t.Errorf("%s: speakers %d, skipped %v, err %v", name, len(doc.Speakers), skipped, err)
+		}
+	}
+}
+
+func TestARunningSpeakerWithAStaleMarkIsRestored(t *testing.T) {
+	for name, e := range staleMarks() {
+		box, writes := runningSpeaker(t)
+		a, _ := appKnowing(t, e, box, true)
+		doc := backupFile{Speakers: []backupSpeaker{{Name: "Küche", DeviceID: idKitchen, Presets: testPresets()[:1]}}}
+		openedBackup.mu.Lock()
+		old := openedBackup.doc
+		openedBackup.doc = &doc
+		openedBackup.mu.Unlock()
+		res, err := a.RestoreBackup(`[{"index":0,"host":"` + box.Host + `","presets":true}]`)
+		openedBackup.mu.Lock()
+		openedBackup.doc = old
+		openedBackup.mu.Unlock()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := res["results"].([]speakerRestoreResult)
+		if len(r) != 1 || r[0].Error != "" || r[0].PresetsWritten != 1 || writes.Load() != 1 {
+			t.Errorf("%s: result %+v, writes %d", name, r, writes.Load())
+		}
+	}
+}
+
+// One round of questions, only when a speaker is marked as off, and a speaker
+// that is really off keeps the mark.
+func TestSpeakersAreAskedAgainOnceAndOnlyWhenOneIsOff(t *testing.T) {
+	box, _ := runningSpeaker(t)
+	a, probes := appKnowing(t, discEntry{}, box, true)
+	if got := a.currentBackupBoxes(); len(got) != 1 || got[0].Offline || probes.Load() != 0 {
+		t.Errorf("answering: %+v after %d probes", got, probes.Load())
+	}
+	a, probes = appKnowing(t, offEntry(), box, false)
+	if got := a.currentBackupBoxes(); len(got) != 1 || !got[0].Offline || probes.Load() != 1 {
+		t.Errorf("off: %+v after %d probes", got, probes.Load())
+	}
+}
+
+// A backup made while the first search still runs waits for its speakers.
+func TestABackupWaitsForTheFirstSearch(t *testing.T) {
+	box, _ := runningSpeaker(t)
+	a, _ := appKnowing(t, discEntry{}, box, true)
+	found := a.discCache
+	a.discCache = map[string]discEntry{}
+	end := a.beginSearch()
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		a.discMu.Lock()
+		a.discCache = found
+		a.discMu.Unlock()
+		end()
+	}()
+	doc, _, _, err := a.gatherBackup(`[{"name":"Fav"}]`)
+	if err != nil || len(doc.Speakers) != 1 {
+		t.Fatalf("speakers %d, err %v", len(doc.Speakers), err)
+	}
+	// A later search is nothing to wait for, and ends without closing twice.
+	a.beginSearch()()
+	start := time.Now()
+	a.currentBackupBoxes()
+	if took := time.Since(start); took > time.Second {
+		t.Errorf("waited %s with no first search running", took)
+	}
+}
+
+func TestABackupDoesNotWaitForeverForTheFirstSearch(t *testing.T) {
+	old := backupSearchWait
+	backupSearchWait = 50 * time.Millisecond
+	t.Cleanup(func() { backupSearchWait = old })
+	box, _ := runningSpeaker(t)
+	a, _ := appKnowing(t, discEntry{}, box, true)
+	defer a.beginSearch()()
+	if got := a.currentBackupBoxes(); len(got) != 1 {
+		t.Fatalf("speakers %+v", got)
+	}
+}
+
+// DiscoverBoxes is the search that is waited for.
+func TestTheFirstSearchEndsWithDiscoverBoxes(t *testing.T) {
+	isolateConfigDir(t)
+	oldBrowse := browseFn
+	t.Cleanup(func() { browseFn = oldBrowse })
+	a := fastTestApp()
+	running := false
+	browseFn = func(context.Context, *slog.Logger) (<-chan discovery.Instance, error) {
+		a.discMu.Lock()
+		first := a.firstSearch
+		a.discMu.Unlock()
+		select {
+		case <-first:
+		default:
+			running = first != nil
+		}
+		return nil, errors.New("no network")
+	}
+	_, _ = a.DiscoverBoxes(1)
+	select {
+	case <-a.firstSearch:
+	default:
+		t.Error("still counted as running after it ended")
+	}
+	if !running {
+		t.Error("not counted as running while it ran")
 	}
 }

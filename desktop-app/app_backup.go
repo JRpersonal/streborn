@@ -86,6 +86,58 @@ func (a *App) backupBoxes() []BoxInfo {
 	return out
 }
 
+// backupSearchWait bounds how long a backup waits for the first speaker search.
+// A search takes about 16 seconds (4 for mDNS, 12 for the sweep) and some more
+// to read the names. A variable so a test need not wait it out.
+var backupSearchWait = 30 * time.Second
+
+// currentBackupBoxes is backupBoxes with marks that are true now. A mark comes
+// from the last search or refresh, and those pause while the computer sleeps or
+// an update runs, and miss a speaker now and then: a speaker that is running
+// was then left out of the backup or refused in the restore. So when one is
+// marked as off, the known speakers are asked once more. Speakers that answer
+// lose the mark, and those that are really off cost this one bounded round.
+//
+// The first search puts its speakers on the list when it ends. A backup made
+// before that knew none and held only the favorites, without a word about it,
+// so it waits for that search.
+func (a *App) currentBackupBoxes() []BoxInfo {
+	a.discMu.Lock()
+	first := a.firstSearch
+	a.discMu.Unlock()
+	if first != nil {
+		wait := time.NewTimer(backupSearchWait)
+		defer wait.Stop()
+		select {
+		case <-first:
+		case <-wait.C:
+			a.logger.Warn("backup: the first speaker search is still running, going on with the speakers known so far")
+		case <-a.appCtx().Done():
+		}
+	}
+	boxes := a.backupBoxes()
+	off := countOffline(boxes)
+	if off == 0 {
+		return boxes
+	}
+	if _, err := a.RefreshKnownBoxes(); err != nil {
+		a.logger.Warn("backup: asking the speakers again failed", "err", err)
+	}
+	boxes = a.backupBoxes()
+	a.logger.Info("backup: asked the known speakers again", "markedOff", off, "stillOff", countOffline(boxes))
+	return boxes
+}
+
+func countOffline(boxes []BoxInfo) int {
+	n := 0
+	for _, b := range boxes {
+		if b.Offline {
+			n++
+		}
+	}
+	return n
+}
+
 // backupReader is what building a backup needs from one speaker.
 type backupReader struct {
 	presets  func(b BoxInfo) ([]Preset, error)
@@ -164,19 +216,7 @@ func buildBackup(favoritesJSON string, boxes []BoxInfo, rd backupReader) (backup
 // them), every reachable speaker's presets and settings, then writes the
 // backup file wherever the user points the save dialog.
 func (a *App) ExportBackup(favoritesJSON string) (map[string]any, error) {
-	rd := backupReader{
-		presets: func(b BoxInfo) ([]Preset, error) {
-			ps, err := a.GetPresets(b.Host, b.Port)
-			if err != nil {
-				a.logger.Warn("backup: reading presets failed", "host", b.Host, "err", err)
-			}
-			return ps, err
-		},
-		settings: func(b BoxInfo, household []BoxInfo) *speakerSettings {
-			return readSpeakerSettings(appSettingsIO{a: a, host: b.Host, port: b.Port}, b, household)
-		},
-	}
-	doc, favCount, skipped, err := buildBackup(favoritesJSON, a.backupBoxes(), rd)
+	doc, favCount, skipped, err := a.gatherBackup(favoritesJSON)
 	if err != nil {
 		return nil, err
 	}
@@ -218,6 +258,24 @@ func (a *App) ExportBackup(favoritesJSON string) (map[string]any, error) {
 		"webhooks":  withWebhooks,
 		"skipped":   skipped,
 	}, nil
+}
+
+// gatherBackup is ExportBackup without the save dialog: the document, how many
+// favorites it holds, and the speakers left out, by name.
+func (a *App) gatherBackup(favoritesJSON string) (backupFile, int, []string, error) {
+	rd := backupReader{
+		presets: func(b BoxInfo) ([]Preset, error) {
+			ps, err := a.GetPresets(b.Host, b.Port)
+			if err != nil {
+				a.logger.Warn("backup: reading presets failed", "host", b.Host, "err", err)
+			}
+			return ps, err
+		},
+		settings: func(b BoxInfo, household []BoxInfo) *speakerSettings {
+			return readSpeakerSettings(appSettingsIO{a: a, host: b.Host, port: b.Port}, b, household)
+		},
+	}
+	return buildBackup(favoritesJSON, a.currentBackupBoxes(), rd)
 }
 
 // backupWebhookSpeakers counts the speakers whose webhooks went into the
@@ -384,7 +442,7 @@ func (a *App) OpenBackup() (map[string]any, error) {
 	openedBackup.doc, openedBackup.path = &doc, path
 	openedBackup.mu.Unlock()
 	a.logger.Info("backup: opened for restore", "path", path, "speakers", len(doc.Speakers), "created", doc.CreatedAt)
-	return backupPreview(doc, a.backupBoxes()), nil
+	return backupPreview(doc, a.currentBackupBoxes()), nil
 }
 
 // restoreRow is one line of the user's restore choice: which backed-up speaker
@@ -535,7 +593,7 @@ func (a *App) RestoreBackup(rowsJSON string) (map[string]any, error) {
 		},
 		io: func(b BoxInfo) settingsIO { return appSettingsIO{a: a, host: b.Host, port: b.Port} },
 	}
-	results := restoreBackup(*doc, rows, a.backupBoxes(), deps)
+	results := restoreBackup(*doc, rows, a.currentBackupBoxes(), deps)
 	for _, r := range results {
 		counts := map[string]int{}
 		for _, s := range r.Settings {
