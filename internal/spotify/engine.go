@@ -778,7 +778,7 @@ func (m *Manager) noteLibrespotLine(line string) {
 	if strings.Contains(lc, "failed handling request play") {
 		m.mu.Lock()
 		m.lastPlayFailLine = lc
-		m.lastPlayFailAt = time.Now()
+		m.lastPlayFailAt, m.lastPlayFailRun = time.Now(), m.engineRunNowLocked()
 		m.mu.Unlock()
 	}
 	// A resume-point recall passes skip_to_uri to seek to the last-played track; on
@@ -928,23 +928,34 @@ func (m *Manager) noteDesyncSignature() {
 // "" so unrelated failures keep their original error. Deliberately NOT latched
 // into PremiumRequired: a single denial can be item-specific, and a Premium
 // user must never be blocked on a false positive (#45 contract).
-func (m *Manager) playDenialHint() string {
+//
+// play is the engine run as the play began. Only what the engine reported
+// since then, and in that run, is about this play: a play that failed for
+// another reason right after a switch took over the refusal of the account
+// that was left, and a working account was stored as refused.
+func (m *Manager) playDenialHint(play engineRunAccount) string {
+	return m.denialHint(play.covers)
+}
+
+// denialHint is playDenialHint for the reports that about says are meant.
+func (m *Manager) denialHint(about func(t time.Time, said engineRunAccount) bool) string {
 	// The stderr line usually lands just before the API's 500, but give a
 	// slow pipe one beat before concluding there is no detail.
 	for attempt := 0; attempt < 2; attempt++ {
 		m.mu.Lock()
-		line, at := m.lastPlayFailLine, m.lastPlayFailAt
-		deniedAt := m.engineKeyDeniedAt
+		line := ""
+		if about(m.lastPlayFailAt, m.lastPlayFailRun) {
+			line = m.lastPlayFailLine
+		}
+		denied := about(m.engineKeyDeniedAt, m.engineKeyDeniedRun)
 		m.mu.Unlock()
 		// A newer engine refuses a play outright while it backs off after a
 		// run of refused keys (keydenied.go). Either its play-failure line
 		// names it, or its key_denied event arrived with the failure.
-		if (!at.IsZero() && time.Since(at) < 15*time.Second && isEngineKeyDeniedLine(line)) ||
-			(!deniedAt.IsZero() && time.Since(deniedAt) < 5*time.Second) {
+		if denied || isEngineKeyDeniedLine(line) {
 			return keyDeniedBackoffHint
 		}
-		if !at.IsZero() && time.Since(at) < 15*time.Second &&
-			(strings.Contains(line, "aes key") || strings.Contains(line, "audio key")) {
+		if strings.Contains(line, "aes key") || strings.Contains(line, "audio key") {
 			// A key request that failed because the connection to Spotify was
 			// gone is NOT a denial. The engine authenticates first and its
 			// session to Spotify's access point comes up a moment later, so the

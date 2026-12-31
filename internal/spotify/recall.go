@@ -215,7 +215,8 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 	if shuffleAtLoad {
 		playReq["shuffle_context"] = opts.Shuffle
 	}
-	playAt := time.Now()
+	play := m.engineRunNow()
+	playAt := play.at
 	playBody, _ := json.Marshal(playReq)
 	// The paused load may still emit the new track's first pages; the staging
 	// gate holds them until the resume below shows whether they were a
@@ -241,7 +242,7 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 		// The API 500 is bare; the reason (e.g. Spotify's audio-key denial on
 		// a non-Premium account, #311) only appears on go-librespot's stderr.
 		// Attach it so the app's error message explains itself.
-		hint := m.playDenialHint()
+		hint := m.playDenialHint(play)
 		switch {
 		case isKeyDenialHint(hint):
 			// Marked as a refused key, so no caller answers it with another
@@ -1604,10 +1605,14 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 	}
 	retry := passedOver.kase != ""
 	// The same when another account plays the key once Spotify refuses this one.
-	if retry || m.refusalWouldReplay(account, uri, choice) {
+	again := retry || m.refusalWouldReplay(account, uri, choice)
+	if hold == nil && again {
+		// The second try after "not reachable yet" also gets here: the account
+		// the first one switched to counts as signed in by now.
 		hold = m.beginRefusalHold()
-	} else if hold != nil {
-		m.noteLastPlay(hold)
+	}
+	if hold != nil {
+		m.noteHeldPlay(hold, !again)
 	}
 	// A retry whose account the engine now reports as still free goes back to
 	// the account the key used before, without asking Spotify for audio.

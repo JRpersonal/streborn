@@ -65,4 +65,13 @@ func TestSpotifyKeyHoldsTheRefusalFromThePressOn(t *testing.T) {
 			t.Errorf("status %d, hold %d, want a failure with the hold released", code, state.Load())
 		}
 	})
+	// Such a key plays its stream address, not through the engine.
+	t.Run("a key without a Spotify address", func(t *testing.T) {
+		s, _ := newPlayTestServer(t)
+		key.URI, key.StreamURL = "", "http://192.0.2.1/stream.mp3"
+		state := hold(t, s)
+		if code := press(s); code != http.StatusOK || state.Load() == 1 {
+			t.Errorf("status %d, hold %d, want it played with nothing held", code, state.Load())
+		}
+	})
 }
