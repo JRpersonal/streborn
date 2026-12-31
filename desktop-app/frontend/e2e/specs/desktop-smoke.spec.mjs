@@ -99,8 +99,8 @@ test.describe('a stopped speaker on a selected station', () => {
     const line = page.locator('#statusMain');
     await expect(line).toContainText('Best Of Rock.FM');
     await expect(line.locator('small').first()).toHaveText('stopped');
-    await expect(line.locator('.now')).toContainText('⏹');
-    await expect(line.locator('.now')).not.toContainText('⏸');
+    // The stop square is one shape, pause is two bars (glyphs.js).
+    await expect(line.locator('.now svg rect')).toHaveCount(1);
     await expect(page.locator('#presets .preset.playing')).toHaveCount(0);
   });
 });

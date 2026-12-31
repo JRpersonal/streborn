@@ -6,9 +6,9 @@ import { srcOf } from './test/source.js';
 
 function render(rows) {
   const res = { innerHTML: '', querySelectorAll: () => [] };
-  new Function('$', 'pandoraRows', 'isFav', 'pandoraFavFromRow', 'escapeAttr', 'escapeHtml', 't', 'PLAY_ICON',
+  new Function('$', 'pandoraRows', 'isFav', 'pandoraFavFromRow', 'escapeAttr', 'escapeHtml', 't', 'PLAY_ICON', 'PLUS_ICON',
     `${srcOf('renderPandoraStations')}\nrenderPandoraStations();`)(
-    () => res, rows, () => false, (s) => s, String, String, (k) => k, 'play');
+    () => res, rows, () => false, (s) => s, String, String, (k) => k, 'play', 'plus');
   return res.innerHTML;
 }
 

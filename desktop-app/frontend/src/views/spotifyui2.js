@@ -17,6 +17,7 @@
 // login, the notes) stays below, unchanged.
 
 import { $, escapeHtml, escapeAttr, confirmWarn, showError, showToast } from '../utils.js';
+import { TRASH_ICON } from '../glyphs.js';
 import { t } from '../i18n/index.js';
 import { state } from '../state.js';
 import { labelOf, strBoxes } from '../boxes.js';
@@ -296,7 +297,7 @@ function acctHTML(a, i) {
         ${a.where ? line(t(WHERE[a.where.kind], { names: a.where.names.join(', ') }), a.where.kind === 'missing' ? '' : ' sp2-muted') : ''}
         ${help}
       </div>
-      ${a.on.length ? `<button type="button" class="u-btn u-btn--icon sp2-acct-x" data-acct="${i}" title="${escapeAttr(x)}" aria-label="${escapeAttr(x)}">&times;</button>` : ''}
+      ${a.on.length ? `<button type="button" class="u-btn u-btn--icon sp2-acct-x" data-acct="${i}" title="${escapeAttr(x)}" aria-label="${escapeAttr(x)}">${TRASH_ICON}</button>` : ''}
     </li>`;
 }
 

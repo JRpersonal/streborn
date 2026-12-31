@@ -5,16 +5,24 @@
 // toggle: a song already in the saved songs shows the button pressed, and
 // pressing it then takes the song out again.
 
+import { THUMB_DOWN_ICON, THUMB_ICON, sized } from '../glyphs.js';
 import { state } from '../state.js';
-import { $, escapeAttr, showToast, friendlyErrorText } from '../utils.js';
+import { $, escapeAttr, escapeHtml, showToast, friendlyErrorText } from '../utils.js';
 import { t } from '../i18n/index.js';
 import { splitStreamTitle } from '../titleswap.js';
 import { saved, saveSong, saveCurrentSong, unsaveSong } from './store.js';
 import { isSongSaved, exportLine } from './model.js';
 
-// Drawn, not the emoji: that one looks different on every system and brings its
-// own colours. The speaker's phone page draws the same one.
-export const THUMB_GLYPH = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M7 10.5l4.1-7.3c1.7 0 2.8 1.3 2.5 3l-.6 3.3h5.4a2.2 2.2 0 0 1 2.2 2.6l-1.2 6.6a2.4 2.4 0 0 1-2.4 2H5a2 2 0 0 1-2-2v-6.2a2 2 0 0 1 2-2h2v10.2"/></svg>';
+// The button's drawing (glyphs.js) at its size.
+export const THUMB_GLYPH = sized(THUMB_ICON, 18);
+
+// thumbText is a text that names the thumbs, with the button's own drawing in
+// place of the emoji the translations carry (discussion #2796). The text is
+// escaped first and only the two emoji are replaced, so a string can never
+// bring markup. A screen reader skips the drawing and reads the emoji.
+export function thumbText(text) {
+  return escapeHtml(text).replace(/[\u{1F44D}\u{1F44E}]/gu, (c) => `<span class="ss-ico">${c === '\u{1F44E}' ? THUMB_DOWN_ICON : THUMB_ICON}<span class="visually-hidden">${c}</span></span>`);
+}
 
 // thumbButtonHTML is one 👍 button; extra is more attributes (data-*).
 export function thumbButtonHTML(pressed, extra = '', cls = '') {

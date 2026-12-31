@@ -10,7 +10,7 @@
 // phone remote already uses, never "standby": a group master really is on and
 // cannot be put to standby without dissolving the group.
 
-import { PLAY_ICON } from './glyphs.js';
+import { PAUSE_ICON, PLAY_ICON, STOP_ICON } from './glyphs.js';
 import { escapeHtml } from './utils.js';
 
 // nowStateLabel picks the state word (an i18n key, '' for none) and the bar's
@@ -52,8 +52,8 @@ export function isAnalogueInput(srcU) {
 // for PAUSE_STATE only, the play arrow otherwise. An analogue input in
 // STOP_STATE keeps the play arrow that matches its "active" word.
 export function nowStateGlyph(ps, srcU) {
-  if (ps === 'STOP_STATE') return isAnalogueInput(srcU) ? PLAY_ICON : '&#9209;';
-  if (ps === 'PAUSE_STATE') return '&#9208;';
+  if (ps === 'STOP_STATE') return isAnalogueInput(srcU) ? PLAY_ICON : STOP_ICON;
+  if (ps === 'PAUSE_STATE') return PAUSE_ICON;
   return PLAY_ICON;
 }
 
