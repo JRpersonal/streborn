@@ -276,6 +276,11 @@ func (m *Manager) volumeStream(ctx context.Context, url string) error {
 			if !m.engineStartAllowed(ev.Type) {
 				continue
 			}
+			if appPlay && !m.recalling() {
+				// Not a "playing" event: STR's own resume after a pause reads
+				// like one from the app.
+				m.dropAccountAside("somebody picked the speaker in the Spotify app")
+			}
 			m.maybeActivateFor(appPlay)
 			m.handleEnginePlaybackStart()
 		case "playback_ready":

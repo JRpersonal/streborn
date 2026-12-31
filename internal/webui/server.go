@@ -327,6 +327,11 @@ type Server struct {
 	// with another household account because the key's account was playing
 	// elsewhere, with both display names (keyoutcome.go).
 	spotifyKeyAccountBusySince func(t time.Time) (busyName, playsName string, ok bool)
+	// spotifyAccountTakenOverSince reports a start that played with an account
+	// although another device was playing it; spotifyElsewhere whether one is
+	// now (spotifyelsewhere_http.go). nil without Spotify.
+	spotifyAccountTakenOverSince func(t time.Time) (why string, ok bool)
+	spotifyElsewhere             func(ctx context.Context) SpotifyElsewhere
 	// spotifyBusyCheckEnabled / spotifySetBusyCheck read and switch the
 	// busy-account check (/api/debug/spotify-busy-check). nil without Spotify.
 	spotifyBusyCheckEnabled func() bool
@@ -2485,6 +2490,8 @@ func (s *Server) Run(ctx context.Context) error {
 	// Same rule: an app's start of a Spotify playlist, album or artist
 	// without a key (#2016) gets a 503 spotify-no-engine, never the index.
 	mux.HandleFunc("/api/spotify/play", s.handleSpotifyPlay)
+	// Same rule: 409 without the engine.
+	mux.HandleFunc("/api/spotify/elsewhere", s.handleSpotifyElsewhere)
 	mux.HandleFunc("/api/recent", s.handleRecent)
 	// Radio search/browse moved app-side (the app queries radio-browser
 	// directly; see the app-first direction). The box no longer serves

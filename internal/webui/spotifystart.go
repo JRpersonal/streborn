@@ -87,6 +87,13 @@ func (s *Server) startSpotifyContextLocked(ctx, playCtx context.Context, st spot
 				time.Sleep(500 * time.Millisecond)
 			}
 		}
+		// A cold engine took seconds: whatever was started since owns the
+		// speaker, and loading this one now would take it over again.
+		if s.play.gen() != gen {
+			s.logger.Info("spotify soft recall: a newer play took over before the context load, standing down", "slot", slot)
+			tell(nil, true)
+			return
+		}
 		keyDenied := false
 		playErr := s.spotifyPlay(bg, uri, account, shuffle, repeat)
 		// The speaker has a login but Spotify was not reachable yet (a
@@ -97,6 +104,11 @@ func (s *Server) startSpotifyContextLocked(ctx, playCtx context.Context, st spot
 		if isSpotifyNotReachable(playErr) && s.sessionlessStandDownReason(gen, recallStart) == "" {
 			s.logger.Warn("spotify recall: Spotify is not reachable yet although the speaker has a login, trying once more", "slot", slot)
 			playErr = s.spotifyPlay(bg, uri, account, shuffle, repeat)
+		}
+		if isSpotifyStartSuperseded(playErr) {
+			s.logger.Info("spotify soft recall: something newer was asked for before the context load, standing down", "slot", slot)
+			tell(nil, true)
+			return
 		}
 		if playErr != nil {
 			// An audio-key denial means Spotify refuses this account/session

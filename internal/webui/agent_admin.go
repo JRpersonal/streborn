@@ -129,6 +129,11 @@ func (s *Server) handleAgentVersion(w http.ResponseWriter, _ *http.Request) {
 	if s.spotifyPlay != nil {
 		out["spotifyContextPlay"] = "true"
 	}
+	// This agent says whether its Spotify account plays on another device
+	// (GET /api/spotify/elsewhere, spotifyelsewhere_http.go).
+	if s.spotifyElsewhere != nil {
+		out["spotifyElsewhere"] = "true"
+	}
 	// The speaker's effective country and where it came from ("str": the
 	// wizard or app setting, "box": the firmware's countryCode). A US speaker
 	// gets the firmware's own Pandora and iHeartRadio back (usservices.go).
