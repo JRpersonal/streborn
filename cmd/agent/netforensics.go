@@ -343,11 +343,31 @@ func netReachabilityDebugSection() any {
 	return map[string]any{
 		"snapshot":                snapshotOrEmpty(),
 		"iptables_input":          run("iptables", "-w", "-S", "INPUT"),
+		"lan_accept_repair":       lanAcceptRepair(lanAcceptRepairPath),
 		"iptables_nat_prerouting": run("iptables", "-w", "-t", "nat", "-S", "PREROUTING"),
 		"ip_route":                run("ip", "route"),
 		"arp_table":               readFile("/proc/net/arp"),
 		"listeners":               listeners,
 	}
+}
+
+// lanAcceptRepairPath is written by run.sh's firewall pass (fw_heal_lan_accept)
+// each time it puts back the subnet ACCEPT that Bose's firewall script left
+// out. It lives in RAM, so it covers the current boot only.
+const lanAcceptRepairPath = "/tmp/.streborn-fw-lan-accept"
+
+// lanAcceptRepair reports that repair for the diagnostic. After it the INPUT
+// chain looks healthy, and run.sh's own log line may have scrolled out of the
+// exported log tail, so without this the bundle would not show it happened.
+func lanAcceptRepair(path string) string {
+	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return "none this boot"
+	}
+	if err != nil {
+		return "(" + err.Error() + ")"
+	}
+	return strings.TrimSpace(string(b))
 }
 
 func snapshotOrEmpty() netForensicsSnapshot {

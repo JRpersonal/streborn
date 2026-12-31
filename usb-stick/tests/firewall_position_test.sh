@@ -57,7 +57,7 @@ extract() {
 
 EXTRACTED="$HERE/.extracted_fw.sh"
 : > "$EXTRACTED"
-for fn in fw_have fw_insert fw_str_spec fw_heal_shadowed fw_chain_evidence iptables_install_streborn_fw; do
+for fn in fw_have fw_insert fw_str_spec fw_heal_shadowed fw_net_of fw_lan_scan is_real_sta_addr fw_heal_lan_accept fw_chain_evidence iptables_install_streborn_fw; do
     extract "$fn" >> "$EXTRACTED"
     if ! grep -q "^$fn() {" "$EXTRACTED"; then
         echo "FAIL: could not extract $fn from run.sh"
@@ -78,7 +78,22 @@ NL='
 LOG=""
 CALLS=""
 CHAIN=""
+# What `ip -4 addr show IFACE` prints, and whether the firmware says that
+# 192.168.1.1 is a router's address rather than its own setup access point.
+IPADDR=""
+SETUP_GW_IS_LAN=1
+# A chain Bose "rebuilds" in the moment before the next numbered insert.
+RACE_CHAIN=""
+REFUSE_LAN_INSERT=0
+STR_FW_LAN_STATE="$HERE/.fw_lan_state"
 
+ip() {
+    [ "$*" = "-4 addr show wlan0" ] || return 1
+    printf '%s\n' "$IPADDR"
+}
+setup_gateway_is_lan_addr() {
+    return $SETUP_GW_IS_LAN
+}
 setup_log() {
     LOG="$LOG$1$NL"
 }
@@ -108,8 +123,10 @@ iptables() {
             ;;
     esac
     shift # chain name
+    at=1
     if [ "$op" = "-I" ]; then
-        shift # position; the scripts only ever insert at 1
+        at=$1
+        shift
     fi
     want=$(norm "$*")
     case "$op" in
@@ -121,6 +138,20 @@ iptables() {
             return
             ;;
         -I)
+            if [ "$at" != 1 ]; then
+                # The subnet ACCEPT is the only insert that is not at the top.
+                CALLS="${CALLS}N $at $*$NL"
+                [ "$REFUSE_LAN_INSERT" -eq 0 ] || return 1
+                if [ -n "$RACE_CHAIN" ]; then
+                    CHAIN=$RACE_CHAIN
+                    RACE_CHAIN=""
+                fi
+                # Line 1 of the listing is the policy, so rule N is line N+1.
+                [ "$at" -le "$(printf '%s\n' "$CHAIN" | grep -c '^-A ')" ] || return 1
+                CHAIN=$(printf '%s\n' "$CHAIN" | awk -v n="$at" -v r="-A INPUT $*" \
+                    'NR == n + 1 { print r } { print }')
+                return 0
+            fi
             CALLS="${CALLS}I $*$NL"
             policy=$(printf '%s\n' "$CHAIN" | grep '^-P ')
             rest=$(printf '%s\n' "$CHAIN" | grep -v '^-P ')
@@ -157,6 +188,13 @@ reset() {
     STR_FW_PRIMED=1
     STR_FW_LAST_SIG=""
     STR_FW_CHAIN_SIG=""
+    STR_FW_LAN_FAIL=""
+    STR_FW_LAN_COUNT=0
+    IPADDR=""
+    SETUP_GW_IS_LAN=1
+    RACE_CHAIN=""
+    REFUSE_LAN_INSERT=0
+    rm -f "$STR_FW_LAN_STATE"
     CHAIN=$1
 }
 
@@ -179,7 +217,7 @@ view() {
     IFS=$ifs
 }
 mutations() {
-    printf '%s' "$CALLS" | grep -c '^[DI] '
+    printf '%s' "$CALLS" | grep -c '^[DIN] '
 }
 
 # ---- (a) STR rules pushed below Bose's DROP rules move to the top ----------
@@ -285,6 +323,143 @@ iptables_install_streborn_fw
 expect_eq "(d) heal: shadowed dump + healed dump, then quiet" "2" \
     "$(printf '%s' "$LOG" | grep -c '^iptables INPUT chain changed')"
 expect_eq "(d) heal logged once" "1" "$(printf '%s' "$LOG" | grep -c '^firewall self-heal')"
+
+# ---- (e) the subnet ACCEPT Bose's script left out ---------------------------
+#
+# Measured on an ST10 after a reboot: Bose's script ran while wlan0 had no
+# address, so the chain ended in the DROP with no `-s NET -i wlan0 -j ACCEPT`.
+
+DROP_17008='-A INPUT -i wlan0 -p tcp -m tcp --dport 17008 -j DROP'
+ESTABLISHED='-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT'
+LAN_ACCEPT='-A INPUT -s 192.0.2.0/24 -i wlan0 -j ACCEPT'
+BROKEN="-P INPUT ACCEPT$NL$STR_RULES$NL$DROP_17008$NL$ESTABLISHED$NL$BOSE_DROP"
+HEALTHY="-P INPUT ACCEPT$NL$STR_RULES$NL$DROP_17008$NL$ESTABLISHED$NL$LAN_ACCEPT$NL$BOSE_DROP"
+inet() {
+    printf '3: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP qlen 1000'
+    for a in "$@"; do
+        printf '\n    inet %s brd 192.0.2.255 scope global wlan0' "$a"
+    done
+}
+repairs() {
+    printf '%s' "$LOG" | grep -c 'accept rule put back above its DROP'
+}
+
+reset "$BROKEN"
+IPADDR=$(inet 192.0.2.35/24)
+iptables_install_streborn_fw
+expect_eq "(e) missing rule put back where Bose writes it" "$HEALTHY" "$CHAIN"
+expect_eq "(e) one insert, nothing deleted" "N 8 -s 192.0.2.0/24 -i wlan0 -j ACCEPT" "$(printf '%s' "$CALLS")"
+expect_eq "(e) one log line" "1" "$(repairs)"
+expect_eq "(e) the diagnostic's state file" "repairs=1 last_uptime=42s iface=wlan0 net=192.0.2.0/24" \
+    "$(cat "$STR_FW_LAN_STATE")"
+iptables_install_streborn_fw
+iptables_install_streborn_fw
+expect_eq "(e) later passes change nothing" "1" "$(mutations)"
+expect_eq "(e) later passes log no repair" "1" "$(repairs)"
+
+# STR's rules flushed below the DROP in the same rebuild: the move shifts every
+# rule number, so a number taken from the first listing would be wrong.
+reset "-P INPUT ACCEPT$NL$DROP_17008$NL$ESTABLISHED$NL$BOSE_DROP$NL$STR_RULES"
+IPADDR=$(inet 192.0.2.35/24)
+iptables_install_streborn_fw
+expect_eq "(e) repaired after STR's own rules moved up" "$(CHAIN=$HEALTHY; view)" "$(view)"
+
+# Nothing to do, nothing done.
+reset "$HEALTHY"
+IPADDR=$(inet 192.0.2.35/24)
+iptables_install_streborn_fw
+expect_eq "(e) healthy chain untouched" "0" "$(mutations)"
+expect_eq "(e) healthy chain: no state file" "no" "$([ -e "$STR_FW_LAN_STATE" ] && echo yes || echo no)"
+
+reset "$BROKEN"
+IPADDR=$(inet)
+iptables_install_streborn_fw
+expect_eq "(e) no address yet: nothing inserted" "0" "$(mutations)"
+IPADDR=$(inet 192.0.2.35/24)
+iptables_install_streborn_fw
+expect_eq "(e) repaired once the address is back" "$HEALTHY" "$CHAIN"
+
+for c in "-P INPUT ACCEPT$NL$STR_RULES" \
+    "-P INPUT ACCEPT$NL$STR_RULES$NL$DROP_17008$NL$ESTABLISHED" \
+    "-P INPUT ACCEPT$NL$STR_RULES$NL-A INPUT -i eth0 -j DROP" \
+    "-P INPUT ACCEPT$NL$STR_RULES$NL-A INPUT -i wlan0 -m limit --limit 3/min -j DROP"; do
+    reset "$c"
+    IPADDR=$(inet 192.0.2.35/24)
+    iptables_install_streborn_fw
+    expect_eq "(e) no catch-all DROP on wlan0: untouched" "$c" "$CHAIN"
+done
+
+# An ACCEPT below the DROP does nothing, so it does not count.
+reset "$BROKEN$NL$LAN_ACCEPT"
+IPADDR=$(inet 192.0.2.35/24)
+iptables_install_streborn_fw
+expect_eq "(e) ACCEPT below the DROP does not count" "$HEALTHY$NL$LAN_ACCEPT" "$CHAIN"
+
+# Address change: the outdated ACCEPT is no substitute, and it stays.
+OLD='-A INPUT -s 198.51.100.0/24 -i wlan0 -j ACCEPT'
+reset "-P INPUT ACCEPT$NL$STR_RULES$NL$DROP_17008$NL$ESTABLISHED$NL$OLD$NL$BOSE_DROP"
+IPADDR=$(inet 192.0.2.35/24)
+iptables_install_streborn_fw
+expect_eq "(e) outdated subnet: the current one is added, the old one kept" \
+    "-P INPUT ACCEPT$NL$STR_RULES$NL$DROP_17008$NL$ESTABLISHED$NL$OLD$NL$LAN_ACCEPT$NL$BOSE_DROP" "$CHAIN"
+
+# Several addresses: one rule per subnet, none twice.
+reset "$BROKEN"
+IPADDR=$(inet 192.0.2.35/24 192.0.2.36/24 198.51.100.77/26 169.254.7.7/16 203.0.113.9/32)
+iptables_install_streborn_fw
+expect_eq "(e) several addresses: one rule per real subnet" \
+    "-P INPUT ACCEPT$NL$STR_RULES$NL$DROP_17008$NL$ESTABLISHED$NL$LAN_ACCEPT$NL-A INPUT -s 198.51.100.64/26 -i wlan0 -j ACCEPT$NL$BOSE_DROP" "$CHAIN"
+
+# No LAN: link-local, a host address, a form without prefix, the setup AP.
+for a in 169.254.7.7/16 192.0.2.35/32 192.0.2.35/0 192.0.2.35 192.0.2.1/24 192.168.1.1/24; do
+    reset "$BROKEN"
+    IPADDR=$(inet "$a")
+    iptables_install_streborn_fw
+    expect_eq "(e) $a gets no rule" "$BROKEN" "$CHAIN"
+done
+reset "$BROKEN"
+IPADDR=$(inet 192.168.1.1/24)
+SETUP_GW_IS_LAN=0
+iptables_install_streborn_fw
+expect_eq "(e) 192.168.1.1 from a router gets its rule" "1" \
+    "$(printf '%s\n' "$CHAIN" | grep -c -- '^-A INPUT -s 192.168.1.0/24 -i wlan0 -j ACCEPT$')"
+
+# Bose rebuilds the chain between the read and the insert, so the rule lands
+# above the :17008 DROP: it must not stay there.
+RACED="-P INPUT ACCEPT$NL$ESTABLISHED$NL$ESTABLISHED$NL$ESTABLISHED$NL$ESTABLISHED$NL$ESTABLISHED$NL$ESTABLISHED$NL$ESTABLISHED$NL$DROP_17008$NL$BOSE_DROP"
+reset "$BROKEN"
+IPADDR=$(inet 192.0.2.35/24)
+RACE_CHAIN=$RACED
+fw_heal_lan_accept "$CHAIN"
+expect_eq "(e) misplaced rule taken out again" "$RACED" "$CHAIN"
+expect_eq "(e) misplaced rule is not reported as a repair" "0" "$(repairs)"
+
+# Same, but Bose's own rebuild brought the rule: Bose's copy survives.
+reset "$BROKEN"
+IPADDR=$(inet 192.0.2.35/24)
+RACE_CHAIN="${RACED%"$NL$BOSE_DROP"}$NL$LAN_ACCEPT$NL$BOSE_DROP"
+want_chain=$RACE_CHAIN
+fw_heal_lan_accept "$CHAIN"
+expect_eq "(e) only our misplaced copy goes, Bose's stays" "$want_chain" "$CHAIN"
+
+# A failure that repeats is logged once.
+reset "$BROKEN"
+IPADDR=$(inet 192.0.2.35/24)
+REFUSE_LAN_INSERT=1
+iptables_install_streborn_fw
+iptables_install_streborn_fw
+iptables_install_streborn_fw
+expect_eq "(e) refused insert: tried every pass" "3" "$(mutations)"
+expect_eq "(e) refused insert: logged once" "1" "$(printf '%s' "$LOG" | grep -c 'could not put back')"
+
+# The subnet as iptables prints it.
+for c in 192.168.178.35/24=192.168.178.0/24 10.20.30.40/8=10.0.0.0/8 172.16.99.5/20=172.16.96.0/20 \
+    192.168.1.255/31=192.168.1.254/31 200.1.2.3/1=128.0.0.0/1 1.2.3/24= 1..2.3/24= 1.2.3.4.5/24= .1.2.3/24= \
+    1.2.3./24= 1.2.3.4/33= 1.2.3.4/024= 1.2.3.4/= /24= a.b.c.d/24= =; do
+    fw_net_of "${c%%=*}"
+    expect_eq "(e) network of '${c%%=*}'" "${c#*=}" "$FW_NET"
+done
+rm -f "$STR_FW_LAN_STATE"
 
 echo "firewall_position_test: $CASES cases, $FAILED failed"
 [ "$FAILED" -eq 0 ]

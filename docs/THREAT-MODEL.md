@@ -310,7 +310,10 @@ STR:
 - The speaker's stock firmware exposes a small number of services on
   the LAN (HTTP control on `:8090`, WebSocket on `:8080`, UPnP on
   `:8091`) with no client authentication. Any device on the LAN can
-  control playback. This is unchanged by STR.
+  control playback. This is unchanged by STR. On the SoundTouch 10 the
+  firmware's own firewall limits this to the speaker's subnet. When that
+  firewall comes up without its "accept my subnet" rule, STR puts the same
+  rule back (`fw_heal_lan_accept` in `usb-stick/run.sh`), never a wider one.
 - The speakers ship with a passwordless `root` account, and Bose's
   init starts an SSH service when a `remote_services` marker is
   present on a mounted USB stick. STR follows that gate: SSH is open

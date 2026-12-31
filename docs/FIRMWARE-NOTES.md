@@ -337,6 +337,34 @@ its agent is reachable directly once `run.sh` opens `:8888` with an
 `detect_series_one` returns 1 for the *whitelisted* chassis
 (`taigan`/`spotty`/`scm`), not for `rhino`.
 
+## An ST10 can lose the firewall rule that lets its own LAN in
+
+On `rhino` (ST10) Bose's daemon `Firewall -4i wlan0
+/etc/init.d/Firewalls/update_iptables` rebuilds the whole filter table and
+takes the subnets from `ip addr show dev wlan0`. The INPUT chain it writes ends
+in
+
+```
+-A INPUT -i wlan0 -p tcp -m tcp --dport 17008 -j DROP
+-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A INPUT -s <own subnet> -i wlan0 -j ACCEPT
+-A INPUT -i wlan0 -j DROP
+```
+
+Measured on one ST10 on 2026-12-31: Wi-Fi dropped for a second during boot, and
+the chain came out without the third line. The speaker kept playing and
+answered on STR's own ports and ping, while `:8090`, `:8080`, `:8091`,
+`:17000`, SSH, discovery and groups were dead from the LAN for as long as the
+chain stood. That the daemon does not always run the script again when the
+address returns is an inference from this one case.
+
+`run.sh` repairs it in its 30 s firewall pass (`fw_heal_lan_accept`): a
+`-i IFACE -j DROP` with no ACCEPT for the interface's current subnet above it
+gets exactly the missing line, directly above the DROP. Chains without such a
+DROP are left alone. The setup log says "accept rule put back above its DROP",
+and `net_reachability.lan_accept_repair` in the diagnostic says so for the
+current boot.
+
 ## Bose internal HTTP buffer cap
 
 Bose's internal HTTP library (used by `BoseApp` on `:8090` and the
