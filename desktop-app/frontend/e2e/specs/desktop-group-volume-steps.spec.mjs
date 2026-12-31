@@ -308,7 +308,7 @@ test.describe('another speaker chosen while a press waits', () => {
     expect(await mock.count('SetBoxVolume')).toBe(0);
   });
 
-  test('a single speaker does not either, and the next one steps from its own level', async ({ app, mock }) => {
+  test('nor does a single speaker, and the next one is left alone', async ({ app, mock }) => {
     const { page } = app;
     await settle(page, 12_000);
     await choose(page, DR);
@@ -317,10 +317,16 @@ test.describe('another speaker chosen while a press waits', () => {
     await page.locator('#musicVolume').focus();
     await runFor(page, 4_000);
     await mock.resetCalls();
-    await page.locator('#volUp').click();
-    await choose(page, LR);
-    await runFor(page, 3_000);
-    expect(await mock.count('SetBoxVolume')).toBe(0);
+    for (const back of [false, true]) {
+      await page.locator('#volUp').click();
+      await expect(page.locator('#volUp')).toHaveAttribute('aria-busy', 'true');
+      await choose(page, LR);
+      await runFor(page, 200);
+      if (!back) await runFor(page, 3_000);
+      await choose(page, DR);
+      await runFor(page, 6_500);
+      expect(await mock.count('SetBoxVolume'), back ? 'back at once' : 'back later').toBe(0);
+    }
   });
 });
 
