@@ -500,3 +500,26 @@ func TestAServiceKeyTheSpeakerCannotTakeIsNotGone(t *testing.T) {
 		t.Errorf("%d keys, keysGone=%v, %d checks counted", d.keysListed(), d.r.keysGone, lateChecksGone.Load())
 	}
 }
+
+// A key the speaker did not keep natively comes back in the UPnP form at the
+// very end of the round. A press until then met an empty key.
+func TestAPressBeforeTheLastResortWriteIsADeadKey(t *testing.T) {
+	d := newAccountReadRig(t)
+	var pressed time.Time
+	d.box.set(func() {
+		d.box.source, d.box.loseNative = "UPNP", true
+		d.box.onWrite = func() {
+			d.g.now = d.g.now.Add(time.Second)
+			if d.box.upnp == 0 {
+				pressed = d.g.now // after the last native try
+			}
+		}
+	})
+	d.r.step()
+	d.expect(t, 12, 6)
+	for slot := 1; slot <= 6; slot++ {
+		if !keyWasGoneAt(slot, pressed) {
+			t.Errorf("key %d counts as working before its last-resort write", slot)
+		}
+	}
+}

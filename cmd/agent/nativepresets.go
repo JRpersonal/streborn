@@ -513,6 +513,8 @@ func verifyNativeWrites(boxHost string, specs []boxcli.PresetSpec, stillWanted f
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := boxcli.AddPreset(ctx, boxHost, slot, spec.Name, spec.StreamURL); err != nil {
 			logger.Warn("preset write: could not restore the UPnP form either", "slot", slot, "err", err)
+		} else {
+			noteKeyWritten(slot)
 		}
 		cancel()
 		time.Sleep(boxcli.WriteGap)

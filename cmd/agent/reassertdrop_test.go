@@ -563,3 +563,57 @@ func TestSourceFramesAreCounted(t *testing.T) {
 		t.Errorf("counted %d, want the standby exit and the source change", n)
 	}
 }
+
+// Switched off in the middle of the writes and on again before the sleeping
+// speaker got the rest: the wake writes it.
+func TestDroppedKeysFollowAQuickWake(t *testing.T) {
+	for written := range 6 {
+		t.Run(fmt.Sprint(written, " written"), func(t *testing.T) {
+			d := newDropRig(t)
+			d.box.play("/station?data=a")
+			d.r.step()
+			d.box.set(func() {
+				off := d.box.reads + 4 + written // see TestDroppedKeysStopWhenTheSpeakerIsSwitchedOff
+				d.box.onRead = func(n int) {
+					if n == off {
+						d.box.source = "STANDBY"
+					}
+				}
+			})
+			d.r.step()
+			d.expect(t, written, 0)
+
+			d.box.play("/station?data=a")
+			d.r.asks.noteSourceChange()
+			d.r.asks.request(nil, "standby-exit")
+			d.steps(2)
+			d.expect(t, 6, 0)
+			if d.keysListed() != 6 {
+				t.Errorf("%d keys, want 6", d.keysListed())
+			}
+		})
+	}
+}
+
+// Asleep after STR's own re-assert, with the ask that re-assert sends: the
+// keys are back at the first look, and the night stays quiet.
+func TestDroppedKeysComeBackOnceAfterAReassertAsleep(t *testing.T) {
+	for name, up := range map[string]time.Duration{"just booted": time.Minute, "up for hours": 5 * time.Hour} {
+		t.Run(name, func(t *testing.T) {
+			d := newDropRig(t)
+			d.r.started = d.g.now.Add(-up)
+			d.staysAsleep()
+			d.r.asks.requestUrgent(nil, "paired")
+			d.r.step()
+			if n := d.writes(); n != 6 || d.keysListed() != 6 {
+				t.Fatalf("%d keys after %d writes, want 6 and one each", d.keysListed(), n)
+			}
+			for start := d.g.now; d.g.now.Sub(start) < 8*time.Hour; {
+				d.r.step()
+			}
+			if n := d.writes(); n != 6 {
+				t.Errorf("%d key writes by the morning, want 6", n)
+			}
+		})
+	}
+}
