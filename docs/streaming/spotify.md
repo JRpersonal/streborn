@@ -2099,10 +2099,18 @@ speaker had left the stream before the first audio:
 | 14.8 s | the speaker attaches again, audio about 2 s later |
 
 Now a song's header pages go out as they come to a connection that has no audio
-yet (`noAudioYet`), and the first audio goes out once the speaker's lead
-(`oggLeadCapSec`) is in the batch instead of when the batch is `maxFlushAge`
-(2 s) old (`flushOpening`). Later batches are as before. The speaker's cushion is
-the lead itself then, up to 2 s less than with a first batch that had aged.
+yet (`noAudioYet`). The first audio goes out with 2 s of music in the batch
+(`openingLead`), or `maxFlushAge` (2 s) after the song's first page, whichever is
+sooner. The clock has to start with the first page: the first version started it
+with the first audio page, which the Portable's engine brings 1.5 to 2.1 s later,
+and its audio came 3.5 and 4.1 s after the first page instead of 2.0 s (ST10:
+1.5 and 1.0 s). The speaker stayed on the stream in that version, with the first
+audio 10 s after the attach. Its log names a decoded buffer of 352800 bytes (2 s
+of 16 bit stereo at 44.1 kHz) and `minBufferDepth` 1.5, taken to be seconds (`capSize`
+is 384000 on another speaker, 2 s at 48 kHz). Until
+the speaker has its whole lead (`oggLeadCapSec`), batches are 0.5 s old at most
+(`fillFlushAge`), so a small first batch is not followed by a 2 s gap; after that
+they are as before.
 
 The other speaker's side: its power key pauses the engine there, and a paused
 engine stays the account's active device until another one takes over. The

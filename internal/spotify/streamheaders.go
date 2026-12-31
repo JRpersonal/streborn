@@ -76,12 +76,35 @@ func (m *Manager) noAudioYet(sink io.Writer) bool {
 	return m.sink == sink && m.sinkFirstAudioAt.IsZero()
 }
 
-// flushOpening sends a connection its first audio when the drain is about to
-// wait for the music's pace: the speaker's whole lead is in the batch then, and
-// holding it until maxFlushAge only kept the room silent for that long. advance
+// A connection's first audio goes out with openingLead in the batch, or once
+// maxFlushAge has passed since the song's first page, whichever is sooner. The
+// speaker's own log names a decoded buffer of 352800 bytes, 2 s of 16 bit stereo
+// at 44.1 kHz, and a minimum depth of 1.5, read here as seconds: 2 s fill it.
+// Such a lead does not outlast a 2 s batch, so until the speaker has its whole
+// lead (oggLeadCapSec) the batches are fillFlushAge old at most.
+const (
+	openingLead  = 2 * vorbisRate
+	fillFlushAge = 500 * time.Millisecond
+)
+
+// flushAge is how old a batch for sink may get.
+func (d *oggDrain) flushAge(sink io.Writer) time.Duration {
+	if d.fillSink == sink {
+		return fillFlushAge
+	}
+	return maxFlushAge
+}
+
+// flushOpening sends what is in the batch when the drain is about to wait for
+// the music's pace for the first time: the speaker has its whole lead with it,
+// and the usual batches begin. advance
 // is the page in hand, counted as delivered but not in the batch yet.
 func (d *oggDrain) flushOpening(sink io.Writer, advance int64) {
-	if d.hdrSink == sink && len(d.pending) > 0 && d.m.noAudioYet(sink) {
+	if d.hdrSink != sink || d.fillSink != sink && !d.m.noAudioYet(sink) {
+		return
+	}
+	d.fillSink = nil
+	if len(d.pending) > 0 {
 		d.flushTo(sink)
 		d.flushed -= advance
 	}
