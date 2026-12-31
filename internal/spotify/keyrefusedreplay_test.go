@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // refusingEngine is a fake engine logged in as whoever state.json names (as
@@ -227,5 +228,135 @@ func TestARefusalAfterANewerSwitchIsNotTheFirstKeys(t *testing.T) {
 	}
 	if isRefused(m, keyOwner) {
 		t.Error("the first key's account is stored as refused")
+	}
+}
+
+// Spotify moves the session away while the key loads, the engine restarts, and
+// the take-back within the same press is refused: still the key's account, so
+// it is stored and another account plays the key.
+func TestARefusalAfterAnEngineRestartWithinThePressIsReplayed(t *testing.T) {
+	e := &lostLoadEngine{cluster: nothingPlays, signIn: 100 * time.Millisecond}
+	startLostLoad(t, e)
+	m := e.m
+	m.credStore = filepath.Join(filepath.Dir(m.configDir), "sp-accounts")
+	noBackgroundRead(m)
+	for _, a := range []string{keyOwner, loggedIn} {
+		writeAccountCopy(t, m, a, []byte(a+"-login"))
+		m.rememberAccountPlan(a, "premium")
+	}
+	if err := m.writeActiveCredential(storedCredential{Username: keyOwner, Data: []byte(keyOwner + "-login")}); err != nil {
+		t.Fatal(err)
+	}
+	m.noteEngineAccount(keyOwner)
+	e.user = func() string {
+		cred, _ := m.readStateCredential()
+		return cred.Username
+	}
+	e.refuse = func(n int) bool {
+		switch n {
+		case 1: // the engine goes down with this load
+			m.mu.Lock()
+			m.engineRun++
+			m.resetProductStateLocked()
+			m.mu.Unlock()
+		case 2:
+			m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+		}
+		return n == 2
+	}
+	t.Cleanup(m.bg.Wait)
+	if err := m.PlayAccount(context.Background(), publicList, keyOwner, PlayOptions{}); err != nil {
+		t.Fatalf("PlayAccount: %v", err)
+	}
+	if plays, _, _ := e.state(); plays != 3 {
+		t.Errorf("%d plays, want the lost one, the refused one and the replay", plays)
+	}
+	if !isRefused(m, keyOwner) {
+		t.Error("the refused account is not stored")
+	}
+	if got := e.user(); got != loggedIn {
+		t.Errorf("the engine is logged in as %q, want the account that can play the key", got)
+	}
+}
+
+// What the engine reported counts for a play only when it came after the play
+// began, in the same run and account; for a press the run may differ.
+func TestWhichReportsAreAboutAPlay(t *testing.T) {
+	at := time.Now()
+	run := engineRunAccount{run: 3, switches: 2, user: keyOwner, at: at}
+	for _, c := range []struct {
+		name        string
+		t           time.Time
+		said        engineRunAccount
+		play, press bool
+	}{
+		{"never", time.Time{}, run, false, false},
+		{"before", at.Add(-1), run, false, false},
+		{"same tick", at, run, true, true},
+		{"after", at.Add(1), run, true, true},
+		{"restarted", at.Add(1), engineRunAccount{run: 4, switches: 2, user: keyOwner}, false, true},
+		{"restarted, account not said yet", at.Add(1), engineRunAccount{run: 4, switches: 2}, false, true},
+		{"restarted as another account", at.Add(1), engineRunAccount{run: 4, switches: 2, user: loggedIn}, false, false},
+		{"switched", at.Add(1), engineRunAccount{run: 3, switches: 3, user: keyOwner}, false, false},
+		{"run and switches trade places", at.Add(1), engineRunAccount{run: 2, switches: 3, user: keyOwner}, false, false},
+	} {
+		if got := run.covers(c.t, c.said); got != c.play {
+			t.Errorf("%s: about the play = %v, want %v", c.name, got, c.play)
+		}
+		if got := run.coversAccount(c.t, c.said); got != c.press {
+			t.Errorf("%s: about the press = %v, want %v", c.name, got, c.press)
+		}
+	}
+}
+
+// The play is still out when a newer press switches the account, and the engine
+// then names the other account's refusal, as an event or as a log line.
+func TestAPlayIgnoresARefusalAfterANewerSwitch(t *testing.T) {
+	for name, say := range engineRefusals {
+		t.Run(name, func(t *testing.T) {
+			m, _ := switchHoldWorld(t, []string{keyOwner}, nil)
+			failPlaysSaying(t, m, func() {
+				m.mu.Lock()
+				m.accountSwitches++
+				m.mu.Unlock()
+				say(m)
+			})
+			if err := m.Play(context.Background(), plainList, PlayOptions{}); err == nil || IsAudioKeyDenied(err) {
+				t.Errorf("Play = %v, want a failure that is no refusal", err)
+			}
+		})
+	}
+}
+
+// The account plays under the same engine run as an old refusal, and the play
+// then fails for another reason: not refused.
+func TestAnOldRefusalOfTheSameRunIsNotThePlays(t *testing.T) {
+	for name, say := range engineRefusals {
+		t.Run(name, func(t *testing.T) {
+			m, _ := switchHoldWorld(t, nil, nil)
+			say(m)
+			m.bg.Wait()
+			m.clearAccountRefused(loggedIn)
+			time.Sleep(20 * time.Millisecond) // the Windows clock ticks in steps
+			failPlays(t, m)
+			if err := m.PlayAccount(context.Background(), plainList, loggedIn, PlayOptions{}); err == nil || IsAudioKeyDenied(err) {
+				t.Errorf("PlayAccount = %v, want a failure that is no refusal", err)
+			}
+			m.bg.Wait()
+			if isRefused(m, loggedIn) {
+				t.Error("the account is stored as refused")
+			}
+		})
+	}
+}
+
+// The engine's log line can reach the agent a moment after the answer.
+func TestALateLogLineStillExplainsThePlay(t *testing.T) {
+	m, _ := switchHoldWorld(t, nil, nil)
+	failPlaysSaying(t, m, func() {
+		time.AfterFunc(50*time.Millisecond, func() { engineRefusals["log line"](m) })
+	})
+	if err := m.Play(context.Background(), plainList, PlayOptions{}); !IsAudioKeyDenied(err) {
+		t.Errorf("Play = %v, want the refusal", err)
 	}
 }

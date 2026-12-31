@@ -205,6 +205,14 @@ func TestTheRefusalHoldIsBoundedAndCalledOff(t *testing.T) {
 	}
 }
 
+// engineRefusals are the two ways an engine says why it refused a play.
+var engineRefusals = map[string]func(m *Manager){
+	"event": func(m *Manager) { m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel) },
+	"log line": func(m *Manager) {
+		m.noteLibrespotLine(`level=error msg="failed handling request play" error="failed retrieving aes key with code 1"`)
+	},
+}
+
 // failPlays puts a 503 in front of the engine's /player/play, the answer to a
 // play it cannot take yet.
 func failPlays(t *testing.T, m *Manager) {
@@ -234,6 +242,7 @@ func failPlaysSaying(t *testing.T, m *Manager, say func()) {
 func TestSpotifyInfoShowsNoRefusalWhenThePlayAfterASwitchFailsOtherwise(t *testing.T) {
 	m, _ := switchHoldWorld(t, []string{keyOwner}, []string{loggedIn})
 	m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+	engineRefusals["log line"](m) // the refused account's, just as fresh
 	m.bg.Wait()
 	failPlays(t, m)
 	err := m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{})
@@ -298,12 +307,7 @@ func TestTheRefusalStaysHeldWhenAThirdAccountCouldPlayTheKey(t *testing.T) {
 // The account the key switched to is refused as well, seconds after the one that
 // was left: stored for it too, however the engine says so.
 func TestARefusalRightAfterASwitchIsStoredForTheNewAccount(t *testing.T) {
-	for name, say := range map[string]func(m *Manager){
-		"event": func(m *Manager) { m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel) },
-		"log line": func(m *Manager) {
-			m.noteLibrespotLine(`level=error msg="failed handling request play" error="failed retrieving aes key with code 1"`)
-		},
-	} {
+	for name, say := range engineRefusals {
 		t.Run(name, func(t *testing.T) {
 			m, _ := switchHoldWorld(t, []string{keyOwner}, []string{loggedIn})
 			m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
@@ -318,6 +322,62 @@ func TestARefusalRightAfterASwitchIsStoredForTheNewAccount(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The account the key switched to is refused and a third one plays the key: no
+// refusal shows at any step, the second one's included.
+func TestNoRefusalShowsWhileAThirdAccountTakesOver(t *testing.T) {
+	m, seen := switchHoldWorld(t, []string{keyOwner, thirdAcct}, []string{loggedIn, keyOwner})
+	if err := m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{}); err != nil {
+		t.Fatalf("PlayAccount: %v", err)
+	}
+	m.bg.Wait()
+	for _, s := range []string{"start", "play as " + keyOwner, "play as " + thirdAcct} {
+		if got, ok := seen[s]; !ok || got.any() {
+			t.Errorf("%s: asked=%v, shown: %+v", s, ok, got)
+		}
+	}
+}
+
+// A play on the account signed in by now, with a third one that could take
+// over: the second try after "not reachable yet", and any key on its own
+// account. An earlier refusal stays back until the audio, a new one shows.
+func TestTheHoldWithoutASwitchLastsUntilTheAudio(t *testing.T) {
+	press := func(t *testing.T) *Manager {
+		m, _ := switchHoldWorld(t, []string{keyOwner, thirdAcct}, []string{loggedIn})
+		m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+		m.bg.Wait()
+		// The first try switched and ended without a session.
+		first := m.beginRefusalHold()
+		if err := m.writeActiveCredential(storedCredential{Username: keyOwner, Data: []byte(keyOwner + "-login")}); err != nil {
+			t.Fatal(err)
+		}
+		m.noteEngineAccount(keyOwner)
+		m.endRefusalHold(context.Background(), first, ErrSpotifyNotReachable)
+		time.Sleep(20 * time.Millisecond) // the Windows clock ticks in steps
+		if err := m.PlayAccount(context.Background(), plainList, keyOwner, PlayOptions{}); err != nil {
+			t.Fatalf("PlayAccount: %v", err)
+		}
+		if got := refusalInfo(t, m); got.any() {
+			t.Fatalf("shown before the audio: %+v", got)
+		}
+		return m
+	}
+	t.Run("audio", func(t *testing.T) {
+		m := press(t)
+		time.Sleep(20 * time.Millisecond)
+		m.noteAccountStreamed()
+		if got := refusalInfo(t, m); got.any() || held(m, time.Now()) {
+			t.Errorf("after the audio: held=%v %+v", held(m, time.Now()), got)
+		}
+	})
+	t.Run("refused after all", func(t *testing.T) {
+		m := press(t)
+		m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+		if got := refusalInfo(t, m); !got.AudioKeyRefused {
+			t.Errorf("the refusal is held back: %+v", got)
+		}
+	})
 }
 
 // heldSwitch is a speaker on which a key's play with another account than the

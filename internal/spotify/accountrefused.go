@@ -185,15 +185,18 @@ type engineRunAccount struct {
 	at       time.Time
 }
 
-// covers reports whether something the engine said at t, with runStampLocked
-// at stamp, was said since r was taken and in the same engine run.
-func (r engineRunAccount) covers(t time.Time, stamp uint64) bool {
-	return !t.IsZero() && !t.Before(r.at) && stamp == r.run+r.switches
+// covers reports whether something the engine said at t, in the run said, was
+// said since r was taken and in the same engine run.
+func (r engineRunAccount) covers(t time.Time, said engineRunAccount) bool {
+	return r.coversAccount(t, said) && said.run == r.run
 }
 
-// runStampLocked numbers the engine run and the account in it: it grows with
-// every engine launch and with every account switch. Caller holds m.mu.
-func (m *Manager) runStampLocked() uint64 { return m.engineRun + m.accountSwitches }
+// coversAccount is covers for a press rather than one play: the engine may have
+// restarted since r was taken, as long as it did not change the account.
+func (r engineRunAccount) coversAccount(t time.Time, said engineRunAccount) bool {
+	return !t.IsZero() && !t.Before(r.at) && said.switches == r.switches &&
+		(said.run == r.run || said.user == "" || said.user == r.user)
+}
 
 // accountOfRun names the account of an event that happened in the engine run
 // at: the engine's fresh answer (refusalAccount) while that run is still the
@@ -233,13 +236,15 @@ func (m *Manager) accountOfRun(at engineRunAccount) string {
 // The two callers can both fire for one episode (an engine that logs each
 // refused track AND reports the stop), so a second call within the run gap of
 // the first is the same episode and asks nothing. Unless real audio played in
-// between: then it is a new episode, and the account is recorded again.
+// between: then it is a new episode, and the account is recorded again. So is
+// one in another engine run, which can be another account's. The run and not
+// accountSwitches, which counts a switch while the engine being left still talks.
 func (m *Manager) noteKeyRefusalEpisode() {
 	now := time.Now()
 	m.mu.Lock()
 	same := !m.refusalEpisodeAt.IsZero() && now.Sub(m.refusalEpisodeAt) < keyRefusalRunGap &&
-		m.refusalEpisodeAt.After(m.keyRefusalClearedAt)
-	m.refusalEpisodeAt = now
+		m.refusalEpisodeAt.After(m.keyRefusalClearedAt) && m.refusalEpisodeRun == m.engineRun
+	m.refusalEpisodeAt, m.refusalEpisodeRun = now, m.engineRun
 	at := m.engineRunNowLocked()
 	m.mu.Unlock()
 	if same {

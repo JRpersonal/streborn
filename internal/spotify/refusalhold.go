@@ -53,7 +53,7 @@ type refusalHold struct {
 	// replayAt is when the replay with another account began, moved up to
 	// its play once the engine runs as that account. Zero before a replay.
 	replayAt time.Time
-	// playAt is when the first play began on the account the key switched to.
+	// playAt is when the press's first play began.
 	playAt time.Time
 	// until is when the hold ends whatever happens.
 	until time.Time
@@ -96,8 +96,8 @@ func (m *Manager) noteRefusalReplay() {
 	}
 }
 
-// noteHeldPlay marks that the first play after the switch starts now, and
-// whether it is the press's last one whatever comes of it.
+// noteHeldPlay marks that the first play of the press starts now, and whether
+// it is the press's last one whatever comes of it.
 func (m *Manager) noteHeldPlay(h *refusalHold, last bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

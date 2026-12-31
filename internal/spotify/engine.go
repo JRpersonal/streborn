@@ -778,7 +778,7 @@ func (m *Manager) noteLibrespotLine(line string) {
 	if strings.Contains(lc, "failed handling request play") {
 		m.mu.Lock()
 		m.lastPlayFailLine = lc
-		m.lastPlayFailAt, m.lastPlayFailRun = time.Now(), m.runStampLocked()
+		m.lastPlayFailAt, m.lastPlayFailRun = time.Now(), m.engineRunNowLocked()
 		m.mu.Unlock()
 	}
 	// A resume-point recall passes skip_to_uri to seek to the last-played track; on
@@ -934,15 +934,20 @@ func (m *Manager) noteDesyncSignature() {
 // another reason right after a switch took over the refusal of the account
 // that was left, and a working account was stored as refused.
 func (m *Manager) playDenialHint(play engineRunAccount) string {
+	return m.denialHint(play.covers)
+}
+
+// denialHint is playDenialHint for the reports that about says are meant.
+func (m *Manager) denialHint(about func(t time.Time, said engineRunAccount) bool) string {
 	// The stderr line usually lands just before the API's 500, but give a
 	// slow pipe one beat before concluding there is no detail.
 	for attempt := 0; attempt < 2; attempt++ {
 		m.mu.Lock()
 		line := ""
-		if play.covers(m.lastPlayFailAt, m.lastPlayFailRun) {
+		if about(m.lastPlayFailAt, m.lastPlayFailRun) {
 			line = m.lastPlayFailLine
 		}
-		denied := play.covers(m.engineKeyDeniedAt, m.engineKeyDeniedRun)
+		denied := about(m.engineKeyDeniedAt, m.engineKeyDeniedRun)
 		m.mu.Unlock()
 		// A newer engine refuses a play outright while it backs off after a
 		// run of refused keys (keydenied.go). Either its play-failure line
