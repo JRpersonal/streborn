@@ -496,6 +496,13 @@ member that is asleep, was taken out or is muted is left as it is. A held key
 is passed on as it goes, one request per member at a time, always with the
 newest level.
 
+When the main speaker is switched on, the members join some seconds later. If
+its volume keys turned it down in the meantime, each member is turned down by
+the same number of steps about 2.5 s after it joined, never below 1. A turn-up
+is not caught up on, so the group never joins louder than its members would on
+their own. A member whose own level a person changed meanwhile keeps it, and so
+does a member without STR.
+
 ## Agent and history
 
 | Method | Path | Body | Notes |

@@ -177,10 +177,16 @@ func (s *Server) rejoinReadAgentUptime(ctx context.Context, ip string) int {
 
 // rejoinSetZone drives the master's /setZone with the given members.
 func (s *Server) rejoinSetZone(ctx context.Context, host string, master boxapi.ZoneMember, slaves []boxapi.ZoneMember) error {
+	var err error
 	if s.rejoinSetZoneFn != nil {
-		return s.rejoinSetZoneFn(ctx, host, master, slaves)
+		err = s.rejoinSetZoneFn(ctx, host, master, slaves)
+	} else {
+		err = boxapi.New(host).SetZone(ctx, master, slaves)
 	}
-	return boxapi.New(host).SetZone(ctx, master, slaves)
+	if err == nil {
+		go s.passLateSteps()
+	}
+	return err
 }
 
 // rejoinSelfDeviceID is this speaker's own deviceID as its firmware reports

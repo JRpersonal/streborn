@@ -358,6 +358,11 @@ func (s *Server) handleBoxVolume(w http.ResponseWriter, r *http.Request) {
 		s.putBackUpdateLevel(ctx, w, r, req.Value)
 		return
 	}
+	if r.Header.Get(stationVolumePeerHeader) == followPeerLate && s.lateStepsUnwanted() {
+		s.logger.Info("group volume: this speaker's level was set by hand, it keeps it")
+		writeJSON(w, http.StatusOK, map[string]int{"value": 0})
+		return
+	}
 	// Names the writer in the log, and tells a wake's restore who changed the
 	// level meanwhile (noteClientVolumeWrite).
 	s.noteClientVolumeWrite(r, req.Value)
