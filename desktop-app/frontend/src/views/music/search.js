@@ -72,7 +72,7 @@ import { FILTER_DEFAULTS } from './filtercount.js';
 import { mountFilterPanel, syncFilterButton, syncFilterPanelMode } from './filterpanel.js';
 import { discoverFiltersApply } from './ui2stations.js';
 import { loadingHTML, stateHTML } from '../../shell2/library.js';
-import { PLAY_ICON } from '../../glyphs.js';
+import { PLAY_ICON, PLUS_ICON } from '../../glyphs.js';
 
 // The UI 2.0 preview's station list says what went wrong where the list
 // would be (docs/UI-2.0.md, rule 3): listError holds the failed directory
@@ -1032,7 +1032,7 @@ export function renderSearchResults() {
         </div>
         <div class="result-actions">
           <button class="btn btn-mini play-now" data-i="${i}" title="${escapeAttr(t('search.playNow'))}" aria-label="${escapeAttr(t('search.playNow'))}">${PLAY_ICON}</button>
-          <button class="btn btn-mini pick" data-i="${i}" title="${escapeAttr(t('search.assignToKey'))}">&#10133;</button>
+          <button class="btn btn-mini pick" data-i="${i}" title="${escapeAttr(t('search.assignToKey'))}">${PLUS_ICON}</button>
           <button class="btn btn-mini fav-toggle${isFav(s) ? ' is-fav' : ''}" data-i="${i}" title="${escapeAttr(isFav(s) ? t('search.removeFav') : t('search.addFav'))}">${isFav(s) ? '&#9733;' : '&#9734;'}</button>
           ${favMode ? favMoveButtonsHTML(i, list.length) : ''}
         </div>

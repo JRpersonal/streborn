@@ -153,6 +153,78 @@ else
 fi
 if [ -e "$WORK/keep.sh.new" ]; then fail "a refused install left its staging file behind"; else ok; fi
 
+# ---- NUL bytes ---------------------------------------------------------------
+#
+# A damaged stick often returns a zeroed block. sh -n mostly accepts such a
+# copy, so the installer has to look for the NUL bytes itself. Both twins run,
+# with the shipped run.sh and with a script whose damage sits in a comment.
+
+zeroed() {
+    # $1 = source, $2 = damaged copy, $3 = first zeroed byte, $4 = how many
+    cp "$1" "$2"
+    dd if=/dev/zero of="$2" bs=1 seek="$3" count="$4" conv=notrunc 2>/dev/null
+}
+nul_refused() {
+    # $1 = what, $2 = damaged script
+    cp "$WORK/keep.sh" "$WORK/nul_dst.sh"
+    install_boot_script "$2" "$WORK/nul_dst.sh"
+    check "$1 is refused" 1 $?
+    if cmp -s "$WORK/keep.sh" "$WORK/nul_dst.sh"; then ok; else fail "$1 changed the working script"; fi
+    if [ -e "$WORK/nul_dst.sh.new" ]; then fail "$1 left its staging file behind"; else ok; fi
+}
+good_installed() {
+    # $1 = what, $2 = good script
+    cp "$WORK/keep.sh" "$WORK/nul_dst.sh"
+    install_boot_script "$2" "$WORK/nul_dst.sh"
+    check "$1: a good script gets in" 0 $?
+    if cmp -s "$2" "$WORK/nul_dst.sh"; then ok; else fail "$1: the good script was not installed whole"; fi
+}
+
+make_script "$WORK/plain.sh" 100
+for twin in "$RC" "$RUN"; do
+    eval "$(extract "$twin")"
+    _n=$(basename "$twin")
+    for src in "$WORK/plain.sh" "$RUN"; do
+        _w="$_n twin, $(basename "$src")"
+        _sz=$(wc -c < "$src" | tr -d " \t")
+        good_installed "$_w" "$src"
+        zeroed "$src" "$WORK/nul.sh" 0 512
+        nul_refused "$_w with a zeroed first block" "$WORK/nul.sh"
+        zeroed "$src" "$WORK/nul.sh" $(( _sz / 1024 * 512 )) 512
+        nul_refused "$_w with a zeroed middle block" "$WORK/nul.sh"
+        zeroed "$src" "$WORK/nul.sh" $(( _sz - 1 )) 1
+        nul_refused "$_w with a zeroed last byte" "$WORK/nul.sh"
+    done
+    good_installed "$_n twin, the shipped rc.local" "$RC"
+
+    # The point of the check: sh -n has nothing against this one.
+    zeroed "$WORK/plain.sh" "$WORK/nul.sh" 1024 512
+    if sh -n "$WORK/nul.sh" 2>/dev/null; then ok; else fail "sh -n refuses the zeroed comment block, so this file no longer shows the gap"; fi
+
+    # A tool that fails in the NUL check says nothing about the script. The
+    # stand-ins fail there only; the size check before it needs both tools.
+    tr() {
+        case "$*" in
+            *000*) [ "$TR_DIES" = early ] || head -c 700; return 1 ;;
+            *) command tr "$@" ;;
+        esac
+    }
+    for TR_DIES in early midway; do
+        good_installed "$_n twin, tr dies $TR_DIES" "$WORK/plain.sh"
+    done
+    unset -f tr
+    wc() {
+        echo x >> "$WORK/wc_calls"
+        # Third call: source size, copy size, NUL check.
+        [ "$(grep -c x "$WORK/wc_calls")" = 3 ] && return 1
+        command wc "$@"
+    }
+    rm -f "$WORK/wc_calls"
+    good_installed "$_n twin, wc fails" "$WORK/plain.sh"
+    if [ "$(grep -c x "$WORK/wc_calls")" -ge 3 ]; then ok; else fail "the wc stand-in never reached the NUL check"; fi
+    unset -f wc
+done
+
 # ---- a legitimate shrink is still allowed ----------------------------------
 #
 # The floor is there for truncation, not to freeze the script's size. Slightly
