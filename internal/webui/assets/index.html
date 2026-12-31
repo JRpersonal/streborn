@@ -211,6 +211,9 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
 .clamp2.title-open::after, .cut1.title-open::after { bottom:.25em; bottom:calc(.5lh - 6px); transform:rotate(-135deg); }
 .nowcard .st { font-size:13px; color:var(--muted); margin-top:3px; }
 .nowcard .st.list, .nowcard .st.src { font-size:12px; }
+/* The service stands back behind the playlist above it, or it reads as one
+   more name (#1077). --ph is each theme's greyest text that still meets AA. */
+.nowcard .st.src { color:var(--ph); }
 .nowcard.loading { opacity:.6; }
 .trackprog { display:flex; align-items:center; gap:8px; margin-top:8px; font-variant-numeric:tabular-nums; }
 .trackprog .tt { font-size:12px; color:var(--muted); min-width:34px; }
@@ -2592,29 +2595,30 @@ var I18NSS = {
 };
 // Where a key's music comes from (#2796): the word beside its number for radio
 // and for the music library (the desktop app's words), and the switch in the
-// keys' menu. One locale per line; pickDict merges it like the others and
+// keys' menu. viaService is the last line of Now playing, under the playlist.
+// One locale per line; pickDict merges it like the others and
 // every locale carries every key.
 var I18NKS = {
-  en:{srcRadio:"Radio",srcLib:"Library",keySrcShow:"Show source on keys"},
-  de:{srcRadio:"Radio",srcLib:"Mediathek",keySrcShow:"Quelle auf den Tasten anzeigen"},
-  nl:{srcRadio:"Radio",srcLib:"Bibliotheek",keySrcShow:"Bron op de toetsen tonen"},
-  fr:{srcRadio:"Radio",srcLib:"Bibliothèque",keySrcShow:"Afficher la source sur les touches"},
-  es:{srcRadio:"Radio",srcLib:"Biblioteca",keySrcShow:"Mostrar la fuente en las teclas"},
-  pl:{srcRadio:"Radio",srcLib:"Biblioteka",keySrcShow:"Pokazuj źródło na przyciskach"},
-  tr:{srcRadio:"Radyo",srcLib:"Kitaplık",keySrcShow:"Kaynağı tuşlarda göster"},
-  ar:{srcRadio:"راديو",srcLib:"المكتبة",keySrcShow:"إظهار المصدر على الأزرار"},
-  ja:{srcRadio:"ラジオ",srcLib:"ライブラリ",keySrcShow:"キーにソースを表示"},
-  lt:{srcRadio:"Radijas",srcLib:"Biblioteka",keySrcShow:"Rodyti šaltinį ant mygtukų"},
-  lv:{srcRadio:"Radio",srcLib:"Bibliotēka",keySrcShow:"Rādīt avotu uz pogām"},
-  uk:{srcRadio:"Радіо",srcLib:"Бібліотека",keySrcShow:"Показувати джерело на кнопках"},
-  zh:{srcRadio:"电台",srcLib:"媒体库",keySrcShow:"在预设键上显示来源"},
-  pt:{srcRadio:"Rádio",srcLib:"Biblioteca",keySrcShow:"Mostrar a fonte nos botões"},
-  sv:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Visa källan på knapparna"},
-  da:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Vis kilden på knapperne"},
-  nb:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Vis kilden på knappene"},
-  fi:{srcRadio:"Radio",srcLib:"Kirjasto",keySrcShow:"Näytä lähde painikkeissa"},
-  it:{srcRadio:"Radio",srcLib:"Libreria",keySrcShow:"Mostra la sorgente sui tasti"},
-  'zh-Hant':{srcRadio:"電台",srcLib:"音樂庫",keySrcShow:"在預設鍵上顯示來源"},
+  en:{srcRadio:"Radio",srcLib:"Library",keySrcShow:"Show source on keys",viaService:"via {{service}}"},
+  de:{srcRadio:"Radio",srcLib:"Mediathek",keySrcShow:"Quelle auf den Tasten anzeigen",viaService:"über {{service}}"},
+  nl:{srcRadio:"Radio",srcLib:"Bibliotheek",keySrcShow:"Bron op de toetsen tonen",viaService:"via {{service}}"},
+  fr:{srcRadio:"Radio",srcLib:"Bibliothèque",keySrcShow:"Afficher la source sur les touches",viaService:"via {{service}}"},
+  es:{srcRadio:"Radio",srcLib:"Biblioteca",keySrcShow:"Mostrar la fuente en las teclas",viaService:"a través de {{service}}"},
+  pl:{srcRadio:"Radio",srcLib:"Biblioteka",keySrcShow:"Pokazuj źródło na przyciskach",viaService:"przez {{service}}"},
+  tr:{srcRadio:"Radyo",srcLib:"Kitaplık",keySrcShow:"Kaynağı tuşlarda göster",viaService:"{{service}} üzerinden"},
+  ar:{srcRadio:"راديو",srcLib:"المكتبة",keySrcShow:"إظهار المصدر على الأزرار",viaService:"عبر {{service}}"},
+  ja:{srcRadio:"ラジオ",srcLib:"ライブラリ",keySrcShow:"キーにソースを表示",viaService:"{{service}} で再生"},
+  lt:{srcRadio:"Radijas",srcLib:"Biblioteka",keySrcShow:"Rodyti šaltinį ant mygtukų",viaService:"per „{{service}}“"},
+  lv:{srcRadio:"Radio",srcLib:"Bibliotēka",keySrcShow:"Rādīt avotu uz pogām",viaService:"no {{service}}"},
+  uk:{srcRadio:"Радіо",srcLib:"Бібліотека",keySrcShow:"Показувати джерело на кнопках",viaService:"через {{service}}"},
+  zh:{srcRadio:"电台",srcLib:"媒体库",keySrcShow:"在预设键上显示来源",viaService:"来自 {{service}}"},
+  pt:{srcRadio:"Rádio",srcLib:"Biblioteca",keySrcShow:"Mostrar a fonte nos botões",viaService:"via {{service}}"},
+  sv:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Visa källan på knapparna",viaService:"via {{service}}"},
+  da:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Vis kilden på knapperne",viaService:"via {{service}}"},
+  nb:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Vis kilden på knappene",viaService:"via {{service}}"},
+  fi:{srcRadio:"Radio",srcLib:"Kirjasto",keySrcShow:"Näytä lähde painikkeissa",viaService:"palvelusta {{service}}"},
+  it:{srcRadio:"Radio",srcLib:"Libreria",keySrcShow:"Mostra la sorgente sui tasti",viaService:"tramite {{service}}"},
+  'zh-Hant':{srcRadio:"電台",srcLib:"音樂庫",keySrcShow:"在預設鍵上顯示來源",viaService:"來自 {{service}}"},
 };
 // The stereo pair card on the Speakers tab (#2796), one locale per line;
 // pickDict merges it like the others and every locale carries every key.
@@ -4063,7 +4067,7 @@ function setNow(name, state, art, station, from) {
   paintNowFav(station || null);
   document.getElementById('status').innerHTML = '<span class="now clamp2" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span>' + (state || from ? '<div class="now-sub">' + (state ? '<div class="st">' + escapeHtml(state) + '</div>' : '') +
     (from && from.list ? '<div class="st list cut1" title="' + escapeHtml(from.list) + '">' + escapeHtml(from.list) + '</div>' : '') +
-    (from ? '<div class="st src">' + escapeHtml(from.service) + '</div>' : '') + '</div>' : '');
+    (from ? '<div class="st src">' + escapeHtml(fmt(T.viaService || 'via {{service}}', { service: from.service })) + '</div>' : '') + '</div>' : '');
   document.getElementById('statusCard').classList.remove('loading');
 }
 // press gives a momentary tap highlight on a control button.
