@@ -1,9 +1,11 @@
 package dlna
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -88,13 +90,45 @@ func TestDescribeLANServerFollowsNoRedirect(t *testing.T) {
 }
 
 func TestDescribeLANServerRefusesAControlURLElsewhere(t *testing.T) {
-	for _, control := range []string{"http://192.0.2.1/control", "http://music.example.com/control", "file:///control"} {
+	for _, control := range []string{"http://192.0.2.1/control", "http://nas.invalid/control", "file:///control"} {
 		srv, _ := countingServer(t, func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = fmt.Fprint(w, lanTestDescription(lanTestServerType, control))
 		})
 		if _, err := DescribeLANServer(context.Background(), srv.URL+"/desc.xml", allowLoopback); !errors.Is(err, ErrLocationRefused) {
 			t.Errorf("%s: err %v, want ErrLocationRefused", control, err)
 		}
+	}
+}
+
+// A control URL may name the server by host name: what counts is where the
+// name leads.
+func TestCheckControlURLLooksAHostNameUp(t *testing.T) {
+	ctx := context.Background()
+	if err := checkControlURL(ctx, "http://localhost:8200/control", allowLoopback); err != nil {
+		t.Errorf("a name for an allowed address: %v", err)
+	}
+	if err := checkControlURL(ctx, "http://localhost:8200/control", net.IP.IsPrivate); !errors.Is(err, ErrLocationRefused) {
+		t.Errorf("a name for a refused address: %v", err)
+	}
+}
+
+// Every scan meets the stale entries in the speakers' lists again: they must
+// not write a warning each time.
+func TestAStaleListedLocationWarnsNever(t *testing.T) {
+	var log bytes.Buffer
+	old := Logger
+	Logger = slog.New(slog.NewTextHandler(&log, nil))
+	t.Cleanup(func() { Logger = old })
+	srv := httptest.NewServer(http.NotFoundHandler())
+	loc := srv.URL + "/desc.xml"
+	srv.Close()
+	for range 3 {
+		if _, err := DescribeLANServer(context.Background(), loc, allowLoopback); err == nil {
+			t.Fatal("described a server that is gone")
+		}
+	}
+	if strings.Contains(log.String(), "level=WARN") || strings.Count(log.String(), "fetch failed") != 1 {
+		t.Errorf("log:\n%s", log.String())
 	}
 }
 

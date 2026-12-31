@@ -525,7 +525,7 @@ func (a *App) ListMediaServers(timeoutSec int) ([]LibraryServer, error) {
 		onSpeakers map[string]bool
 		answered   int
 	)
-	wg.Add(5)
+	wg.Add(4)
 	go func() {
 		defer wg.Done()
 		ssdp, ssdpErr = discoverServersFn(a.appCtx(), time.Duration(timeoutSec)*time.Second)
@@ -538,17 +538,22 @@ func (a *App) ListMediaServers(timeoutSec int) ([]LibraryServer, error) {
 		defer wg.Done()
 		local = a.probeWellKnownLocalServers(a.appCtx())
 	}()
-	go func() {
-		defer wg.Done()
-		viaBoxes = a.serversSeenBySpeakers(a.appCtx())
-	}()
 	// The music sticks in the speakers: no SSDP, each agent lists its own,
 	// next to the servers the user added to that speaker.
 	go func() {
 		defer wg.Done()
 		sticks, notices, onSpeakers, answered = a.speakerLibraries(a.appCtx())
 	}()
+	// The servers the speakers see may use the time the sources above take
+	// anyway, so a slow server gets its chance without a longer scan.
+	othersDone, viaDone := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(viaDone)
+		viaBoxes = a.serversSeenBySpeakers(a.appCtx(), othersDone)
+	}()
 	wg.Wait()
+	close(othersDone)
+	<-viaDone
 
 	seen := map[string]bool{}
 	var servers []dlna.Server

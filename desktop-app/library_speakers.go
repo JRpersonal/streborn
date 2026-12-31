@@ -21,6 +21,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -29,20 +30,14 @@ import (
 )
 
 const (
-	// speakerServersBudget bounds the whole step. The SSDP sweep next to it
-	// listens for at least 5 s, so a scan takes no longer than before.
-	speakerServersBudget = 5 * time.Second
 	// speakerServersAskTimeout bounds one speaker's answer, so a speaker that
 	// is off leaves room for the next one.
 	speakerServersAskTimeout = 3 * time.Second
-	// speakerServersEnough is how many speakers have to name a server before no
-	// further one is asked. They all sit in the same network; the second is
-	// there because one that just started knows only part of it.
-	speakerServersEnough = 2
 	// speakerServersParallel is how many speakers are asked at a time.
-	speakerServersParallel = 2
-	// speakerServersMaxAsked bounds the requests in a home with many speakers
-	// and no media server.
+	speakerServersParallel = 3
+	// speakerServersMaxAsked bounds the requests of one scan in a home with
+	// many speakers. All of them are asked, whatever the first ones named: a
+	// speaker may list only the router, or servers that are long gone.
 	speakerServersMaxAsked = 6
 	// speakerServersMaxBody and speakerServersMaxLocations bound what is taken
 	// from the speakers' answers: one answer's size, and the descriptions
@@ -50,33 +45,45 @@ const (
 	speakerServersMaxBody      = 1 << 16
 	speakerServersMaxLocations = 16
 	// speakerServersFetches is how many descriptions are fetched at a time.
-	speakerServersFetches = 4
+	speakerServersFetches = 8
 )
+
+// speakerServersBudget is the time this step always gets. The SSDP sweep next
+// to it listens for at least 5 s, so a scan takes no longer than before. A
+// variable so a test need not wait it out.
+var speakerServersBudget = 5 * time.Second
 
 // speakerServerAddrAllowed decides which addresses a media server a speaker
 // named may have. A variable so a test can let its loopback servers through.
 var speakerServerAddrAllowed = net.IP.IsPrivate
 
 // serversSeenBySpeakers asks the known speakers for the media servers they see
-// and returns the ones that answer right now.
-func (a *App) serversSeenBySpeakers(ctx context.Context) []dlna.Server {
-	boxes := speakersToAsk(a.backupBoxes())
+// and returns the ones that answer right now. It ends by itself when all have
+// answered, and otherwise once its budget is spent and othersDone is closed:
+// while the rest of the scan still runs, a slow server may take that time too.
+func (a *App) serversSeenBySpeakers(ctx context.Context, othersDone <-chan struct{}) []dlna.Server {
+	boxes := a.speakersToAsk(time.Now())
 	if len(boxes) == 0 {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, speakerServersBudget)
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	// Cancelled as soon as enough speakers named their servers.
-	askCtx, stopAsking := context.WithCancel(ctx)
-	defer stopAsking()
+	budget := time.AfterFunc(speakerServersBudget, func() {
+		select {
+		case <-othersDone:
+		case <-ctx.Done():
+		}
+		cancel()
+	})
+	defer budget.Stop()
 
 	var (
-		mu                     sync.Mutex
-		asked, answered, named int
-		locations              = map[string]bool{}
-		out                    []dlna.Server
-		askers, fetches        sync.WaitGroup
-		slots                  = make(chan struct{}, speakerServersFetches)
+		mu              sync.Mutex
+		asked, answered int
+		locations       = map[string]bool{}
+		out             []dlna.Server
+		askers, fetches sync.WaitGroup
+		slots           = make(chan struct{}, speakerServersFetches)
 	)
 	describe := func(loc string) {
 		defer fetches.Done()
@@ -110,13 +117,13 @@ func (a *App) serversSeenBySpeakers(ctx context.Context) []dlna.Server {
 		go func() {
 			defer askers.Done()
 			for b := range queue {
-				if askCtx.Err() != nil {
+				if ctx.Err() != nil {
 					return
 				}
 				mu.Lock()
 				asked++
 				mu.Unlock()
-				locs, ok := fetchSpeakerServerLocations(askCtx, client, b)
+				locs, ok := fetchSpeakerServerLocations(ctx, client, b)
 				if !ok {
 					continue
 				}
@@ -130,12 +137,6 @@ func (a *App) serversSeenBySpeakers(ctx context.Context) []dlna.Server {
 					fetches.Add(1)
 					go describe(loc)
 				}
-				if len(locs) > 0 {
-					named++
-				}
-				if named >= speakerServersEnough {
-					stopAsking()
-				}
 				mu.Unlock()
 			}
 		}()
@@ -148,22 +149,39 @@ func (a *App) serversSeenBySpeakers(ctx context.Context) []dlna.Server {
 	return out
 }
 
-// speakersToAsk picks the speakers to ask: none that is offline, the ones that
-// missed the last refresh last, and no more than speakerServersMaxAsked. The
-// STR Raspberry Pi speaker has no such list.
-func speakersToAsk(boxes []BoxInfo) []BoxInfo {
-	var ready, doubtful []BoxInfo
-	for _, b := range boxes {
-		switch {
-		case b.Host == "" || b.Port == 0 || b.Offline || b.PiSpeaker:
-		case b.Unreachable:
-			doubtful = append(doubtful, b)
-		default:
-			ready = append(ready, b)
+// speakersToAsk picks the speakers to ask, no more than speakerServersMaxAsked:
+// the ones that answered last time first, then the ones that miss probes since
+// a moment ago, and none that counts as off. It reads the cache entries
+// themselves, because a cached record carries no Offline mark. The order is
+// fixed, so the same home gives the same result every time. The STR Raspberry
+// Pi speaker has no such list.
+func (a *App) speakersToAsk(now time.Time) []BoxInfo {
+	a.discMu.Lock()
+	var entries []discEntry
+	for _, e := range a.discCache {
+		b := e.box
+		if b.Kind == "stock" || b.PiSpeaker || b.Host == "" || b.Port == 0 || e.offlineAt(now) {
+			continue
 		}
+		entries = append(entries, e)
 	}
-	ready = append(ready, doubtful...)
-	return ready[:min(len(ready), speakerServersMaxAsked)]
+	a.discMu.Unlock()
+	sort.Slice(entries, func(i, j int) bool {
+		x, y := entries[i], entries[j]
+		if x.firstMiss.IsZero() != y.firstMiss.IsZero() {
+			return x.firstMiss.IsZero()
+		}
+		if x.box.Host != y.box.Host {
+			return x.box.Host < y.box.Host
+		}
+		return x.box.Port < y.box.Port
+	})
+	entries = entries[:min(len(entries), speakerServersMaxAsked)]
+	boxes := make([]BoxInfo, 0, len(entries))
+	for _, e := range entries {
+		boxes = append(boxes, e.box)
+	}
+	return boxes
 }
 
 // fetchSpeakerServerLocations reads the description addresses one speaker

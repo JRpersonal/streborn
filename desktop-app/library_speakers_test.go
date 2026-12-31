@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -139,7 +141,7 @@ func TestAServerFromASpeakersStaleListIsNotListed(t *testing.T) {
 	gone := goneLocation(t)
 	box, _ := fakeListingSpeaker(t, listing(gone, fakeNAS(t, "uuid:nas-1", "Music NAS")))
 	a, log := libraryApp(t, nil, box)
-	got := a.serversSeenBySpeakers(context.Background())
+	got := a.serversSeenBySpeakers(context.Background(), othersAreDone())
 	if len(got) != 1 || got[0].UDN != "uuid:nas-1" {
 		t.Fatalf("servers %+v", got)
 	}
@@ -188,7 +190,7 @@ func TestASpeakerWithoutAUsableListIsHarmless(t *testing.T) {
 			t.Errorf("%s: locs %v ok %v", name, locs, ok)
 		}
 		a, log := libraryApp(t, nil, box)
-		if got := a.serversSeenBySpeakers(context.Background()); len(got) != 0 {
+		if got := a.serversSeenBySpeakers(context.Background(), othersAreDone()); len(got) != 0 {
 			t.Errorf("%s: servers %+v", name, got)
 		}
 		if !strings.Contains(log.String(), "speakersAsked=1 speakersAnswered=0") {
@@ -200,7 +202,7 @@ func TestASpeakerWithoutAUsableListIsHarmless(t *testing.T) {
 		_, _ = fmt.Fprint(w, `{"servers":[{"id":"nas-1","friendlyName":"NAS"}]}`)
 	})
 	a, _ := libraryApp(t, nil, box)
-	if got := a.serversSeenBySpeakers(context.Background()); len(got) != 0 {
+	if got := a.serversSeenBySpeakers(context.Background(), othersAreDone()); len(got) != 0 {
 		t.Errorf("no location: servers %+v", got)
 	}
 }
@@ -214,7 +216,7 @@ func TestAHostileLocationFromASpeakerIsNotFetched(t *testing.T) {
 	box, _ := fakeListingSpeaker(t, listing("http://192.0.2.1/desc.xml", "file:///etc/passwd", redirect.URL+"/desc.xml"))
 	a, _ := libraryApp(t, nil, box)
 	start := time.Now()
-	if got := a.serversSeenBySpeakers(context.Background()); len(got) != 0 {
+	if got := a.serversSeenBySpeakers(context.Background(), othersAreDone()); len(got) != 0 {
 		t.Fatalf("servers %+v", got)
 	}
 	if hits.Load() != 0 {
@@ -227,56 +229,204 @@ func TestAHostileLocationFromASpeakerIsNotFetched(t *testing.T) {
 	speakerServerAddrAllowed = net.IP.IsPrivate
 	box, _ = fakeListingSpeaker(t, listing(target.URL+"/desc.xml"))
 	a.discCache["0"] = discEntry{box: box}
-	if got := a.serversSeenBySpeakers(context.Background()); len(got) != 0 || hits.Load() != 0 {
+	if got := a.serversSeenBySpeakers(context.Background(), othersAreDone()); len(got) != 0 || hits.Load() != 0 {
 		t.Errorf("servers %+v, requests %d", got, hits.Load())
 	}
 }
 
-func TestOnlyAFewSpeakersAreAsked(t *testing.T) {
-	loc := fakeNAS(t, "uuid:nas-1", "Music NAS")
-	total := func(counts []*atomic.Int32) (n int32) {
-		for _, c := range counts {
-			n += c.Load()
-		}
-		return n
-	}
-	household := func(h http.HandlerFunc) ([]BoxInfo, []*atomic.Int32) {
-		var boxes []BoxInfo
-		var counts []*atomic.Int32
-		for range speakerServersMaxAsked + 4 {
-			b, c := fakeListingSpeaker(t, h)
-			boxes, counts = append(boxes, b), append(counts, c)
-		}
-		return boxes, counts
-	}
+// othersAreDone is a scan whose other sources have finished already.
+func othersAreDone() <-chan struct{} {
+	c := make(chan struct{})
+	close(c)
+	return c
+}
 
-	boxes, counts := household(listing(loc))
-	a, _ := libraryApp(t, nil, boxes...)
-	if got := a.serversSeenBySpeakers(context.Background()); len(got) != 1 {
-		t.Fatalf("servers %+v", got)
+// All speakers up to the limit are asked, and none beyond it. The first ones
+// may name only the router, or servers that are long gone, which used to end
+// the search before a speaker that sees the NAS was asked.
+func TestNamedAddressesDoNotEndTheSearch(t *testing.T) {
+	router := fakeNAS(t, "uuid:router", "Router")
+	gone := goneLocation(t)
+	nas := fakeNAS(t, "uuid:nas-1", "Music NAS")
+	a, _ := libraryApp(t, nil)
+	// The fakes share the loopback address, so the port decides the order the
+	// speakers are asked in. What each one lists is set once that is known.
+	var ports []int
+	lists := map[int]http.HandlerFunc{}
+	var total atomic.Int32
+	for i := range speakerServersMaxAsked + 2 {
+		b, _ := fakeListingSpeaker(t, func(w http.ResponseWriter, r *http.Request) {
+			total.Add(1)
+			_, port, _ := net.SplitHostPort(r.Host)
+			p, _ := strconv.Atoi(port)
+			lists[p](w, r)
+		})
+		ports = append(ports, b.Port)
+		a.discCache[strconv.Itoa(i)] = discEntry{box: b}
 	}
-	// Those already under way when the second list arrived may still count.
-	if n := total(counts); n > speakerServersEnough+speakerServersParallel-1 {
-		t.Errorf("%d speakers asked although two had named the server", n)
+	slices.Sort(ports)
+	for i, p := range ports {
+		switch i {
+		case 1, 2:
+			lists[p] = listing(gone)
+		case speakerServersMaxAsked - 1:
+			lists[p] = listing(router, nas)
+		default:
+			lists[p] = listing(router)
+		}
 	}
-
-	boxes, counts = household(listing())
-	a, _ = libraryApp(t, nil, boxes...)
-	a.serversSeenBySpeakers(context.Background())
-	if n := total(counts); n != speakerServersMaxAsked {
-		t.Errorf("%d speakers asked in a home without a server, want %d", n, speakerServersMaxAsked)
+	got := map[string]bool{}
+	for _, s := range a.serversSeenBySpeakers(context.Background(), othersAreDone()) {
+		got[s.UDN] = true
+	}
+	if len(got) != 2 || !got["uuid:nas-1"] || !got["uuid:router"] {
+		t.Errorf("servers %v", got)
+	}
+	if n := total.Load(); n != speakerServersMaxAsked {
+		t.Errorf("%d speakers asked, want %d", n, speakerServersMaxAsked)
 	}
 }
 
-func TestSpeakersToAskLeavesOutTheOnesThatAreOff(t *testing.T) {
-	got := speakersToAsk([]BoxInfo{
-		{Name: "missed", Host: "192.0.2.1", Port: 8888, Unreachable: true},
-		{Name: "off", Host: "192.0.2.2", Port: 8888, Offline: true, Unreachable: true},
-		{Name: "pi", Host: "192.0.2.3", Port: 8888, PiSpeaker: true},
-		{Name: "no port", Host: "192.0.2.4"},
-		{Name: "ready", Host: "192.0.2.5", Port: 8888},
-	})
-	if len(got) != 2 || got[0].Name != "ready" || got[1].Name != "missed" {
-		t.Fatalf("speakers %+v", got)
+// The marks for a speaker that is off live on the cache entry, not on the
+// record inside it, so this goes through the cache the way discovery fills it.
+func TestSpeakersThatAreOffAreNotAsked(t *testing.T) {
+	now := time.Now()
+	a, _ := libraryApp(t, nil)
+	add := func(name, host string, e discEntry) {
+		e.box.Name, e.box.Host = name, host
+		if e.box.Port == 0 {
+			e.box.Port = 8888
+		}
+		if e.box.Kind == "" {
+			e.box.Kind = "str"
+		}
+		a.discCache[host] = e
+	}
+	add("missed", "192.0.2.1", discEntry{firstMiss: now.Add(-discoveryStickyTTL / 2)})
+	add("off", "192.0.2.2", discEntry{firstMiss: now.Add(-discoveryStickyTTL - time.Second)})
+	add("remembered", "192.0.2.3", discEntry{firstMiss: now, neverAnswered: true})
+	add("restarting", "192.0.2.4", discEntry{firstMiss: now.Add(-discoveryStickyTTL - time.Second), restarting: true})
+	add("restarting too long", "192.0.2.5", discEntry{firstMiss: now.Add(-discoveryRestartGrace - time.Second), restarting: true})
+	add("pi", "192.0.2.6", discEntry{box: BoxInfo{PiSpeaker: true}})
+	add("stock", "192.0.2.7", discEntry{box: BoxInfo{Kind: "stock"}})
+	add("ready b", "192.0.2.9", discEntry{})
+	add("ready a", "192.0.2.8", discEntry{})
+	want := []string{"ready a", "ready b", "missed", "restarting"}
+	for range 20 { // a map has another order each time
+		var got []string
+		for _, b := range a.speakersToAsk(now) {
+			got = append(got, b.Name)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("asked %v, want %v", got, want)
+		}
+	}
+}
+
+// The rule for "off" is the one the served list follows.
+func TestOfflineAtAgreesWithTheServedList(t *testing.T) {
+	now := time.Now()
+	for name, e := range map[string]discEntry{
+		"answering":        {},
+		"in grace":         {firstMiss: now.Add(-discoveryStickyTTL + time.Second)},
+		"past grace":       {firstMiss: now.Add(-discoveryStickyTTL - time.Second)},
+		"restarting":       {firstMiss: now.Add(-discoveryStickyTTL - time.Second), restarting: true},
+		"past its restart": {firstMiss: now.Add(-discoveryRestartGrace - time.Second), restarting: true},
+		"remembered":       {firstMiss: now, neverAnswered: true},
+	} {
+		e.box = BoxInfo{Name: "Kitchen", Host: "192.0.2.1", Port: 8888, Kind: "str"}
+		a, _ := libraryApp(t, nil)
+		a.discCache["192.0.2.1"] = e
+		seen := map[string]BoxInfo{}
+		a.discMu.Lock()
+		a.readdOrEvictLocked(now, seen, map[string]string{})
+		a.discMu.Unlock()
+		if got, want := e.offlineAt(now), seen["192.0.2.1"].Offline; got != want {
+			t.Errorf("%s: offlineAt %v, served Offline %v", name, got, want)
+		}
+	}
+}
+
+func TestDescriptionsPerScanAreCapped(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	var many []string
+	for i := range 3 * speakerServersMaxLocations {
+		many = append(many, fmt.Sprintf("%s/%d.xml", srv.URL, i))
+	}
+	one, _ := fakeListingSpeaker(t, listing(many...))
+	two, _ := fakeListingSpeaker(t, listing(many...))
+	a, log := libraryApp(t, nil, one, two)
+	a.serversSeenBySpeakers(context.Background(), othersAreDone())
+	if n := hits.Load(); n != speakerServersMaxLocations {
+		t.Errorf("%d descriptions fetched, want %d", n, speakerServersMaxLocations)
+	}
+	if want := fmt.Sprintf("named=%d ", speakerServersMaxLocations); !strings.Contains(log.String(), want) {
+		t.Errorf("log has no %q: %s", want, log.String())
+	}
+}
+
+// A slow server may use the time the rest of the scan takes, and no more.
+func TestASlowServerGetsTheTimeTheScanTakesAnyway(t *testing.T) {
+	const slow = 600 * time.Millisecond
+	oldBudget := speakerServersBudget
+	speakerServersBudget = 100 * time.Millisecond
+	t.Cleanup(func() { speakerServersBudget = oldBudget })
+	fast := fakeNAS(t, "uuid:nas-1", "Slow NAS")
+	nas := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(slow):
+		case <-r.Context().Done():
+			return
+		}
+		resp, err := http.Get(fast)
+		if err != nil {
+			return
+		}
+		defer resp.Body.Close()
+		_, _ = io.Copy(w, resp.Body)
+	}))
+	t.Cleanup(nas.Close)
+	box, _ := fakeListingSpeaker(t, listing(nas.URL+"/desc.xml"))
+	a, _ := libraryApp(t, nil, box)
+
+	discoverServersFn = func(context.Context, time.Duration) ([]dlna.Server, error) {
+		time.Sleep(4 * slow)
+		return nil, nil
+	}
+	if got := listed(t, a, "uuid:nas-1"); len(got) != 1 {
+		t.Errorf("the scan was still running, listed %+v", got)
+	}
+	start := time.Now()
+	if got := a.serversSeenBySpeakers(context.Background(), othersAreDone()); len(got) != 0 {
+		t.Errorf("past the budget with nothing else running: %+v", got)
+	}
+	if took := time.Since(start); took >= slow {
+		t.Errorf("held the scan up for %s", took)
+	}
+}
+
+// The Library lists a pinned server under the UDN it answers with now, which
+// may be in another case than the stored one: removing it has to work, and it
+// has to be remembered once.
+func TestMediaServerIDsAreComparedWithoutCaseWhenStored(t *testing.T) {
+	a, _ := libraryApp(t, nil)
+	if err := writeManualServers([]manualMediaServer{{Server: dlna.Server{UDN: "uuid:nas-1"}}, {Server: dlna.Server{UDN: "uuid:nas-2"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.RemoveManualMediaServer("uuid:NAS-1"); err != nil {
+		t.Fatal(err)
+	}
+	if left := readManualServers(); len(left) != 1 || left[0].Server.UDN != "uuid:nas-2" {
+		t.Errorf("left %+v", left)
+	}
+	known := mergeKnownServers([]knownMediaServer{{UDN: "uuid:nas-1", Location: "http://192.0.2.9/old.xml"}},
+		[]dlna.Server{{UDN: "uuid:NAS-1", Location: "http://192.0.2.9/new.xml"}}, time.Now())
+	if len(known) != 1 || known[0].Location != "http://192.0.2.9/new.xml" {
+		t.Errorf("remembered %+v", known)
 	}
 }

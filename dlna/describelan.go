@@ -17,12 +17,16 @@ import (
 var ErrLocationRefused = errors.New("not an address on the local network")
 
 // DescribeLANServer is DescribeServer for a location another device named,
-// such as a speaker listing the media servers it sees. Such a URL is not
-// trusted: only http and https, only addresses allow accepts (checked on the
-// address actually dialled, so a host name cannot point elsewhere), no proxy
-// and no redirect. The ContentDirectory the description names has to be on an
-// allowed address too, because every later browse goes there. A nil allow
-// means private addresses only.
+// such as a speaker listing the media servers it sees. The requests made HERE,
+// the description and the validation browse, go over http or https only, to
+// addresses allow accepts (checked on the address dialled), without a proxy
+// and without following a redirect. A nil allow means private addresses only.
+//
+// The ContentDirectory the description names must be on an allowed address
+// too, a host name being looked up once for that. This is a check at this
+// moment, not a lasting guarantee: Browse and Search on the returned Server,
+// and a later DescribeServer of its Location, are ordinary requests that look
+// a name up again and follow redirects, as for a server found over SSDP.
 func DescribeLANServer(ctx context.Context, location string, allow func(net.IP) bool) (Server, error) {
 	if allow == nil {
 		allow = net.IP.IsPrivate
@@ -36,27 +40,39 @@ func DescribeLANServer(ctx context.Context, location string, allow func(net.IP) 
 	if err != nil {
 		return Server{}, err
 	}
-	if s.CDSControlURL != "" && !controlURLAllowed(s.CDSControlURL, location, allow) {
-		return Server{}, fmt.Errorf("control URL of %s: %w", hostOf(location), ErrLocationRefused)
+	if s.CDSControlURL != "" {
+		if err := checkControlURL(ctx, s.CDSControlURL, allow); err != nil {
+			if logLimiter.allow("control|" + location) {
+				Logger.Info("dlna: ignoring a listed server, its control URL is not usable on the local network",
+					"location", location, "name", s.FriendlyName, "controlURL", s.CDSControlURL, "err", err.Error())
+			}
+			return Server{}, fmt.Errorf("control URL of %s: %w", hostOf(location), err)
+		}
 	}
 	return acceptDescribed(ctx, client, s)
 }
 
-// controlURLAllowed reports whether a control URL stays on the local network:
-// an allowed address, or the very host the description itself came from.
-func controlURLAllowed(control, location string, allow func(net.IP) bool) bool {
+// checkControlURL returns an error unless every address behind the control URL
+// is one allow accepts. A host name is looked up.
+func checkControlURL(ctx context.Context, control string, allow func(net.IP) bool) error {
 	if !fetchableLocation(control) {
-		return false
+		return ErrLocationRefused
 	}
-	c, err := url.Parse(control)
+	u, err := url.Parse(control)
 	if err != nil {
-		return false
+		return ErrLocationRefused
 	}
-	if ip := net.ParseIP(c.Hostname()); ip != nil {
-		return allow(ip)
+	// An address comes back from the lookup as it is.
+	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, u.Hostname())
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrLocationRefused, err)
 	}
-	l, err := url.Parse(location)
-	return err == nil && strings.EqualFold(c.Hostname(), l.Hostname())
+	for _, a := range addrs {
+		if !allow(a.IP) {
+			return fmt.Errorf("%w: %s", ErrLocationRefused, a.IP)
+		}
+	}
+	return nil
 }
 
 // lanOnlyClient refuses to dial an address allow does not accept, uses no

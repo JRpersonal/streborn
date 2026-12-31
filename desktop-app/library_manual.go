@@ -244,7 +244,7 @@ func (a *App) AddMediaServerByURL(urlOrIP string) (LibraryServer, error) {
 	list := readManualServers()
 	replaced := false
 	for i := range list {
-		if list[i].Server.UDN == s.UDN {
+		if mediaServerKey(list[i].Server.UDN) == mediaServerKey(s.UDN) {
 			list[i] = manualMediaServer{Location: loc, Server: s}
 			replaced = true
 			break
@@ -279,13 +279,14 @@ func (a *App) AddMediaServerByURL(urlOrIP string) (LibraryServer, error) {
 
 // RemoveManualMediaServer removes a manually added media server (by
 // UDN) from the persisted list and the browse cache. Servers found
-// via SSDP are unaffected.
+// via SSDP are unaffected. The Library shows a pinned server under the UDN it
+// answers with now, which may be in another case than the stored one.
 func (a *App) RemoveManualMediaServer(udn string) error {
 	manualServersMu.Lock()
 	list := readManualServers()
 	out := list[:0]
 	for _, m := range list {
-		if m.Server.UDN != udn {
+		if mediaServerKey(m.Server.UDN) != mediaServerKey(udn) {
 			out = append(out, m)
 		}
 	}

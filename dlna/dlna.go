@@ -660,7 +660,9 @@ func fetchDeviceDescription(ctx context.Context, location string) (Server, error
 }
 
 // fetchDeviceDescriptionVia is fetchDeviceDescription over the given client;
-// nil means the default one.
+// nil means the default one. A given client means the location came from
+// another device's list, which goes stale all the time: a failed fetch is then
+// one Info line per location and interval, not a warning on every scan.
 func fetchDeviceDescriptionVia(ctx context.Context, client *http.Client, location string) (Server, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, location, nil)
 	if err != nil {
@@ -674,18 +676,27 @@ func fetchDeviceDescriptionVia(ctx context.Context, client *http.Client, locatio
 	// through, so its native STORED_MUSIC source worked but the phone browse
 	// reported it offline. The 20s ceiling only guards a caller that passed a
 	// deadline-less ctx; every real caller sets one.
+	logFailed := func(msg string, err error) {
+		Logger.Warn(msg, "location", location, "err", err.Error())
+	}
 	if client == nil {
 		client = &http.Client{Timeout: 20 * time.Second}
+	} else {
+		logFailed = func(msg string, err error) {
+			if logLimiter.allow("listed|" + location) {
+				Logger.Info(msg, "location", location, "err", err.Error())
+			}
+		}
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		Logger.Warn("dlna: device description fetch failed", "location", location, "err", err.Error())
+		logFailed("dlna: device description fetch failed", err)
 		return Server{}, err
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		Logger.Warn("dlna: device description read failed", "location", location, "err", err.Error())
+		logFailed("dlna: device description read failed", err)
 		return Server{}, err
 	}
 	var root rootDevice
