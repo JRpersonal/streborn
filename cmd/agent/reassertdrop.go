@@ -3,7 +3,7 @@
 //
 // The start-up re-assert (autopair) waits while the speaker plays, so it can
 // land minutes after the boot, on the first standby. The firmware drops its
-// key list on it, the #119 guard rightly keeps the writes out of the sleeping
+// key list on it, the #119 guard kept the writes out of the sleeping
 // speaker, and the wake that follows is usually a play. The forced pass was
 // then held for forcedPlayHoldCeiling, and every short listening session
 // started that wait again: a Wave (scm) showed "PRESET EMPTY" for a quarter of
@@ -191,6 +191,7 @@ func (r *reconciler) writeDroppedKeys(src string) bool {
 				"slot", slot, "err", err)
 			return false
 		}
+		noteKeyWritten(slot)
 	}
 	if left, err := r.keysMissing(); err != nil || len(left) > 0 {
 		r.dropSettled = dropped

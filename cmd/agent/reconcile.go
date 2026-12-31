@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -846,6 +847,7 @@ func (r *reconciler) step() {
 	retryDeferred, retryHeldSrc := r.gateRetryForce(force)
 	if !retryDeferred {
 		r.retryHoldLogged = false
+		force = !r.fullDone || r.forceHeld // the gate may have dropped the hold
 	}
 	if !retryDeferred && !force && r.asks.ask.CompareAndSwap(true, false) {
 		force = r.consumeAsk()
@@ -890,6 +892,26 @@ func (r *reconciler) step() {
 	r.waitForNextPass()
 }
 
+// dropHoldAsleep ends the hold of a forced pass on a speaker that was switched
+// off while its music held it. No write has failed here, so it is no retry:
+// the wake asks for the full write again, and until then the ordinary pass
+// looks after lost keys (asleepWriteDue). The speaker was awake until now, so
+// this is a new sleep.
+func (r *reconciler) dropHoldAsleep() {
+	r.logger.Info("preset reconcile: the speaker went to standby while its forced pass was held, the wake asks for it again")
+	r.forceHeld = false
+	r.forceHeldSince = time.Time{}
+	r.userHeldSrc = ""
+	r.setupHeldSrc = ""
+	r.ceilingListedLogged = false
+	r.forceKeysDead = false
+	r.nativePlay = nativeStation{}
+	r.asleepWrites = 0
+	// The ask that armed the pass must not use up the wake's own.
+	r.asks.last.Store(0)
+	r.asks.urgentLast.Store(0)
+}
+
 // gateRetryForce is phase 1. It reports whether this iteration's forced pass
 // is a steady-state retry that must be held because the box sleeps or cannot
 // be read, and the reading it was held on.
@@ -905,6 +927,10 @@ func (r *reconciler) gateRetryForce(force bool) (retryDeferred bool, retryHeldSr
 		// STANDBY before the first press, and gating it would regress the
 		// first-press-after-reboot registration (#4).
 		if src := r.nowPlayingSource(r.boxHost); src == "STANDBY" || src == "" {
+			if src == "STANDBY" && r.fullDone {
+				r.dropHoldAsleep()
+				return false, ""
+			}
 			switch retryHoldDecision(src, r.asks.ask.Load(), r.asks.standbyOK.Load()) {
 			case retryHoldRunAsk:
 				// User-present evidence (repeated dead-key presses): the
@@ -1764,7 +1790,9 @@ func (r *reconciler) keysMissingOnBox() ([]int, error) {
 // starts the deep-standby countdown over (#119), so there is one per loss at
 // most, the pauses grow, and after the third the keys wait for the wake: an
 // evening of trying out music servers costs two writes, and a firmware that
-// keeps reading its account cannot keep the speaker from its deep sleep.
+// keeps reading its account cannot keep the speaker from its deep sleep. The
+// second and third are for later losses only: a write that failed is not
+// tried again before the wake (gateRetryForce).
 var asleepWriteQuiet = [...]time.Duration{2 * time.Minute, 30 * time.Minute, 2 * time.Hour}
 
 // asleepWriteDue reports whether lost keys may be written into a speaker that
@@ -1801,10 +1829,12 @@ func (r *reconciler) startingUnderWrite(src string, playing, playKnown bool) str
 func sourceAsleep(src string) bool { return src == "STANDBY" || src == "" }
 
 // keyLost reports whether the speaker's list lacks a key it should hold: one
-// of the store's, or a placeholder.
-func keyLost(want map[int]bool, boxLocs map[int]string) bool {
+// of the store's, or a placeholder. The key of a service the speaker does not
+// offer (skips) is not one: it cannot be written back anyway.
+func keyLost(want map[int]bool, boxLocs map[int]string, skips []nativeSlotSkip) bool {
 	for slot := range want {
-		if _, onBox := boxLocs[slot]; !onBox {
+		skipped := slices.ContainsFunc(skips, func(s nativeSlotSkip) bool { return s.Slot == slot })
+		if _, onBox := boxLocs[slot]; !onBox && !skipped {
 			return true
 		}
 	}
@@ -2001,12 +2031,12 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 		logger.Info("preset reconcile: rewriting slots the speaker stored itself (hold gesture) onto their own stream proxy",
 			"slots", reowned)
 	}
-	r.keysGone = keyLost(strSlots, boxLocs)
 	// Native service keys (Pandora, iHeartRadio): written back as their own
 	// ContentItem only when the speaker does not already hold it, and only
 	// while it offers the service. Never deleted.
 	nativeWrites, nativeSkips := planNativeSlots(stick, entries, lazySourceReady(boxHost))
 	logNativeSkips(nativeSkips, logger)
+	r.keysGone = keyLost(strSlots, boxLocs, nativeSkips)
 	syncFailed := false
 	// The FORCED pass is held while the box is on a source somebody picked
 	// (forcedWriteHold, above). The routine pass was not, and it writes too:
@@ -2095,9 +2125,18 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 			lostSlots = append(lostSlots, spec.Slot)
 		}
 	}
+	for _, p := range nativeWrites {
+		if _, onBox := boxLocs[p.Slot]; !onBox {
+			lostSlots = append(lostSlots, p.Slot)
+		}
+	}
 	writtenBack := noteKeyWriteBack(lostSlots)
 	if len(nativeWrites) > 0 {
-		restored += len(writeNativeSlots(boxHost, nativeWrites, logger))
+		took := writeNativeSlots(boxHost, nativeWrites, logger)
+		for _, slot := range took {
+			noteKeyWritten(slot)
+		}
+		restored += len(took)
 	}
 	if len(missing) > 0 {
 		r.noteFullWrite(forceFull, reassertDrop)
@@ -2123,7 +2162,7 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 		// CLI answer; anything stamped from here on belongs to this sweep.
 		sweepStart := time.Now()
 		boxwrites.NoteN("addpreset", srcBefore, len(missing))
-		errs := boxcli.SyncAllPresets(context.Background(), boxHost, missing)
+		errs := boxcli.SyncPresets(context.Background(), boxHost, missing, noteKeyWritten)
 		writesDone := time.Now()
 		if srcAfter := r.nowPlayingSource(boxHost); srcAfter != srcBefore {
 			logger.Warn("preset forensics: the box changed source across a preset write",

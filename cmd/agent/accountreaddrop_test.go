@@ -398,3 +398,105 @@ func TestAPressBeforeTheWritesIsADeadKey(t *testing.T) {
 		t.Error("an hour later a store is the speaker's own")
 	}
 }
+
+// Switched off while the music still held the forced pass the wake had asked
+// for: the hold ends with the music, and the sleeping speaker gets its lost
+// keys like any other.
+func TestAHeldPassThatFallsAsleepGetsItsKeysBack(t *testing.T) {
+	for _, c := range []struct {
+		name, source string
+		lostBefore   bool // the account read came while it played
+	}{
+		{"radio, keys lost asleep", "LOCAL_INTERNET_RADIO", false},
+		{"AirPlay, keys lost asleep", "AIRPLAY", false},
+		{"AirPlay, keys lost before", "AIRPLAY", true},
+		{"UPnP, keys lost before", "UPNP", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d := newAccountReadRig(t)
+			d.box.play("/station?data=a")
+			d.box.set(func() {
+				d.box.source = c.source
+				if !c.lostBefore {
+					for slot := 1; slot <= 6; slot++ {
+						d.box.keys[slot] = "/station?data=x"
+					}
+				}
+			})
+			if !c.lostBefore {
+				lateAccountRead.Store(0)
+			}
+			d.r.asks.request(nil, "standby-exit")
+			d.r.step()
+			if !d.r.forceHeld {
+				t.Fatal("want the pass held by the music")
+			}
+			d.expect(t, 0, 0)
+
+			d.box.set(func() { d.box.source = "STANDBY" })
+			d.staysAsleep()
+			if !c.lostBefore {
+				d.r.step()
+				d.readAccount()
+			}
+			for start := d.g.now; d.g.now.Sub(start) < 8*time.Hour; {
+				d.r.step()
+			}
+			if n := d.writes(); n != 6 || d.keysListed() != 6 {
+				t.Errorf("%d keys after %d writes, want 6 and one each", d.keysListed(), n)
+			}
+
+			passes := len(d.passes)
+			d.box.set(func() { d.box.source, d.box.status, d.box.onWrite = "UPNP", "STOP_STATE", nil })
+			d.r.asks.request(nil, "standby-exit")
+			d.r.step()
+			if len(d.passes) != passes+1 || !d.passes[passes] {
+				t.Errorf("passes after the wake %v, want a forced one", d.passes[passes:])
+			}
+		})
+	}
+}
+
+// A speaker that refuses its keys is still left alone all night.
+func TestAFailedPassStaysHeldAsleep(t *testing.T) {
+	d := newAccountReadRig(t)
+	d.r.fullDone, d.r.forceHeld = false, true
+	d.steps(8 * 12)
+	d.expect(t, 0, 0)
+}
+
+// A press on a key that is already back is answered by the speaker, also while
+// the rest of the round is still being written.
+func TestAPressOnAKeyAlreadyBackIsNotDead(t *testing.T) {
+	d := newAccountReadRig(t)
+	d.box.set(func() {
+		d.box.source = "UPNP"
+		d.box.onWrite = func() { d.g.now = d.g.now.Add(time.Second) }
+	})
+	start := d.g.now
+	d.r.step()
+	between := start.Add(3500 * time.Millisecond) // three of six are written
+	gone := 0
+	for slot := 1; slot <= 6; slot++ {
+		if keyWasGoneAt(slot, between) {
+			gone++
+		}
+	}
+	if gone != 3 {
+		t.Errorf("%d keys count as gone in the middle of the round, want 3", gone)
+	}
+}
+
+// A service the speaker does not offer is no key lost to an account read.
+func TestAServiceKeyTheSpeakerCannotTakeIsNotGone(t *testing.T) {
+	d := newAccountReadRig(t)
+	d.box.set(func() { d.box.source = "UPNP" })
+	_ = d.r.store.SetSlot(presets.Preset{Slot: 6, Name: "Service", Type: presets.TypeNative,
+		Native: &presets.NativeItem{Source: "PANDORA", ItemType: "stationurl", Location: "1"}})
+	d.r.step()
+	d.r.recheck.Store(true)
+	d.r.step()
+	if d.keysListed() != 5 || d.r.keysGone || lateChecksGone.Load() != 0 {
+		t.Errorf("%d keys, keysGone=%v, %d checks counted", d.keysListed(), d.r.keysGone, lateChecksGone.Load())
+	}
+}

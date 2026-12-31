@@ -228,15 +228,11 @@ func (d *dropRig) expect(t *testing.T, native, upnp int) {
 	}
 }
 
-// The reporter's timeline. Asleep, nothing is written. A play from the app
-// wakes the speaker, and all six keys are back within a minute, with the
-// station still playing and no full pass into it afterwards.
+// The reporter's timeline. A play from the app wakes the speaker before its
+// keys are back, and all six are there within a minute, with the station still
+// playing and no full pass into it afterwards.
 func TestDroppedKeysComeBackSoonAfterTheWake(t *testing.T) {
 	d := newDropRig(t)
-	d.r.asks.requestUrgent(nil, "paired")
-	d.r.step()
-	d.expect(t, 0, 0)
-
 	woke := d.g.now
 	d.userPlay = woke
 	d.g.now = woke.Add(12 * time.Second)
@@ -263,7 +259,8 @@ func TestDroppedKeysComeBackSoonAfterTheWake(t *testing.T) {
 }
 
 // Switched off between the look that saw it playing and the writes, or between
-// two of them: not one write follows.
+// two of them: the writes stop there, and the sleeping speaker gets the rest
+// once (asleepWriteDue).
 func TestDroppedKeysStopWhenTheSpeakerIsSwitchedOff(t *testing.T) {
 	for written := range 6 {
 		t.Run(fmt.Sprint(written, " written"), func(t *testing.T) {
@@ -285,14 +282,11 @@ func TestDroppedKeysStopWhenTheSpeakerIsSwitchedOff(t *testing.T) {
 			if !d.r.forceHeld || d.r.fullPresetWriteAt.Load() > d.g.sent.Unix() {
 				t.Error("the pass must stay held and the drop unanswered")
 			}
-			d.steps(2) // asleep
-			d.expect(t, written, 0)
-
-			// The next wake writes the rest.
-			d.box.play("/station?data=a")
-			d.r.asks.noteSourceChange()
-			d.steps(2)
-			d.expect(t, 6, 0)
+			d.staysAsleep()
+			d.steps(12)
+			if n := d.writes(); n != 6 || d.keysListed() != 6 {
+				t.Errorf("asleep: %d keys after %d writes, want 6 and one each", d.keysListed(), n)
+			}
 		})
 	}
 }
@@ -311,7 +305,7 @@ func TestDroppedKeysDisturbedStationIsNotTriedAgain(t *testing.T) {
 }
 
 // A power-off whose source frame comes before now_playing says STANDBY is
-// still a power-off: the next wake writes the rest.
+// still a power-off: the drop is not settled, and the rest follows.
 func TestDroppedKeysPowerOffFrameFirstIsNoDisturbance(t *testing.T) {
 	d := newDropRig(t)
 	d.box.play("/station?data=a")
@@ -323,12 +317,16 @@ func TestDroppedKeysPowerOffFrameFirstIsNoDisturbance(t *testing.T) {
 			d.box.set(func() { d.box.source = "STANDBY" })
 		}
 	}
-	d.steps(3)
-	d.expect(t, 1, 0)
-	d.box.set(func() { d.box.onWrite = nil })
-	d.box.play("/station?data=a")
 	d.steps(2)
-	d.expect(t, 6, 0)
+	d.expect(t, 1, 0)
+	if d.r.dropSettled.Equal(d.g.sent) {
+		t.Error("the power-off was taken for a disturbed station")
+	}
+	d.staysAsleep()
+	d.steps(2)
+	if n := d.writes(); n != 6 || d.keysListed() != 6 {
+		t.Errorf("%d keys after %d writes, want 6 and one each", d.keysListed(), n)
+	}
 }
 
 // Somebody starts another station while the keys are written: stop, and write

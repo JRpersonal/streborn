@@ -485,6 +485,8 @@ func verifyNativeWrites(boxHost string, specs []boxcli.PresetSpec, stillWanted f
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := boxcli.AddPresetNative(ctx, boxHost, slot, spec.Name, spec.NativeLocation); err != nil {
 			logger.Warn("preset write: the box refused a native re-write", "slot", slot, "err", err)
+		} else {
+			noteKeyWritten(slot)
 		}
 		cancel()
 		// Space the commands out: each one is its own TAP connection, and six
