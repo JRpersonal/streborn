@@ -14,7 +14,7 @@ const B = { host: 'b', port: 1 };
 // at: the speakers' levels; readMs, readFails, writeMs, writeFails per host.
 function world(at) {
   const w = { at: { ...at }, readMs: {}, readFails: {}, writeMs: {}, writeFails: {}, sent: [], reads: [], said: [], told: [], here: true };
-  const late = (ms) => new Promise((r) => { setTimeout(r, ms || 0); });
+  const late = (ms) => new Promise((r) => { if (ms) setTimeout(r, ms); else r(); });
   const throttle = makePerHostThrottle(async (host, port, v) => {
     w.sent.push(`${host}${v}`);
     const fails = w.writeFails[host];
@@ -235,6 +235,23 @@ describe('a speaker that does not take a level', () => {
     await run(2000);
     expect(w.levels.level('a')).toBe(10);
     expect(w.reads).toHaveLength(2);
+  });
+
+  it('refused in the moment of the answer: it is asked again a little later, not at once', async () => {
+    const w = world({ a: 10 });
+    await w.know(A);
+    w.writeFails.a = true;
+    w.readMs.a = 100;
+    w.writeMs.a = 100;
+    w.levels.set(A, 30);
+    w.levels.read(A);
+    // From now on it answers at once, in the same millisecond.
+    // A loop would end after 20 of them, so the test fails instead of hanging.
+    let asked = 0;
+    Object.defineProperty(w.readMs, 'a', { get: () => (++asked > 20 ? 60_000 : 0) });
+    await run(1000);
+    expect(asked).toBeLessThan(5);
+    expect(w.levels.level('a')).toBe(10);
   });
 
   it('hanging: up stops a few steps above, down does not', async () => {

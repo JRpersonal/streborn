@@ -175,7 +175,11 @@ export function createSpeakerLevels({ read, write }) {
       const v = data && data.volume && data.volume.actual;
       if (write.touchedSince(askedAt, box.host)) {
         // It did not take what it was sent meanwhile: where it is now is not known.
-        if (s.level === null && !write.open(box.host)) return readLevel(box);
+        // Not in the same moment, or that answer would count as older as well.
+        if (s.level === null && !write.open(box.host)) {
+          await new Promise((next) => { setTimeout(next, LOOK_MS); });
+          return readLevel(box);
+        }
         answered(box);
         return { data, level: null };
       }
