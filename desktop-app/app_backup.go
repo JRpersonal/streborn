@@ -515,10 +515,6 @@ var readSpeakerID = func(ctx context.Context, host string) string {
 // needs milliseconds.
 var restoreAskBudget = 3 * time.Second
 
-// restoreAnswerFresh is how long an answer counts. Addresses can change while
-// other speakers are being written, so an older one is asked for again.
-var restoreAnswerFresh = 5 * time.Second
-
 // whoAnswer is who a speaker says it is: every id it gives (a speaker with
 // two network chips has two), and whether it answered at all.
 type whoAnswer struct {
@@ -576,32 +572,39 @@ func (a *App) agentVersionWithin(ctx context.Context, b BoxInfo) map[string]stri
 type whoMemo struct {
 	ask func(b BoxInfo) whoAnswer
 	mu  sync.Mutex
-	got map[string]whoEntry
-}
-
-type whoEntry struct {
-	ans whoAnswer
-	at  time.Time
+	got map[string]whoAnswer
 }
 
 func (m *whoMemo) forget() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.got = map[string]whoEntry{}
+	m.got = map[string]whoAnswer{}
+}
+
+// forgetAnswers is called when a write begins: an address can change hands
+// while it runs, so the next row asks again. Silent ones stay remembered.
+func (m *whoMemo) forgetAnswers() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for key, ans := range m.got {
+		if ans.answered {
+			delete(m.got, key)
+		}
+	}
 }
 
 func (m *whoMemo) who(b BoxInfo) whoAnswer {
 	key := fmt.Sprintf("%s:%d", b.Host, b.Port)
 	m.mu.Lock()
-	e, ok := m.got[key]
+	ans, ok := m.got[key]
 	m.mu.Unlock()
-	if ok && (!e.ans.answered || time.Since(e.at) < restoreAnswerFresh) {
-		return e.ans
+	if ok {
+		return ans
 	}
-	ans := m.ask(b)
+	ans = m.ask(b)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.got[key] = whoEntry{ans, time.Now()}
+	m.got[key] = ans
 	return ans
 }
 
@@ -792,6 +795,7 @@ func restoreBackup(doc backupFile, rows []restoreRow, boxes []BoxInfo, deps rest
 		}
 		used[target.Host] = true
 		written = append(written, ids...)
+		memo.forgetAnswers()
 		if r.Presets && len(src.Presets) > 0 {
 			all := presetsUpTo(src.Presets, presetRowSize*2)
 			fit := presetsUpTo(src.Presets, deps.maxSlot(*target))

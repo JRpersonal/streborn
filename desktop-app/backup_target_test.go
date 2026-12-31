@@ -205,7 +205,7 @@ func TestARestoreDoesNotTrustARecordThatMixesTwoSpeakers(t *testing.T) {
 	// What is written by id names the speaker that is there.
 	box := BoxInfo{Host: "192.0.2.10", DeviceID: idKitchen, BoxDeviceID: idBedroom}
 	got, _, why := restoreTarget(restoreRow{Host: box.Host, DeviceID: idBedroom}, []BoxInfo{box},
-		&whoMemo{got: map[string]whoEntry{}, ask: func(BoxInfo) whoAnswer { return whoAnswer{ids: []string{idBedroom}, answered: true} }})
+		&whoMemo{got: map[string]whoAnswer{}, ask: func(BoxInfo) whoAnswer { return whoAnswer{ids: []string{idBedroom}, answered: true} }})
 	if why != "" || got.DeviceID != idBedroom {
 		t.Errorf("target %+v, %q", got, why)
 	}
@@ -234,10 +234,8 @@ func TestSilentSpeakersDoNotAddUpInARestore(t *testing.T) {
 	}
 	oldID := readSpeakerID
 	readSpeakerID = func(ctx context.Context, _ string) string { <-ctx.Done(); return "" }
-	oldFresh := restoreAnswerFresh
 	restoreAskBudget = 300 * time.Millisecond
-	restoreAnswerFresh = 0 // a silent speaker is remembered however long ago it was asked
-	t.Cleanup(func() { readSpeakerID, restoreAskBudget, restoreAnswerFresh = oldID, 3*time.Second, oldFresh })
+	t.Cleanup(func() { readSpeakerID, restoreAskBudget = oldID, 3*time.Second })
 	for _, silent := range []int{3, 6} {
 		var doc backupFile
 		var boxes []BoxInfo
@@ -275,27 +273,27 @@ func TestSilentSpeakersDoNotAddUpInARestore(t *testing.T) {
 	}
 }
 
-// An answer is good for a moment only: a speaker written after the others is
-// asked again, since the addresses may have changed meanwhile.
-func TestAnOldAnswerIsAskedForAgain(t *testing.T) {
-	old := restoreAnswerFresh
-	t.Cleanup(func() { restoreAnswerFresh = old })
+// An answer does not outlast a write to another speaker: the addresses may
+// have changed meanwhile.
+func TestAnAnswerIsAskedForAgainAfterAWrite(t *testing.T) {
 	for name, c := range map[string]struct {
-		fresh time.Duration
-		want  string
-	}{"old": {0, restoreNotFound}, "fresh": {time.Hour, ""}} {
-		restoreAnswerFresh = c.fresh
+		now  string // who has the bedroom's address after the first write
+		want string
+	}{
+		"address taken over during the first write": {idNew, restoreNotFound},
+		"nothing changed": {idBedroom, ""},
+	} {
 		h := &restoreHarness{}
 		n := &network{ids: map[string]string{"192.0.2.10": idKitchen, "192.0.2.11": idBedroom}, after: knownHousehold()}
 		d := n.deps(h)
 		write := d.writePresets
 		d.writePresets = func(b BoxInfo, ps []Preset) (int, error) {
-			n.ids["192.0.2.11"] = idNew // another speaker has the address now
+			n.ids["192.0.2.11"] = c.now
 			return write(b, ps)
 		}
 		res := restoreBackup(twoSpeakerBackup(), ownRows(), knownHousehold(), d)
-		if len(res) != 2 || res[0].Error != "" || res[1].Error != c.want {
-			t.Errorf("%s: result %+v", name, res)
+		if len(res) != 2 || res[0].Error != "" || res[1].Error != c.want || (len(h.written["192.0.2.11"]) > 0) != (c.want == "") {
+			t.Errorf("%s: result %+v, written %v", name, res, h.written)
 		}
 	}
 }
