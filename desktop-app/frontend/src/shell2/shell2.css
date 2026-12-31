@@ -2020,6 +2020,7 @@ html.ui2 .ui2-player .status-bar:has(.now-cover:not(.hidden)) { padding-inline-s
 @container ui2shell (1000px <= width < 1100px) {
   html.ui2 .ui2-player { column-gap: var(--u-space-1); padding-inline: var(--u-space-3); }
   html.ui2 :is(.ui2-player-side, .ui2-player-sound, .ui2-player .controls, .ui2-player .volume-control) { gap: var(--u-space-1); }
+  html.ui2 .ui2-player-groupvol .group-vol-row { min-width: 140px; }
 }
 
 /* What plays over the whole width of the player, above the buttons, where its
