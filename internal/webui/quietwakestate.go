@@ -52,6 +52,11 @@ type quietWakeState struct {
 	// moves from here on is not the firmware coming up (noteLevel). A silent
 	// wake for a play has no such phase. Guarded by mu.
 	phaseOver bool
+	// late is how many steps the main speaker was turned down while this one
+	// was waking up, and lateID which of its power-ons that was. lateDone is
+	// the last one that counted (groupvolumelate.go). Guarded by mu.
+	late             int
+	lateID, lateDone int64
 	// switchedOff: the speaker was switched off during this wake, so the wake
 	// is over and whoever switches it on next is not STR. It counts only while
 	// the group episode runs (switchedOffInEpisode). muteLeft: the mute of that
@@ -340,6 +345,7 @@ func (q *quietWakeState) arm(in wakeLevelInputs, window time.Duration) {
 	defer q.mu.Unlock()
 	if q.until.IsZero() {
 		q.in = in
+		q.late = 0
 	} else {
 		if q.in.remembered <= 0 {
 			q.in.remembered = in.remembered

@@ -315,14 +315,6 @@ func (l *newPlayLevelState) echoOf(level int, own bool) (bool, int) {
 	return false, 0
 }
 
-// moveEcho makes level the one a running watch puts back. The speaker can still
-// set its power-on level over a turn-down from before it joined its group.
-func (l *newPlayLevelState) moveEcho(level int) {
-	l.mu.Lock()
-	l.echoRestored, l.echoPrev = level, level
-	l.mu.Unlock()
-}
-
 // echoActive reports whether the watch of generation gen still runs.
 func (l *newPlayLevelState) echoActive(gen uint64) bool {
 	l.mu.Lock()

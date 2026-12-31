@@ -3,12 +3,14 @@ package webui
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"os"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -36,18 +38,55 @@ func (l *lateLog) has(part string) bool {
 	return strings.Contains(l.b.String(), part)
 }
 
-const lateDecided = "the group is not playing together right now"
+// lateNet carries the main speaker's requests to the members' agents. A member
+// without one does not answer.
+type lateNet struct {
+	mu     sync.Mutex
+	agents map[string]http.HandlerFunc
+	told   []int // every count of steps that arrived
+}
+
+func (n *lateNet) RoundTrip(r *http.Request) (*http.Response, error) {
+	body, _ := io.ReadAll(r.Body)
+	n.mu.Lock()
+	h := n.agents[r.URL.Hostname()]
+	var st lateSteps
+	if h != nil && json.Unmarshal(body, &st) == nil && r.URL.Path == lateStepsPath {
+		n.told = append(n.told, st.Down)
+	}
+	n.mu.Unlock()
+	if h == nil {
+		return nil, errors.New("no answer")
+	}
+	w := httptest.NewRecorder()
+	h(w, httptest.NewRequest(r.Method, r.URL.Path, bytes.NewReader(body)))
+	return w.Result(), nil
+}
+
+func (n *lateNet) steps() []int {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return append([]int{}, n.told...)
+}
+
+func (n *lateNet) agent(ip string, h http.HandlerFunc) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.agents[ip] = h
+}
 
 // lateServer is the main speaker at 20, switched on 15 s ago, with no member in
-// its live zone yet. form is the /setZone that brings both in.
-func lateServer(t *testing.T, z zones.Zone) (s *Server, fl *followFleet, log *lateLog, form func()) {
+// its live zone yet. form is the /setZone that brings both in. Only the
+// bathroom's agent answers, and it takes everything.
+func lateServer(t *testing.T, z zones.Zone) (s *Server, fl *followFleet, log *lateLog, n *lateNet, form func()) {
 	t.Helper()
 	s, fl = followServer(t, z)
 	log = &lateLog{}
 	s.logger = slog.New(slog.NewTextHandler(log, nil))
-	zt := productionZoneTiming
-	zt.joinVolumeConfirmAfter = 60 * time.Millisecond
-	s.zoneTiming = &zt
+	n = &lateNet{agents: map[string]http.HandlerFunc{followBath: func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"taken":true}`))
+	}}}
+	s.peerVolumeHTTP = &http.Client{Transport: n}
 	joined := fl.live
 	fl.live = boxapi.Zone{}
 	s.rejoinSetZoneFn = func(context.Context, string, boxapi.ZoneMember, []boxapi.ZoneMember) error {
@@ -60,9 +99,10 @@ func lateServer(t *testing.T, z zones.Zone) (s *Server, fl *followFleet, log *la
 	s.NoteBoxSourceChanged("UPNP", "STANDBY")
 	s.NoteBoxSourceChanged("STANDBY", "UPNP")
 	lateAgo(s, 15*time.Second)
-	return s, fl, log, func() {
+	return s, fl, log, n, func() {
 		t.Helper()
-		if err := s.rejoinSetZone(context.Background(), followMasterIP, boxapi.ZoneMember{}, nil); err != nil {
+		if err := s.rejoinSetZone(context.Background(), followMasterIP, boxapi.ZoneMember{},
+			[]boxapi.ZoneMember{{IP: followKitchen}, {IP: followBath}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -94,367 +134,495 @@ func lateKeys(t *testing.T, s *Server, levels ...int) {
 	})
 }
 
-func wantNoLateWrite(t *testing.T, fl *followFleet) {
+func wantSteps(t *testing.T, n *lateNet, want ...int) {
 	t.Helper()
-	followQuiet()
-	if n := fl.totalWrites(); n != 0 {
-		t.Fatalf("no member may be written, kitchen %v bathroom %v", fl.wrote(followKitchen), fl.wrote(followBath))
+	if got := n.steps(); !reflect.DeepEqual(got, append([]int{}, want...)) {
+		t.Fatalf("the member was told %v, want %v", got, want)
 	}
 }
 
-func TestTurnDownBeforeTheMembersJoinReachesThemOnce(t *testing.T) {
+// lateMember is a member at 30 whose agent runs the real code, woken for the
+// group and held silent. Its firmware's own level is 60.
+func lateMember(t *testing.T, start string) (*wakeLevelBox, *Server) {
+	t.Helper()
+	b := &wakeLevelBox{level: 30, fwLevel: 60}
+	m := newLevelServer(t, b)
+	m.newPlayRestoreT = &newPlayRestoreTiming{wait: 100 * time.Millisecond, poll: 10 * time.Millisecond, echo: time.Minute, settle: 30 * time.Second}
+	if start != "" {
+		writeStartVolume(t, m, start)
+	}
+	m.NoteBoxVolumeLevel(30)
+	b.sleep()
+	memberWokenForGroup(t, m)
+	time.Sleep(50 * time.Millisecond) // the mute on the wake's frame has its own goroutine
+	return b, m
+}
+
+// lateTell is what the main speaker sends, and the answer.
+func lateTell(m *Server, body string) string {
+	w := httptest.NewRecorder()
+	m.handleLateSteps(w, httptest.NewRequest(http.MethodPost, lateStepsPath, strings.NewReader(body)))
+	return strings.TrimSpace(w.Body.String())
+}
+
+const lateTaken, lateNotTaken = `{"taken":true}`, `{"taken":false}`
+
+func TestTurnDownBeforeTheMembersJoinReachesThem(t *testing.T) {
 	t.Parallel()
-	s, fl, log, form := lateServer(t, followGroup(true, false))
+	b, m := lateMember(t, "")
+	s, fl, log, n, form := lateServer(t, followGroup(true, false))
+	n.agent(followBath, m.handleLateSteps)
 	lateKeys(t, s, 21, 19)
 	lateKeys(t, s, 18, 16) // the sum counts: 4 down
 	form()
-	fl.wantLevels(t, 6, 26)
-	if !log.has("lateSteps=-4") || !log.has("memberFrom=30 memberTo=26 wanted=26 masterFrom=16 masterTo=16 origin=late") {
+	if got := b.current(); got != 0 {
+		t.Fatalf("level %d before the join, want the mute", got)
+	}
+	m.NoteBoxZoneState(groupWakeMaster)
+	waitLevel(t, b, 26, "the join")
+	if w := b.levelWrites(); w[len(w)-1] != 26 || w[len(w)-2] != 0 {
+		t.Fatalf("one write brings the level back, got %v", w)
+	}
+	if !log.has("steps=-4 taken=true err=<nil>") || !log.has("taken=false err=\"") {
 		t.Fatalf("the log must say what went to whom:\n%s", log.b.String())
 	}
-	// Another round of the same group changes nothing.
-	form()
-	followQuiet()
-	if k, b := fl.wrote(followKitchen), fl.wrote(followBath); len(k) != 1 || len(b) != 1 {
-		t.Fatalf("each member is turned down once, got kitchen %v bathroom %v", k, b)
+	if fl.totalWrites() != 0 {
+		t.Fatal("no level is written by the main speaker")
 	}
-	// And the next key counts from there.
-	s.NoteBoxVolumeLevel(15)
-	fl.wantLevels(t, 5, 25)
-}
-
-func TestTurnUpBeforeTheMembersJoinIsNotPassedOn(t *testing.T) {
-	t.Parallel()
-	s, fl, log, form := lateServer(t, followGroup(true, false))
-	lateKeys(t, s, 23, 60, 58)
-	form()
-	followWait(t, "the decision", func() bool { return log.has("not passed on, only a recent turn-down is\" steps=38") })
-	wantNoLateWrite(t, fl)
-}
-
-func TestLateTurnDownNeverSilencesAMember(t *testing.T) {
-	t.Parallel()
-	s, fl, _, form := lateServer(t, followGroup(true, false))
-	fl.levels[followBath] = 1
-	lateKeys(t, s, 5)
-	form()
-	followWait(t, "kitchen at 1", func() bool { return fl.level(followKitchen) == 1 })
-	followQuiet()
-	if w := fl.wrote(followBath); len(w) != 0 {
-		t.Fatalf("a member at 1 stays there, got %v", w)
+	if got := m.rememberedAwakeLevel(); got != 26 {
+		t.Fatalf("remembered %d, want 26", got)
 	}
 }
 
-func TestLateTurnDownLeavesASilentMember(t *testing.T) {
+// What the main speaker counts, and when it says so.
+func TestWhichStepsAreToldToAJoiningMember(t *testing.T) {
 	t.Parallel()
-	s, fl, _, form := lateServer(t, followGroup(true, false))
-	fl.levels[followKitchen], fl.muted[followBath] = 0, true
-	lateKeys(t, s, 15)
-	form()
-	time.Sleep(250 * time.Millisecond) // all looks
-	wantNoLateWrite(t, fl)
-}
-
-// A key pressed before the late steps are due brings them along at once, and
-// they are not passed on a second time.
-func TestStepAfterTheJoinTakesTheLateOnesAlong(t *testing.T) {
-	t.Parallel()
-	s, fl, _, form := lateServer(t, followGroup(true, false))
-	lateKeys(t, s, 15)
-	form()
-	s.NoteBoxVolumeLevel(14)
-	fl.wantLevels(t, 4, 24)
-	followQuiet()
-	fl.wantLevels(t, 4, 24)
-}
-
-// The same with the step still being looked up when the late ones are due.
-func TestStepUnderWayIsNotCountedTwice(t *testing.T) {
-	t.Parallel()
-	s, fl, _, form := lateServer(t, followGroup(true, false))
-	lateKeys(t, s, 15)
-	form()
-	release := blockReads(s)
-	s.NoteBoxVolumeLevel(14)
-	time.Sleep(100 * time.Millisecond) // past the first look
-	release()
-	fl.wantLevels(t, 4, 24)
-	followQuiet()
-	fl.wantLevels(t, 4, 24)
-}
-
-// Turned down while they were asleep and up again once they play: the way up
-// leads back, and no further than the main speaker went.
-func TestKeysUpAfterTheLateStepsLeadBack(t *testing.T) {
-	t.Parallel()
-	s, fl, _, form := lateServer(t, followGroup(true, false))
-	lateKeys(t, s, 5)
-	form()
-	fl.wantLevels(t, 1, 15)
-	s.NoteBoxVolumeLevel(6)
-	fl.wantLevels(t, 1, 16) // 10-15+1 is still below 1, and a key up never silences
-	for v := 7; v <= 20; v++ {
-		s.NoteBoxVolumeLevel(v)
+	traced := func(s *Server) {
+		s.volumeKeyTraceHealthyFn = func() bool { return true }
+		s.groupFollow.mu.Lock()
+		s.groupFollow.keysTraced = true
+		s.groupFollow.mu.Unlock()
 	}
-	fl.wantLevels(t, 10, 30)
-}
-
-// Between two looks at a group with a silent member: nobody loses the steps.
-func TestLateStepsWaitForASilentMember(t *testing.T) {
-	t.Parallel()
-	s, fl, log, form := lateServer(t, followGroup(true, false))
-	fl.levels[followBath] = 0 // its wake still holds it
-	lateKeys(t, s, 15)
-	form()
-	followWait(t, "the first look", func() bool { return log.has("a member is still silent") })
-	fl.person(followBath, 30)
-	fl.wantLevels(t, 5, 25)
-	followQuiet()
-	fl.wantLevels(t, 5, 25)
-}
-
-// A member that stays silent does not keep the others from their steps.
-func TestLateStepsDoNotWaitForever(t *testing.T) {
-	t.Parallel()
-	for name, silence := range map[string]func(*followFleet){
-		"muted":           func(fl *followFleet) { fl.muted[followKitchen] = true },
-		"does not answer": func(fl *followFleet) { fl.dead[followKitchen] = true },
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			s, fl, _, form := lateServer(t, followGroup(true, false))
-			silence(fl)
-			lateKeys(t, s, 15)
-			form()
-			followWait(t, "bathroom at 25", func() bool { return fl.level(followBath) == 25 })
-			if w := fl.wrote(followKitchen); len(w) != 0 {
-				t.Fatalf("the silent member got %v", w)
-			}
-		})
-	}
-}
-
-// lateRefusals makes the members decide as their agents do.
-func lateRefusals(s *Server, fl *followFleet, refuse map[string]bool, fail error) (peers func() []string) {
-	var seen []string
-	s.writeFollowerFn = func(_ context.Context, addr netip.Addr, pct int, peer string) (int, error) {
-		fl.mu.Lock()
-		defer fl.mu.Unlock()
-		seen = append(seen, peer)
-		if peer == followPeerLate && refuse[addr.String()] {
-			return 0, fail
+	key := func(s *Server, name string) { s.NoteBoxVolumeKey(name, false, false, time.Now()) }
+	frames := func(s *Server, from, to int) {
+		for v := from; v != to; {
+			v += max(-1, min(1, to-v))
+			s.NoteBoxVolumeLevel(v)
 		}
-		fl.levels[addr.String()] = pct
-		return pct, nil
 	}
-	return func() []string {
-		fl.mu.Lock()
-		defer fl.mu.Unlock()
-		return append([]string(nil), seen...)
-	}
-}
-
-// The members are told that these steps are from before they joined. One that
-// keeps its level follows the keys from there on, and only those.
-func TestAMemberThatRefusesTheLateSteps(t *testing.T) {
-	t.Parallel()
-	for name, fail := range map[string]error{"keeps its level": nil, "its agent does not answer": errors.New("no agent")} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			s, fl, log, form := lateServer(t, followGroup(true, false))
-			peers := lateRefusals(s, fl, map[string]bool{followBath: true}, fail)
-			lateKeys(t, s, 15)
-			form()
-			followWait(t, "the refusal", func() bool { return log.has("a member did not take the steps") })
-			fl.wantLevels(t, 5, 30)
-			for _, p := range peers() {
-				if p != followPeerLate {
-					t.Fatalf("the member was told %q", p)
-				}
+	for name, c := range map[string]struct {
+		do   func(*testing.T, *Server, *followFleet)
+		want []int
+	}{
+		"down": {func(t *testing.T, s *Server, _ *followFleet) { lateKeys(t, s, 15) }, []int{5}},
+		"up":   {func(t *testing.T, s *Server, _ *followFleet) { lateKeys(t, s, 25) }, nil},
+		"up and less far down": {func(t *testing.T, s *Server, _ *followFleet) {
+			lateKeys(t, s, 25)
+			lateKeys(t, s, 22)
+		}, nil},
+		"up and further down": {func(t *testing.T, s *Server, _ *followFleet) {
+			lateKeys(t, s, 25)
+			lateKeys(t, s, 17)
+		}, []int{3}},
+		// The key trace names the key after the frames: the frames that wait
+		// add up to more than one key press moves.
+		"8 down, the key named last": {func(t *testing.T, s *Server, _ *followFleet) {
+			traced(s)
+			frames(s, 20, 12)
+			key(s, "VOLUME_DOWN")
+			lateKeys(t, s)
+		}, []int{8}},
+		"8 up with the key named last, 8 down": {func(t *testing.T, s *Server, _ *followFleet) {
+			traced(s)
+			frames(s, 20, 28)
+			key(s, "VOLUME_UP")
+			lateKeys(t, s)
+			for v := 27; v >= 20; v-- {
+				key(s, "VOLUME_DOWN")
+				s.NoteBoxVolumeLevel(v)
 			}
-			s.NoteBoxVolumeLevel(14)
-			fl.wantLevels(t, 4, 29)
-		})
-	}
-	t.Run("a key in the same write", func(t *testing.T) {
-		t.Parallel()
-		s, fl, _, form := lateServer(t, followGroup(true, false))
-		lateRefusals(s, fl, map[string]bool{followBath: true}, nil)
-		lateKeys(t, s, 15)
-		form()
-		s.NoteBoxVolumeLevel(14)
-		fl.wantLevels(t, 4, 29)
-	})
-	t.Run("the level read was not its own", func(t *testing.T) {
-		t.Parallel()
-		s, fl, _, form := lateServer(t, followGroup(true, false))
-		first := true
-		s.writeFollowerFn = func(_ context.Context, addr netip.Addr, pct int, peer string) (int, error) {
+			lateKeys(t, s)
+		}, nil},
+		"the firmware's level right after a key": {func(t *testing.T, s *Server, _ *followFleet) {
+			traced(s)
+			key(s, "VOLUME_UP")
+			s.NoteBoxVolumeLevel(21)
+			s.NoteBoxVolumeLevel(5)
+			lateKeys(t, s)
+		}, nil},
+		"the firmware's level while a frame waits for its key": {func(t *testing.T, s *Server, _ *followFleet) {
+			traced(s)
+			s.NoteBoxVolumeLevel(19)
+			s.NoteBoxVolumeLevel(5)
+			key(s, "VOLUME_DOWN")
+			lateKeys(t, s)
+		}, nil},
+		"nobody pressed a key": {func(_ *testing.T, s *Server, _ *followFleet) {
+			traced(s)
+			frames(s, 20, 15)
+			time.Sleep(2 * s.groupFollowTimes().keyWait)
+		}, nil},
+		"into the ceiling and back": {func(t *testing.T, s *Server, _ *followFleet) {
+			if err := os.WriteFile(s.maxVolumePath, []byte("30"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			s.ownLevelSetFn = func(_ context.Context, v int) error { go s.NoteBoxVolumeLevel(v); return nil }
+			frames(s, 20, 32)
+			time.Sleep(100 * time.Millisecond)
+			lateKeys(t, s, 20)
+		}, nil},
+		"while this speaker followed another one": {func(t *testing.T, s *Server, fl *followFleet) {
+			lateKeys(t, s, 18)
 			fl.mu.Lock()
-			defer fl.mu.Unlock()
-			ip := addr.String()
-			if ip == followBath && first {
-				first = false
-				fl.levels[ip] = 12 // the firmware's 30 is undone
-				return 0, nil
-			}
-			fl.levels[ip] = pct
-			return pct, nil
-		}
-		lateKeys(t, s, 15)
-		form()
-		s.NoteBoxVolumeLevel(14) // a key that comes in the same write counts
-		fl.wantLevels(t, 4, 11)
-		followQuiet()
-		fl.wantLevels(t, 4, 11)
-	})
-}
-
-// The firmware sets its own level within two seconds of a key: no step.
-func TestAFirmwareLevelAfterAKeyIsNoLateStep(t *testing.T) {
-	t.Parallel()
-	s, fl, _, form := lateServer(t, followGroup(true, false))
-	s.volumeKeyTraceHealthyFn = func() bool { return true }
-	s.NoteBoxVolumeKey("VOLUME_UP", false, false, time.Now())
-	s.NoteBoxVolumeLevel(21)
-	s.NoteBoxVolumeLevel(5)
-	lateKeys(t, s) // nobody follows yet
-	form()
-	wantNoLateWrite(t, fl)
-}
-
-// Up into the main speaker's ceiling and back to where it was.
-func TestTheCeilingDoesNotTurnTheMembersDown(t *testing.T) {
-	t.Parallel()
-	s, fl, _, form := lateServer(t, followGroup(true, false))
-	if err := os.WriteFile(s.maxVolumePath, []byte("30"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	s.ownLevelSetFn = func(_ context.Context, v int) error { go s.NoteBoxVolumeLevel(v); return nil }
-	for v := 21; v <= 32; v++ {
-		s.NoteBoxVolumeLevel(v)
-	}
-	time.Sleep(100 * time.Millisecond)
-	lateKeys(t, s, 20)
-	form()
-	wantNoLateWrite(t, fl)
-}
-
-func TestAFailedFormPassesNothingOn(t *testing.T) {
-	t.Parallel()
-	s, fl, _, _ := lateServer(t, followGroup(true, false))
-	set := s.rejoinSetZoneFn
-	s.rejoinSetZoneFn = func(ctx context.Context, h string, m boxapi.ZoneMember, l []boxapi.ZoneMember) error {
-		_ = set(ctx, h, m, l)
-		return errors.New("refused")
-	}
-	lateKeys(t, s, 15)
-	if s.rejoinSetZone(context.Background(), followMasterIP, boxapi.ZoneMember{}, nil) == nil {
-		t.Fatal("the error is lost")
-	}
-	wantNoLateWrite(t, fl)
-}
-
-func TestLateStepsAreForgotten(t *testing.T) {
-	t.Parallel()
-	for name, then := range map[string]func(*Server){
-		"switched off": func(s *Server) {
+			fl.live = boxapi.Zone{Master: "KITCHEN"}
+			fl.mu.Unlock()
+			lateKeys(t, s, 15)
+			fl.mu.Lock()
+			fl.live = boxapi.Zone{}
+			fl.mu.Unlock()
+		}, nil},
+		"switched off": {func(t *testing.T, s *Server, _ *followFleet) {
+			lateKeys(t, s, 15)
 			s.NoteBoxSourceChanged("UPNP", "STANDBY")
-		},
-		"switched on, the way off was not seen": func(s *Server) {
+		}, nil},
+		"switched on, the way off was not seen": {func(t *testing.T, s *Server, _ *followFleet) {
+			lateKeys(t, s, 15)
 			s.NoteBoxSourceChanged("STANDBY", "UPNP")
-		},
-		"STR set the main speaker's level since": func(s *Server) {
+		}, nil},
+		"STR set the main speaker's level since": {func(t *testing.T, s *Server, _ *followFleet) {
+			lateKeys(t, s, 15)
 			s.noteOwnVolumeWrite(30) // its start volume, or its slider in the app
 			s.NoteBoxVolumeLevel(30)
-		},
-		"too long ago": func(s *Server) { lateAgo(s, 2*lateStepsFor) },
-		"no longer a permanent group": func(s *Server) {
+		}, nil},
+		"STR set it while the step was looked up": {func(t *testing.T, s *Server, _ *followFleet) {
+			frames(s, 20, 15)
+			s.noteOwnVolumeWrite(30)
+			s.NoteBoxVolumeLevel(30)
+			lateKeys(t, s)
+		}, nil},
+		"too long ago": {func(t *testing.T, s *Server, _ *followFleet) {
+			lateKeys(t, s, 15)
+			lateAgo(s, 2*lateStepsFor)
+		}, nil},
+		"no longer a permanent group": {func(t *testing.T, s *Server, _ *followFleet) {
+			lateKeys(t, s, 15)
 			_ = s.zones.Set(followGroup(true, true))
-		},
+		}, nil},
+		"STR's own writes and the Spotify app": {func(t *testing.T, s *Server, _ *followFleet) {
+			s.noteOwnVolumeWrite(12)
+			s.NoteBoxVolumeLevel(12)
+			s.NoteOwnVolumeWrite(10)
+			s.SpotifyVolumeStep(12, 10)
+			s.NoteBoxVolumeLevel(10)
+			lateKeys(t, s)
+		}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			s, fl, _, form := lateServer(t, followGroup(true, false))
-			lateKeys(t, s, 15)
-			then(s)
+			s, fl, _, n, form := lateServer(t, followGroup(true, false))
+			c.do(t, s, fl)
 			form()
-			wantNoLateWrite(t, fl)
+			wantSteps(t, n, c.want...)
 		})
 	}
-	t.Run("too long ago, and a key after the join", func(t *testing.T) {
-		t.Parallel()
-		s, fl, _, form := lateServer(t, followGroup(true, false))
-		lateKeys(t, s, 15)
-		lateAgo(s, 2*lateStepsFor)
-		form()
-		s.NoteBoxVolumeLevel(14)
-		fl.wantLevels(t, 9, 29)
-	})
-	t.Run("switched off right after the join", func(t *testing.T) {
-		t.Parallel()
-		s, fl, _, form := lateServer(t, followGroup(true, false))
-		lateKeys(t, s, 15)
-		form()
-		s.NoteBoxSourceChanged("UPNP", "STANDBY")
-		wantNoLateWrite(t, fl)
-	})
-}
-
-func TestOnlyKeyStepsOfAFollowingGroupAreLate(t *testing.T) {
-	t.Parallel()
-	t.Run("STR's own writes and the Spotify app", func(t *testing.T) {
-		t.Parallel()
-		s, fl, _, form := lateServer(t, followGroup(true, false))
-		s.noteOwnVolumeWrite(12)
-		s.NoteBoxVolumeLevel(12)
-		s.NoteOwnVolumeWrite(10)
-		s.SpotifyVolumeStep(12, 10)
-		s.NoteBoxVolumeLevel(10)
-		followWait(t, "the look-up to end", func() bool {
-			s.groupFollow.mu.Lock()
-			defer s.groupFollow.mu.Unlock()
-			return s.groupFollow.gesture == nil
-		})
-		form()
-		wantNoLateWrite(t, fl)
-	})
 	t.Run("a group whose volume is not coupled", func(t *testing.T) {
 		t.Parallel()
-		s, fl, _, form := lateServer(t, followGroup(false, false))
+		s, _, _, n, form := lateServer(t, followGroup(false, false))
 		s.NoteBoxVolumeLevel(15)
 		form()
-		wantNoLateWrite(t, fl)
+		wantSteps(t, n)
 	})
 }
 
-// A group that failed to stand at the first look gets the steps when it is
-// formed once more (holdDefaultGroupOnce).
-func TestLateStepsWaitForAGroupThatFellApart(t *testing.T) {
+// Once a member follows, the steps are the normal way's, and the ones from
+// before are not told to anybody who joins after that.
+func TestStepsThatReachedAMemberAreNotLate(t *testing.T) {
 	t.Parallel()
-	s, fl, log, form := lateServer(t, followGroup(true, false))
+	s, fl, _, n, form := lateServer(t, followGroup(true, false))
 	lateKeys(t, s, 15)
 	form()
-	fl.mu.Lock()
-	joined := fl.live
-	fl.live = boxapi.Zone{}
-	fl.mu.Unlock()
-	followWait(t, "the first look", func() bool { return log.has(lateDecided) })
-	if n := fl.totalWrites(); n != 0 {
-		t.Fatalf("a speaker outside the group is not written, got %d writes", n)
-	}
-	fl.mu.Lock()
-	fl.live = joined
-	fl.mu.Unlock()
+	wantSteps(t, n, 5)
+	s.NoteBoxVolumeLevel(14)
+	fl.wantLevels(t, 9, 29)
 	form()
-	fl.wantLevels(t, 5, 25)
+	wantSteps(t, n, 5)
 }
 
-// Keys, joins and power-offs at the same moment, for the race detector. A
-// member never ends above the level it came up with.
+// Turned up before the join and down after it: every step down counts.
+func TestStepsUpBeforeTheJoinDoNotSwallowTheOnesAfterIt(t *testing.T) {
+	t.Parallel()
+	s, fl, _, n, form := lateServer(t, followGroup(true, false))
+	lateKeys(t, s, 25)
+	form()
+	wantSteps(t, n)
+	for v := 24; v >= 17; v-- {
+		s.NoteBoxVolumeLevel(v)
+	}
+	fl.wantLevels(t, 2, 22)
+}
+
+// The main speaker at 0 after the join silences a member the late steps left
+// at 1.
+func TestTurnedToZeroAfterTheJoinSilencesTheMembers(t *testing.T) {
+	t.Parallel()
+	b, m := lateMember(t, "3")
+	s, fl, _, n, form := lateServer(t, followGroup(true, false))
+	n.agent(followBath, m.handleLateSteps)
+	lateKeys(t, s, 15)
+	form()
+	m.NoteBoxZoneState(groupWakeMaster)
+	waitLevel(t, b, 1, "the join")
+	fl.person(followBath, 1)
+	for v := 14; v >= 0; v-- {
+		s.NoteBoxVolumeLevel(v)
+	}
+	fl.wantLevels(t, 0, 0)
+}
+
+// An agent without the path answers with the phone page and status 200, one
+// behind another server with 404. Its volume path is never asked instead.
+func TestAMemberOnAnOlderVersionKeepsItsLevel(t *testing.T) {
+	t.Parallel()
+	for name, h := range map[string]http.HandlerFunc{
+		"phone page": func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<!doctype html><p>STR")) },
+		"404":        http.NotFound,
+		"other JSON": func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"value":4}`)) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s, fl, log, n, form := lateServer(t, followGroup(true, false))
+			var paths []string
+			n.agent(followBath, func(w http.ResponseWriter, r *http.Request) {
+				paths = append(paths, r.URL.Path)
+				h(w, r)
+			})
+			lateKeys(t, s, 15)
+			form()
+			if !log.has("no STR version that takes them") {
+				t.Fatalf("not named in the log:\n%s", log.b.String())
+			}
+			for _, p := range paths {
+				if p != lateStepsPath {
+					t.Fatalf("asked %s", p)
+				}
+			}
+			followQuiet()
+			if fl.totalWrites() != 0 {
+				t.Fatal("the member was written")
+			}
+		})
+	}
+	// The real answer of an agent to a path it does not know.
+	w := httptest.NewRecorder()
+	s, _ := followServer(t, followGroup(true, false))
+	s.handleIndex(w, httptest.NewRequest(http.MethodPost, "/api/box/not-there", nil))
+	if json.Valid(w.Body.Bytes()) {
+		t.Fatal("an unknown path must not answer JSON")
+	}
+}
+
+// The answer got lost: the other port, and the next join, send the same again.
+func TestTheSameStepsCountOnce(t *testing.T) {
+	t.Parallel()
+	b, m := lateMember(t, "")
+	for range 3 {
+		if got := lateTell(m, `{"down":4,"id":7}`); got != lateTaken {
+			t.Fatalf("answer %s", got)
+		}
+	}
+	m.NoteBoxZoneState(groupWakeMaster)
+	waitLevel(t, b, 26, "the join")
+	if got := lateTell(m, `{"down":4,"id":7}`); got != lateNotTaken {
+		t.Fatalf("after the join: %s", got)
+	}
+	// The group falls apart, the member sleeps and is woken for it again.
+	m.NoteBoxSourceChanged("UPNP", "STANDBY")
+	b.sleep()
+	memberWokenForGroup(t, m)
+	if got := lateTell(m, `{"down":4,"id":7}`); got != lateNotTaken {
+		t.Fatalf("in the next wake: %s", got)
+	}
+	m.NoteBoxZoneState(groupWakeMaster)
+	waitLevel(t, b, 26, "the second join")
+}
+
+func TestAMemberTakesOnlyWhatItsWakeCanUse(t *testing.T) {
+	t.Parallel()
+	const tell = `{"down":4,"id":7}`
+	t.Run("already playing", func(t *testing.T) {
+		t.Parallel()
+		b, m := lateMember(t, "")
+		m.NoteBoxZoneState(groupWakeMaster)
+		waitLevel(t, b, 30, "the join")
+		before := len(b.levelWrites())
+		if got := lateTell(m, tell); got != lateNotTaken || len(b.levelWrites()) != before {
+			t.Fatalf("answer %s, writes %v", got, b.levelWrites())
+		}
+	})
+	t.Run("the group does not come together", func(t *testing.T) {
+		t.Parallel()
+		b, m := lateMember(t, "")
+		lateTell(m, tell)
+		m.restoreQuietWakeVolume("pair back to standby")
+		waitLevel(t, b, 30, "the release")
+		// And the next wake knows nothing of it.
+		m.NoteBoxSourceChanged("UPNP", "STANDBY")
+		b.sleep()
+		memberWokenForGroup(t, m)
+		m.NoteBoxZoneState(groupWakeMaster)
+		waitLevel(t, b, 30, "the next join")
+	})
+	t.Run("never below 1", func(t *testing.T) {
+		t.Parallel()
+		b, m := lateMember(t, "3")
+		lateTell(m, `{"down":100,"id":7}`)
+		m.NoteBoxZoneState(groupWakeMaster)
+		waitLevel(t, b, 1, "the join")
+	})
+	t.Run("off the ceiling, not off the level above it", func(t *testing.T) {
+		t.Parallel()
+		b, m := lateMember(t, "")
+		if err := os.WriteFile(m.maxVolumePath, []byte("20"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		lateTell(m, tell)
+		m.NoteBoxZoneState(groupWakeMaster)
+		waitLevel(t, b, 16, "the join")
+	})
+	for name, bad := range map[string]string{"up": `{"down":-4,"id":7}`, "none": `{"id":7}`, "too many": `{"down":101,"id":7}`} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b, m := lateMember(t, "")
+			lateTell(m, bad)
+			m.NoteBoxZoneState(groupWakeMaster)
+			waitLevel(t, b, 30, "the join")
+		})
+	}
+}
+
+// A person at the member while its wake holds it: their level stays.
+func TestAPersonsLevelOnTheMemberStays(t *testing.T) {
+	t.Parallel()
+	for name, hand := range map[string]func(*Server, *wakeLevelBox){
+		"its slider": func(m *Server, _ *wakeLevelBox) {
+			m.handleBoxVolume(httptest.NewRecorder(), httptest.NewRequest(http.MethodPut, "/api/box/volume", strings.NewReader(`{"value":20}`)))
+		},
+		"a key the trace named": func(m *Server, b *wakeLevelBox) {
+			m.NoteBoxVolumeKey("VOLUME_UP", false, false, time.Now())
+			b.userSet(20)
+		},
+		"a key only its level shows": func(_ *Server, b *wakeLevelBox) {
+			for v := 1; v <= 20; v++ {
+				b.userSet(v)
+			}
+		},
+	} {
+		for _, first := range []bool{true, false} {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				b, m := lateMember(t, "")
+				if first {
+					lateTell(m, `{"down":4,"id":7}`)
+				}
+				hand(m, b)
+				if !first {
+					lateTell(m, `{"down":4,"id":7}`)
+				}
+				m.NoteBoxZoneState(groupWakeMaster)
+				time.Sleep(50 * time.Millisecond)
+				if got := b.current(); got != 20 {
+					t.Fatalf("level %d, the person set 20", got)
+				}
+			})
+		}
+	}
+}
+
+// After the join nothing is written for the late steps, so a person at the
+// member's ceiling is not overruled, whatever turned the level down last.
+func TestAPersonAtTheMembersCeilingStays(t *testing.T) {
+	t.Parallel()
+	b, m := lateMember(t, "14")
+	if err := os.WriteFile(m.maxVolumePath, []byte("20"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m.newPlayRestoreT.settle = 0
+	m.NoteBoxZoneState(groupWakeMaster)
+	waitLevel(t, b, 14, "the join")
+	time.Sleep(20 * time.Millisecond)
+	for v := 15; v <= 21; v++ {
+		b.userSet(v)
+	}
+	waitLevel(t, b, 20, "the ceiling")
+	if got := lateTell(m, `{"down":4,"id":7}`); got != lateNotTaken || b.current() != 20 {
+		t.Fatalf("answer %s, level %d", got, b.current())
+	}
+}
+
+// The firmware's own level after the join is undone to the lowered level. A
+// trailing frame changes nothing in that, because the restore is the only write.
+func TestTheFirmwaresOwnLevelAfterALateTurnDown(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		start string
+		want  int
+	}{"level from before standby": {"", 26}, "start volume": {"10", 6}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b, m := lateMember(t, c.start)
+			b.userSet(60) // the zone join's own level, still held
+			lateTell(m, `{"down":4,"id":7}`)
+			m.NoteBoxZoneState(groupWakeMaster)
+			waitLevel(t, b, c.want, "the join")
+			time.Sleep(20 * time.Millisecond)
+			m.NoteBoxVolumeLevel(c.want) // a repeat
+			b.userSet(60)
+			waitLevel(t, b, c.want, "the firmware's level undone")
+		})
+	}
+	// Downwards it wins.
+	t.Run("downwards", func(t *testing.T) {
+		t.Parallel()
+		b, m := lateMember(t, "")
+		lateTell(m, `{"down":4,"id":7}`)
+		m.NoteBoxZoneState(groupWakeMaster)
+		waitLevel(t, b, 26, "the join")
+		time.Sleep(20 * time.Millisecond)
+		b.userSet(5)
+		time.Sleep(50 * time.Millisecond)
+		if got := b.current(); got != 5 {
+			t.Fatalf("level %d, the firmware set 5", got)
+		}
+	})
+}
+
+// The steps arrive while the restore is on its way: they are in it or they are
+// not, but the start volume is never written over by more.
+func TestLateStepsDuringTheRestore(t *testing.T) {
+	t.Parallel()
+	for i := range 40 {
+		b, m := lateMember(t, "10")
+		set := m.ownLevelSetFn
+		m.ownLevelSetFn = func(ctx context.Context, v int) error { time.Sleep(time.Millisecond); return set(ctx, v) }
+		done := make(chan struct{})
+		go func() { m.NoteBoxZoneState(groupWakeMaster); close(done) }()
+		time.Sleep(time.Duration(i) * 50 * time.Microsecond)
+		ans := lateTell(m, `{"down":4,"id":7}`)
+		<-done
+		want := 10
+		if ans == lateTaken {
+			want = 6
+		}
+		waitLevel(t, b, want, ans)
+	}
+}
+
+// Keys, joins and power-offs at the same moment, for the race detector.
 func TestLateStepsUnderConcurrentKeysAndJoins(t *testing.T) {
 	t.Parallel()
-	s, fl, _, form := lateServer(t, followGroup(true, false))
+	b, m := lateMember(t, "")
+	s, _, _, n, form := lateServer(t, followGroup(true, false))
+	n.agent(followBath, m.handleLateSteps)
 	var wg sync.WaitGroup
 	for _, f := range []func(int){
 		func(i int) { s.NoteBoxVolumeLevel(19 - i) },
@@ -464,6 +632,7 @@ func TestLateStepsUnderConcurrentKeysAndJoins(t *testing.T) {
 				s.NoteBoxSourceChanged("UPNP", "STANDBY")
 				s.NoteBoxSourceChanged("STANDBY", "UPNP")
 				lateAgo(s, 15*time.Second)
+				m.NoteBoxZoneState(groupWakeMaster)
 			}
 		},
 	} {
@@ -478,133 +647,7 @@ func TestLateStepsUnderConcurrentKeysAndJoins(t *testing.T) {
 	}
 	wg.Wait()
 	followQuiet()
-	if k, b := fl.level(followKitchen), fl.level(followBath); k > 10 || b > 30 || b < 20 {
-		t.Fatalf("10 steps down in all, kitchen from 10 is at %d and bathroom from 30 at %d", k, b)
-	}
-}
-
-// The member's side: a level a person gave it stays, and the answer says so.
-func TestMemberKeepsALevelSetByHand(t *testing.T) {
-	t.Parallel()
-	put := func(s *Server, peer string, level string) string {
-		r := httptest.NewRequest(http.MethodPut, "/api/box/volume", strings.NewReader(`{"value":`+level+`}`))
-		if peer != "" {
-			r.Header.Set(stationVolumePeerHeader, peer)
-		}
-		w := httptest.NewRecorder()
-		s.handleBoxVolume(w, r)
-		return strings.TrimSpace(w.Body.String())
-	}
-	for name, c := range map[string]struct {
-		byHand func(*Server)
-		want   string
-	}{
-		"nobody touched it":       {func(*Server) {}, `{"value":9}`},
-		"its wake still holds it": {func(s *Server) { s.groupWake.begin() }, `{"value":0}`},
-		"a key while its wake held it": {func(s *Server) {
-			s.groupWake.begin()
-			s.groupWake.beginMuting()
-			s.groupWake.endMuting()
-			s.NoteBoxVolumeLevel(20)
-			s.NoteBoxVolumeLevel(21)
-			s.groupWake.end()
-			_ = s.setOwnLevel(context.Background(), 14)
-			s.NoteBoxVolumeLevel(14)
-		}, `{"value":0}`},
-		"it plays below that already": {func(s *Server) {
-			_ = s.setOwnLevel(context.Background(), 9)
-			s.NoteBoxVolumeLevel(9)
-		}, `{"value":0}`},
-		"STR muted it since": {func(s *Server) {
-			_ = s.setOwnLevel(context.Background(), 0)
-			s.NoteBoxVolumeLevel(0)
-		}, `{"value":0}`},
-		"it shows more than it plays at": {func(s *Server) { s.noteAwakeLevel(8) }, `{"value":0}`},
-		"its slider":                     {func(s *Server) { put(s, "", "12") }, `{"value":0}`},
-		"a key the trace named": {func(s *Server) {
-			s.NoteBoxVolumeKey("VOLUME_UP", false, false, time.Now())
-		}, `{"value":0}`},
-		"a key only its level shows": {func(s *Server) { s.NoteBoxVolumeLevel(15) }, `{"value":0}`},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			s, _ := followServer(t, followGroup(true, false))
-			_ = s.zones.Forget()
-			var wrote []int
-			s.ownLevelSetFn = func(_ context.Context, v int) error { wrote = append(wrote, v); return nil }
-			// Yesterday's hand on the volume, then STR's wake: mute and restore.
-			s.NoteBoxVolumeLevel(20)
-			s.NoteBoxVolumeLevel(21)
-			s.newPlayLevel.noteUserVolumeAction()
-			time.Sleep(2 * time.Millisecond)
-			s.groupWake.begin()
-			for _, v := range []int{0, 14} {
-				_ = s.setOwnLevel(context.Background(), v)
-				s.NoteBoxVolumeLevel(v)
-			}
-			s.groupWake.end()
-			c.byHand(s)
-			wrote = nil
-			if got := put(s, followPeerLate, "9"); got != c.want {
-				t.Fatalf("answer %s, want %s", got, c.want)
-			}
-			if kept := len(wrote) == 0; kept != (c.want == `{"value":0}`) {
-				t.Fatalf("writes %v", wrote)
-			}
-		})
-	}
-}
-
-// Without an answer from the member's agent nobody knows whether a person set
-// its level, so its Bose port is not written either.
-func TestLateStepsNeedTheMembersAgent(t *testing.T) {
-	t.Parallel()
-	s, _ := followServer(t, followGroup(true, false))
-	refused := errors.New("no agent")
-	s.peerVolumeHTTP = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) { return nil, refused })}
-	if _, err := s.setPeerVolume(context.Background(), netip.MustParseAddr(followKitchen), 9, followPeerLate); !errors.Is(err, refused) || strings.Contains(err.Error(), "agent fallback") {
-		t.Fatalf("got %v", err)
-	}
-}
-
-// The main speaker reads the level the firmware set for a moment, and its write
-// arrives after the member's own agent has undone it. And the other way round:
-// the firmware's level comes after the turn-down.
-func TestLateStepsAgainstTheFirmwaresOwnLevel(t *testing.T) {
-	put := func(s *Server, level string) {
-		r := httptest.NewRequest(http.MethodPut, "/api/box/volume", strings.NewReader(`{"value":`+level+`}`))
-		r.Header.Set(stationVolumePeerHeader, followPeerLate)
-		s.handleBoxVolume(httptest.NewRecorder(), r)
-	}
-	for name, start := range map[string]string{"start volume": "30", "level from before standby": ""} {
-		t.Run(name, func(t *testing.T) {
-			b := &wakeLevelBox{level: 30, fwLevel: 60}
-			s := newLevelServer(t, b)
-			s.newPlayRestoreT = &newPlayRestoreTiming{wait: 100 * time.Millisecond, poll: 10 * time.Millisecond, echo: time.Minute, settle: 30 * time.Second}
-			if start != "" {
-				writeStartVolume(t, s, start)
-			}
-			s.NoteBoxVolumeLevel(30)
-			b.sleep()
-			memberWokenForGroup(t, s)
-			b.userSet(60)
-			put(s, "56") // still held
-			s.NoteBoxZoneState(groupWakeMaster)
-			waitLevel(t, b, 30, "the join")
-			time.Sleep(20 * time.Millisecond)
-			b.userSet(60)
-			waitLevel(t, b, 30, "the firmware's level undone")
-			time.Sleep(20 * time.Millisecond)
-			put(s, "56")
-			time.Sleep(50 * time.Millisecond)
-			if got := b.current(); got != 30 {
-				t.Fatalf("level %d, louder than without the turn-down", got)
-			}
-			put(s, "26")
-			waitLevel(t, b, 26, "the turn-down")
-			time.Sleep(20 * time.Millisecond)
-			b.userSet(60)
-			waitLevel(t, b, 26, "the firmware's level over the turn-down")
-		})
+	if got := b.current(); got > 30 || got < 20 {
+		t.Fatalf("10 steps down in all, the member from 30 is at %d", got)
 	}
 }

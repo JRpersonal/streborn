@@ -2559,6 +2559,7 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/stream/title-swap", s.handleTitleSwap)
 	mux.HandleFunc("/api/box/foreign-influence", s.handleForeignInfluence)
 	mux.HandleFunc("/api/box/wake", s.handleBoxWake)
+	mux.HandleFunc(lateStepsPath, s.handleLateSteps)
 	mux.HandleFunc("/api/box/airplay-opt", s.handleBoxAirplayOpt)
 	mux.HandleFunc("/api/box/resume-on-power-on", s.handleResumeOnPowerOn)
 	mux.HandleFunc("/api/box/folder-keys-from-top", s.handleFolderKeysFromTop)

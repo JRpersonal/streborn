@@ -497,13 +497,15 @@ is passed on as it goes, one request per member at a time, always with the
 newest level.
 
 When the main speaker is switched on, the members join some seconds later. If
-its volume keys turned it down in the meantime, each member is turned down by
-the same number of steps once it has joined, never below 1: after 2.5 s, after
-up to 7.5 s while a member is still silent, or at once with the next key press.
-A turn-up is not caught up on, so the group never joins louder than its members
-would on their own. The member's own agent decides whether it takes the
-turn-down: not when a person changed its level meanwhile, and not when it would
-make it louder. A member without STR keeps its level.
+its volume keys turned it down in the meantime, it tells each member right
+before the join by how many steps: `POST /api/box/group-steps` with
+`{"down":4,"id":N}`, where `id` names the main speaker's power-on. A member
+that is still held silent for the join takes them off the level it comes back
+to, never below 1 and once per `id`, and answers `{"taken":true}`. Any other
+member answers `{"taken":false}` and keeps its level, and so does one a person
+turned meanwhile, one on an older STR version and one without STR. A turn-up
+is not caught up on, so the group never joins louder than its members would on
+their own.
 
 ## Agent and history
 

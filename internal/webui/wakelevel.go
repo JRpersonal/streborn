@@ -224,6 +224,9 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 	joined := forGroup && why == zoneJoined
 	firmware := powerOn
 	since := s.groupWake.heldSince()
+	if joined {
+		vol = s.lateLevel(vol, since)
+	}
 	ours := 0 // the level STR wrote here while somebody set another one
 	if joined && s.nobodyAskedFor(powerOn, powerOn, since) {
 		// The frames up to the zone frame showed only the mute and the
