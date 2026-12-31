@@ -2039,6 +2039,13 @@ html.a11y-contrast .btn-power.on:hover { background: var(--brand-hover); border-
    play and the circled i are tofu boxes on a Debian desktop (#1948). 1em and
    the text colour, sat on the baseline the character sat on. */
 .glyph { display: inline-block; width: 1em; height: 1em; vertical-align: -0.125em; flex: none; overflow: visible; }
+/* "Repeat one": the loop with a bold 1 at its upper right corner, in every
+   language on the same side (glyphs.js REPEAT_ONE_ICON). */
+.rep-one { display: inline-flex; align-items: center; direction: ltr; vertical-align: -0.125em; line-height: 1; }
+.rep1 { position: relative; top: -0.4em; margin-left: 1px; font-size: max(11px, 0.8em); font-weight: 700; line-height: 1; }
+/* Shuffle and repeat without a word beside them: large enough to tell apart. */
+:is(#queueShuffleBtn, #queueRepeatBtn) .glyph { width: 1.4em; height: 1.4em; vertical-align: -0.35em; }
+#queueRepeatBtn .rep-one { vertical-align: -0.35em; }
 .volume-control { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: 1; min-width: 180px; max-width: 300px; }
 /* While a stereo pair half is selected the slider moves the whole pair, and the
    pair's name sits in front of it (#1093). The row grows by the label's width so

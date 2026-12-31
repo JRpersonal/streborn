@@ -1138,7 +1138,7 @@ html.ui2 .ui2-spk-tp {
   --ui2-spk-draw: 28px;
   /* The glyph's middle, from the row's top: the drawing's middle. 20 px is a
      one-line row's; mount.js alignRowTransport measures the real one, which
-     moves up when the name wraps or a state line stands under it. The 9 px
+     moves up when the name wraps or a state line stands under it. The 10 px
      are half the glyph and the 1 px border. */
   --ui2-spk-tp-y: 20px;
   position: absolute;
@@ -1147,7 +1147,7 @@ html.ui2 .ui2-spk-tp {
   display: inline-flex;
   align-items: flex-start;
   justify-content: center;
-  padding-block-start: clamp(0px, calc(var(--ui2-spk-tp-y) - 9px), 22px);
+  padding-block-start: clamp(0px, calc(var(--ui2-spk-tp-y) - 10px), 20px);
   width: calc(var(--ui2-spk-draw) + 12px);
   min-width: var(--u-target);
   height: var(--u-target);

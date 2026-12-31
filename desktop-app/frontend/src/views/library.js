@@ -46,7 +46,7 @@ import { collectFolderTree, treeNote, LIB_TREE_MAX_DEPTH } from '../librarytree.
 import {
   SERVERS_DEPTH, libraryTrail, headerHTML, trailHTML, stateHTML, loadingHTML, levelHeadHTML,
   serverRowsHTML, folderRowHTML, trackRowHTML, folderActionsHTML, filterRowHTML, manualAddHTML,
-  countLine, countText, setRepeatButton, trailParent,
+  countLine, countText, repeatLabelKey, setRepeatButton, trailParent,
 } from '../shell2/library.js';
 import { libraryTrackRef, saveLibraryTrackPreset } from '../librarytrackref.js';
 import { withoutMacMetadata, speakerRefusingPushes } from '../libraryplayfail.js';
@@ -418,7 +418,8 @@ function pressLibRepeat() {
   paintPlayModeButtons();
 }
 
-// classicRepeatLabel is the classic layout's repeat button text for mode.
+// classicRepeatLabel is the classic layout's repeat button text for mode; its
+// name and tooltip say the mode in words (repeatLabelKey).
 function classicRepeatLabel(mode) {
   return `${mode === 'one' ? REPEAT_ONE_ICON : REPEAT_ICON} ${escapeHtml(t('controls.repeat'))}`;
 }
@@ -433,6 +434,8 @@ function paintPlayModeButtons() {
   for (const b of document.querySelectorAll('.lib-queue-repeat')) {
     b.classList.toggle('active', repeat !== 'off');
     b.innerHTML = classicRepeatLabel(repeat);
+    b.title = t(repeatLabelKey(repeat));
+    b.setAttribute('aria-label', b.title);
   }
 }
 
@@ -2553,7 +2556,7 @@ function renderLibrary() {
         <button class="btn lib-play-folder-btn">${PLAY_ICON} ${escapeHtml(t('controls.playFolder'))}</button>
         <button class="btn lib-save-folder-btn" title="${escapeAttr(t('controls.saveFolderPreset'))}">${PLUS_ICON} ${escapeHtml(t('controls.saveFolderPreset'))}</button>
         <button class="btn btn-mini toggle-btn lib-queue-shuffle${libState.shuffle ? ' active' : ''}" title="${escapeAttr(t('controls.shuffle'))}">${SHUFFLE_ICON} ${escapeHtml(t('controls.shuffle'))}</button>
-        <button class="btn btn-mini toggle-btn lib-queue-repeat${libRepeatShown() !== 'off' ? ' active' : ''}" title="${escapeAttr(t('controls.repeat'))}">${classicRepeatLabel(libRepeatShown())}</button>
+        <button class="btn btn-mini toggle-btn lib-queue-repeat${libRepeatShown() !== 'off' ? ' active' : ''}" aria-label="${escapeAttr(t(repeatLabelKey(libRepeatShown())))}" title="${escapeAttr(t(repeatLabelKey(libRepeatShown())))}">${classicRepeatLabel(libRepeatShown())}</button>
       </div>${subs ? `
       <p class="library-subfolders-hint">${escapeHtml(t('library.subfoldersHint', { depth: LIB_TREE_MAX_DEPTH }))}</p>` : ''}` : '';
     // The search row used to be tied to nItems, so a folder holding only

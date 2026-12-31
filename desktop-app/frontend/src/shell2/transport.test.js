@@ -1,43 +1,14 @@
-// The round Play/Pause button of the UI 2.0 player: which glyph it draws and
-// the words it keeps as its name, read from what nowplaying.js writes.
+// The round Play/Pause button of the UI 2.0 player: the icon and the words
+// nowplaying.js writes, and how the sheet shows them. What it really draws is
+// measured in the browser (e2e/specs/desktop-action-icons.spec.mjs).
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileSource, srcOf } from '../test/source.js';
-import { transportGlyph, transportLabel } from './transport.js';
-import { PLAY_ICON } from '../glyphs.js';
 
 // Line endings follow the checkout; the rules below are matched on LF.
 const css = readFileSync(new URL('./shell2.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
-// The symbols an older build wrote; nowplaying.js and the markup write icons.
-const PLAY = String.fromCodePoint(9205);
-const PAUSE = String.fromCodePoint(9208);
-const STOP = String.fromCodePoint(9209);
-const EMOJI_VARIANT = String.fromCodePoint(0xFE0F);
-
 describe('UI 2.0 transport buttons', () => {
-  it('tells Play from Pause by the symbol, in any language', () => {
-    expect(transportGlyph(`${PAUSE} Pause`)).toBe('pause');
-    expect(transportGlyph(`${PLAY} Play`)).toBe('play');
-    expect(transportGlyph(`${PLAY} Wiedergabe`)).toBe('play');
-    expect(transportGlyph(`${PAUSE} Duraklat`)).toBe('pause');
-    // Play is an inline SVG now (#1948), told by its mark in the markup.
-    expect(transportGlyph(`${PLAY_ICON} Play`)).toBe('play');
-    expect(transportGlyph(`${PLAY_ICON} Wiedergabe`)).toBe('play');
-    // The markup's first state, and anything unknown, draws Pause.
-    expect(transportGlyph('')).toBe('pause');
-    expect(transportGlyph(undefined)).toBe('pause');
-  });
-
-  it('keeps the words without the symbol', () => {
-    expect(transportLabel(`${PAUSE} Pause`)).toBe('Pause');
-    expect(transportLabel(`${PLAY} Play`)).toBe('Play');
-    expect(transportLabel(`${STOP} Stop`)).toBe('Stop');
-    expect(transportLabel(`${PLAY}${EMOJI_VARIANT} Wiedergabe`)).toBe('Wiedergabe');
-    expect(transportLabel('Play it again')).toBe('Play it again');
-    expect(transportLabel('')).toBe('');
-  });
-
   it('reads the symbols nowplaying.js and the markup write', () => {
     const bar = srcOf('renderNowPlayingBar');
     expect(bar).toContain("PLAY_ICON + ' ' + escapeHtml(t('controls.play'))");
@@ -48,10 +19,9 @@ describe('UI 2.0 transport buttons', () => {
   it('names the buttons where the preview mounts, and only there', () => {
     expect(srcOf('mountShell2')).toContain('nameTransport();');
     const name = srcOf('nameTransport');
-    expect(name).toContain('pp.dataset.ui2Glyph = transportGlyph(pp.innerHTML)');
     expect(name).toContain('new MutationObserver(sync)');
-    // The words stay in the button (its accessible name); only a tooltip and
-    // the glyph mark are added.
+    // The words stay in the button (its accessible name); only a tooltip is
+    // added.
     expect(name).not.toMatch(/textContent\s*=|innerHTML\s*=|aria-label/);
   });
 

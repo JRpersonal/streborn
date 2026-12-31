@@ -8,7 +8,9 @@
 // ring, so it stands out without relying on colour alone. The phone page
 // carries the same drawing inline (internal/webui/assets/index.html).
 
-// THUMB_PATH is a thumbs up glyph around (0, 0), about 8 units tall.
+// THUMB_PATH is a thumbs up glyph around (0, 0), about 8 units tall. Not the
+// thumb of glyphs.js: on screen this one is about 6 px tall, where that line
+// drawing's stroke would be half a pixel, so it is a solid shape, on the phone page too.
 const THUMB_PATH = 'M-3.6 3.6v-4.6h1.8l1.9-3.7c.5-1 2.1-.7 2.1.5v2.2h2.2c.9 0 1.6.8 1.4 1.7l-.9 3.2c-.1.5-.6.7-1.1.7z';
 
 // remoteArtSVG answers the drawing as an SVG string. label is its accessible

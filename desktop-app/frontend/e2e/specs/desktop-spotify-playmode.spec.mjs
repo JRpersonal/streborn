@@ -71,10 +71,10 @@ for (const ui2 of [false, true]) {
       ] });
       await repeatBtn(page).click();
       await expect(repeatBtn(page)).toHaveClass(/\bactive\b/);
-      // The 1 inside the loop marks "repeat one".
-      await expect(repeatBtn(page).locator('svg path[d^="M11 10.5"]')).toHaveCount(0);
+      // The 1 beside the loop marks "repeat one".
+      await expect(repeatBtn(page).locator('.rep1')).toHaveCount(0);
       await repeatBtn(page).click();
-      await expect(repeatBtn(page).locator('svg path[d^="M11 10.5"]')).toHaveCount(1);
+      await expect(repeatBtn(page).locator('.rep1')).toHaveText('1');
       await mock.expectCalled('SpotifyPlayMode', { pred: (c) => c.args[2] === 'repeat', times: 2 });
       expect(await mock.count('QueueRepeat')).toBe(0);
     });

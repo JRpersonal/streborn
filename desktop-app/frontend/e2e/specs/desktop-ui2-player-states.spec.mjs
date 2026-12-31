@@ -9,6 +9,7 @@
 
 import { test, expect } from '../fixtures.mjs';
 import { en } from '../helpers/i18n.mjs';
+import { expectIcon } from '../helpers/icons.mjs';
 import { ROSTER } from '../../testkit/demo-data.mjs';
 
 const LR = ROSTER.livingRoom;
@@ -68,14 +69,14 @@ test.describe('UI 2.0 player: the speaker you control is in standby', () => {
     const pp = page.locator('#ui2Player #pauseBtn');
     await expect(pp).toBeVisible();
     await expect(pp).toBeEnabled();
-    await expect(pp).toHaveAttribute('data-ui2-glyph', 'play');
+    await expectIcon(pp, 'PLAY');
     await expect(pp).toHaveAttribute('title', en('controls.play'));
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/desktop-ui2-play-in-standby.png` });
     await mock.resetCalls();
     await pp.click();
     await mock.expectCalled('SetBoxPower', { times: 1 });
     expect((await mock.last('SetBoxPower')).args).toEqual([LR.host, LR.port, true]);
-    await expect(pp).toHaveAttribute('data-ui2-glyph', 'pause');
+    await expectIcon(pp, 'PAUSE');
     expect(await mock.count('Resume')).toBe(0);
     expect(await mock.count('SetBoxVolume')).toBe(0);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/desktop-ui2-play-after-wake.png` });
@@ -88,7 +89,7 @@ test.describe('UI 2.0 player: a speaker in standby that does not wake', () => {
   test('2c. says so in the player like any refused Play, and the button is free again', async ({ app, mock }) => {
     const { page } = app;
     const pp = page.locator('#ui2Player #pauseBtn');
-    await expect(pp).toHaveAttribute('data-ui2-glyph', 'play');
+    await expectIcon(pp, 'PLAY');
     await pp.click();
     await mock.expectCalled('SetBoxPower');
     const status = page.locator('#ui2PlayerStatus');

@@ -17,6 +17,7 @@ import { isPlaying } from '../../boxes.js';
 import { nowLine, playingLibraryURLs, queueNowItem } from '../../librarynow.js';
 import { formatClock } from '../../format.js';
 import { reportHook } from '../../shell2/state.js';
+import { repeatLabelKey } from '../../shell2/library.js';
 import { nowStateGlyph, nowStateLabel, stateLineHTML } from '../../stoppedstate.js';
 import { PAUSE_ICON, PLAY_ICON, REPEAT_ICON, REPEAT_ONE_ICON } from '../../glyphs.js';
 import { setClassIfChanged, setHTMLIfChanged, setTextIfChanged } from '../../domwrite.js';
@@ -230,9 +231,10 @@ export function renderQueueControls() {
   if (repeatBtn) {
     const mode = spotify ? buttonRepeatMode(pm.repeat) : shownRepeat(q.repeat, lone);
     repeatBtn.classList.toggle('active', mode !== 'off');
-    // "Repeat one" has a small 1 in it, so the two repeat modes are
-    // distinguishable at a glance.
+    // "Repeat one" has a 1 beside the loop, and the button's name says the mode.
     repeatBtn.innerHTML = mode === 'one' ? REPEAT_ONE_ICON : REPEAT_ICON;
+    repeatBtn.title = t(repeatLabelKey(mode));
+    repeatBtn.setAttribute('aria-label', repeatBtn.title);
   }
   const pos = $('queuePos');
   if (pos && !spotify) {
