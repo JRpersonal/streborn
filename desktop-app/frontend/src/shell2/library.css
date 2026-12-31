@@ -344,21 +344,36 @@ html.ui2 #view-library .lib2-loading {
 /* The track that plays right now (#1874): its title in the playing colour
    and three moving bars where the note icon was, so it is found at a glance
    in a long folder and not told by colour alone. The bars are a background,
-   no asset; they stand still for a viewer who asked for less motion. */
+   no asset. The two outer ones (::after) and the middle one (::before) lie on
+   top of each other and stretch with transform, which the compositor does alone:
+   moving their background instead repainted the page on every frame, the dearer
+   the longer the folder. They move for a few seconds and then stand, and stand
+   still from the start for a viewer who asked for less motion. */
 html.ui2 #view-library .lib2-track.is-now .lib2-name { color: var(--u-ok); }
-html.ui2 #view-library .lib2-track.is-now .lib2-icon { color: var(--u-ok); }
+html.ui2 #view-library .lib2-track.is-now .lib2-icon { color: var(--u-ok); display: inline-grid; place-items: center; }
 html.ui2 #view-library .lib2-track.is-now .lib2-icon svg { display: none; }
 html.ui2 #view-library .lib2-track.is-now .lib2-icon::after {
+  grid-area: 1 / 1;
   width: 16px;
   height: 16px;
   background:
     linear-gradient(currentColor, currentColor) 0 100% / 4px 45% no-repeat,
-    linear-gradient(currentColor, currentColor) 50% 100% / 4px 100% no-repeat,
     linear-gradient(currentColor, currentColor) 100% 100% / 4px 70% no-repeat;
   content: "";
+  transform-origin: bottom;
+}
+html.ui2 #view-library .lib2-track.is-now .lib2-icon::before {
+  grid-area: 1 / 1;
+  width: 4px;
+  height: 16px;
+  background: currentcolor;
+  content: "";
+  transform-origin: bottom;
 }
 @media (prefers-reduced-motion: no-preference) {
-  html.ui2 #view-library .lib2-track.is-now .lib2-icon::after { animation: lib2-now-bars 700ms ease-in-out infinite alternate; }
+  html.ui2 #view-library .lib2-track.is-now .lib2-icon::after { animation: lib2-now-bars 700ms ease-in-out 12 alternate; }
+  html.ui2 #view-library .lib2-track.is-now .lib2-icon::before { animation: lib2-now-bar 700ms ease-in-out 12 alternate; }
 }
-@keyframes lib2-now-bars { to { background-size: 4px 100%, 4px 40%, 4px 95%; } }
+@keyframes lib2-now-bars { to { transform: scaleY(1.36); } }
+@keyframes lib2-now-bar { to { transform: scaleY(0.4); } }
 /* The loading line's spinner itself is shell2.css's, shared by every view. */

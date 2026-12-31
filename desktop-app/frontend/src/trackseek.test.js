@@ -224,7 +224,7 @@ describe('the bar in the page', () => {
   it('is a slider only behind the gate, and plain again without it', () => {
     const paint = srcOf('paintSeekable');
     expect(paint).toContain('const on = canSeek(trackPos);');
-    expect(paint).toContain("bar.classList.toggle('seekable', on);");
+    expect(paint).toContain("setClassIfChanged(bar, 'seekable', on);");
     expect(paint).toContain("bar.setAttribute('role', 'slider');");
     // Everything the slider got is taken off again for radio.
     expect(paint).toMatch(/if \(!on\) \{[\s\S]*'role', 'tabindex'[\s\S]*removeAttribute\(a\)[\s\S]*return;/);

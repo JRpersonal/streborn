@@ -19,7 +19,7 @@ import { formatClock } from '../../format.js';
 import { reportHook } from '../../shell2/state.js';
 import { nowStateGlyph, nowStateLabel, stateLineHTML } from '../../stoppedstate.js';
 import { PLAY_ICON } from '../../glyphs.js';
-import { setHTMLIfChanged } from '../../domwrite.js';
+import { setClassIfChanged, setHTMLIfChanged, setTextIfChanged } from '../../domwrite.js';
 import { applyTrackScroll, marqueeMayRun } from '../../marquee.js';
 import { playButtonOffersPlay } from '../../playbutton.js';
 import { linkNowCover, nowCoverCandidates, paintNowCover } from '../../nowcover.js';
@@ -627,28 +627,30 @@ export function resetTrackProgress(key) {
   renderTrackProgress();
 }
 
+// It runs every second for as long as the app is open, so it writes only what
+// changed: the time, and the bar's width.
 export function renderTrackProgress() {
   const wrap = $('trackProgress');
   if (!wrap) return;
   const playing = isPlaying(state.nowPlayState);
-  if (!playing || !hasClock(trackPos)) { wrap.classList.add('hidden'); return; }
+  if (!playing || !hasClock(trackPos)) { setClassIfChanged(wrap, 'hidden', true); return; }
   // Interpolate forward from the last reading while the speaker is playing.
   // While the bar is being dragged it shows where the pointer is instead.
   const drift = state.nowPlayState === 'PLAY_STATE' ? (Date.now() - trackPos.at) / 1000 : 0;
   const shown = seekDragSec >= 0 ? seekDragSec : trackPos.sec + drift;
-  wrap.classList.remove('hidden');
-  $('trackElapsed').textContent = formatClock(shown);
+  setClassIfChanged(wrap, 'hidden', false);
+  setTextIfChanged($('trackElapsed'), formatClock(shown));
   const bar = $('trackBar');
   const fill = $('trackBarFill');
   if (trackPos.dur > 0) {
     // A track with a known length: show the bar and the total.
-    bar.classList.remove('hidden');
+    setClassIfChanged(bar, 'hidden', false);
     fill.style.width = Math.min(100, (shown / trackPos.dur) * 100).toFixed(1) + '%';
-    $('trackTotal').textContent = formatClock(trackPos.dur);
+    setTextIfChanged($('trackTotal'), formatClock(trackPos.dur));
   } else {
     // Radio has no end. Elapsed time only, no bar to fill.
-    bar.classList.add('hidden');
-    $('trackTotal').textContent = '';
+    setClassIfChanged(bar, 'hidden', true);
+    setTextIfChanged($('trackTotal'), '');
   }
   paintSeekable(bar, shown);
 }
@@ -664,8 +666,8 @@ let seekDragSec = -1;
 
 function paintSeekable(bar, shown) {
   const on = canSeek(trackPos);
-  bar.classList.toggle('seekable', on);
-  bar.classList.toggle('seeking', on && seekDragSec >= 0);
+  setClassIfChanged(bar, 'seekable', on);
+  setClassIfChanged(bar, 'seeking', on && seekDragSec >= 0);
   if (!on) {
     seekDragSec = -1;
     for (const a of ['role', 'tabindex', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext', 'aria-labelledby']) {
