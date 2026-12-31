@@ -40,7 +40,7 @@ import { groupCardsByDay } from './recentdays.js';
 // The preview's look of this view; every rule sits under html.ui2.
 import '../shell2/recent.css';
 import { libraryFavFields } from '../libraryfav.js';
-import { PLAY_ICON } from '../glyphs.js';
+import { PLAY_ICON, PLUS_ICON } from '../glyphs.js';
 import { saved, loadSavedSongs, onSavedSongsChange } from '../savedsongs/store.js';
 import { exportLine, isSongSaved, rowSong, savableCardSource, spotifySearchURL } from '../savedsongs/model.js';
 import { thumbButtonHTML, setThumbPressed, toggleRowSong } from '../savedsongs/thumb.js';
@@ -412,14 +412,14 @@ function recentCardHTML(c, i, nowPlaying) {
   } else if (isRadio) {
     const fav = deps.isFav ? deps.isFav(cardStation(c)) : false;
     actions = `<button class="btn btn-mini rc-play" id="recPlay${i}" title="${escapeAttr(t('search.playNow'))}" aria-label="${escapeAttr(t('search.playNow'))}">${PLAY_ICON}</button>`
-      + `<button class="btn btn-mini rc-pick" id="recPick${i}" title="${escapeAttr(t('search.assignToKey'))}">&#10133;</button>`
+      + `<button class="btn btn-mini rc-pick" id="recPick${i}" title="${escapeAttr(t('search.assignToKey'))}">${PLUS_ICON}</button>`
       + `<button class="btn btn-mini rc-fav${fav ? ' is-fav' : ''}" id="recFav${i}" title="${escapeAttr(fav ? t('search.removeFav') : t('search.addFav'))}">${fav ? '&#9733;' : '&#9734;'}</button>`;
   } else {
     const canPlay = c.source === 'pandora' ? !!c.url : c.playSlot != null;
     actions = (canPlay
       ? `<button class="btn btn-mini rc-play" id="recPlay${i}" title="${escapeAttr(t('search.playNow'))}" aria-label="${escapeAttr(t('search.playNow'))}">${PLAY_ICON}</button>`
       : '')
-      + `<button class="btn btn-mini rc-pick" id="recPick${i}" title="${escapeAttr(t('search.assignToKey'))}">&#10133;</button>`;
+      + `<button class="btn btn-mini rc-pick" id="recPick${i}" title="${escapeAttr(t('search.assignToKey'))}">${PLUS_ICON}</button>`;
   }
   // Remove-this-card button: drops the card from the box's history.
   if (!shell2Mounted()) actions += `<button class="btn btn-mini rc-del" id="recDel${i}" title="${escapeAttr(t('recent.removeCard'))}">&times;</button>`;

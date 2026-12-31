@@ -3,6 +3,7 @@
 // the radio search region.
 
 import { state, saveSearchCountry } from '../../state.js';
+import { REFRESH_ICON } from '../../glyphs.js';
 import { $, escapeHtml, escapeAttr, showToast } from '../../utils.js';
 import { t } from '../../i18n/index.js';
 import { COUNTRIES, optFlag } from '../../localization.js';
@@ -87,7 +88,7 @@ export function renderNetworkSections(ctx) {
         <div id="wlanStoreHint" class="muted small" style="margin-bottom:6px" hidden>${escapeHtml(t('settingsView.wlanStoreHint'))}</div>
         <div class="wlan-row">
           <select id="boxWlanSelect"><option value="" disabled selected hidden>${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option></select>
-          <button class="btn btn-icon-sm" id="boxWlanRefresh" title="${escapeAttr(t('settingsView.wlanRefreshTitle'))}">&#x21bb;</button>
+          <button class="btn btn-icon-sm" id="boxWlanRefresh" title="${escapeAttr(t('settingsView.wlanRefreshTitle'))}">${REFRESH_ICON}</button>
         </div>
         <input type="text" id="boxWlanSSID" placeholder="${escapeAttr(t('settingsView.wlanSsidPlaceholder'))}" />
         <label style="display:block;margin:4px 0 0"><input type="checkbox" id="boxWlanHidden" /> ${escapeHtml(t('settingsView.wlanHiddenToggle'))}</label>

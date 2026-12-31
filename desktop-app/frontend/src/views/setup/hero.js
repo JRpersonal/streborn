@@ -6,6 +6,7 @@
 // Extracted from views/setup.js.
 
 import { state } from '../../state.js';
+import { REFRESH_ICON } from '../../glyphs.js';
 import { $, escapeHtml, escapeAttr } from '../../utils.js';
 import { t, getLocale } from '../../i18n/index.js';
 import { langOptionsHtml } from '../settings.js';
@@ -160,7 +161,7 @@ export function renderPrimaryAction() {
           `<div class="muted small">${escapeHtml(t('setup.wifiFieldHint'))}</div>` +
           `<div class="wlan-row">` +
             `<select id="netWlanSelect"><option value="" disabled selected hidden>${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option></select>` +
-            `<button type="button" class="btn btn-icon-sm" id="netWlanRefresh" title="${escapeAttr(t('setup.wlanRefreshTitle'))}">&#x21bb;</button>` +
+            `<button type="button" class="btn btn-icon-sm" id="netWlanRefresh" title="${escapeAttr(t('setup.wlanRefreshTitle'))}">${REFRESH_ICON}</button>` +
           `</div>` +
           `<input type="text" id="netWlanSsid" autocomplete="off" placeholder="${escapeAttr(t('settingsView.wlanSsidPlaceholder'))}" />` +
           `<label style="display:block;margin:4px 0 0" title="${escapeAttr(t('settingsView.wlanHiddenHint'))}"><input type="checkbox" id="netWlanHidden" /> ${escapeHtml(t('settingsView.wlanHiddenToggle'))}</label>` +

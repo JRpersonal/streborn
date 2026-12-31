@@ -22,6 +22,7 @@
 // path; nothing here forms or dissolves a zone.
 
 import { t } from '../i18n/index.js';
+import { PAUSE_ICON, PLAY_ICON, sized } from '../glyphs.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
 import { consoleHintDue } from '../consolehint.js';
 import { fixedGroupRoles, groupCandidates, groupMemberBoxes, groupMembersOf, inAnyStereoPair, masterOf, resolvePlayTarget } from '../groups.js';
@@ -632,7 +633,7 @@ function rowHTML(row, tabHost) {
       + ` data-host="${escapeAttr(row.host)}" data-port="${escapeAttr(row.port)}" tabindex="${tab}"`
       + ` aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}"${row.transportPending ? ' aria-busy="true"' : ''}`
       + (draw > SPEAKER_ICONS_MIN_PX ? ` style="--ui2-spk-draw: ${draw}px"` : '')
-      + '><span class="ui2-spk-tp-glyph" aria-hidden="true"></span></button>';
+      + '><span class="ui2-spk-tp-glyph" aria-hidden="true">' + sized(row.transport === 'play' ? PLAY_ICON : PAUSE_ICON, 18) + '</span></button>';
   }
   let act = '';
   const reviews = row.action === 'add' && !!row.review && !row.pending;

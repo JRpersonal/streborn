@@ -9,7 +9,7 @@ import { PLAY_ICON } from '../glyphs.js';
 // Line endings follow the checkout; the rules below are matched on LF.
 const css = readFileSync(new URL('./shell2.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
-// The symbols nowplaying.js and the markup write as &#9205; &#9208; &#9209;.
+// The symbols an older build wrote; nowplaying.js and the markup write icons.
 const PLAY = String.fromCodePoint(9205);
 const PAUSE = String.fromCodePoint(9208);
 const STOP = String.fromCodePoint(9209);
@@ -41,8 +41,8 @@ describe('UI 2.0 transport buttons', () => {
   it('reads the symbols nowplaying.js and the markup write', () => {
     const bar = srcOf('renderNowPlayingBar');
     expect(bar).toContain("PLAY_ICON + ' ' + escapeHtml(t('controls.play'))");
-    expect(bar).toContain("'&#9208; ' + escapeHtml(t('controls.pause'))");
-    expect(fileSource('views/music/markup.js')).toContain('id="stopBtn">&#9209; ');
+    expect(bar).toContain("PAUSE_ICON + ' ' + escapeHtml(t('controls.pause'))");
+    expect(fileSource('views/music/markup.js')).toContain('id="stopBtn">$' + '{STOP_ICON} ');
   });
 
   it('names the buttons where the preview mounts, and only there', () => {
@@ -70,7 +70,9 @@ describe('UI 2.0 transport buttons', () => {
     // The words are still there for a screen reader: hidden by size, not by
     // display or visibility.
     expect(rule('html.ui2 .ui2-player .controls :is(#pauseBtn, #stopBtn)')).toContain('font-size: 0');
-    expect(css).toMatch(/#pauseBtn\[data-ui2-glyph="play"\]::before/);
+    // The button's own icon shows (glyphs.js), no second drawing in the sheet.
+    expect(css).toContain('.controls #pauseBtn > svg { width: 26px; height: 26px; }');
+    expect(css).not.toMatch(/#(pauseBtn|stopBtn|powerBtn)[^{]*::before/);
     // Power is no transport control: it sits apart, at the right end of the
     // bar (2026-12-06), smaller than Stop and quiet until the speaker is on.
     expect(css).not.toContain('.controls #powerBtn');

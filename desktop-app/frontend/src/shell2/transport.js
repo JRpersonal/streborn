@@ -2,12 +2,11 @@
 // says in the UI 2.0 preview.
 //
 // The button is the Music view's own (#pauseBtn): nowplaying.js writes it as a
-// symbol and the word, "<play icon> Play" or "&#9208; Pause", in every
-// language. Play is an inline SVG marked data-glyph="play" (glyphs.js): its
-// character, U+23F5, is a tofu box on a Debian desktop (#1948). The preview
-// draws the glyph itself (shell2.css) and keeps the word as the button's name
-// and tooltip (mount.js nameTransport), so it only needs to know which of the
-// two the button holds right now, and the word without the symbol.
+// symbol and the word, "<play icon> Play" or "<pause icon> Pause", in every
+// language. The icons are inline SVG (glyphs.js), Play marked
+// data-glyph="play". The preview shows the icon alone and keeps the word as
+// the button's name and tooltip (mount.js nameTransport), so it needs to know
+// which of the two the button holds right now, and the word without a symbol.
 //
 // Pure: strings in, strings out, so vitest can read it without a DOM. The
 // symbols are written as code points, so this file stays plain ASCII.

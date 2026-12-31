@@ -12,6 +12,7 @@ import { $, escapeHtml, escapeAttr, confirmWarn, showError, friendlyErrorText } 
 import { t, getLocale } from '../i18n/index.js';
 import { BrowserOpenURL, ClipboardSetText, ExportSavedSongsFile, PlayURL } from '../api.js';
 import { remoteArtSVG } from './remoteart.js';
+import { thumbText } from './thumb.js';
 import { saved, loadSavedSongs, deleteSavedSongs, saveSong, clearSavedSongs, onSavedSongsChange } from './store.js';
 import {
   exportText, exportCSV, exportLine, spotifySearchURL, fillState, PLAYLIST_SITE, PLAYLIST_SITE_ALT,
@@ -28,8 +29,8 @@ let unsubscribe = null;
 // howtoHTML is the explanation of how the list fills, with the drawing.
 export function howtoHTML(open) {
   const body = `<div class="ss-howto-body">${remoteArtSVG(t('savedSongs.remoteAlt'), 80)}`
-    + `<div class="ss-howto-text"><p>${escapeHtml(t('savedSongs.howto'))}</p>`
-    + `<p class="ss-howto-old">${escapeHtml(t('savedSongs.howtoOld'))}</p></div></div>`;
+    + `<div class="ss-howto-text"><p>${thumbText(t('savedSongs.howto'))}</p>`
+    + `<p class="ss-howto-old">${thumbText(t('savedSongs.howtoOld'))}</p></div></div>`;
   if (open) return `<div class="ss-howto ss-howto--empty">${body}</div>`;
   return `<details class="ss-howto"><summary>${escapeHtml(t('savedSongs.howtoTitle'))}</summary>${body}</details>`;
 }

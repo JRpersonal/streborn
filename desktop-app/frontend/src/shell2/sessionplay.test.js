@@ -208,7 +208,7 @@ describe('the Play/Pause button', () => {
     const other = html.split('<li ').find((s) => s.includes(`data-host="${M.host}"`));
     expect(other).toMatch(/ui2-spk-tp"[^>]*tabindex="-1"/);
     // The glyph is decoration; the name is the words.
-    expect(li).toMatch(/<span class="ui2-spk-tp-glyph" aria-hidden="true"><\/span>/);
+    expect(li).toMatch(/<span class="ui2-spk-tp-glyph" aria-hidden="true"><svg [^>]*aria-hidden="true"/);
   });
 
   it('marks its row, so the drawing under it can give way and its glyph find the name line', () => {
@@ -269,7 +269,6 @@ describe('the Play/Pause button', () => {
     const rules = css.match(/[^}]*\.ui2-spk-tp[^{]*\{[^}]*\}/g) || [];
     expect(rules.length).toBeGreaterThan(3);
     for (const r of rules) expect(r).not.toMatch(/display:\s*none|visibility:\s*hidden/);
-    expect(css).toMatch(/\.ui2-spk-tp\[data-tp="play"\] \.ui2-spk-tp-glyph/);
   });
 });
 

@@ -6,13 +6,14 @@
 import { describe, it, expect } from 'vitest';
 import { allSource, srcContaining } from './test/source.js';
 import { folderActionsHTML } from './shell2/library.js';
-import { PLUS_ICON } from './shell2/keybtn.js';
+import { KEY_PLUS } from './shell2/keybtn.js';
 import { setLocale } from './i18n/index.js';
 
 setLocale('en');
 
 const STARS = /&#9733;|&#9734;|&#11088;|[★☆⭐]/;
-const PLUS = /&#10133;|➕/;
+// The shared drawing, and the emoji it replaced.
+const PLUS = /PLUS_ICON|&#10133;|➕/;
 
 // Every <button ...>...</button> in the source whose class list contains cls.
 function buttonsWithClass(src, cls) {
@@ -48,8 +49,8 @@ describe('star = favourite, plus = save to key', () => {
   it('the UI 2.0 Library folder key is the same plus as every UI 2.0 key save', () => {
     const html = folderActionsHTML({ speaker: 'Kitchen', folder: 'Evening Sessions' });
     const key = html.match(/<button[^>]*lib2-key-folder[\s\S]*?<\/button>/)[0];
-    expect(key).toContain(PLUS_ICON);
+    expect(key).toContain(KEY_PLUS);
     expect(src).not.toContain('KEYS_ICON');
-    expect(srcContaining('lib-save-folder-btn')).toContain('&#10133;');
+    expect(srcContaining('lib-save-folder-btn')).toContain('$' + '{PLUS_ICON}');
   });
 });

@@ -24,6 +24,7 @@
 // wizard keep importing them from here.
 
 import { $, escapeHtml, escapeAttr } from '../utils.js';
+import { REFRESH_ICON } from '../glyphs.js';
 import { t, getLocale } from '../i18n/index.js';
 import { COUNTRIES, optFlag } from '../localization.js';
 // langOptionsHtml + wireCombobox are exported by the settings view (the Bose
@@ -111,7 +112,7 @@ function mountSetupShell() {
         <select id="wlanSelect">
           <option value="" disabled selected hidden>${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option>
         </select>
-        <button class="btn btn-icon-sm" id="wlanRefresh" title="${escapeAttr(t('setup.wlanRefreshTitle'))}">&#x21bb;</button>
+        <button class="btn btn-icon-sm" id="wlanRefresh" title="${escapeAttr(t('setup.wlanRefreshTitle'))}">${REFRESH_ICON}</button>
       </div>
       <input type="text" id="wlanSsid" placeholder="${escapeAttr(t('settingsView.wlanSsidPlaceholder'))}" />
       <div class="wlan-row">
