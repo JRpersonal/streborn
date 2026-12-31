@@ -50,6 +50,17 @@ func TestEngineGapMidPlaybackIsLogged(t *testing.T) {
 	}
 }
 
+// A shorter gap gets the quiet line, not the warning.
+func TestAShortEngineGapIsNoted(t *testing.T) {
+	r := newStallRig()
+	r.d.stampEngineGap()
+	r.now = r.now.Add(3 * time.Second)
+	r.d.noteEngineGap(audioPage)
+	if r.warned() || !strings.Contains(r.log.String(), "a gap in the engine's audio") {
+		t.Fatalf("a 3 s gap: %q", r.log.String())
+	}
+}
+
 func TestEngineGapStaysQuietOnOrdinaryPages(t *testing.T) {
 	r := newStallRig()
 	r.d.stampEngineGap()
@@ -57,6 +68,9 @@ func TestEngineGapStaysQuietOnOrdinaryPages(t *testing.T) {
 	r.d.noteEngineGap(audioPage)
 	if r.warned() {
 		t.Fatal("an ordinary page interval was logged as a stall")
+	}
+	if r.log.Len() != 0 {
+		t.Fatalf("an ordinary page interval left a line: %q", r.log.String())
 	}
 }
 

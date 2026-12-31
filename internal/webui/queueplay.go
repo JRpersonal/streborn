@@ -2606,7 +2606,26 @@ func (s *Server) spotifyRecoverAfterSkip(origin skipOrigin) {
 			s.logger.Info("spotify skip recovery: clean slot recall after a skip left the box not playing", "slot", slot)
 			return
 		}
-		s.logger.Warn("spotify skip recovery: box not playing and no slot to recall", "boxURL", boxURL)
+		// A session of the Spotify app has no key to recall: its stream is
+		// pushed once more, unless the speaker is on it or on another source.
+		// On it counts from the fetch, not from the first audio: a slow engine
+		// keeps an attached speaker waiting, and the first push may still be
+		// under way, so the push asks again once it has the speaker.
+		attached := func() bool {
+			if s.spotifyLastAttach == nil {
+				return s.spotifyIsStreaming()
+			}
+			_, on := s.spotifyLastAttach()
+			return on
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		defer cancel()
+		if !attached() && s.appSpotifyForSkip(ctx) {
+			s.logger.Info("spotify skip recovery: box not playing, pushing the Spotify stream once more")
+			s.repushSpotifyStream("skip recovery", 0, func() bool { return attached() || standDown() })
+			return
+		}
+		s.logger.Info("spotify skip recovery: box not playing, but not waiting for the Spotify stream either, leaving it", "boxURL", boxURL)
 	}()
 }
 
@@ -2658,10 +2677,14 @@ func (s *Server) HardwareSkip(ctx context.Context, forward bool) (string, error)
 			return src, nil
 		}
 		s.traceSkip.noteFrame(time.Now())
-		return s.transportSkip(ctx, forward)
+		if !s.appSpotifyForSkip(ctx) {
+			return s.transportSkip(ctx, forward)
+		}
+		slot = 0 // the slot-less stream, re-attached below like a key's
+	} else {
+		// The key trace reports this press too; it must not skip a second time.
+		s.traceSkip.noteFrame(time.Now())
 	}
-	// The key trace reports this press too; it must not skip a second time.
-	s.traceSkip.noteFrame(time.Now())
 	// Hold the competing auto-repoint off for the whole handover: the box is
 	// tearing its UPnP source down right now while go-librespot still plays, so
 	// maybeActivate is primed to fire the instant it sees no sink.
@@ -2678,6 +2701,32 @@ func (s *Server) HardwareSkip(ctx context.Context, forward bool) (string, error)
 	go s.reattachAfterHardwareSkip(slot, origin)
 	s.logger.Info("hardware skip: engine skip issued, re-attaching the box to the slot stream", "slot", slot, "forward", forward)
 	return "spotify-skip", nil
+}
+
+// appSpotifyForSkip reports whether the remote's Next/Previous belongs to a
+// session of the Spotify app (the slot-less stream). The speaker tears that
+// stream down on the press, as it does with a key's, so by the time the skip
+// gets here nothing streams and now_playing names no location: the skip went to
+// the empty play queue and the speaker stayed silent until the listener chose a
+// song in the Spotify app (discussion #1761).
+func (s *Server) appSpotifyForSkip(ctx context.Context) bool {
+	if !s.lastPlayedAppSpotify() {
+		return false
+	}
+	if s.spotifyIsStreaming() {
+		return true
+	}
+	rctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	np, err := s.readBoxNow(rctx)
+	return err == nil && (strings.EqualFold(strings.TrimSpace(np.Source), "INVALID_SOURCE") || sameStreamPath(np.Location(), s.play.currentURL()))
+}
+
+// lastPlayedAppSpotify reports whether the slot-less Spotify stream is what STR
+// last pointed the speaker at, with no play queue over it.
+func (s *Server) lastPlayedAppSpotify() bool {
+	return s.spotifySkip != nil && s.currentSpotifySlot() == 0 && (s.queue == nil || !s.queue.isActive()) &&
+		strings.Contains(s.play.currentURL(), "spotify/stream")
 }
 
 // hardwareSkipAfter reports whether a remote Next/Previous on a Spotify key
@@ -2730,7 +2779,7 @@ func (s *Server) repushSpotifyStream(why string, requireSlot int, superseded fun
 	// what was read before the wait put the speaker back on the OLD key's
 	// stream, name and all, over the new one (live Portable, 2026-12-27).
 	if lp := s.play.current(); lp == nil || lp.boxURL != boxURL || !lp.ts.Equal(startedAt) || superseded() {
-		s.logger.Info("skip: something newer was started meanwhile, not re-attaching", "why", why, "slot", slot)
+		s.logger.Info("skip: the speaker is on the stream or something newer was started meanwhile, not re-attaching", "why", why, "slot", slot)
 		return
 	}
 	// This push makes the box drop and re-fetch the Ogg stream; announce the
@@ -2754,7 +2803,7 @@ func (s *Server) repushSpotifyStream(why string, requireSlot int, superseded fun
 		err = s.renderer.PlayURL(ctx, boxURL, title, art)
 	}
 	if err != nil {
-		s.logger.Warn("skip: re-attach push failed (the recovery net will recall)", "why", why, "slot", slot, "err", err)
+		s.logger.Warn("skip: re-attach push failed", "why", why, "slot", slot, "err", err)
 		return
 	}
 	s.logger.Info("skip: box re-attached to the Spotify stream", "why", why, "slot", slot)

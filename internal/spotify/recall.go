@@ -408,7 +408,7 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 	// Debounce the will_play context change this recall triggers (this path
 	// already drives the box separately, so no extra re-point needed).
 	m.mu.Lock()
-	m.lastActivate = time.Now()
+	m.stampQuietActivateLocked(time.Now())
 	m.mu.Unlock()
 	return nil
 }
@@ -423,6 +423,7 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 func (m *Manager) resumeRecall(ctx context.Context, uri string, opts PlayOptions, seq uint64, since time.Time, expectLoad bool, stagingGen uint64) {
 	if stagingGen != 0 {
 		m.markRecallStagingResumed(stagingGen)
+		m.setRecallStage(seq, recallStarting)
 	}
 	if err := m.apiPost(ctx, "/player/resume", ""); err != nil {
 		m.logger.Debug("spotify: resume after recall failed", "err", err)
@@ -643,6 +644,7 @@ func (m *Manager) confirmRecallPlaying(uri string, opts PlayOptions, seq uint64,
 // resume preset no longer restarts the current track from 0:00.
 func (m *Manager) replayWarm(ctx context.Context, uri string, opts PlayOptions, seq uint64) error {
 	since := time.Now()
+	m.setRecallStage(seq, recallStarting)
 	// Same bookkeeping as the cold path: retarget the resume tracker and drop
 	// the stale track so a late metadata event cannot corrupt the resume store.
 	m.mu.Lock()
@@ -688,6 +690,9 @@ func (m *Manager) replayWarm(ctx context.Context, uri string, opts PlayOptions, 
 			skipped = true
 		}
 	}
+	if !skipped {
+		m.setRecallStage(seq, recallDone) // the song goes on, no boundary is coming
+	}
 	// The fast path exists to skip the cold staging, and it skipped this with
 	// it: pressing the key while the same playlist already plays is exactly
 	// when a listener expects the preset's own repeat setting to win.
@@ -699,7 +704,7 @@ func (m *Manager) replayWarm(ctx context.Context, uri string, opts PlayOptions, 
 	m.logger.Info("spotify: warm same-context recall (fast path)", "uri", uri, "shuffle", opts.Shuffle, "repeat", opts.Repeat, "nextTrack", skipped)
 	// Debounce the will_play repoint exactly like the cold path does.
 	m.mu.Lock()
-	m.lastActivate = time.Now()
+	m.stampQuietActivateLocked(time.Now())
 	m.mu.Unlock()
 	return nil
 }
@@ -1678,6 +1683,7 @@ func (m *Manager) setRecalling(asked bool) {
 	// A recall is a new play intent: an earlier user stop no longer stands.
 	m.clearUserStopLocked()
 	m.noteUserIntentLocked("a newer Spotify start", asked)
+	m.recallStage = recallLoading
 	now := time.Now()
 	if t := now.Add(recallWindow); t.After(m.recallUntil) {
 		m.recallUntil = t
@@ -1696,6 +1702,33 @@ func (m *Manager) setRecalling(asked bool) {
 	if warn {
 		m.warnIdleGuard("recall keep-alive")
 	}
+}
+
+// recallStage is how far a recall got with the song it starts.
+type recallStage int
+
+const (
+	recallLoading  recallStage = iota // whatever changes is the recall's doing
+	recallStarting                    // the next boundary is its song's
+	recallDone                        // its song plays, further changes are the listener's
+)
+
+// setRecallStage moves the recall with seq on; a newer one is left alone.
+func (m *Manager) setRecallStage(seq uint64, st recallStage) {
+	m.mu.Lock()
+	if m.recallSeq == seq {
+		m.recallStage = st
+	}
+	m.mu.Unlock()
+}
+
+// recallOwnsStreamLocked reports whether a song change now is a recall's own.
+// The recall window outlasts the start by several seconds, and a skip made in
+// the Spotify app right after it was taken for the recall's own song: the old
+// one was played out before the new one was heard (Portable, 2026-12-31). mu
+// held.
+func (m *Manager) recallOwnsStreamLocked(now time.Time) bool {
+	return m.recallStage != recallDone && now.Before(m.recallUntil)
 }
 
 // recallWindow is how long SetRecalling marks a recall as in flight. Play
@@ -1880,6 +1913,7 @@ func (m *Manager) maybeActivateFor(appPlay bool) {
 // armRepoint applies the shared re-point debounces (activate callback wired,
 // not within maybeActivate's window, not suppressed) and, when the re-point
 // may fire, stamps them and returns the callback to run. Nil means stand down.
+// skip says a skip in the Spotify app asks (lastSkipRepointLocked).
 //
 // It also keeps the engine playing across the re-point, exactly as
 // SetRecalling does for a preset recall. The UPnP push the callback performs
@@ -1892,11 +1926,15 @@ func (m *Manager) maybeActivateFor(appPlay bool) {
 // long an album runs before Spotify moves to the next context and triggers
 // this path (field bundle 2026-07-27, seven boxes, every occurrence). PR #454
 // closed the identical hole for hardware presets and missed this one.
-func (m *Manager) armRepoint() func(context.Context) {
+func (m *Manager) armRepoint(skip bool) func(context.Context) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	cb := m.onActivate
-	if cb == nil || time.Since(m.lastActivate) < 5*time.Second ||
+	last := m.lastActivate
+	if skip {
+		last = m.lastSkipRepointLocked()
+	}
+	if cb == nil || time.Since(last) < 5*time.Second ||
 		time.Now().Before(m.suppressActivateUntil) || m.speakerHeldLocked(time.Now()) {
 		return nil
 	}
@@ -1916,6 +1954,21 @@ func (m *Manager) armRepoint() func(context.Context) {
 	return cb
 }
 
+// lastSkipRepointLocked is lastActivate as a skip's re-point sees it: without
+// the stamps that re-pointed nothing. mu held.
+func (m *Manager) lastSkipRepointLocked() time.Time {
+	if !m.quietActivateAt.IsZero() && m.lastActivate.Equal(m.quietActivateAt) {
+		return m.beforeQuietActivate
+	}
+	return m.lastActivate
+}
+
+// stampQuietActivateLocked starts the shared debounce without a re-point. mu
+// held.
+func (m *Manager) stampQuietActivateLocked(now time.Time) {
+	m.beforeQuietActivate, m.quietActivateAt, m.lastActivate = m.lastSkipRepointLocked(), now, now
+}
+
 // repointForForeignSkip drops the box's buffered tail after a skip that came
 // from the Spotify app itself (noteTrackBoundaryCut). It requires an attached
 // sink on top of the shared debounces: a paused or detached box must not be
@@ -1927,7 +1980,7 @@ func (m *Manager) repointForForeignSkip() {
 	if !attached {
 		return
 	}
-	cb := m.armRepoint()
+	cb := m.armRepoint(true)
 	if cb == nil {
 		return
 	}
@@ -1938,7 +1991,7 @@ func (m *Manager) repointForForeignSkip() {
 // attached, so a playlist switch from the app flushes the box buffer and plays
 // the new stream promptly. Debounced and shares lastActivate with maybeActivate.
 func (m *Manager) repointBox(from, to string) {
-	cb := m.armRepoint()
+	cb := m.armRepoint(false)
 	if cb == nil {
 		return
 	}

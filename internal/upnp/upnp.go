@@ -42,6 +42,10 @@ type Renderer struct {
 	// lets the agent probe for that once and say so. Must not block and must
 	// be safe for concurrent use.
 	OnNotFound func()
+
+	// OnPushed, when set, is told how long the speaker took to answer the two
+	// calls of a play that went through.
+	OnPushed func(setURI, play time.Duration)
 }
 
 // NewBoseRenderer returns a Renderer for the typical Bose SoundTouch
@@ -160,11 +164,16 @@ func (r *Renderer) PlayURLMime(ctx context.Context, streamURL, title, iconURL, m
 
 // PlayURLTrack is PlayURLMime for a file of known length, see TrackMeta.
 func (r *Renderer) PlayURLTrack(ctx context.Context, streamURL, title, iconURL, mime string, track TrackMeta) error {
+	start := time.Now()
 	if err := r.SetURITrack(ctx, streamURL, title, iconURL, mime, track); err != nil {
 		return fmt.Errorf("SetURI: %w", err)
 	}
+	set := time.Now()
 	if err := r.Play(ctx); err != nil {
 		return fmt.Errorf("Play: %w", err)
+	}
+	if r.OnPushed != nil {
+		r.OnPushed(set.Sub(start), time.Since(set))
 	}
 	return nil
 }

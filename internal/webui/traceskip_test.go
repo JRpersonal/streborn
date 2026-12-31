@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -313,5 +315,122 @@ func TestQueuedSkipIsDroppedForAKeyPressedMeanwhile(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	if got := skips.Load(); got != 1 {
 		t.Fatalf("%d skips reached the engine, want only the one from before the key", got)
+	}
+}
+
+// Next on the remote while a session of the Spotify app plays (discussion
+// #1761): the speaker has torn the stream down when the skip gets
+// here. The engine skips and the speaker is put back on the stream.
+func TestHardwareSkipOnASpotifyAppSessionSkipsAndReattaches(t *testing.T) {
+	const appURL = "http://127.0.0.1:8888/spotify/stream.ogg"
+	var pushes atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		pushes.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	r := newTraceSkipRig(t, appURL, "INVALID_SOURCE", "", false)
+	r.s.renderer = &upnp.Renderer{ControlURL: srv.URL}
+	if src, err := r.s.HardwareSkip(context.Background(), true); err != nil || src != "spotify-skip" {
+		t.Fatalf("HardwareSkip = %q, %v", src, err)
+	}
+	waitSkips(t, r, 1)
+	r.s.RemoteTrackKey(true) // the key trace's report of the same press
+	r.s.RemoteTrackKey(true) // a quick second press, which has no frame
+	waitSkips(t, r, 2)
+	for end := time.Now().Add(4 * time.Second); pushes.Load() < 2; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("the speaker got %d commands, want SetURI and Play", pushes.Load())
+		}
+	}
+
+	// Another source or another sender's stream is not the app's session.
+	for name, c := range map[string]struct{ source, location string }{
+		"bluetooth":      {"BLUETOOTH", ""},
+		"another stream": {"UPNP", "http://other.example/x.mp3"},
+	} {
+		r := newTraceSkipRig(t, appURL, c.source, c.location, false)
+		if src, _ := r.s.HardwareSkip(context.Background(), true); src != "queue" {
+			t.Errorf("%s: HardwareSkip = %q", name, src)
+		}
+		r.s.RemoteTrackKey(true)
+		r.s.RemoteTrackKey(true)
+		if got := r.skipCount(); got != 0 {
+			t.Errorf("%s: skipped %d times", name, got)
+		}
+	}
+}
+
+// The re-attach after a remote skip in a session of the Spotify app has no key
+// to fall back on: when its push fails, the recovery pushes once more.
+func TestAFailedReattachInASpotifyAppSessionIsPushedAgain(t *testing.T) {
+	for name, c := range map[string]struct {
+		source string
+		stop   bool
+		want   int32
+	}{
+		"torn down":      {"INVALID_SOURCE", false, 2},
+		"stopped since":  {"INVALID_SOURCE", true, 0},
+		"another source": {"BLUETOOTH", false, 0},
+	} {
+		var pushes atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			pushes.Add(1)
+			w.WriteHeader(http.StatusOK)
+		}))
+		r := newTraceSkipRig(t, "http://127.0.0.1:8888/spotify/stream.ogg", c.source, "", false)
+		r.s.renderer = &upnp.Renderer{ControlURL: srv.URL}
+		r.s.skipRecoverWaits = [2]time.Duration{20 * time.Millisecond, 20 * time.Millisecond}
+		r.s.spotifyRecoverAfterSkip(r.s.skipOriginNow())
+		if c.stop {
+			r.s.NoteUserStop()
+		}
+		for end := time.Now().Add(2 * time.Second); pushes.Load() < c.want && time.Now().Before(end); {
+			time.Sleep(10 * time.Millisecond)
+		}
+		time.Sleep(300 * time.Millisecond) // a wrong or a second push shows up
+		if got := pushes.Load(); got != c.want {
+			t.Errorf("%s: the speaker got %d commands, want %d", name, got, c.want)
+		}
+		srv.Close()
+	}
+}
+
+// The recovery's push stays away from a speaker that holds the stream, also
+// while it waits for the first audio, and also when the first push only got it
+// there while the recovery waited for its turn.
+func TestTheSkipRecoveryDoesNotPushOverAnAttachedStream(t *testing.T) {
+	for name, late := range map[string]bool{"waiting for a slow engine": false, "attached by a slow first push": true} {
+		var pushes, asked atomic.Int32
+		var attached atomic.Bool
+		attached.Store(!late)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			pushes.Add(1)
+			w.WriteHeader(http.StatusOK)
+		}))
+		r := newTraceSkipRig(t, "http://127.0.0.1:8888/spotify/stream.ogg", "INVALID_SOURCE", "", false)
+		r.s.renderer = &upnp.Renderer{ControlURL: srv.URL}
+		r.s.skipRecoverWaits = [2]time.Duration{20 * time.Millisecond, 20 * time.Millisecond}
+		r.s.spotifyStreaming = func() bool { return false } // no audio yet
+		r.s.spotifyLastAttach = func() (time.Time, bool) {
+			on := attached.Load()
+			asked.Add(1)
+			return time.Time{}, on
+		}
+		r.s.boxCmdMu.Lock() // the first push
+		r.s.spotifyRecoverAfterSkip(r.s.skipOriginNow())
+		for end := time.Now().Add(2 * time.Second); asked.Load() == 0 && time.Now().Before(end); {
+			time.Sleep(5 * time.Millisecond)
+		}
+		attached.Store(true)
+		r.s.boxCmdMu.Unlock()
+		time.Sleep(300 * time.Millisecond)
+		if asked.Load() == 0 {
+			t.Errorf("%s: the recovery never looked", name)
+		}
+		if got := pushes.Load(); got != 0 {
+			t.Errorf("%s: the speaker got %d commands", name, got)
+		}
+		srv.Close()
 	}
 }

@@ -184,13 +184,13 @@ func (s *Server) traceSkipPress(ctx context.Context, forward bool, at time.Time)
 	if !s.traceSkipApplies(ctx) {
 		return
 	}
-	// A Spotify key skips the engine directly, as HardwareSkip does: in the
+	// A Spotify key or app session skips the engine directly, as HardwareSkip does: in the
 	// teardown the stream is detached, and transportSkip would read that as
 	// no Spotify and skip the play queue instead. The first press's re-attach
 	// (or the soft skip's own re-push) brings the speaker back.
 	var src string
 	var err error
-	if presets.ValidSlot(s.currentSpotifySlot()) && s.spotifySkip != nil {
+	if presets.ValidSlot(s.currentSpotifySlot()) && s.spotifySkip != nil || s.lastPlayedAppSpotify() {
 		s.enqueueSpotifySkip(spotifySkipReq{forward: forward})
 		src = "spotify"
 	} else {
@@ -204,11 +204,11 @@ func (s *Server) traceSkipPress(ctx context.Context, forward bool, at time.Time)
 }
 
 // traceSkipApplies reports whether a traced Next/Prev is STR's to skip: a
-// Spotify key's stream or the play queue is STR's last play, and the speaker
+// Spotify stream or the play queue is STR's last play, and the speaker
 // is on that stream or in the teardown of its own failed skip.
 func (s *Server) traceSkipApplies(ctx context.Context) bool {
 	queue := s.queue != nil && s.queue.isActive()
-	if !queue && !presets.ValidSlot(s.currentSpotifySlot()) && !s.spotifyIsStreaming() {
+	if !queue && !presets.ValidSlot(s.currentSpotifySlot()) && !s.lastPlayedAppSpotify() && !s.spotifyIsStreaming() {
 		return false
 	}
 	rctx, cancel := context.WithTimeout(ctx, 4*time.Second)

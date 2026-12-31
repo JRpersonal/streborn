@@ -456,6 +456,11 @@ type Manager struct {
 	// actually plays (#14). nil until wired. lastActivate debounces it.
 	onActivate   func(context.Context)
 	lastActivate time.Time
+	// quietActivateAt is the lastActivate stamped without a re-point, by a
+	// recall or by a skip on a speaker that had just joined, and
+	// beforeQuietActivate the one it replaced: a skip's re-point goes by the
+	// latter (lastSkipRepointLocked).
+	quietActivateAt, beforeQuietActivate time.Time
 	// activateBackoff grows each time the box re-attaches to the Ogg stream in a
 	// rapid storm (the INVALID_SOURCE re-point loop: the box keeps dropping and
 	// re-fetching, heard as the song restarting every minute). While it is set,
@@ -482,6 +487,9 @@ type Manager struct {
 	// our Play loads the new shuffled track, so the first song started mid-song.
 	// During a recall, Play drives playback (track from its start) instead.
 	recallUntil time.Time
+	// recallStage is how far the recall in that window got with the song it
+	// starts (recallOwnsStreamLocked).
+	recallStage recallStage
 	// The recall staging gate (recallstaging.go): while a cold recall loads
 	// its context paused, the drain drops every page the engine still emits,
 	// until the resume's own track start arrives. stagingGen identifies the
