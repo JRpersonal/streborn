@@ -1,0 +1,231 @@
+package webui
+
+import (
+	"context"
+	"errors"
+	"os"
+	"slices"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/JRpersonal/streborn/internal/boxapi"
+)
+
+// lateBox is a speaker whose frames tell of the past: only the test sends them.
+type lateBox struct {
+	level     int
+	writes    []int
+	failNext  int  // so many writes run into an error
+	lostReply bool // and still reach the speaker
+	readErr   bool
+	onRead    func()
+}
+
+func newLateBox(t *testing.T, ceiling string) (*Server, *lateBox) {
+	t.Helper()
+	b := &lateBox{}
+	s := newLevelServer(t, &wakeLevelBox{})
+	if ceiling != "" {
+		if err := os.WriteFile(s.maxVolumePath, []byte(ceiling), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.maxVolumeRecheck = 20 * time.Millisecond
+	s.ownVolumeFn = func(context.Context) (boxapi.Volume, error) {
+		time.Sleep(50 * time.Millisecond)
+		if f := b.onRead; f != nil {
+			b.onRead = nil
+			f()
+		}
+		if b.readErr {
+			return boxapi.Volume{}, errors.New("speaker did not answer")
+		}
+		return boxapi.Volume{Target: b.level, Actual: b.level}, nil
+	}
+	s.ownLevelSetFn = func(_ context.Context, v int) error {
+		b.writes = append(b.writes, v)
+		if b.failNext > 0 {
+			b.failNext--
+			if b.lostReply {
+				b.level = v
+			}
+			return errors.New("context deadline exceeded")
+		}
+		b.level = v
+		return nil
+	}
+	return s, b
+}
+
+// restored puts the level back as a zone join does and arms the watch.
+func (b *lateBox) restored(t *testing.T, s *Server, vol int) {
+	t.Helper()
+	if err := s.setOwnLevel(context.Background(), vol); err != nil {
+		t.Fatal(err)
+	}
+	s.newPlayLevel.armEcho(vol, 10, 10*time.Second, 0)
+	b.writes = nil
+	time.Sleep(300 * time.Millisecond)
+}
+
+func TestALateFrameAfterARestoreWritesNothingToASpeakerThatHasItsLevel(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newLateBox(t, "5")
+		b.restored(t, s, 3)
+		s.NoteBoxVolumeLevel(10) // from before the restore
+		time.Sleep(20 * time.Second)
+		if b.level != 3 || len(b.writes) != 0 {
+			t.Fatalf("level %d, writes %v: want the 3 left alone", b.level, b.writes)
+		}
+	})
+}
+
+func TestTheRepeatWriteAfterARestore(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ceiling string
+		at      int // what the speaker really plays at
+		setup   func(s *Server, b *lateBox)
+		want    int
+		writes  []int
+	}{
+		"the level is really back":               {at: 10, want: 3, writes: []int{3}},
+		"the first write fails":                  {at: 10, setup: func(_ *Server, b *lateBox) { b.failNext = 1 }, want: 3, writes: []int{3, 3}},
+		"only the answer of the write was lost":  {ceiling: "5", at: 10, setup: func(_ *Server, b *lateBox) { b.failNext, b.lostReply = 1, true }, want: 3, writes: []int{3}},
+		"both writes fail, the ceiling still is": {ceiling: "5", at: 10, setup: func(_ *Server, b *lateBox) { b.failNext = 2 }, want: 5, writes: []int{3, 3, 5}},
+		"the speaker cannot be read":             {at: 10, setup: func(_ *Server, b *lateBox) { b.readErr = true }, want: 3, writes: []int{3}},
+		// No frame confirms the ceiling's write, so it runs all its rounds.
+		"nothing answers, the ceiling does not raise": {ceiling: "5", at: 10, setup: func(_ *Server, b *lateBox) {
+			b.readErr, b.failNext = true, 2
+		}, want: 3, writes: []int{3, 3, 3, 3, 3, 3, 3}},
+		"a person changes it meanwhile": {at: 10, setup: func(s *Server, b *lateBox) {
+			b.onRead = func() { s.newPlayLevel.noteClientLevel(8); b.level = 8 }
+		}, want: 8},
+		"a person's 10, too": {at: 10, setup: func(s *Server, b *lateBox) {
+			b.onRead = func() { s.newPlayLevel.noteUserVolumeAction() }
+		}, want: 10},
+		"a key no trace names meanwhile": {at: 10, setup: func(_ *Server, b *lateBox) {
+			b.onRead = func() { b.level = 12 }
+		}, want: 12},
+		"switched off meanwhile": {at: 10, setup: func(s *Server, b *lateBox) {
+			b.onRead = func() { s.NoteBoxSourceChanged("AUX", "STANDBY") }
+		}, want: 10},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s, b := newLateBox(t, tc.ceiling)
+				b.restored(t, s, 3)
+				b.level = tc.at
+				if tc.setup != nil {
+					tc.setup(s, b)
+				}
+				s.NoteBoxVolumeLevel(10)
+				time.Sleep(30 * time.Second)
+				if b.level != tc.want || !slices.Equal(b.writes, tc.writes) {
+					t.Fatalf("level %d writes %v, want %d %v", b.level, b.writes, tc.want, tc.writes)
+				}
+			})
+		})
+	}
+}
+
+// The ceiling outside any group: it only ever turns down.
+func TestTheCeilingNeverRaisesALevel(t *testing.T) {
+	for name, tc := range map[string]struct {
+		wrote   int           // STR's last write
+		ago     time.Duration // before the frame
+		at      int
+		readErr bool
+		newer   int // a frame that comes while the speaker is read
+		want    int
+		writes  []int
+	}{
+		"a late frame after a write of 3":    {wrote: 3, at: 3, want: 3},
+		"a person went down after the 5":     {wrote: 5, at: 2, want: 2},
+		"really above it after a write":      {wrote: 3, at: 10, want: 5, writes: []int{5}},
+		"no answer, STR last wrote 3":        {wrote: 3, at: 3, readErr: true, want: 3, writes: []int{3, 3, 3, 3, 3}},
+		"a key press while it was read":      {wrote: 3, at: 3, newer: 9, want: 5, writes: []int{5}},
+		"long after a write it does not ask": {wrote: 3, ago: time.Minute, at: 10, readErr: true, want: 5, writes: []int{5, 5, 5, 5, 5}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s, b := newLateBox(t, "5")
+				_ = s.setOwnLevel(context.Background(), tc.wrote)
+				b.writes = nil
+				time.Sleep(tc.ago)
+				b.level, b.readErr = tc.at, tc.readErr
+				if tc.newer > 0 {
+					// Pressed after the level was read, reported before it arrives.
+					b.onRead = func() { s.NoteBoxVolumeLevel(tc.newer) }
+				}
+				s.NoteBoxVolumeLevel(10)
+				time.Sleep(30 * time.Second)
+				if b.level != tc.want || !slices.Equal(b.writes, tc.writes) {
+					t.Fatalf("level %d writes %v, want %d %v", b.level, b.writes, tc.want, tc.writes)
+				}
+			})
+		})
+	}
+}
+
+// What can change between the look and the repeat write, or right after it.
+func TestTheRepeatWriteGivesWay(t *testing.T) {
+	for name, tc := range map[string]struct {
+		settle time.Duration
+		setup  func(s *Server, b *lateBox)
+		at     int
+		want   int
+		writes []int
+	}{
+		"the ceiling was lowered since": {at: 10, setup: func(s *Server, _ *lateBox) {
+			_ = os.WriteFile(s.maxVolumePath, []byte("2"), 0o644)
+		}, want: 2, writes: []int{2}},
+		"a client's level crossed it": {at: 10, setup: func(s *Server, b *lateBox) {
+			write, first := s.ownLevelSetFn, true
+			s.ownLevelSetFn = func(ctx context.Context, v int) error {
+				if first {
+					first = false
+					time.Sleep(time.Millisecond)
+					s.newPlayLevel.noteClientLevel(1)
+				}
+				return write(ctx, v)
+			}
+		}, want: 1, writes: []int{3, 1}},
+		"it has the level, any other would be undone": {at: 3, settle: 4 * time.Second, want: 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s, b := newLateBox(t, "5")
+				b.restored(t, s, 3)
+				s.newPlayLevel.armEcho(3, 10, 10*time.Second, tc.settle)
+				time.Sleep(time.Millisecond)
+				b.level = tc.at
+				if tc.setup != nil {
+					tc.setup(s, b)
+				}
+				s.NoteBoxVolumeLevel(10)
+				time.Sleep(30 * time.Second)
+				if b.level != tc.want || !slices.Equal(b.writes, tc.writes) {
+					t.Fatalf("level %d writes %v, want %d %v", b.level, b.writes, tc.want, tc.writes)
+				}
+			})
+		})
+	}
+}
+
+// Giving way to a lower level looks first: the level can have moved on.
+func TestGivingWayLeavesANewerLevel(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newLateBox(t, "")
+		b.level = 8
+		s.giveWayToLower(5, 3)
+		if b.level != 8 {
+			t.Fatalf("level %d, want the newer 8", b.level)
+		}
+		b.level = 5
+		s.giveWayToLower(5, 3)
+		if b.level != 3 {
+			t.Fatalf("level %d, want 3", b.level)
+		}
+	})
+}

@@ -159,6 +159,11 @@ func (l *turnLock) unlock() { <-l.ch }
 // turnDownOnce is one write of the turn-down loop. It shares wokenLevelTurn with
 // the restore of a muted wake, so the two never write over each other: done is
 // true when the restore brought the level under the ceiling meanwhile.
+//
+// The frame that started the loop can be older than STR's last write: a member
+// restored to 3 was turned "down" to its ceiling 5 for a level 10 it had left
+// seconds before (2026-12-31). So with a recent write the level is read first,
+// and a speaker that is under the ceiling is left alone.
 func (s *Server) turnDownOnce(limit int) (to int, done bool, err error) {
 	s.wokenLevelTurn.lock()
 	defer s.wokenLevelTurn.unlock()
@@ -172,9 +177,37 @@ func (s *Server) turnDownOnce(limit int) (to int, done bool, err error) {
 	if s.groupWake.mustStayMuted() {
 		to = s.heldTurnDownLevel(limit)
 	}
+	if own, recent := s.lastOwnWrite(); recent && to > 0 && (s.boxHost != "" || s.ownVolumeFn != nil) {
+		readCtx, readCancel := quietWakeStepCtx()
+		v, rerr := s.ownVolume(readCtx)
+		readCancel()
+		switch {
+		case rerr != nil:
+			// Unknown: the ceiling is never the one to raise a level.
+			if own > 0 {
+				to = min(to, own)
+			}
+		case v.Actual <= limit && s.settledUnderCeiling(last, v.Actual):
+			s.logger.Info("max volume: the level above the ceiling was already gone, leaving the speaker",
+				"reported", last, "level", v.Actual, "max", limit)
+			return 0, true, nil
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	return to, false, s.setOwnLevel(ctx, to)
+}
+
+// settledUnderCeiling notes the level just read, unless a newer frame than the
+// one the turn-down acted on (seen) came while it was read.
+func (s *Server) settledUnderCeiling(seen, level int) bool {
+	s.maxVolumeMu.Lock()
+	defer s.maxVolumeMu.Unlock()
+	if s.maxVolumeLast != seen {
+		return false
+	}
+	s.maxVolumeLast = level
+	return true
 }
 
 // heldTurnDownLevel is where a level above the ceiling goes while a wake holds
@@ -182,7 +215,7 @@ func (s *Server) turnDownOnce(limit int) (to int, done bool, err error) {
 // person turned it up, and back to the mute when nobody did.
 func (s *Server) heldTurnDownLevel(limit int) int {
 	since := s.groupWake.heldSince()
-	if v := s.newPlayLevel.clientLevelSince(since); v > 0 {
+	if v, ok := s.newPlayLevel.clientLevelSince(since); ok {
 		return min(v, limit)
 	}
 	if s.newPlayLevel.userChangedSince(since) || s.groupWake.levelAskedFor() {

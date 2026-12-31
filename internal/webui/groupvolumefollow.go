@@ -393,6 +393,8 @@ type groupFollowState struct {
 	lastKnown bool
 	writes    []ownVolumeMark
 	again     ownVolumeMark
+	// wrote is the last level STR wrote, whoever it was for (lastOwnWrite).
+	wrote ownVolumeMark
 	// given are the levels STR wrote in the last moments, confirmed or not.
 	given []ownVolumeMark
 	// steady is the last level that was not STR's to hold for a wake.
@@ -457,6 +459,7 @@ func (s *Server) NoteOwnVolumeWrite(level int) {
 func (f *groupFollowState) noteWriteLocked(level int, now time.Time) {
 	// A step that still waits for its key was made before this write.
 	f.pending = nil
+	f.wrote = ownVolumeMark{level: level, at: now}
 	f.given = append(pruneOwnVolumeMarks(f.given, now), ownVolumeMark{level: level, at: now})
 	switch n := len(f.writes); {
 	case n > 0 && f.writes[n-1].level == level:
@@ -480,6 +483,20 @@ func pruneOwnVolumeMarks(list []ownVolumeMark, now time.Time) []ownVolumeMark {
 		}
 	}
 	return keep
+}
+
+// lateFrameWindow is how long after a write of STR's own a volume frame may
+// still tell of the level from before it. A SoundTouch 10 joining a group
+// delivered its frames 3 to 5 s late (2026-12-31).
+const lateFrameWindow = 10 * time.Second
+
+// lastOwnWrite returns the last level STR wrote into this speaker, and whether
+// that is recent enough for a volume frame to be older than it.
+func (s *Server) lastOwnWrite() (level int, recent bool) {
+	f := &s.groupFollow
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.wrote.level, !f.wrote.at.IsZero() && time.Since(f.wrote.at) < lateFrameWindow
 }
 
 // ownVolumeWritePending reports whether level is the echo of one of STR's own

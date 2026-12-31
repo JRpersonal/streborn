@@ -457,6 +457,16 @@ doc, which makes this table the authoritative list:
   volume exceeds the current one. Unverified on 27.0.6: STR never
   writes mute, so nothing depends on it. Recorded so nobody trusts it
   untested.
+- **A zone join raises a quiet member to a floor.** A SoundTouch 10
+  (rhino, 27.0.6) that joins a zone below level 10 is set to 10 by its
+  firmware at the moment of the join, whether it stood at 0 or at 3; at 12
+  it stays at 12 (measured 2026-12-31, two rounds each). The same 10 is its
+  power-on level. A mute set before the join is lifted together with that
+  jump, so muting cannot hide it, and a level written before the join does
+  not last. What is left is one write right after the `zoneUpdated` frame.
+  That frame, and the volume frames, can reach STR seconds late while the
+  speaker is still waking up (2.8 s seen), so a volume frame may tell of a
+  level that is already gone.
 
 ### Endpoints the doc does not know exist
 
