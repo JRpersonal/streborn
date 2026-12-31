@@ -104,6 +104,14 @@ func isSpotifyNotReachable(err error) bool {
 	return err != nil && strings.Contains(err.Error(), errSpotifyNotReachableText)
 }
 
+// isSpotifyStartSuperseded reports a start the engine side ended because
+// something newer was asked for (spotify startwanted.go). Recognised by its
+// method, like the audio key denial.
+func isSpotifyStartSuperseded(err error) bool {
+	var e interface{ StartSuperseded() bool }
+	return errors.As(err, &e) && e.StartSuperseded()
+}
+
 // noteSlotPress stamps a preset recall arriving at playSlot.
 func (s *Server) noteSlotPress() {
 	now := time.Now() // keeps its monotonic reading: a clock step cannot reorder presses

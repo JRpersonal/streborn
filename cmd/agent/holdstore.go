@@ -141,8 +141,9 @@ func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logge
 	// The display tells the user how the hold went (displaynotices.go).
 	return func(item marge.HeldItem) error {
 		// Any store of the firmware's own on a key says the press on it was
-		// a hold, so it is no press on a dead key (deadkey.go).
-		if hs := heldGestureSaver.Load(); hs != nil {
+		// a hold, so it is no press on a dead key (deadkey.go). STR's own
+		// write-back of a lost key comes in the same way and says nothing.
+		if hs := heldGestureSaver.Load(); hs != nil && !ownKeyStore(item.Slot) {
 			hs.NoteFirmwareStore(item.Slot)
 		}
 		// A hold that follows a tap of the same key saves onto the key's

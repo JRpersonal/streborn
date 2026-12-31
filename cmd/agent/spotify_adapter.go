@@ -43,6 +43,7 @@ var (
 
 	_ webui.SpotifyKeyAccountRefusal = (*spotifyEngine)(nil)
 	_ webui.SpotifyKeyAccountBusy    = (*spotifyEngine)(nil)
+	_ webui.SpotifyAccountElsewhere  = (*spotifyEngine)(nil)
 	_ webui.SpotifyKeySaveCheck      = (*spotifyEngine)(nil)
 	_ webui.SpotifyKeyAccountLogin   = (*spotifyEngine)(nil)
 )
@@ -78,6 +79,14 @@ func (e *spotifyEngine) KeyAccountBusySince(t time.Time) (string, string, bool) 
 }
 func (e *spotifyEngine) BusyCheckEnabled() bool            { return e.m.BusyCheckEnabled() }
 func (e *spotifyEngine) SetBusyCheckEnabled(on bool) error { return e.m.SetBusyCheckEnabled(on) }
+
+// webui.SpotifyAccountElsewhere
+func (e *spotifyEngine) AccountTakenOverSince(t time.Time) (string, bool) {
+	return e.m.AccountTakenOverSince(t)
+}
+func (e *spotifyEngine) Elsewhere(ctx context.Context) webui.SpotifyElsewhere {
+	return webui.SpotifyElsewhere(e.m.Elsewhere(ctx))
+}
 
 // webui.SpotifyAttachClock
 func (e *spotifyEngine) LastSinkAttach() (time.Time, bool) { return e.m.LastSinkAttach() }

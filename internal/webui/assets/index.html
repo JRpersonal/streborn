@@ -4352,6 +4352,7 @@ function renderInputs(sources) {
 // network without one there is nothing to say and an empty card just raises
 // questions.
 var musicLibBusy = false;
+var musicLibNoteTimer = null;
 
 async function loadMusicLib() {
   var card = document.getElementById('musicLibCard');
@@ -4401,6 +4402,14 @@ async function toggleMusicLib(s, btn) {
     // the source shows up, and that took minutes when measured. Saying nothing
     // here reads as "it did not work".
     if (msg) msg.textContent = ok ? T.musicLibWait : T.musicLibFailed;
+    // The success goes away by itself, like in the desktop app; a failure, or
+    // whatever a later tap wrote, stays.
+    if (msg && ok) {
+      clearTimeout(musicLibNoteTimer);
+      musicLibNoteTimer = setTimeout(function(){
+        if (msg.textContent === T.musicLibWait) msg.textContent = '';
+      }, 15000);
+    }
   }
   musicLibBusy = false;
   btn.disabled = false;

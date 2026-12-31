@@ -1885,6 +1885,14 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 	// in the same breath: the fresh attachment must never be fed the OLD
 	// track's audio while the new context loads (the 20+s same-preset
 	// re-press, live Portable 2026-08-21).
+	//
+	// Not for a press a newer one has replaced: the first half of a double
+	// press would count as asked for after row 2's start, and that one would
+	// stand down for it.
+	if h.pressSeq.Load() != seq {
+		h.logger.Info("spotify recall superseded before it began, standing down", "slot", slot)
+		return
+	}
 	h.spotify.SetRecalling()
 	h.spotify.ArmRecallCut()
 	armedAt := time.Now()
@@ -1949,6 +1957,10 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 		retryCtx, retryCancel := context.WithTimeout(ctx, 25*time.Second)
 		err = h.spotify.PlayAccount(retryCtx, p.URI, p.Account, spotify.PlayOptions{Shuffle: p.Shuffle, Repeat: p.Repeat})
 		retryCancel()
+	}
+	if errors.Is(err, spotify.ErrStartSuperseded) {
+		h.logger.Info("spotify recall: something newer was asked for before the context load, standing down", "slot", slot)
+		return
 	}
 	if err != nil {
 		if notReachable := errors.Is(err, spotify.ErrSpotifyNotReachable); notReachable || errors.Is(err, spotify.ErrNoSpotifySession) ||

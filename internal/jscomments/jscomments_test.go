@@ -28,6 +28,9 @@ func TestStripPage(t *testing.T) {
 		{"regex after a keyword", "return /'/;\n// c", "return /'/;\n"},
 		{"regex as an argument", "s.replace(/\\/\\/`/g, '');\n// c", "s.replace(/\\/\\/`/g, '');\n"},
 		{"division", "x = a / b; y = (c) / 2; z = d[0] / '`'.length;\n// c", "x = a / b; y = (c) / 2; z = d[0] / '`'.length;\n"},
+		{"division after a parenthesis", "x = (a) / 2 + (b) / 2; // half\ny = (c)/2;\n// c", "x = (a) / 2 + (b) / 2; // half\ny = (c)/2;\n"},
+		{"division by a regex value", "x = /a/ / 2 / 3;\n// c", "x = /a/ / 2 / 3;\n"},
+		{"arrows that are no comment", "while (n-->0) a();\nx = '<!--';\n// c", "while (n-->0) a();\nx = '<!--';\n"},
 		{"division by a property named like a keyword", "x = o.in / 2; y = '/`';\n// c", "x = o.in / 2; y = '/`';\n"},
 		{"licence", "// one\n\n// Copyright Someone\n// more of it\na();\n// c", "\n\n// Copyright Someone\n// more of it\na();\n"},
 		{"directive", "a();\n//# sourceURL=x.js", "a();\n//# sourceURL=x.js"},
@@ -57,7 +60,8 @@ func TestStripPageLeavesOtherScriptsAlone(t *testing.T) {
 
 // What it cannot read must fail the generator, not ship a guess.
 func TestStripPageRefusesWhatItCannotRead(t *testing.T) {
-	for _, body := range []string{"x = `", "x = `${a", "x = 'a\n'", "/* a", "a();"} {
+	for _, body := range []string{"x = `", "x = `${a", "x = 'a\n'", "/* a", "a();",
+		"if (a) /``/.test(b);\n// c", "x = (a)/b/c;", "a(); <!-- b", "a();\n --> b"} {
 		page := "<script>" + body + "</script>"
 		if body == "a();" {
 			page = "<script>" + body

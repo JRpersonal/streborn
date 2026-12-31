@@ -1920,6 +1920,54 @@ the playing device by type only (`smartphone`), never by name; when no account
 qualifies (`no-free-account`) the line and the debug section say for each one
 why it was passed over (`skipped`).
 
+**A start that names no account** (`avoidBusyLoggedIn`). `POST /api/spotify/play`
+(an app, Home Assistant, a card of Recently played) and a key saved without an
+account play with whoever is logged in, and until 2026-12-30 skipped the check:
+a playlist started that way ended a podcast on the owner's phone. The logged-in
+account now stands in for the key's. The question is put after the engine has
+its session, costs one local call when nothing plays elsewhere, and ends the
+same three ways: another household account plays, the account is taken because
+the list is its own or nobody else is free (somebody pressed Play), or nothing
+is known and it plays as before. `GET /api/spotify/play` carries the result as
+`note` (`account-busy-taken-over` with `own-list`, `no-free-account` or
+`switch-failed` when the account was taken).
+
+After such a switch the other account stays logged in. So that the next start
+without an account does not run as the wrong person, the speaker remembers whom
+it set aside (`accountaside.go`, file `sp-accounts/account-set-aside`) and goes
+back to that account when the list is its own or not confirmed public, or once
+it is confirmed not playing. A pick in the Spotify app, a key that plays
+with its own account, and a login copied here from another speaker end the
+memory. A pick that arrives while a start is still loading does not: it looks
+like that start's own echo, so only the next pick counts. While an account is
+set aside such a start asks first whether anyone can play the list (at most 3 s,
+once per playlist), then Spotify about the account (at most 4 s).
+
+Liked Songs never play as the stand-in in that state, they would be the
+stand-in's. When the account set aside cannot be logged in here (no usable login,
+refused, free), the start ends with `spotify-not-logged-in`; when the switch back
+fails, with `spotify-not-reachable`.
+
+**A start that is no longer wanted** (`startwanted.go`). The checks and a switch
+can take seconds. When another start, a stop or another source comes in that
+time, the older start ends without switching, loading or leaving a note
+(`ErrStartSuperseded`); this holds for keys too. It also takes back the cut it
+armed for its first song, unless a newer start is under way.
+
+Which start asks:
+
+| Start | Asks |
+|---|---|
+| a key on the speaker or the remote, in the app, on the phone page, over the API | yes |
+| an alarm, a snooze, the repeat of a key that fell silent, a re-push after a dropped stream | yes, each is a key's start (`recallSlotClean`) |
+| `POST /api/spotify/play`, a key without an account | yes (`avoidBusyLoggedIn`) |
+| Play after a pause, the engine's resume when the speaker attaches | the resume itself no, and it cannot take a session: once another device of the account plays, the engine has dropped its song and `/player/resume` has nothing to start. When the speaker does not hold the play, the repair (`watchResume`, `repairResume`) recalls the key that played, which is a key's start and asks |
+| forming a group | no: at most the main speaker is pointed at the Spotify stream again (`zones_afterform.go`), which loads nothing in the engine |
+| a pick in the Spotify app | no, the person moves the music there |
+
+`GET /api/spotify/elsewhere` (LAN only, `elsewhere.go`) answers the question
+without starting anything.
+
 **Learning a copied login's plan (`accountplanlearn.go`).** "Known to work"
 needs a plan, and the plan of an account used to be read only while the engine
 was logged in as it. A login copied from another speaker that never played here

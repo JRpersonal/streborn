@@ -6,13 +6,17 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/presets"
 	"github.com/JRpersonal/streborn/internal/spotify"
+	"github.com/JRpersonal/streborn/internal/upnp"
 	"github.com/JRpersonal/streborn/internal/webui"
 )
 
@@ -60,5 +64,37 @@ func TestHardwareKeyWithoutItsLoginAsksForIt(t *testing.T) {
 	}
 	if len(shown) != 1 || shown[0] != webui.DisplayMsgSpotifyLogin {
 		t.Fatalf("display = %v", shown)
+	}
+}
+
+// The first half of a double press that gets this far after the second one
+// marks no recall and touches nothing: it would count as asked for after row
+// 2's start, which would then stand down for it.
+func TestSupersededSpotifyPressMarksNoRecall(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "engine"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "cfg"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "cfg", "state.json"), []byte(`{"credentials":{"username":"signed-in","data":"bG9naW4="}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var pushes atomic.Int32
+	soap := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { pushes.Add(1) }))
+	defer soap.Close()
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	h := &presetWsHandler{
+		logger:       logger,
+		spotify:      spotify.New(filepath.Join(dir, "engine"), filepath.Join(dir, "cfg"), "", nil, logger),
+		renderer:     &upnp.Renderer{ControlURL: soap.URL, Client: soap.Client()},
+		noteLastPlay: func(string, string, string, string) uint64 { t.Error("it was noted as the last play"); return 0 },
+	}
+	seq := h.pressSeq.Add(1)
+	h.pressSeq.Add(1) // the second half
+	h.playSpotifyPreset(context.Background(), seq, time.Now(), 1, presets.Preset{Type: "spotify", URI: "spotify:playlist:x", Name: "Mix"})
+	if n := pushes.Load(); n != 0 {
+		t.Fatalf("the replaced press sent the speaker %d commands", n)
 	}
 }

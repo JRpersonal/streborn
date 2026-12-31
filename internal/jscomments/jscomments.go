@@ -9,8 +9,12 @@
 // and an error report names the same line as in the source. To know such a line
 // from one inside a template string, it reads the script token by token. The
 // one thing that needs a full parser, whether a slash starts a regular
-// expression or divides, is decided by the token before it; the frontend test
-// phonepagecomments.test.js therefore checks the real page with a real parser.
+// expression or divides, is decided by the token before it. After a closing
+// parenthesis that token does not tell (if (a) /b/.test(c) against (a) / b), so
+// a slash there with another one behind it on the line is refused, unless a
+// space follows it, which nobody writes at the start of a regular expression.
+// The HTML-like comments <!-- and --> are refused too. The frontend test phonepagecomments.test.js checks the
+// real page with a real parser as well.
 package jscomments
 
 import (
@@ -136,6 +140,8 @@ func commentLines(src []byte) ([]span, error) {
 		c := src[l.i]
 		var err error
 		switch {
+		case l.at("<!--"), l.at("-->") && l.firstOnLine():
+			err = l.refused("an HTML-like comment", l.i)
 		case c == '\n':
 			l.i++
 			lineStart = true
@@ -150,6 +156,8 @@ func commentLines(src []byte) ([]span, error) {
 		case c == '`':
 			l.i++
 			err = l.skipTemplate()
+		case c == '/' && l.last == ')' && !l.at("/ ") && l.regexEnd() > 0:
+			err = l.refused("a slash after ) that may divide or start a regular expression (write a division with a space after the slash)", l.i)
 		case c == '/' && l.regexCanStart():
 			l.skipRegex()
 		case isWord(c):
@@ -212,6 +220,16 @@ func (l *lexer) unfinished(what string, from int) error {
 	return fmt.Errorf("unfinished %s in line %d of the script", what, 1+bytes.Count(l.src[:from], []byte("\n")))
 }
 
+func (l *lexer) refused(what string, at int) error {
+	return fmt.Errorf("%s in line %d of the script", what, 1+bytes.Count(l.src[:at], []byte("\n")))
+}
+
+// firstOnLine reports whether only white space comes before this on its line.
+func (l *lexer) firstOnLine() bool {
+	from := bytes.LastIndexByte(l.src[:l.i], '\n') + 1
+	return len(bytes.TrimSpace(l.src[from:l.i])) == 0
+}
+
 func (l *lexer) skipString(quote byte) error {
 	from := l.i
 	for l.i++; l.i < len(l.src); l.i++ {
@@ -270,6 +288,18 @@ func (l *lexer) regexCanStart() bool {
 // skipRegex reads a regular expression. One that does not end on its line was
 // a division after all.
 func (l *lexer) skipRegex() {
+	if end := l.regexEnd(); end > 0 {
+		l.i = end
+		l.last, l.word = ']', "" // a value
+		return
+	}
+	l.i++
+	l.last, l.word = '/', ""
+}
+
+// regexEnd returns where a regular expression starting here ends, 0 when it
+// does not end on its line.
+func (l *lexer) regexEnd() int {
 	class := false
 	for i := l.i + 1; i < len(l.src) && l.src[i] != '\n'; i++ {
 		switch c := l.src[i]; {
@@ -280,13 +310,10 @@ func (l *lexer) skipRegex() {
 		case c == ']':
 			class = false
 		case c == '/' && !class:
-			l.i = i + 1
-			l.last, l.word = ')', "" // a value
-			return
+			return i + 1
 		}
 	}
-	l.i++
-	l.last, l.word = '/', ""
+	return 0
 }
 
 func isWord(c byte) bool {

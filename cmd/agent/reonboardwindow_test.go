@@ -261,13 +261,13 @@ func TestDeadKeyInsideReonboardingIsNoEvidence(t *testing.T) {
 	_ = store.SetSlot(presets.Preset{Slot: 1, Name: "WDR2", StreamURL: "http://radio.example/one", Type: "radio"})
 
 	g.assertedAgo(3*time.Second, time.Second)
-	v := deadKeyOnBox(store, "192.0.2.1", 1)
+	v := deadKeyOnBox(store, "192.0.2.1", 1, time.Now())
 	if v.Dead || !v.Reonboarding {
 		t.Fatalf("inside the window: %+v, want Reonboarding and not Dead", v)
 	}
 
 	g.sent, g.done = time.Time{}, time.Time{}
-	v = deadKeyOnBox(store, "192.0.2.1", 1)
+	v = deadKeyOnBox(store, "192.0.2.1", 1, time.Now())
 	if !v.Dead || v.Reonboarding {
 		t.Fatalf("outside the window an empty list is a dead key: %+v", v)
 	}
@@ -279,7 +279,7 @@ func TestDeadKeyInsideReonboardingIsNoEvidence(t *testing.T) {
 // decided and nothing is played or saved.
 func TestDeadKeyPressInsideReonboardingIsNoHold(t *testing.T) {
 	r := newDeadRig(t, "UPNP")
-	r.hs.deadKey = func(int) deadKeyVerdict {
+	r.hs.deadKey = func(int, time.Time) deadKeyVerdict {
 		return deadKeyVerdict{Reonboarding: true, Why: "re-onboarding"}
 	}
 	r.result = webui.HoldSaved{Kind: "spotify", Name: "Mix"}

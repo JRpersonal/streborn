@@ -509,13 +509,21 @@ func DescribeServer(ctx context.Context, location string) (Server, error) {
 	if err != nil {
 		return Server{}, err
 	}
+	return acceptDescribed(ctx, nil, s)
+}
+
+// acceptDescribed turns a fetched description into a listed server, or says
+// why it is none. client is used for the validation browse; nil means the
+// default one.
+func acceptDescribed(ctx context.Context, client *http.Client, s Server) (Server, error) {
+	location := s.Location
 	if s.UDN == "" {
 		return Server{}, fmt.Errorf("device description at %s has no UDN", location)
 	}
 	if s.CDSControlURL == "" {
 		return Server{}, fmt.Errorf("device at %s exposes no ContentDirectory service", location)
 	}
-	if err := acceptServer(ctx, s); err != nil {
+	if err := acceptServerVia(ctx, client, s); err != nil {
 		return Server{}, err
 	}
 	return s, nil
@@ -553,12 +561,17 @@ var ErrNotBrowsable = errors.New("device advertises ContentDirectory but does no
 // enabled on a speaker that genuinely browses keeps working, because the probe
 // passes for it.
 func acceptServer(ctx context.Context, s Server) error {
+	return acceptServerVia(ctx, nil, s)
+}
+
+// acceptServerVia is acceptServer over the given client; nil means the default.
+func acceptServerVia(ctx context.Context, client *http.Client, s Server) error {
 	if s.CDSControlURL == "" || IsMediaServerType(s.CDSDeviceType) {
 		return nil
 	}
 	vctx, cancel := context.WithTimeout(ctx, validateBrowseTimeout)
 	defer cancel()
-	raw, status, err := browseRaw(vctx, s, "0", browseChildren, 0, 1)
+	raw, status, err := browseRawVia(vctx, client, s, "0", browseChildren, 0, 1)
 	if err == nil && status == http.StatusOK && isBrowseResponse(raw) {
 		Logger.Debug("dlna: non-MediaServer ContentDirectory accepted after validation browse",
 			"location", s.Location, "deviceType", s.CDSDeviceType)
@@ -643,6 +656,14 @@ type service struct {
 }
 
 func fetchDeviceDescription(ctx context.Context, location string) (Server, error) {
+	return fetchDeviceDescriptionVia(ctx, nil, location)
+}
+
+// fetchDeviceDescriptionVia is fetchDeviceDescription over the given client;
+// nil means the default one. A given client means the location came from
+// another device's list, which goes stale all the time: a failed fetch is then
+// one Info line per location and interval, not a warning on every scan.
+func fetchDeviceDescriptionVia(ctx context.Context, client *http.Client, location string) (Server, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, location, nil)
 	if err != nil {
 		return Server{}, err
@@ -655,16 +676,27 @@ func fetchDeviceDescription(ctx context.Context, location string) (Server, error
 	// through, so its native STORED_MUSIC source worked but the phone browse
 	// reported it offline. The 20s ceiling only guards a caller that passed a
 	// deadline-less ctx; every real caller sets one.
-	client := &http.Client{Timeout: 20 * time.Second}
+	logFailed := func(msg string, err error) {
+		Logger.Warn(msg, "location", location, "err", err.Error())
+	}
+	if client == nil {
+		client = &http.Client{Timeout: 20 * time.Second}
+	} else {
+		logFailed = func(msg string, err error) {
+			if logLimiter.allow("listed|" + location) {
+				Logger.Info(msg, "location", location, "err", err.Error())
+			}
+		}
+	}
 	resp, err := client.Do(req)
 	if err != nil {
-		Logger.Warn("dlna: device description fetch failed", "location", location, "err", err.Error())
+		logFailed("dlna: device description fetch failed", err)
 		return Server{}, err
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		Logger.Warn("dlna: device description read failed", "location", location, "err", err.Error())
+		logFailed("dlna: device description read failed", err)
 		return Server{}, err
 	}
 	var root rootDevice
@@ -974,6 +1006,11 @@ const (
 // browseRaw posts one ContentDirectory:Browse and returns the raw answer with
 // its HTTP status, leaving the interpretation to the caller.
 func browseRaw(ctx context.Context, srv Server, objectID, flag string, start, count int) ([]byte, int, error) {
+	return browseRawVia(ctx, nil, srv, objectID, flag, start, count)
+}
+
+// browseRawVia is browseRaw over the given client; nil means the default one.
+func browseRawVia(ctx context.Context, client *http.Client, srv Server, objectID, flag string, start, count int) ([]byte, int, error) {
 	if srv.CDSControlURL == "" {
 		return nil, 0, fmt.Errorf("server has no ContentDirectory control URL")
 	}
@@ -995,7 +1032,9 @@ func browseRaw(ctx context.Context, srv Server, objectID, flag string, start, co
 	req.Header.Set("SOAPACTION", `"urn:schemas-upnp-org:service:ContentDirectory:1#Browse"`)
 	markReplayable(req)
 
-	client := &http.Client{Timeout: SOAPClientCeiling}
+	if client == nil {
+		client = &http.Client{Timeout: SOAPClientCeiling}
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, 0, err
