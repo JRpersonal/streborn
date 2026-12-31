@@ -1800,7 +1800,9 @@ func (a *agent) buildBoxLink() error {
 	}
 	// A press on a key the speaker lost while the store still holds it is
 	// played by STR and re-registers the keys (deadkey.go, #1931).
-	holdSave.deadKey = func(slot int) deadKeyVerdict { return deadKeyOnBox(store, a.flags.boxHost, slot) }
+	holdSave.deadKey = func(slot int, pressed time.Time) deadKeyVerdict {
+		return deadKeyOnBox(store, a.flags.boxHost, slot, pressed)
+	}
 	holdSave.playDeadKey = func(slot int, v deadKeyVerdict) { wsHandler.playDeadKey(context.Background(), slot, v) }
 	// A remote press the group's main speaker reported at the same moment
 	// was meant for that one: no hold-to-save, no dead-key play, no store of

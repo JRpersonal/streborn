@@ -126,7 +126,9 @@ func deadKeyFromList(slot int, p presets.Preset, have bool, entries []boxPresetE
 
 // deadKeyOnBox is deadKeyFromList on the live store and speaker: the store
 // first (no speaker read for a key it does not hold), then one /presets read.
-func deadKeyOnBox(store *presets.Store, boxHost string, slot int) deadKeyVerdict {
+// A key STR wrote back after the press at pressed was missing when it came, so
+// it is dead for this press although the list shows it again.
+func deadKeyOnBox(store *presets.Store, boxHost string, slot int, pressed time.Time) deadKeyVerdict {
 	if store == nil {
 		return deadKeyVerdict{Why: "no preset store"}
 	}
@@ -144,6 +146,14 @@ func deadKeyOnBox(store *presets.Store, boxHost string, slot int) deadKeyVerdict
 			Why: "the speaker's key list read empty right after STR's account re-assert, which drops the keys until STR writes them back; not evidence of a lost key"}
 	}
 	v := deadKeyFromList(slot, p, have, entries, err)
+	if !v.Dead && err == nil && keyWasGoneAt(slot, pressed) {
+		v.Dead = true
+		v.Why = "the speaker's own list lacked this key at the press, STR wrote it back since"
+		if accountReonboarding() > 0 {
+			// Still in the login that dropped it, see above.
+			v.Dead, v.Reonboarding = false, true
+		}
+	}
 	if v.Dead {
 		v.Source = boxNowPlayingSourceFn(boxHost)
 	}
@@ -202,7 +212,7 @@ func (h *holdSaver) deadKeyPress(p holdPress) bool {
 	if !ok {
 		return false
 	}
-	v := h.deadKey(p.slot)
+	v := h.deadKey(p.slot, p.at)
 	if v.Reonboarding {
 		// No evidence either way right after STR's account re-assert
 		// (#2479). The press is answered as decided, so statsHold does not

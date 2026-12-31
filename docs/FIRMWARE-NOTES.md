@@ -252,7 +252,33 @@ does not trigger such a read.
 So any account read, at any time, is followed by one key check. A speaker
 that is awake gets its keys back within about 20 s (at most one check a
 minute), one that plays a native station once that has settled (next
-section), and a sleeping one when it wakes.
+section), and a sleeping one once the account has been quiet for two
+minutes (`asleepWriteQuiet`, see "Deep standby").
+
+A sleeping speaker cannot simply wait for its wake, because on some models
+a press on an empty key from standby is lost. Field logs, keys that did
+hold a station, 2026-12-27 to 2026-12-30:
+
+| Model | Key trace of a preset press |
+|---|---|
+| ST10 (rhino) | analytics line while awake (Bluetooth, AUX, radio); none for any of the 6 selections out of `STANDBY` on the same speaker |
+| Wave SoundTouch, CineMate (lisa, scm and sm2) | none, awake or asleep, although the trace level was accepted |
+| ST20 (spotty) | press and release, also out of `STANDBY` (not for every selection) |
+| Portable (taigan) | press and release, also in `STANDBY` (measured 2026-09-06) |
+
+An empty key sends no selection frame either, so on the first two rows STR
+never learns of the press. On the other two the dead-key path plays it, 4 s
+after the press plus the time of the wake.
+
+The write itself does not wake the speaker. The bundles of the same days hold
+41 key syncs into `STANDBY` after which `/now_playing` still said `STANDBY`
+seconds later and no stream was fetched: ST10 (19), ST20 sm2 (7), Portable
+(6), ST30 scm (3), Wave sm2 (3), CineMate (2), SoundTouch 300 (1). The source
+frame out of standby that often follows is not a wake. The three syncs that
+ended awake each had a play running at the same moment. Not logged: an ST20
+or a Wave of the scm generation. The one documented case where the write does
+start music is a speaker STR has just woken for a group (#900); there it
+waits.
 
 ### What a preset write does to a speaker that plays
 
@@ -660,8 +686,10 @@ countdown was pinned down via #119 (ST30 fleet bundles, 2026-07-26):
   account-read check above, a key list that had gone empty was refilled
   every five minutes whatever the speaker did: the write ledgers of two
   sleeping ST10 read `addpreset@STANDBY=20` for one hour (2026-12-30).
-  Lost keys now wait for the wake, except in the first ten minutes after
-  the agent start, when a freshly booted speaker reads `STANDBY` as well.
+  Lost keys are now written into a sleep once per loss, and again only
+  after another account read: at most three times, after 2 minutes, 30
+  minutes and 2 hours without an account read, and after that at the wake. The first ten minutes after the agent start are exempt: a
+  freshly booted speaker reads `STANDBY` as well.
 
 Standing rule for all future work: any feature that would add periodic
 box-API writes must be checked against this countdown first. Keep-awake

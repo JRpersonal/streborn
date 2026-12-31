@@ -741,10 +741,20 @@ type reconciler struct {
 	// listed, or one try did not work out. Both: reassertdrop.go.
 	nativePlay  nativeStation
 	dropSettled time.Time
-	// heldAsleep: the last ordinary pass found keys missing on a sleeping
-	// speaker and wrote none of them (#119). Until the speaker is awake,
-	// passes end at one now_playing read; the first one after that is forced.
-	heldAsleep bool
+	// keysHeld: the last ordinary pass found keys missing and wrote none of
+	// them, because the speaker sleeps (#119) or something had just started on
+	// it. Asleep, passes then end at one now_playing read until a write is due
+	// (asleepWriteDue); awake, the next pass is forced, so every hold of a
+	// forced pass applies. Unlike an ask it survives a group wake.
+	keysHeld bool
+	// asleepWrites counts the passes that wrote lost keys into the current
+	// sleep, asleepWriteAt is when the last one did and asleepHolders its
+	// placeholder keys (placeholderSig).
+	asleepWrites  int
+	asleepWriteAt time.Time
+	asleepHolders string
+	// keysGone: the last pass read a list that lacks a key it should hold.
+	keysGone bool
 	// userHeldSrc is the listener's source the forced pass is currently held
 	// on (#1035), "" when it is not. It keeps the hold line to one per source
 	// and lets the release say what was protected.
@@ -841,15 +851,18 @@ func (r *reconciler) step() {
 		force = r.consumeAsk()
 	}
 	force = r.awakeInsurance(force)
-	if !force && r.heldAsleep {
-		if sourceAsleep(r.nowPlayingSource(r.boxHost)) {
+	if !force && r.keysHeld {
+		src := r.nowPlayingSource(r.boxHost)
+		switch {
+		case !sourceAsleep(src):
+			// Awake without a wake signal, or the wake's ask was dropped by a
+			// group wake: the keys go out with every guard of a forced pass.
+			force = true
+		case !r.asleepWriteDue(src):
 			r.recheck.Store(false)
 			r.waitForNextPass()
 			return
 		}
-		// Awake without a wake signal, or the wake's ask was dropped by a
-		// group wake: the keys go out with every guard of a forced pass.
-		force = true
 	}
 	if force {
 		r.lastAwakeForce = time.Now()
@@ -864,8 +877,12 @@ func (r *reconciler) step() {
 	// This pass is the look an account-read recheck asked for
 	// (accountresync.go), so consume that ask here: a recheck arriving
 	// DURING the pass stays armed and wakes the wait below once more.
-	r.recheck.Store(false)
+	check := r.recheck.Swap(false)
+	r.keysHeld, r.keysGone = false, false // the pass sets them again
 	ready := r.pass(force)
+	if check && ready {
+		noteKeyCheck(r.keysGone)
+	}
 	r.fullDone = ready
 	if ready {
 		r.everFullDone = true
@@ -1104,8 +1121,8 @@ func (r *reconciler) waitOutRecall() {
 // The boot force is still set, so that pass runs straight after. A
 // pass forced by an ask (standby-exit after the wake, for one) is NOT
 // carried over: the ask was consumed before this hold, and this is the
-// only hold that does not set forceHeld. So the forced re-sync is
-// dropped, an ordinary pass follows, and the keys get their full write
+// only hold that does not set forceHeld. So, unless keys are known to be
+// missing (keysHeld), the forced re-sync is dropped, an ordinary pass follows, and the keys get their full write
 // with the next ask or the awake insurance. That is kept on purpose:
 // the carried-over pass would write the native presets on a speaker
 // that just joined a group, which is the write #900 is about.
@@ -1288,7 +1305,10 @@ func (r *reconciler) heldForPlaybackOrSource(src string, playing, paused, playKn
 func (r *reconciler) releaseForcedPass(src string) {
 	r.ceilingListedLogged = false
 	r.forceKeysDead = false
-	r.heldAsleep = false
+	r.keysHeld = false
+	if !sourceAsleep(src) {
+		r.asleepWrites = 0
+	}
 	// The pass about to run answers the dead-key press; its consent is
 	// used up with it.
 	r.asks.deadKeyAt.Store(0)
@@ -1736,14 +1756,55 @@ func (r *reconciler) keysMissingOnBox() ([]int, error) {
 	return slotsMissingOnBox(boxRowPresets(all), placeholderSlots(r.wh, all), entries), nil
 }
 
+// asleepWriteQuiet is how long the speaker must not have read its account
+// before the first, second and third write of lost keys into one sleep. The
+// keys have to be on a sleeping speaker: from standby an ST10, a Wave and a
+// CineMate report no press on a preset key that STR could read, and an empty
+// key does nothing by itself, so the morning's press would be lost. A write
+// starts the deep-standby countdown over (#119), so there is one per loss at
+// most, the pauses grow, and after the third the keys wait for the wake: an
+// evening of trying out music servers costs two writes, and a firmware that
+// keeps reading its account cannot keep the speaker from its deep sleep.
+var asleepWriteQuiet = [...]time.Duration{2 * time.Minute, 30 * time.Minute, 2 * time.Hour}
+
+// asleepWriteDue reports whether lost keys may be written into a speaker that
+// reads src asleep: once, and again only after another account read or for a
+// key that needs a placeholder since. An unreadable speaker gets nothing.
+func (r *reconciler) asleepWriteDue(src string) bool {
+	if src != "STANDBY" || r.asleepWrites >= len(asleepWriteQuiet) {
+		return false
+	}
+	read := lastLateAccountRead()
+	if r.asleepWrites > 0 && !read.After(r.asleepWriteAt) && r.placeholderSig() == r.asleepHolders {
+		return false
+	}
+	return reonboardNow().Sub(read) >= asleepWriteQuiet[r.asleepWrites]
+}
+
+// startingUnderWrite names what has just begun on the speaker that a key write
+// would break although the speaker reads idle, "" for nothing. The ordinary
+// pass asks it; a forced one waits each of these out (forcedPassMayRun).
+func (r *reconciler) startingUnderWrite(src string, playing, playKnown bool) string {
+	switch {
+	case r.groupWakeSettling():
+		return "woken for a group"
+	case r.recallActiveWithin(15 * time.Second):
+		return "a preset key was just pressed"
+	case userPlayStartingHold(src, playing, playKnown, r.sinceLastUserPlay()):
+		return "a play is still starting"
+	}
+	return ""
+}
+
 // sourceAsleep reports whether a now_playing source means standby. An
 // unreadable speaker counts too, as at every other gate of the key writes.
 func sourceAsleep(src string) bool { return src == "STANDBY" || src == "" }
 
-// storeKeyLost reports whether the speaker's list lacks a key the store holds.
-func storeKeyLost(stick []presets.Preset, boxLocs map[int]string) bool {
-	for _, p := range stick {
-		if _, onBox := boxLocs[p.Slot]; !onBox {
+// keyLost reports whether the speaker's list lacks a key it should hold: one
+// of the store's, or a placeholder.
+func keyLost(want map[int]bool, boxLocs map[int]string) bool {
+	for slot := range want {
+		if _, onBox := boxLocs[slot]; !onBox {
 			return true
 		}
 	}
@@ -1779,6 +1840,7 @@ func slotsMissingOnBox(stick []presets.Preset, hookSlots []int, entries []boxPre
 
 func (r *reconciler) reconcileOnce(forceFull bool) bool {
 	store, boxHost, logger, wh := r.store, r.boxHost, r.logger, r.wh
+	dropped, dropPending := r.keyDropPending()
 	all := store.All()
 	stick := boxRowPresets(all)
 	// Keys with a webhook or a second-row station need a placeholder even when
@@ -1939,6 +2001,7 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 		logger.Info("preset reconcile: rewriting slots the speaker stored itself (hold gesture) onto their own stream proxy",
 			"slots", reowned)
 	}
+	r.keysGone = keyLost(strSlots, boxLocs)
 	// Native service keys (Pandora, iHeartRadio): written back as their own
 	// ContentItem only when the speaker does not already hold it, and only
 	// while it offers the service. Never deleted.
@@ -1957,16 +2020,19 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 	// was protected, so the key is still registered shortly after the source
 	// frees up, or at the ceiling at the latest.
 	//
-	// A sleeping speaker that LOST keys waits for its wake (#119): each write
-	// starts its deep-standby countdown over, and the maintenance passes of one
-	// field hour put twenty of them into a sleeping ST10. The wake asks for the
-	// full write itself (standby-exit). Keys the speaker still lists, and
-	// placeholders, are written as before: that is one write each, once.
+	// A sleeping speaker that LOST keys gets them a bounded number of times
+	// (asleepWriteQuiet): each write starts its deep-standby countdown over
+	// (#119), and the maintenance passes of one field hour put twenty of them
+	// into a sleeping ST10. After that they wait for the wake, which asks for
+	// the full write itself (standby-exit). Keys the speaker still lists are
+	// rewritten as before: that is one write each, once.
+	asleepWrite, held := false, false
 	if (len(missing) > 0 || len(nativeWrites) > 0) && !forceFull {
 		if src, playing, paused, playKnown := r.sourcePlayStateNow(boxHost); forcedWriteBusy(src, playing || paused, playKnown) {
 			logger.Info("preset reconcile: missing slots held, the write would take the box off what it is doing",
 				"reason", forcedHoldReason(src, playing, paused, playKnown), "source", src, "slots", len(missing)+len(nativeWrites))
-			if _, dropped := r.keyDropPending(); dropped {
+			held = true
+			if dropPending {
 				// Not left to a budget a wake used up a moment ago: the keys
 				// are known to be gone.
 				r.asks.last.Store(0)
@@ -1974,13 +2040,26 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 			r.asks.request(logger, "missing-slots-held")
 			missing = nil
 			nativeWrites = nil
-		} else if sourceAsleep(src) && storeKeyLost(stick, boxLocs) &&
-			reonboardNow().Sub(r.started) > accountResyncBootWindow {
-			logger.Info("preset reconcile: the speaker sleeps, its missing keys are written when it wakes (#119)",
-				"source", src, "slots", len(missing)+len(nativeWrites))
-			r.heldAsleep = true
+		} else if why := r.startingUnderWrite(src, playing || paused, playKnown); why != "" {
+			logger.Info("preset reconcile: missing slots held, the write would break what has just started",
+				"reason", why, "source", src, "slots", len(missing)+len(nativeWrites))
+			held = true
+			r.keysHeld = true
+			// Awake, the forced pass takes over at once and waits it out. Asleep,
+			// the wake's own ask ends the wait.
+			r.recheck.Store(!sourceAsleep(src) || r.recheck.Load())
 			missing = nil
 			nativeWrites = nil
+		} else if sourceAsleep(src) && r.keysGone &&
+			reonboardNow().Sub(r.started) > accountResyncBootWindow {
+			if asleepWrite = r.asleepWriteDue(src); !asleepWrite {
+				logger.Info("preset reconcile: the speaker sleeps, its missing keys wait for its account to settle or for the wake (#119)",
+					"source", src, "slots", len(missing)+len(nativeWrites), "writesThisSleep", r.asleepWrites)
+				held = true
+				r.keysHeld = true
+				missing = nil
+				nativeWrites = nil
+			}
 		}
 	}
 	// A group or stereo-pair FOLLOWER refuses every preset write: its firmware
@@ -1996,6 +2075,7 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 		if follower, why := r.presetWriteGroupFollower(); follower {
 			logger.Info("preset reconcile: writes skipped, this speaker follows a group and its firmware refuses preset writes until it stands alone",
 				"reason", why, "slots", len(missing)+len(nativeWrites), "forced", forceFull)
+			held = true
 			missing = nil
 			nativeWrites = nil
 		}
@@ -2003,6 +2083,19 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 	// restored counts the store's keys this pass put back on a box that had
 	// lost them, for the display notice after a reboot (displaynotices.go).
 	restored := 0
+	if asleepWrite && len(missing)+len(nativeWrites) > 0 {
+		r.asleepWrites++
+		r.asleepWriteAt, r.asleepHolders = reonboardNow(), r.placeholderSig()
+		logger.Info("preset reconcile: the speaker sleeps and has lost keys, writing them back once so the next press on it plays",
+			"slots", len(missing)+len(nativeWrites), "writesThisSleep", r.asleepWrites)
+	}
+	var lostSlots []int
+	for _, spec := range missing {
+		if _, onBox := boxLocs[spec.Slot]; !onBox {
+			lostSlots = append(lostSlots, spec.Slot)
+		}
+	}
+	writtenBack := noteKeyWriteBack(lostSlots)
 	if len(nativeWrites) > 0 {
 		restored += len(writeNativeSlots(boxHost, nativeWrites, logger))
 	}
@@ -2123,6 +2216,12 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 				noteNativeWriteLanded()
 			}
 		}
+	}
+	writtenBack()
+	if dropPending && !held && !syncFailed {
+		// Every key the drop took is back, so nothing waits for a station to
+		// write into any more.
+		r.dropSettled = dropped
 	}
 	noteKeysRestored(restored)
 	// Prune STR-owned box presets the store no longer backs, so a stale preset

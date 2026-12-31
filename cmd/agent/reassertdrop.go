@@ -152,6 +152,7 @@ func (r *reconciler) writeDroppedKeys(src string) bool {
 		r.forceKeysDead = r.asks.keysDead.Swap(false) || r.forceKeysDead
 	}
 	start := reonboardNow()
+	defer noteKeyWriteBack(missing)()
 	for i, slot := range missing {
 		if i > 0 {
 			r.sleep(boxcli.WriteGap)

@@ -29,8 +29,8 @@ import (
 // writes only for the keys that list is missing. Nothing is written when the
 // keys survived the read, and writing the keys back makes no speaker read its
 // account, so a check cannot cause the next one. After the boot window the
-// checks keep lateResyncGap between them, and a sleeping speaker gets its keys
-// at the wake (reconcile.go, heldAsleep).
+// checks keep lateResyncGap between them (lateResyncBrake when it goes on), and a sleeping speaker gets its keys
+// once the account has settled (reconcile.go, asleepWriteQuiet).
 
 const (
 	// accountResyncDelay is how long after the last account read the keys are
@@ -46,6 +46,13 @@ const (
 	// window. Somebody trying music servers out changes the account every few
 	// seconds, and each change would otherwise cost a full key write.
 	lateResyncGap = time.Minute
+	// lateResyncBrake is that gap once lateGoneMax checks in a row found keys
+	// gone: a firmware that keeps reading its account by itself must not get a
+	// key write a minute. It ends with a check that finds every key, or after
+	// lateReadCalm without an account read.
+	lateResyncBrake = 5 * time.Minute
+	lateGoneMax     = 3
+	lateReadCalm    = 30 * time.Minute
 	// lateLogEvery spaces the reports of account reads after the boot window.
 	lateLogEvery = 30 * time.Minute
 )
@@ -60,6 +67,18 @@ var presetRecheckAsk atomic.Bool
 // window (unix nanos, 0 for never). Keys dropped by it may be written back into
 // a running station like those of STR's own re-assert (reassertdrop.go).
 var lateAccountRead atomic.Int64
+
+// lateChecksGone counts the key checks in a row that found keys gone.
+var lateChecksGone atomic.Int64
+
+// noteKeyCheck takes the outcome of a key check.
+func noteKeyCheck(gone bool) {
+	if gone {
+		lateChecksGone.Add(1)
+	} else {
+		lateChecksGone.Store(0)
+	}
+}
 
 // lastLateAccountRead is lateAccountRead as a time, zero for never.
 func lastLateAccountRead() time.Time {
@@ -88,6 +107,8 @@ type accountResync struct {
 	// fill the NAND log.
 	late       int
 	lateLogged time.Time
+	brake      time.Duration // lateResyncBrake, shorter in tests
+	braked     bool          // the brake is on and was reported
 }
 
 // newAccountResync returns a debouncer whose boot window starts now. fire is
@@ -98,6 +119,7 @@ func newAccountResync(window, delay time.Duration, fire func(reads int, late boo
 		window: window,
 		delay:  delay,
 		gap:    lateResyncGap,
+		brake:  lateResyncBrake,
 		now:    time.Now,
 		fire:   fire,
 	}
@@ -112,6 +134,9 @@ func (r *accountResync) noteAccountRead() {
 	delay := r.delay
 	late := now.Sub(r.start) > r.window
 	if late {
+		if prev := lastLateAccountRead(); prev.IsZero() || now.Sub(prev) > lateReadCalm {
+			lateChecksGone.Store(0)
+		}
 		lateAccountRead.Store(now.UnixNano())
 		r.late++
 		if r.lateLogged.IsZero() || now.Sub(r.lateLogged) >= lateLogEvery {
@@ -120,7 +145,18 @@ func (r *accountResync) noteAccountRead() {
 			r.late = 0
 			r.lateLogged = now
 		}
-		if wait := r.fired.Add(r.gap).Sub(now); !r.fired.IsZero() && wait > delay {
+		gap := r.gap
+		if gone := lateChecksGone.Load(); gone < lateGoneMax {
+			r.braked = false
+		} else {
+			gap = r.brake
+			if !r.braked {
+				r.braked = true
+				slog.Warn("account read: the speaker keeps reading its account and dropping its keys, checking them less often",
+					"checksInARow", gone, "gap", gap.String())
+			}
+		}
+		if wait := r.fired.Add(gap).Sub(now); !r.fired.IsZero() && wait > delay {
 			delay = wait
 		}
 	}

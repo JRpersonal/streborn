@@ -3,6 +3,8 @@ package main
 import (
 	"testing"
 	"time"
+
+	"github.com/JRpersonal/streborn/internal/presets"
 )
 
 // newAccountReadRig is a speaker in the steady state, long after its boot, that
@@ -43,28 +45,87 @@ func TestAccountReadKeysComeBackOnAnIdleSpeaker(t *testing.T) {
 	d.expect(t, 6, 0)
 }
 
-// Asleep: nothing is written however often the account changes and however
-// long the night is, and the speaker is asked for no more than its state. The
-// wake brings the keys back.
-func TestAccountReadKeysWaitForTheWake(t *testing.T) {
+// staysAsleep makes the speaker fall back into standby after each key write, as
+// the two sleeping ST10 of the field bundle did.
+func (d *dropRig) staysAsleep() {
+	d.box.set(func() { d.box.onWrite = func() { d.box.source = "STANDBY" } })
+}
+
+func (d *dropRig) writes() int {
+	d.box.mu.Lock()
+	defer d.box.mu.Unlock()
+	return d.box.native + d.box.upnp
+}
+
+// The morning's key press must play: many speakers report no press on an empty
+// key from standby. So the keys are back on the sleeping speaker minutes after
+// one account change, written once, and the rest of the night is quiet.
+func TestAccountReadKeysComeBackOnceOnASleepingSpeaker(t *testing.T) {
 	d := newAccountReadRig(t)
+	d.staysAsleep()
 	d.r.step()
-	lists := d.listReads()
-	for range 5 {
-		d.readAccount()
-		d.steps(3)
+	if n := d.writes(); n != 0 {
+		t.Fatalf("%d key writes seconds after the account read, want it settled first", n)
 	}
-	d.expect(t, 0, 0)
+	start := d.g.now
+	for d.keysListed() < 6 && d.g.now.Sub(start) < time.Hour {
+		d.r.step()
+	}
+	if took := d.g.now.Sub(start); took > 6*time.Minute {
+		t.Errorf("the keys came back after %v", took)
+	}
+	d.steps(8 * 12) // eight hours
+	if n := d.writes(); n != 6 {
+		t.Errorf("%d key writes over the night, want one per key", n)
+	}
+}
+
+// The evening of the field bundle, 21 account changes in 37 minutes: two
+// rounds of writes at most, and every key there in the morning.
+func TestAccountReadKeysSurviveAnEveningOfChanges(t *testing.T) {
+	d := newAccountReadRig(t)
+	d.staysAsleep()
+	start := d.g.now
+	for _, at := range []int{634, 687, 691, 1015, 1131, 1429, 1829, 1831, 1905, 1906, 1954, 1955, 2024, 2044, 2073, 2075, 2162, 2165, 2179} {
+		for next := start.Add(time.Duration(at) * time.Second); d.g.now.Before(next); {
+			d.r.step()
+		}
+		d.readAccount()
+		d.r.step()
+	}
+	d.steps(12) // an hour
+	if d.keysListed() != 6 {
+		t.Errorf("%d keys, want 6", d.keysListed())
+	}
+	if n := d.writes(); n > 12 {
+		t.Errorf("%d key writes, want at most two rounds", n)
+	}
+}
+
+// A firmware that keeps reading its account does not keep the speaker awake:
+// the writes end, and the wake brings the keys back.
+func TestAccountReadKeyWritesIntoASleepAreBounded(t *testing.T) {
+	d := newAccountReadRig(t)
+	d.staysAsleep()
+	for range 6 { // three hours apart: every pause is over each time
+		d.steps(36)
+		d.readAccount()
+	}
+	d.steps(36)
+	if n, max := d.writes(), 6*len(asleepWriteQuiet); n != max {
+		t.Fatalf("%d key writes into one sleep, want %d", n, max)
+	}
+	lists := d.listReads()
+	d.steps(12)
 	if got := d.listReads(); got != lists {
-		t.Errorf("%d more list reads while asleep, want none", got-lists)
+		t.Errorf("%d more list reads after the last write, want none", got-lists)
 	}
 
-	d.box.set(func() { d.box.source = "UPNP" })
+	d.box.set(func() { d.box.source, d.box.onWrite = "UPNP", nil })
 	d.r.asks.request(nil, "standby-exit")
 	d.r.step()
-	d.expect(t, 6, 0)
-	if d.keysListed() != 6 || d.r.heldAsleep {
-		t.Errorf("%d keys, heldAsleep=%v after the wake", d.keysListed(), d.r.heldAsleep)
+	if d.keysListed() != 6 || d.r.keysHeld || d.r.asleepWrites != 0 {
+		t.Errorf("after the wake: %d keys, keysHeld=%v, asleepWrites=%d", d.keysListed(), d.r.keysHeld, d.r.asleepWrites)
 	}
 }
 
@@ -105,7 +166,7 @@ func TestAccountReadKeysComeBackIntoTheStationThatWokeIt(t *testing.T) {
 	d.expect(t, 6, 0)
 	d.steps(4)
 	d.expect(t, 6, 0)
-	if d.r.heldAsleep || d.r.forceHeld {
+	if d.r.keysHeld || d.r.forceHeld {
 		t.Error("the writes answer the held pass")
 	}
 }
@@ -170,9 +231,170 @@ func TestSleepingSpeakerWithEveryKeyIsNotHeld(t *testing.T) {
 		}
 	})
 	d.r.step()
-	if d.r.heldAsleep {
+	if d.r.keysHeld {
 		t.Error("nothing is missing, nothing to hold")
 	}
 }
 
 func (d *dropRig) listReads() int { d.box.mu.Lock(); defer d.box.mu.Unlock(); return d.box.listReads }
+
+// expectHandOver runs the forced hand-over to its end: six keys, one write each.
+func (d *dropRig) expectHandOver(t *testing.T) {
+	t.Helper()
+	for range 10 {
+		d.r.step()
+	}
+	d.expect(t, 6, 0)
+	if d.keysListed() != 6 || d.r.keysHeld {
+		t.Errorf("%d keys, keysHeld=%v", d.keysListed(), d.r.keysHeld)
+	}
+}
+
+// The check lands on a speaker that reads idle while something is only just
+// starting on it. Nothing is written until that is over, and then it is.
+func TestAccountReadCheckLeavesAStartAlone(t *testing.T) {
+	t.Run("a play somebody asked for", func(t *testing.T) {
+		d := newAccountReadRig(t)
+		d.box.set(func() { d.box.source = "INVALID_SOURCE" })
+		d.userPlay = d.g.now.Add(-2 * time.Second)
+		for d.g.now.Sub(d.userPlay) < userPlayStartWindow-userPlayStartHoldRetry {
+			d.r.step()
+			d.expect(t, 0, 0)
+		}
+		d.expectHandOver(t)
+	})
+	t.Run("a wake for a group", func(t *testing.T) {
+		d := newAccountReadRig(t)
+		d.box.set(func() { d.box.source = "UPNP" })
+		d.r.setQuietWakeEpisodeActive(func() bool { return true })
+		d.steps(3)
+		d.expect(t, 0, 0)
+		d.r.setQuietWakeEpisodeActive(nil)
+		d.expectHandOver(t)
+	})
+	t.Run("a preset key", func(t *testing.T) {
+		d := newAccountReadRig(t)
+		d.box.set(func() { d.box.source = "INVALID_SOURCE" })
+		pressed := d.g.now
+		d.r.recallActiveWithin = func(w time.Duration) bool { return d.g.now.Sub(pressed) < w }
+		d.box.set(func() {
+			d.box.onWrite = func() {
+				if d.g.now.Sub(pressed) < 15*time.Second {
+					t.Error("a key write into the recall")
+				}
+			}
+		})
+		d.expectHandOver(t)
+	})
+}
+
+// Asleep and still starting: no write, and no busy loop either.
+func TestAccountReadCheckAsleepWaitsForTheGroupWake(t *testing.T) {
+	d := newAccountReadRig(t)
+	d.g.now = d.g.now.Add(time.Hour)
+	d.r.setQuietWakeEpisodeActive(func() bool { return true })
+	start := d.g.now
+	d.steps(3)
+	d.expect(t, 0, 0)
+	if d.g.now.Sub(start) < 10*time.Minute {
+		t.Errorf("three passes took %v, want the maintenance cadence", d.g.now.Sub(start))
+	}
+}
+
+// One loss, one write: keys the speaker does not keep are not written again
+// before it reads its account once more.
+func TestALossIsWrittenIntoASleepOnce(t *testing.T) {
+	d := newAccountReadRig(t)
+	d.staysAsleep()
+	d.steps(2)
+	if n := d.writes(); n != 6 {
+		t.Fatalf("%d key writes, want 6", n)
+	}
+	d.box.set(func() { clear(d.box.keys) }) // gone again, no account read
+	d.steps(4 * 12)
+	if n := d.writes(); n != 6 {
+		t.Errorf("%d key writes, want no second round without an account read", n)
+	}
+}
+
+// A placeholder key is lost like any other.
+func TestALostPlaceholderFollowsTheSameRule(t *testing.T) {
+	d := newAccountReadRig(t)
+	d.r.store = presets.New()
+	_ = d.r.store.SetSlot(presets.Preset{Slot: presets.Row2Slot(1), Name: "Second", Type: "radio",
+		StreamURL: "http://radio.example/2"})
+	d.staysAsleep()
+	d.r.step()
+	if n := d.writes(); n != 0 || !d.r.keysHeld {
+		t.Fatalf("%d writes seconds after the account read, keysHeld=%v", n, d.r.keysHeld)
+	}
+	d.steps(12)
+	if n := d.writes(); n != 1 {
+		t.Errorf("%d writes, want the placeholder once", n)
+	}
+}
+
+// An ordinary pass that wrote every key back answers the drop.
+func TestAnOrdinaryPassSettlesTheDrop(t *testing.T) {
+	d := newAccountReadRig(t)
+	d.box.set(func() { d.box.source = "UPNP" })
+	if _, pending := d.r.keyDropPending(); !pending {
+		t.Fatal("want the drop pending first")
+	}
+	d.r.step()
+	if _, pending := d.r.keyDropPending(); pending || d.keysListed() != 6 {
+		t.Errorf("pending=%v with %d keys on the speaker", pending, d.keysListed())
+	}
+	d.readAccount()
+	if _, pending := d.r.keyDropPending(); !pending {
+		t.Error("the next account read is a new drop")
+	}
+}
+
+// The check's outcome reaches the brake.
+func TestKeyChecksInARowAreCounted(t *testing.T) {
+	d := newAccountReadRig(t)
+	d.box.set(func() { d.box.source = "UPNP" })
+	d.r.step()
+	d.readAccount()
+	d.r.step()
+	if n := lateChecksGone.Load(); n != 2 {
+		t.Errorf("%d checks counted, want 2", n)
+	}
+	d.r.recheck.Store(true)
+	d.r.step()
+	if n := lateChecksGone.Load(); n != 0 {
+		t.Errorf("%d after a check that found every key", n)
+	}
+}
+
+// The wake's own pass refills the list before the press is looked at. The press
+// still met an empty key: it is played, and never read as a hold.
+func TestAPressBeforeTheWritesIsADeadKey(t *testing.T) {
+	d := newAccountReadRig(t)
+	pressed := d.g.now
+	d.box.set(func() { d.box.source = "UPNP" })
+	d.r.asks.request(nil, "standby-exit")
+	d.r.step()
+	d.expect(t, 6, 0)
+	verdict := func(slot int, at time.Time) deadKeyVerdict {
+		return deadKeyOnBox(d.r.store, fakeDropHost, slot, at)
+	}
+	if v := verdict(1, pressed); !v.Dead {
+		t.Errorf("the press before the writes: %+v", v)
+	}
+	if v := verdict(1, d.g.now.Add(time.Second)); v.Dead {
+		t.Errorf("a press on the refilled key: %+v", v)
+	}
+	if !ownKeyStore(1) {
+		// The firmware PUTs each written key to marge a moment later.
+		d.g.now = pressed
+		if !ownKeyStore(1) {
+			t.Error("the echo of STR's own write reads as a hold on the speaker")
+		}
+	}
+	d.g.now = pressed.Add(time.Hour)
+	if ownKeyStore(1) {
+		t.Error("an hour later a store is the speaker's own")
+	}
+}

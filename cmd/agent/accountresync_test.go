@@ -130,8 +130,8 @@ func TestAccountResyncLateChecksKeepTheirDistance(t *testing.T) {
 // old value back.
 func keepLateAccountRead(t *testing.T) {
 	t.Helper()
-	old := lateAccountRead.Swap(0)
-	t.Cleanup(func() { lateAccountRead.Store(old) })
+	old, gone := lateAccountRead.Swap(0), lateChecksGone.Swap(0)
+	t.Cleanup(func() { lateAccountRead.Store(old); lateChecksGone.Store(gone) })
 }
 
 // TestAccountResyncReportsLateReadsSparingly: a read after the boot window is
@@ -197,5 +197,37 @@ func TestAskPresetRecheckArmsTheOrdinaryPass(t *testing.T) {
 	askPresetRecheckAfterAccountRead(nil)(2, false)
 	if !presetRecheckAsk.Load() {
 		t.Error("the recheck was not armed")
+	}
+}
+
+// TestAccountResyncBrakes: a firmware that keeps reading its account by itself
+// is checked less often after three checks that found the keys gone, and says
+// so once. A calm half hour ends it.
+func TestAccountResyncBrakes(t *testing.T) {
+	keepLateAccountRead(t)
+	var log fireLog
+	r := newAccountResync(time.Minute, time.Millisecond, log.fire)
+	clock := r.start.Add(time.Hour)
+	r.now = func() time.Time { return clock }
+	r.gap, r.brake = time.Millisecond, time.Hour
+
+	for n := 1; n <= lateGoneMax; n++ {
+		r.noteAccountRead()
+		if fires := log.waitFires(n, 2*time.Second); len(fires) != n || r.braked {
+			t.Fatalf("checks = %v, braked=%v, want check %d without a brake", fires, r.braked, n)
+		}
+		noteKeyCheck(true)
+		clock = clock.Add(time.Minute)
+	}
+	r.noteAccountRead()
+	time.Sleep(50 * time.Millisecond)
+	if fires, _ := log.snapshot(); len(fires) != lateGoneMax || !r.braked {
+		t.Fatalf("checks = %v, braked=%v, want the next one held back", fires, r.braked)
+	}
+
+	clock = clock.Add(2 * time.Hour)
+	r.noteAccountRead()
+	if fires := log.waitFires(lateGoneMax+1, 2*time.Second); len(fires) != lateGoneMax+1 || r.braked {
+		t.Errorf("checks = %v, braked=%v after a calm stretch", fires, r.braked)
 	}
 }
