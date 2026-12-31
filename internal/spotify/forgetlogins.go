@@ -85,6 +85,7 @@ func (m *Manager) ForgetLogins() (ForgetLoginsResult, error) {
 	m.keyAcctLast, m.keyAcctLastAt = keyAccountChoice{}, time.Time{}
 	m.keyRefusedSwitch = refusedKeySwitch{}
 	m.credReject = credRejectState{}
+	m.busy.aside, m.busy.asideLoaded = accountAside{}, false
 	m.mu.Unlock()
 	m.storeWriteMu.Unlock()
 
@@ -232,7 +233,9 @@ func loginFileInConfigDir(name string) bool {
 
 // accountFileInStore reports whether name, a file in the multi-account store,
 // belongs to an account: a login copy (also one set aside as refused, and the
-// temp file of an interrupted write), or the names, plans and refusals.
+// temp file of an interrupted write), the names, plans and refusals, or the
+// account set aside (accountaside.go).
 func accountFileInStore(name string) bool {
-	return strings.HasSuffix(name, ".json") || strings.Contains(name, ".json.")
+	return strings.HasSuffix(name, ".json") || strings.Contains(name, ".json.") ||
+		name == accountAsideFile || strings.HasPrefix(name, accountAsideFile+".")
 }

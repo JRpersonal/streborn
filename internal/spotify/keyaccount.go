@@ -120,6 +120,9 @@ type keyAccountChoice struct {
 	// busy is the account that was playing on another device when the key
 	// played with another one instead (busyaccount.go), "" otherwise.
 	busy string
+	// verdict is what the busy check found out about the account it was asked
+	// for (busyUnknown when it did not ask).
+	verdict busyVerdict
 }
 
 // fallback reports whether the key plays with an account other than its own
