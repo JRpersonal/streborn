@@ -207,6 +207,14 @@ describe('fitLine in the player (#1587)', () => {
     fitLine(p.zone);
     expect(p.stacked()).toBe(false);
   });
+  it('gives the room back once the link is gone', () => {
+    const p = inPlayer(40, 90);
+    fitLine(p.zone);
+    p.text.closest = () => ({ hidden: true });
+    p.zone.querySelector = (sel) => (sel === LINK_SEL ? { ...p.text, getBoundingClientRect: () => ({ width: 0 }) } : null);
+    fitLine(p.zone);
+    expect(p.stacked()).toBe(false);
+  });
 });
 
 describe('ownToggle', () => {

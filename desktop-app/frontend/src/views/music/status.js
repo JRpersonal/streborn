@@ -38,6 +38,8 @@ import {
   renderNowPlayingBar,
   renderQueueControls,
   resetTrackProgress,
+  statusAsk,
+  takeStatusAnswer,
   trackPos,
 } from './nowplaying.js';
 import { refreshPresetsIfChanged } from './presets.js';
@@ -123,8 +125,10 @@ export async function refreshStatus() {
   // loaded with, so a key reassigned from the phone showed the old station
   // until the speaker was reselected.
   if (scope.controls) refreshPresetsIfChanged();
+  const ask = statusAsk();
   try {
     const xml = await Status(state.currentBox.host, state.currentBox.port);
+    if (!takeStatusAnswer(ask)) return;
     _statusFailCount = 0; // the box answered: it is reachable at its current IP
     // What a Spotify key press of the last two minutes ended with in the
     // background (keyoutcome.js), read from the same answer, only while the
@@ -542,6 +546,8 @@ export async function refreshStatus() {
     // looked like the display flickering to "---" and back even though
     // nothing actually changed. The next successful poll refreshes it.
     _statusFailCount++;
+    // A press on an offline speaker that came to nothing: line and key go.
+    if (state.currentBox && state.currentBox.offline) renderNowPlayingBar();
     // Several consecutive failures mean the active box is genuinely unreachable,
     // most likely because its IP changed under us (a router restart re-leased the
     // whole LAN, or a LAN<->Wi-Fi / band switch). Kick a full rediscovery so the

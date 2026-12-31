@@ -304,19 +304,48 @@ function isUnreachable() {
   return !!(state.currentBox && state.currentBox.offline);
 }
 
+// offlineHost is the chosen speaker while it is listed as offline, '' while it
+// is not. offlineRound counts how often one was newly listed so.
+let offlineHost = '';
+let offlineRound = 0;
+
 // followReach runs with every new speaker list. A speaker that went offline
 // loses what it played; one that is back is asked at once, so its display
 // returns by itself and starts from what it says now.
-let wasUnreachable = false;
 export function followReach() {
-  const off = isUnreachable();
-  if (off === wasUnreachable) return;
-  wasUnreachable = off;
-  if (!off) { if (state.currentBox) refreshStatus(); return; }
-  resetNowPlaying();
-  resetTrackProgress('');
+  const host = isUnreachable() ? state.currentBox.host : '';
+  if (host === offlineHost) return;
+  const was = offlineHost;
+  offlineHost = host;
+  if (!host) {
+    // Another speaker chosen instead is asked by whoever chose it.
+    if (state.currentBox && state.currentBox.host === was) refreshStatus();
+    return;
+  }
+  offlineRound++;
   renderNowPlayingBar();
-  if (state.presets.length > 0) renderPresets();
+  renderTrackProgress();
+}
+
+// statusAsk is taken when the chosen speaker is asked for its status, and
+// takeStatusAnswer says whether the answer may be shown. While the speaker is
+// listed as offline, an answer to a question from before that listing is about
+// the past and is dropped. An answer to a later question is the proof that the
+// speaker is back: the list says so only at its next look (once a minute, and
+// not at all during an update), so its record is corrected here.
+export function statusAsk() {
+  return { host: state.currentBox.host, round: offlineRound };
+}
+export function takeStatusAnswer(ask) {
+  if (!isUnreachable()) return true;
+  const { host } = state.currentBox;
+  if (ask.host !== host || ask.round !== offlineRound) return false;
+  for (const b of [state.currentBox, ...(state.boxes || [])]) {
+    if (b && b.host === host) Object.assign(b, { offline: false, unreachable: false, offlineSinceSec: 0 });
+  }
+  offlineHost = '';
+  deps.renderBoxSelect();
+  return true;
 }
 
 // lastMarqueePlays is whether the speaker played when the marquee last ran
@@ -326,8 +355,13 @@ let lastMarqueePlays;
 export function renderNowPlayingBar() {
   const bar = $('statusBar');
   if (!bar) return;
-  // An answer that was still on its way must not bring the song back.
-  if (isUnreachable() && (state.nowPlayState || state.nowSource || state.nowName)) resetNowPlaying();
+  // Offline, what it played last is dropped. A press on it shows as on any
+  // other speaker while it is under way; one that came to nothing leaves no
+  // name behind.
+  if (isUnreachable() && Date.now() >= (state.optimisticUntil || 0) && (state.nowPlayState || state.nowSource || state.nowName)) {
+    resetNowPlaying();
+    if (state.presets.length > 0) renderPresets(); // no key is lit any more
+  }
   const ps = state.nowPlayState || '';
   const src = state.nowSource || '';
   const loc = state.nowLocation || '';
@@ -659,7 +693,7 @@ export function resetTrackProgress(key) {
 export function renderTrackProgress() {
   const wrap = $('trackProgress');
   if (!wrap) return;
-  const playing = isPlaying(state.nowPlayState) && !isUnreachable();
+  const playing = isPlaying(state.nowPlayState);
   if (!playing || !hasClock(trackPos)) { setClassIfChanged(wrap, 'hidden', true); return; }
   // Interpolate forward from the last reading while the speaker is playing.
   // While the bar is being dragged it shows where the pointer is instead.
