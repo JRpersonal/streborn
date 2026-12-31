@@ -493,7 +493,10 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	}
 	if htype&0x02 != 0 && !d.start.active && sink != nil && m.noAudioYet(sink) {
 		// The speaker's first song: kept as well (skipstart.go).
-		d.start = skipStart{active: true, opening: true, sink: sink, until: d.now().Add(skipStartWindow)}
+		m.mu.Lock()
+		asked := m.busy.asked
+		m.mu.Unlock()
+		d.start = skipStart{active: true, opening: true, asked: asked, sink: sink, until: d.now().Add(skipStartWindow)}
 	}
 	if d.start.active {
 		if htype&0x02 != 0 {

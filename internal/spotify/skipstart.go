@@ -57,6 +57,9 @@ type skipStart struct {
 	active bool
 	// opening: the first song of a connection, not a skip.
 	opening bool
+	// asked is busy.asked when the song began: a key, another source or a stop
+	// since then ends the keep.
+	asked uint64
 	// sink is the connection the song began on (nil: none). Any other one is
 	// the speaker fetching the stream again.
 	sink  io.Writer
@@ -66,11 +69,11 @@ type skipStart struct {
 }
 
 // skipStartEndedLocked reports whether something other than the re-fetch the
-// keep waits for has taken over. A stop or standby is one: the engine's pause
-// lands only while the pipe is read, so the drain must not wait at the bound.
-// mu held.
-func (m *Manager) skipStartEndedLocked(now time.Time, opening bool) bool {
-	return !opening && now.Before(m.recallUntil) || now.Before(m.skipCutUntil) ||
+// keep waits for has taken over. A stop, standby or another source is one: the
+// engine's pause lands only while the pipe is read, so the drain must not wait
+// at the bound. mu held.
+func (m *Manager) skipStartEndedLocked(now time.Time, s *skipStart) bool {
+	return s.asked != m.busy.asked || !s.opening && now.Before(m.recallUntil) || now.Before(m.skipCutUntil) ||
 		!m.userStopAt.IsZero() || now.Before(m.pauseHoldUntil) || m.resumeGate != nil || m.pauseStandsLocked(now)
 }
 
@@ -78,10 +81,11 @@ func (m *Manager) skipStartEndedLocked(now time.Time, opening bool) bool {
 func (d *oggDrain) beginSkipStart(sink io.Writer) {
 	now := d.now()
 	d.m.mu.Lock()
+	asked := d.m.busy.asked
 	ended := now.Before(d.m.recallUntil) || d.m.resumeGate != nil || d.m.pauseStandsLocked(now)
 	d.m.mu.Unlock()
 	if !ended {
-		d.start = skipStart{active: true, sink: sink, until: now.Add(skipStartWindow)}
+		d.start = skipStart{active: true, asked: asked, sink: sink, until: now.Add(skipStartWindow)}
 	}
 }
 
@@ -93,7 +97,7 @@ func (d *oggDrain) skipStartPage(ctx context.Context, page []byte, sink io.Write
 	for flushed := false; d.start.active; {
 		at := d.now()
 		m.mu.Lock()
-		ended := m.skipStartEndedLocked(at, d.start.opening)
+		ended := m.skipStartEndedLocked(at, &d.start)
 		if sink != nil && sink != d.start.sink && m.sink == sink && m.sinkAttachedAt.Before(at) {
 			at = m.sinkAttachedAt // in time when it attached in time, not at its first page
 		}
