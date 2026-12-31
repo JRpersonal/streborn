@@ -338,22 +338,43 @@ for (const lang of ['en', 'de']) {
 // The narrowest phone, every language: a long word in one of them made More
 // scroll sideways. Arial, so the answer does not depend on the machine. One
 // load each: a language switch in the page leaves the values already shown.
+// Then the same with extra large text, where - and + of the two volume
+// settings also stay in place when the value goes from "off" to a number.
 for (const lang of ['en', 'de', 'nl', 'fr', 'es', 'pl', 'tr', 'ar', 'ja', 'lt', 'lv', 'uk', 'zh', 'pt', 'sv', 'da', 'nb', 'fi', 'it', 'zh-Hant']) {
   test.describe(`320px, ${lang}`, () => {
     test.use({ phoneLang: lang, phoneFont: 'arial', viewport: { width: 320, height: 700 } });
 
-    test('no sideways scroll on any tab', async ({ phone }) => {
+    test('no sideways scroll on any tab, also with extra large text', async ({ phone }) => {
       const { page } = phone;
       await bootDone(page);
       await expect(page.locator('html')).toHaveAttribute('lang', { zh: 'zh-Hans', pt: 'pt-BR' }[lang] || lang);
       await speakersTabReady(page);
       await page.addStyleTag({ content: KILL_ANIM });
-      for (const name of TABS) {
-        await openTab(page, name);
-        // The max volume card comes with an answer of the speaker.
-        if (name === 'More') await expect(page.locator('#mvCard')).toBeVisible();
-        const w = await page.evaluate(() => document.documentElement.scrollWidth);
-        expect(w, `tab ${name} scrolls sideways`).toBeLessThanOrEqual(320);
+      for (const scale of ['1', '3']) {
+        await page.evaluate((v) => { localStorage.setItem('a11yScale', v); window.a11yApply(); }, scale);
+        for (const name of TABS) {
+          await openTab(page, name);
+          // The max volume card comes with an answer of the speaker.
+          if (name === 'More') await expect(page.locator('#mvCard')).toBeVisible();
+          const w = await page.evaluate(() => document.documentElement.scrollWidth);
+          expect(w, `tab ${name}, text size ${scale}, scrolls sideways`).toBeLessThanOrEqual(320);
+        }
+        const moved = await page.evaluate(() => {
+          const out = [];
+          for (const [slider, off, on, ids] of [['startVol', 0, 30, ['svDown', 'svUp']], ['maxVol', 100, 99, ['mvDown', 'mvUp']]]) {
+            const el = document.getElementById(slider);
+            const at = (v) => {
+              el.value = v;
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              const card = el.closest('.card').getBoundingClientRect();
+              return ids.map((id) => { const b = document.getElementById(id).getBoundingClientRect(); return [b.left - card.left, b.top - card.top].map(Math.round).join(); }).join(' ');
+            };
+            const a = at(off), b = at(on);
+            if (a !== b) out.push(`${slider}: ${a} -> ${b}`);
+          }
+          return out;
+        });
+        expect(moved, `- and + move, text size ${scale}`).toEqual([]);
       }
     });
   });
