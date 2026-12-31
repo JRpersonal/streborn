@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -254,12 +255,14 @@ func TestFieldTakeoverWaitsForTheEngineToSignInAgain(t *testing.T) {
 	fastTakeoverAsk(t)
 	e.relogin = 3
 	playingKey(m)
+	waitContinued := expectContinuation(t, m)
 	m.noteLibrespotLine(`level=info msg="playback was transferred to Alex's Phone"`)
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		if plays, _ := e.snapshot(); len(plays) > 0 {
 			if plays[0]["skip_to_uri"] != "spotify:track:mid" || e.user() != busyOtherAcct {
 				t.Fatalf("play %v as %q", plays[0], e.user())
 			}
+			waitContinued()
 			return
 		}
 	}
@@ -389,6 +392,8 @@ func TestRecallReclaimAsksAgainWhileTheEngineSignsIn(t *testing.T) {
 		}
 		e.handler(w, r)
 	})))
+	var logBuf syncBuf
+	m.logger = slog.New(slog.NewTextHandler(&logBuf, nil))
 	m.noteEngineAccount("u")
 	e.m = m
 	noTransferHook(t, m)
@@ -397,6 +402,7 @@ func TestRecallReclaimAsksAgainWhileTheEngineSignsIn(t *testing.T) {
 	}
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		if plays, paused := e.snapshot(); plays == 2 && !paused {
+			waitRepeatReturned(t, &logBuf)
 			return
 		}
 	}

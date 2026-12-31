@@ -1077,6 +1077,9 @@ func (m *Manager) switchAccountFrom(ctx context.Context, cur, username string) (
 		m.logger.Info("spotify: Spotify already rejected the stored credential, playing with current", "want", anonymise.MaskAccount(username))
 		return false, nil
 	}
+	m.mu.Lock()
+	m.accountSwitches++ // events up to here belong to the account being left
+	m.mu.Unlock()
 	// The login the engine runs on until now is kept. If Spotify refuses the
 	// key's login, it goes back (switchrefused.go), so a refused switch does
 	// not leave the speaker with no login at all (#2318).
