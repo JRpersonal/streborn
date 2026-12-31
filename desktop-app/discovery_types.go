@@ -43,6 +43,23 @@ type discEntry struct {
 	neverAnswered bool
 }
 
+// offlineAt reports whether this entry's speaker counts as switched off at
+// now: the rule by which the served list greys a tile out (readdOrEvictLocked).
+// The cached record itself never says so. Its box.Offline and box.Unreachable
+// stay false, since only the served copy is annotated.
+func (e discEntry) offlineAt(now time.Time) bool {
+	if e.neverAnswered {
+		return true
+	}
+	if e.firstMiss.IsZero() {
+		return false
+	}
+	if e.restarting {
+		return now.Sub(e.firstMiss) > discoveryRestartGrace
+	}
+	return now.Sub(e.firstMiss) > discoveryStickyTTL
+}
+
 // strGoneMisses / strGoneMinSpan define when a cached STR box whose agent keeps
 // silent while its stock Bose port answers is degraded to "STR not running".
 // Both must hold: at least strGoneMisses consecutive presence-only sightings

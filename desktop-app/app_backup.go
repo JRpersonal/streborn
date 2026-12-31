@@ -67,8 +67,11 @@ type backupFile struct {
 
 // backupBoxes snapshots the discovery cache: the STR speakers a backup can
 // cover, offline ones included (the caller decides what reaching out to them
-// would mean).
+// would mean). Offline is set here: a cached record never carries it, only the
+// copies discovery serves do, and without it every backup and restore waited
+// out the timeouts of the speakers that are off.
 func (a *App) backupBoxes() []BoxInfo {
+	now := time.Now()
 	a.discMu.Lock()
 	defer a.discMu.Unlock()
 	var out []BoxInfo
@@ -76,7 +79,9 @@ func (a *App) backupBoxes() []BoxInfo {
 		if e.box.Kind == "stock" || e.box.Host == "" {
 			continue
 		}
-		out = append(out, e.box)
+		b := e.box
+		b.Offline = e.offlineAt(now)
+		out = append(out, b)
 	}
 	return out
 }
