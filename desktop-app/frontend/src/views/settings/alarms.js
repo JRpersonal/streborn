@@ -8,6 +8,7 @@
 // alarmsmodel.js and is unit-tested; this file only draws and wires.
 
 import { escapeHtml, escapeAttr } from '../../utils.js';
+import { TRASH_ICON } from '../../glyphs.js';
 import { t, getLocale } from '../../i18n/index.js';
 import { boxFetch, GetPresets } from '../../api.js';
 import { boxPresetRows, keyLabel, keyNum } from '../../presetrows.js';
@@ -385,7 +386,7 @@ function wireEditor() {
 // for every alarm on this speaker; past days drop off by themselves. A whole
 // range goes on in one step (Ideas discussion #2312): "From" alone is one day,
 // "From" and "To" every day in between. Consecutive days show as one chip,
-// "24.12. to 6.1.", whose cross removes them all; the chip's label opens the
+// "24.12. to 6.1.", whose wastebasket removes them all; the chip's label opens the
 // single days, for taking one of them back out.
 const openRuns = new Set();
 
@@ -394,7 +395,7 @@ function skipHtml() {
   const loc = getLocale();
   const today = todayISO(doc.zone);
   const chip = (label, from, to, inner, cls = '') =>
-    `<span class="alarms-chip${from !== to ? ' alarms-chip-run' : ''}${cls}">${inner || escapeHtml(label)}<button type="button" class="alarms-chip-x" data-skip-del="${escapeAttr(from)}" data-skip-del-to="${escapeAttr(to)}" aria-label="${escapeAttr(`${t('alarms.skipRemove')} ${label}`)}">&times;</button></span>`;
+    `<span class="alarms-chip${from !== to ? ' alarms-chip-run' : ''}${cls}">${inner || escapeHtml(label)}<button type="button" class="alarms-chip-x" data-skip-del="${escapeAttr(from)}" data-skip-del-to="${escapeAttr(to)}" aria-label="${escapeAttr(`${t('alarms.skipRemove')} ${label}`)}">${TRASH_ICON}</button></span>`;
   const chips = skipRuns(doc.skipDates).map((run) => {
     const label = runLabel(run, loc, t);
     if (run.from === run.to) return chip(label, run.from, run.to);

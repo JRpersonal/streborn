@@ -52,7 +52,7 @@ export const TRANSFER_BTN = 'presetTransferBtn';
 export const UI2_RADIO_TRANSFER_ITEM = 'ui2KeysTransferItem';
 
 // TRANSFER_ICON is the Transfer buttons' icon: a box with an arrow out of it.
-export const TRANSFER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>';
+export const TRANSFER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><rect x="3" y="5" width="11" height="14" rx="2"></rect><path d="M10 12h11"></path><path d="M17 8l4 4-4 4"></path></svg>';
 
 // transferButtonHTML is Transfer, a small button of its own next to the menu.
 // It starts off (aria-disabled) until presets.js updatePresetTransferRow

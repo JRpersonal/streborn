@@ -5,7 +5,7 @@
 
 import { t } from '../../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../../utils.js';
-import { POWER_ICON } from '../../glyphs.js';
+import { NEXT_ICON, PAUSE_ICON, POWER_ICON, PREV_ICON, REFRESH_ICON, REPEAT_ICON, SHUFFLE_ICON, STOP_ICON, VOLUME_ICON } from '../../glyphs.js';
 import { stickerButtonHTML, stickerHintHTML } from '../../stickers/dialog.js';
 import { keyActionsMenuHTML, transferButtonHTML } from './keysmenu.js';
 import { streamSourcePanelMarkup } from '../streamsource.js';
@@ -19,7 +19,7 @@ export function musicViewMarkup() {
   <div class="topbar">
     <div class="topbar-head">
       <div class="topbar-title">${escapeHtml(t('topbar.title'))}</div>
-      <button class="btn-icon" id="refreshBtn" aria-label="${escapeAttr(t('topbar.refreshTitle'))}" title="${escapeAttr(t('topbar.refreshTitle'))}"><span class="refresh-icon" aria-hidden="true">&#x21bb;</span></button>
+      <button class="btn-icon" id="refreshBtn" aria-label="${escapeAttr(t('topbar.refreshTitle'))}" title="${escapeAttr(t('topbar.refreshTitle'))}"><span class="refresh-icon" aria-hidden="true">${REFRESH_ICON}</span></button>
     </div>
     <div class="box-select" id="boxSelect">${escapeHtml(t('speaker.searching'))}</div>
   </div>
@@ -40,16 +40,16 @@ export function musicViewMarkup() {
     <div class="spotify-refused-row hidden" id="spotifyRefusedRow" role="status"></div>
     <div class="group-control" id="groupControl"></div>
     <div class="controls">
-      <button class="btn btn-mini hidden" id="trackPrevBtn" title="${escapeAttr(t('controls.prev'))}" aria-label="${escapeAttr(t('controls.prev'))}">&#9198;</button>
-      <button class="btn" id="pauseBtn">&#9208; ${escapeHtml(t('controls.pause'))}</button>
-      <button class="btn btn-mini hidden" id="trackNextBtn" title="${escapeAttr(t('controls.next'))}" aria-label="${escapeAttr(t('controls.next'))}">&#9197;</button>
+      <button class="btn btn-mini hidden" id="trackPrevBtn" title="${escapeAttr(t('controls.prev'))}" aria-label="${escapeAttr(t('controls.prev'))}">${PREV_ICON}</button>
+      <button class="btn" id="pauseBtn">${PAUSE_ICON} ${escapeHtml(t('controls.pause'))}</button>
+      <button class="btn btn-mini hidden" id="trackNextBtn" title="${escapeAttr(t('controls.next'))}" aria-label="${escapeAttr(t('controls.next'))}">${NEXT_ICON}</button>
       <button type="button" class="btn btn-mini ss-thumb hidden" id="saveSongBtn" aria-pressed="false" title="${escapeAttr(t('savedSongs.save'))}" aria-label="${escapeAttr(t('savedSongs.save'))}">${THUMB_GLYPH}</button>
-      <button class="btn" id="stopBtn">&#9209; ${escapeHtml(t('controls.stop'))}</button>
+      <button class="btn" id="stopBtn">${STOP_ICON} ${escapeHtml(t('controls.stop'))}</button>
       <div class="queue-controls hidden" id="queueControls">
-        <button class="btn btn-mini" id="queuePrevBtn" title="${escapeAttr(t('controls.prev'))}">&#9198; ${escapeHtml(t('controls.prev'))}</button>
-        <button class="btn btn-mini" id="queueNextBtn" title="${escapeAttr(t('controls.next'))}">&#9197; ${escapeHtml(t('controls.next'))}</button>
-        <button class="btn btn-mini toggle-btn" id="queueShuffleBtn" aria-label="${escapeAttr(t('controls.shuffle'))}" title="${escapeAttr(t('controls.shuffle'))}">&#128256;</button>
-        <button class="btn btn-mini toggle-btn" id="queueRepeatBtn" aria-label="${escapeAttr(t('controls.repeat'))}" title="${escapeAttr(t('controls.repeat'))}">&#128257;</button>
+        <button class="btn btn-mini" id="queuePrevBtn" title="${escapeAttr(t('controls.prev'))}">${PREV_ICON} ${escapeHtml(t('controls.prev'))}</button>
+        <button class="btn btn-mini" id="queueNextBtn" title="${escapeAttr(t('controls.next'))}">${NEXT_ICON} ${escapeHtml(t('controls.next'))}</button>
+        <button class="btn btn-mini toggle-btn" id="queueShuffleBtn" aria-label="${escapeAttr(t('controls.shuffle'))}" title="${escapeAttr(t('controls.shuffle'))}">${SHUFFLE_ICON}</button>
+        <button class="btn btn-mini toggle-btn" id="queueRepeatBtn" aria-label="${escapeAttr(t('controls.repeat'))}" title="${escapeAttr(t('controls.repeat'))}">${REPEAT_ICON}</button>
         <span class="queue-pos" id="queuePos"></span>
       </div>
       <div class="source-buttons" id="sourceButtons">
@@ -58,7 +58,7 @@ export function musicViewMarkup() {
       </div>
       <div class="volume-control">
         <span class="vol-scope hidden" id="musicVolumeScope"></span>
-        <button class="vol-icon vol-mute" id="volMute" aria-pressed="false" aria-label="${escapeAttr(t('controls.mute'))}" title="${escapeAttr(t('controls.mute'))}">&#128266;</button>
+        <button class="vol-icon vol-mute" id="volMute" aria-pressed="false" aria-label="${escapeAttr(t('controls.mute'))}" title="${escapeAttr(t('controls.mute'))}">${VOLUME_ICON}</button>
         <button class="btn btn-mini vol-step" id="volDown" aria-label="${escapeAttr(t('controls.volumeDown'))}" title="${escapeAttr(t('controls.volumeDown'))}">&#8722;</button>
         <input type="range" id="musicVolume" min="0" max="100" step="1" aria-label="${escapeAttr(t('controls.volume'))}" title="${escapeAttr(t('controls.volumeWheelHint'))}" />
         <button class="btn btn-mini vol-step" id="volUp" aria-label="${escapeAttr(t('controls.volumeUp'))}" title="${escapeAttr(t('controls.volumeUp'))}">+</button>
