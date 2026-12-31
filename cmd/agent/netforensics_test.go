@@ -129,7 +129,7 @@ func TestParseProcNetWireless(t *testing.T) {
 
 func TestLanAcceptRepair(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "state")
-	if got := lanAcceptRepair(p); got != "none this boot" {
+	if got := lanAcceptRepair(p); got != "none tried this boot" {
 		t.Errorf("no file: got %q", got)
 	}
 	line := "repairs=1 last_uptime=93s iface=wlan0 net=192.0.2.0/24"

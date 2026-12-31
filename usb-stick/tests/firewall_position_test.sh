@@ -56,8 +56,9 @@ extract() {
 }
 
 EXTRACTED="$HERE/.extracted_fw.sh"
+trap 'rm -f "$HERE/.extracted_fw.sh" "$HERE/.fw_lan_state"' EXIT
 : > "$EXTRACTED"
-for fn in fw_have fw_insert fw_str_spec fw_heal_shadowed fw_net_of fw_lan_scan is_real_sta_addr fw_heal_lan_accept fw_chain_evidence iptables_install_streborn_fw; do
+for fn in fw_have fw_insert fw_str_spec fw_heal_shadowed fw_net_of fw_lan_scan fw_lan_state is_real_sta_addr fw_heal_lan_accept fw_chain_evidence iptables_install_streborn_fw; do
     extract "$fn" >> "$EXTRACTED"
     if ! grep -q "^$fn() {" "$EXTRACTED"; then
         echo "FAIL: could not extract $fn from run.sh"
@@ -84,11 +85,12 @@ IPADDR=""
 SETUP_GW_IS_LAN=1
 # A chain Bose "rebuilds" in the moment before the next numbered insert.
 RACE_CHAIN=""
-REFUSE_LAN_INSERT=0
+REFUSE_LAN_INSERT=""
 STR_FW_LAN_STATE="$HERE/.fw_lan_state"
 
+IPIF=wlan0
 ip() {
-    [ "$*" = "-4 addr show wlan0" ] || return 1
+    [ "$1 $2 $3 $4" = "-4 addr show $IPIF" ] || return 1
     printf '%s\n' "$IPADDR"
 }
 setup_gateway_is_lan_addr() {
@@ -141,7 +143,12 @@ iptables() {
             if [ "$at" != 1 ]; then
                 # The subnet ACCEPT is the only insert that is not at the top.
                 CALLS="${CALLS}N $at $*$NL"
-                [ "$REFUSE_LAN_INSERT" -eq 0 ] || return 1
+                # Refuses the insert for one subnet, or for all of them.
+                case "$REFUSE_LAN_INSERT" in
+                    "") ;;
+                    all) return 1 ;;
+                    *) [ "$2" != "$REFUSE_LAN_INSERT" ] || return 1 ;;
+                esac
                 if [ -n "$RACE_CHAIN" ]; then
                     CHAIN=$RACE_CHAIN
                     RACE_CHAIN=""
@@ -193,7 +200,10 @@ reset() {
     IPADDR=""
     SETUP_GW_IS_LAN=1
     RACE_CHAIN=""
-    REFUSE_LAN_INSERT=0
+    REFUSE_LAN_INSERT=""
+    IPIF=wlan0
+    STR_FW_LAN_OK=""
+    STR_FW_LAN_BAD=""
     rm -f "$STR_FW_LAN_STATE"
     CHAIN=$1
 }
@@ -445,12 +455,76 @@ expect_eq "(e) only our misplaced copy goes, Bose's stays" "$want_chain" "$CHAIN
 # A failure that repeats is logged once.
 reset "$BROKEN"
 IPADDR=$(inet 192.0.2.35/24)
-REFUSE_LAN_INSERT=1
+REFUSE_LAN_INSERT=all
 iptables_install_streborn_fw
 iptables_install_streborn_fw
 iptables_install_streborn_fw
 expect_eq "(e) refused insert: tried every pass" "3" "$(mutations)"
 expect_eq "(e) refused insert: logged once" "1" "$(printf '%s' "$LOG" | grep -c 'could not put back')"
+
+expect_eq "(e) refused insert: the diagnostic sees it" \
+    "repairs=0 failed_uptime=42s failed_iface=wlan0 failed_net=192.0.2.0/24 reason='insert refused'" \
+    "$(cat "$STR_FW_LAN_STATE")"
+# It works again, breaks again and fails again: that is news, so it is logged.
+REFUSE_LAN_INSERT=""
+iptables_install_streborn_fw
+expect_eq "(e) repaired once the insert is accepted" "$HEALTHY" "$CHAIN"
+CHAIN=$BROKEN
+REFUSE_LAN_INSERT=all
+iptables_install_streborn_fw
+expect_eq "(e) a failure after a repair is logged again" "2" "$(printf '%s' "$LOG" | grep -c 'could not put back')"
+
+# The counter counts.
+reset "$BROKEN"
+IPADDR=$(inet 192.0.2.35/24)
+iptables_install_streborn_fw
+CHAIN=$BROKEN
+iptables_install_streborn_fw
+CHAIN=$BROKEN
+iptables_install_streborn_fw
+expect_eq "(e) three repairs are counted" "repairs=3 last_uptime=42s iface=wlan0 net=192.0.2.0/24" \
+    "$(cat "$STR_FW_LAN_STATE")"
+
+# Two subnets, both refused: each logged once, not in turns on every pass.
+LAN2='-A INPUT -s 198.51.100.0/24 -i wlan0 -j ACCEPT'
+reset "$BROKEN"
+IPADDR=$(inet 192.0.2.35/24 198.51.100.7/24)
+REFUSE_LAN_INSERT=all
+iptables_install_streborn_fw
+iptables_install_streborn_fw
+iptables_install_streborn_fw
+expect_eq "(e) two refused subnets: one line each" "2" "$(printf '%s' "$LOG" | grep -c 'could not put back')"
+
+# One of them refused: the other still gets its rule on the same pass.
+reset "$BROKEN"
+IPADDR=$(inet 192.0.2.35/24 198.51.100.7/24)
+REFUSE_LAN_INSERT=192.0.2.0/24
+iptables_install_streborn_fw
+expect_eq "(e) a refused subnet does not starve the other" \
+    "-P INPUT ACCEPT$NL$STR_RULES$NL$DROP_17008$NL$ESTABLISHED$NL$LAN2$NL$BOSE_DROP" "$CHAIN"
+
+# Two subnets and Bose's rebuild between our insert's read and our check brings
+# both rules itself. Ours lands as a harmless twin; none of Bose's may go.
+reset "$BROKEN"
+IPADDR=$(inet 192.0.2.35/24 198.51.100.7/24)
+RACE_CHAIN="-P INPUT ACCEPT$NL$STR_RULES$NL$DROP_17008$NL$ESTABLISHED$NL$LAN_ACCEPT$NL$LAN2$NL$BOSE_DROP"
+fw_heal_lan_accept "$CHAIN"
+expect_eq "(e) two subnets: nothing taken out after Bose's rebuild" "0" "$(printf '%s' "$CALLS" | grep -c '^D ')"
+expect_eq "(e) two subnets: both rules above the DROP" \
+    "-P INPUT ACCEPT$NL$STR_RULES$NL$DROP_17008$NL$ESTABLISHED$NL$LAN_ACCEPT$NL$LAN_ACCEPT$NL$LAN2$NL$BOSE_DROP" "$CHAIN"
+# The same with our own copy flushed by that rebuild: [A, B, DROP] exactly.
+fw_lan_scan "-P INPUT ACCEPT$NL$DROP_17008$NL$LAN_ACCEPT$NL$LAN2$NL$BOSE_DROP" wlan0 192.0.2.0/24
+expect_eq "(e) [A, B, DROP]: A is well placed" "1" "$FW_ADJ"
+fw_lan_scan "-P INPUT ACCEPT$NL$LAN_ACCEPT$NL$DROP_17008$NL$LAN2$NL$BOSE_DROP" wlan0 192.0.2.0/24
+expect_eq "(e) [A, other DROP, B, DROP]: A is not" "0" "$FW_ADJ"
+
+# The interface comes from the DROP, it is not always wlan0.
+reset "-P INPUT ACCEPT$NL$STR_RULES$NL-A INPUT -i eth0 -j DROP"
+IPIF=eth0
+IPADDR=$(inet 192.0.2.35/24)
+iptables_install_streborn_fw
+expect_eq "(e) another interface gets its own rule" \
+    "-P INPUT ACCEPT$NL$STR_RULES$NL-A INPUT -s 192.0.2.0/24 -i eth0 -j ACCEPT$NL-A INPUT -i eth0 -j DROP" "$CHAIN"
 
 # The subnet as iptables prints it.
 for c in 192.168.178.35/24=192.168.178.0/24 10.20.30.40/8=10.0.0.0/8 172.16.99.5/20=172.16.96.0/20 \
@@ -459,7 +533,5 @@ for c in 192.168.178.35/24=192.168.178.0/24 10.20.30.40/8=10.0.0.0/8 172.16.99.5
     fw_net_of "${c%%=*}"
     expect_eq "(e) network of '${c%%=*}'" "${c#*=}" "$FW_NET"
 done
-rm -f "$STR_FW_LAN_STATE"
-
 echo "firewall_position_test: $CASES cases, $FAILED failed"
 [ "$FAILED" -eq 0 ]

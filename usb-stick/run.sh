@@ -4519,7 +4519,10 @@ fw_net_of() {
 # network $3 and sets:
 #   FW_POS   rule number of the first `-i IFACE -j DROP`, 0 if there is none
 #   FW_HAVE  1 if `-s NET -i IFACE -j ACCEPT` sits above that DROP
-#   FW_ADJ   1 if the FIRST such ACCEPT sits directly above it
+#   FW_ADJ   1 if the FIRST such ACCEPT is well placed: nothing but other
+#            `-s ... -i IFACE -j ACCEPT` lines between it and the DROP. A
+#            speaker with two subnets has two of them there, and Bose's own
+#            rebuild may have written both.
 fw_lan_scan() {
     FW_POS=0
     FW_HAVE=0
@@ -4537,19 +4540,23 @@ fw_lan_scan() {
         esac
         case "$fw_line" in
             "-A INPUT -s $3 -i $2 -j ACCEPT")
-                [ "$fw_first" -ne 0 ] || fw_first=$fw_n
+                [ "$fw_first" -ne 0 ] || { fw_first=$fw_n; FW_ADJ=1; }
                 ;;
+            "-A INPUT -s "*" -i $2 -j ACCEPT") ;;
             "-A INPUT -i $2 -j DROP")
                 FW_POS=$fw_n
                 break
                 ;;
+            *) FW_ADJ=0 ;;
         esac
     done
     set +f
     IFS=$fw_ifs
-    [ "$FW_POS" -ne 0 ] || return 0
-    [ "$fw_first" -eq 0 ] || FW_HAVE=1
-    [ "$fw_first" -eq 0 ] || [ "$fw_first" -ne $((FW_POS - 1)) ] || FW_ADJ=1
+    if [ "$FW_POS" -eq 0 ]; then
+        FW_ADJ=0
+    elif [ "$fw_first" -ne 0 ]; then
+        FW_HAVE=1
+    fi
     return 0
 }
 
@@ -4578,8 +4585,17 @@ fw_lan_scan() {
 #
 # The insert needs a rule number, and Bose may rebuild the chain between our
 # read and our insert. So the chain is read right before, checked right after,
-# and a rule that did not land directly above the DROP is taken out again.
+# and a rule that did not land with the subnet ACCEPTs above the DROP is taken
+# out again.
 STR_FW_LAN_STATE=/tmp/.streborn-fw-lan-accept
+
+# fw_lan_state writes what the diagnostic reports: the last repair and the last
+# failure of this boot. RAM, not NAND. It exists because the log lines can
+# scroll out of the exported tail of the setup log.
+fw_lan_state() {
+    echo "repairs=${STR_FW_LAN_COUNT:-0}${STR_FW_LAN_OK:-}${STR_FW_LAN_BAD:-}" > "$STR_FW_LAN_STATE" 2>/dev/null
+}
+
 fw_heal_lan_accept() {
     # Interfaces with a catch-all DROP. No fork for a chain without one.
     fw_ifaces=" "
@@ -4642,18 +4658,26 @@ fw_heal_lan_accept() {
                 STR_FW_LAN_FAIL=""
                 STR_FW_LAN_COUNT=$((${STR_FW_LAN_COUNT:-0} + 1))
                 setup_log "firewall self-heal: the speaker's own firewall accepted nothing from its subnet $FW_NET on $fw_if, accept rule put back above its DROP (rule $fw_at) at uptime=$(uptime_s)s"
-                # RAM, not NAND: the diagnostic reads it, because the line
-                # above can scroll out of the setup log's tail.
-                echo "repairs=$STR_FW_LAN_COUNT last_uptime=$(uptime_s)s iface=$fw_if net=$FW_NET" > "$STR_FW_LAN_STATE" 2>/dev/null
+                STR_FW_LAN_OK=" last_uptime=$(uptime_s)s iface=$fw_if net=$FW_NET"
+                fw_lan_state
                 continue
             fi
-            # A failure repeats every pass, so it is logged once per cause.
-            if [ "${STR_FW_LAN_FAIL:-}" != "$fw_if $FW_NET $fw_why" ]; then
-                STR_FW_LAN_FAIL="$fw_if $FW_NET $fw_why"
-                setup_log "firewall self-heal: could not put back the accept rule for $FW_NET on $fw_if: $fw_why (trying again every pass) at uptime=$(uptime_s)s"
-            fi
-            # The listing is no longer reliable, the next pass starts afresh.
-            return 0
+            # A failure repeats every pass, so it is logged once per subnet and
+            # cause until a repair succeeds. A list, not one value: two subnets
+            # that both fail would otherwise take turns and log every pass.
+            case "${STR_FW_LAN_FAIL:-}" in
+                *"|$fw_if $FW_NET $fw_why|"*) ;;
+                *)
+                    STR_FW_LAN_FAIL="${STR_FW_LAN_FAIL:-}|$fw_if $FW_NET $fw_why|"
+                    setup_log "firewall self-heal: could not put back the accept rule for $FW_NET on $fw_if: $fw_why (trying again every pass) at uptime=$(uptime_s)s"
+                    STR_FW_LAN_BAD=" failed_uptime=$(uptime_s)s failed_iface=$fw_if failed_net=$FW_NET reason='$fw_why'"
+                    fw_lan_state
+                    ;;
+            esac
+            # A refused insert left the chain as it was, so the other subnets
+            # still get their turn. After a take-out the listing is no longer
+            # reliable, and the next pass starts afresh.
+            [ "$fw_why" = "insert refused" ] || return 0
         done
     done
     return 0

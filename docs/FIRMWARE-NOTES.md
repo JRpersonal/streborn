@@ -362,8 +362,8 @@ address returns is an inference from this one case.
 `-i IFACE -j DROP` with no ACCEPT for the interface's current subnet above it
 gets exactly the missing line, directly above the DROP. Chains without such a
 DROP are left alone. The setup log says "accept rule put back above its DROP",
-and `net_reachability.lan_accept_repair` in the diagnostic says so for the
-current boot.
+and `net_reachability.lan_accept_repair` in the diagnostic gives the last
+repair and the last failed try of the current boot.
 
 ## Bose internal HTTP buffer cap
 

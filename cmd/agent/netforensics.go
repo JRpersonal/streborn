@@ -352,8 +352,8 @@ func netReachabilityDebugSection() any {
 }
 
 // lanAcceptRepairPath is written by run.sh's firewall pass (fw_heal_lan_accept)
-// each time it puts back the subnet ACCEPT that Bose's firewall script left
-// out. It lives in RAM, so it covers the current boot only.
+// when it puts back the subnet ACCEPT that Bose's firewall script left out, and
+// when it could not. It lives in RAM, so it covers the current boot only.
 const lanAcceptRepairPath = "/tmp/.streborn-fw-lan-accept"
 
 // lanAcceptRepair reports that repair for the diagnostic. After it the INPUT
@@ -362,7 +362,7 @@ const lanAcceptRepairPath = "/tmp/.streborn-fw-lan-accept"
 func lanAcceptRepair(path string) string {
 	b, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		return "none this boot"
+		return "none tried this boot"
 	}
 	if err != nil {
 		return "(" + err.Error() + ")"
