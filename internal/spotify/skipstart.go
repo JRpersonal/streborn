@@ -144,10 +144,15 @@ func (d *oggDrain) replaySkipStart(sink io.Writer) {
 		m.sinkHeaders, m.sinkIdent = bytes.Clone(d.hdr), bytes.Clone(oggPageBody(d.hdr))
 	}
 	m.mu.Unlock()
-	took, prev := false, int64(0)
+	took, prev, from := false, int64(0), int64(0)
 	for _, p := range pages {
 		gran := pageGranule(p)
 		if gran > 0 {
+			if prev == 0 && seekJump(0, gran) {
+				// The song starts at a position (seek.go): what lies before it
+				// was never delivered.
+				prev, from = gran, gran
+			}
 			if advance := gran - prev; advance > 0 {
 				took = d.noteDelivered(advance, gran, sink) || took
 			}
@@ -174,5 +179,5 @@ func (d *oggDrain) replaySkipStart(sink io.Writer) {
 		m.scheduleSettledBoxLag()
 	}
 	m.logger.Info("spotify: the speaker fetched the stream again at the start of a song, handed it the song from its first page",
-		"keptKB", n/1024, "keptSec", float64(prev)/vorbisRate, "pages", len(pages))
+		"keptKB", n/1024, "keptSec", float64(prev-from)/vorbisRate, "pages", len(pages))
 }

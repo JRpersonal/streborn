@@ -942,7 +942,8 @@ without the header pages when `ServeOgg` has sent it that song's set already.
 At the byte bound the drain stops reading until the connection opens or the
 window ends, so no page falls between the copy and the live audio. The engine
 is not paused while the window is open. A recall (for a skip's keep), STR's pause,
-another skip, a seek and the next song end the keep. A connection that replaces
+another skip, a seek and the next song end the keep. A song that starts at a
+position (a key that resumes at 60 s) is kept from there. A connection that replaces
 another one later than that goes on where the engine is, with a lead of its own.
 
 In a bundle: `spotify: the speaker fetched the stream again at the

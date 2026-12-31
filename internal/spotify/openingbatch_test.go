@@ -2,6 +2,7 @@ package spotify
 
 import (
 	"bytes"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -152,19 +153,22 @@ func TestASlowEnginesFirstAudioIsNotHeldBack(t *testing.T) {
 
 // A second connection replaces the first one directly, during its first batch or
 // a while after its first audio. It never runs dry, and up to openingKeep after
-// that audio it gets the song from its first page.
+// that audio it gets the song from its first page, also when a key resumes the
+// song at a position.
 func TestAConnectionThatReplacesTheFirstOneGetsItsLead(t *testing.T) {
 	for _, c := range []struct {
 		after     time.Duration // from the first audio; 0: the first batch is not out yet
 		fromStart bool
-	}{{0, true}, {200 * time.Millisecond, true}, {time.Second, true}, {2700 * time.Millisecond, true}, {3500 * time.Millisecond, false}} {
-		t.Run(c.after.String(), func(t *testing.T) {
+		at        int64 // seconds into the song the engine starts at
+	}{{0, true, 0}, {200 * time.Millisecond, true, 0}, {time.Second, true, 0}, {2700 * time.Millisecond, true, 0}, {3500 * time.Millisecond, false, 0},
+		{0, true, 60}, {200 * time.Millisecond, true, 60}, {time.Second, true, 60}, {1800 * time.Millisecond, true, 60}} {
+		t.Run(fmt.Sprintf("%v at %d s", c.after, c.at), func(t *testing.T) {
 			t.Parallel()
 			m, d, _ := newWaitingSpeaker(t, oggLeadCapSec)
 			m.mu.Lock()
 			m.recallUntil = time.Now().Add(time.Hour) // a key's start
 			m.mu.Unlock()
-			song := realisticTrack(0xA, 1000)
+			song := shiftGranules(realisticTrack(0xA, 1000), c.at*vorbisRate)
 			h := headerPageCount(song)
 			feed(d, song[:h+3])
 			rest := song[h+3:]
@@ -208,6 +212,19 @@ func TestAConnectionThatReplacesTheFirstOneGetsItsLead(t *testing.T) {
 				}
 				if sent < played {
 					t.Fatalf("ran dry %v after its first audio, had got %v", played, sent)
+				}
+			}
+			// Counted as delivered is what it was handed, not the song's position.
+			if c.fromStart {
+				want := oggGranule(song[len(song)-len(rest)-1])
+				if c.at > 0 {
+					want -= oggGranule(song[h])
+				}
+				m.mu.Lock()
+				got := m.deliveredGran - m.lagBaseGran
+				m.mu.Unlock()
+				if got != want {
+					t.Fatalf("counted %v as delivered, want %v", granDuration(got), granDuration(want))
 				}
 			}
 			if lead := granDuration(second.aud[len(second.aud)-1] - first); lead < 5*time.Second {

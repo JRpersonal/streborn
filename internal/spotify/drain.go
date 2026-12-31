@@ -447,7 +447,9 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	}
 	if gran > 0 {
 		if seekJump(d.lastGran, gran) {
-			d.start = skipStart{} // the room hears the jump's target next
+			if d.lastGran > 0 {
+				d.start = skipStart{} // the room hears the jump's target next
+			} // else the song starts at a position: its start is kept like any
 			d.noteSeekJump(gran)
 		}
 		d.lastGran = gran
