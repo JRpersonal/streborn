@@ -142,14 +142,18 @@ func wantSteps(t *testing.T, n *lateNet, want ...int) {
 }
 
 // lateMember is a member at 30 whose agent runs the real code, woken for the
-// group and held silent. Its firmware's own level is 60.
-func lateMember(t *testing.T, start string) (*wakeLevelBox, *Server) {
+// group and held silent. Its firmware's own level is 60. set changes it before
+// the wake.
+func lateMember(t *testing.T, start string, set ...func(*Server)) (*wakeLevelBox, *Server) {
 	t.Helper()
 	b := &wakeLevelBox{level: 30, fwLevel: 60}
 	m := newLevelServer(t, b)
 	m.newPlayRestoreT = &newPlayRestoreTiming{wait: 100 * time.Millisecond, poll: 10 * time.Millisecond, echo: time.Minute, settle: 30 * time.Second}
 	if start != "" {
 		writeStartVolume(t, m, start)
+	}
+	for _, f := range set {
+		f(m)
 	}
 	m.NoteBoxVolumeLevel(30)
 	b.sleep()
@@ -542,11 +546,10 @@ func TestAPersonsLevelOnTheMemberStays(t *testing.T) {
 // member's ceiling is not overruled, whatever turned the level down last.
 func TestAPersonAtTheMembersCeilingStays(t *testing.T) {
 	t.Parallel()
-	b, m := lateMember(t, "14")
+	b, m := lateMember(t, "14", func(m *Server) { m.newPlayRestoreT.settle = 0 })
 	if err := os.WriteFile(m.maxVolumePath, []byte("20"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	m.newPlayRestoreT.settle = 0
 	m.NoteBoxZoneState(groupWakeMaster)
 	waitLevel(t, b, 14, "the join")
 	time.Sleep(20 * time.Millisecond)
@@ -601,9 +604,10 @@ func TestTheFirmwaresOwnLevelAfterALateTurnDown(t *testing.T) {
 func TestLateStepsDuringTheRestore(t *testing.T) {
 	t.Parallel()
 	for i := range 40 {
-		b, m := lateMember(t, "10")
-		set := m.ownLevelSetFn
-		m.ownLevelSetFn = func(ctx context.Context, v int) error { time.Sleep(time.Millisecond); return set(ctx, v) }
+		b, m := lateMember(t, "10", func(m *Server) {
+			set := m.ownLevelSetFn
+			m.ownLevelSetFn = func(ctx context.Context, v int) error { time.Sleep(time.Millisecond); return set(ctx, v) }
+		})
 		done := make(chan struct{})
 		go func() { m.NoteBoxZoneState(groupWakeMaster); close(done) }()
 		time.Sleep(time.Duration(i) * 50 * time.Microsecond)
