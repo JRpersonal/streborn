@@ -1064,7 +1064,7 @@
   "settingsView.startVolHelp": "Nivån som högtalaren går tillbaka till när den vaknar och börjar spela igen. Av betyder att den behåller den volym den hade. En volym som du ställer in medan musiken spelar ändras aldrig av detta.",
   "settingsView.maxVolLabel": "Maxvolym",
   "settingsView.maxVolOff": "av",
-  "settingsView.maxVolHelp": "Den högsta volym som högtalaren spelar på. Appen och Spotify stannar där, och om högtalarens egna knappar eller fjärrkontrollen höjer den mer går den genast ned igen. Av betyder ingen gräns.",
+  "settingsView.maxVolHelp": "Den högsta volym som högtalaren spelar på. Appen, Spotify och Home Assistant stannar där, och om högtalarens egna knappar eller fjärrkontrollen höjer den mer går den genast ned igen. Av betyder ingen gräns.",
   "settingsView.bassResetTitle": "Återställ till fabriksinställning",
   "settingsView.bassResetBtn": "Återställ",
   "settingsView.bassHelp": "0 är fabriksinställningen. Lägre värden tar bort bas, högre värden lägger till bas.",

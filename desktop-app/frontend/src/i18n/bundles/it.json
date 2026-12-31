@@ -1064,7 +1064,7 @@
   "settingsView.startVolHelp": "Il livello a cui questo altoparlante torna quando si riattiva e riprende a suonare. Off significa che mantiene il volume che aveva. Un volume che imposti mentre la musica suona non viene mai modificato da questa opzione.",
   "settingsView.maxVolLabel": "Volume massimo",
   "settingsView.maxVolOff": "off",
-  "settingsView.maxVolHelp": "Il volume più alto a cui questo altoparlante suonerà. L'app e Spotify si fermano a questo livello e, se i tasti dell'altoparlante o il telecomando lo portano oltre, torna subito giù. Off significa nessun limite.",
+  "settingsView.maxVolHelp": "Il volume più alto a cui questo altoparlante suonerà. L'app, Spotify e Home Assistant si fermano a questo livello e, se i tasti dell'altoparlante o il telecomando lo portano oltre, torna subito giù. Off significa nessun limite.",
   "settingsView.bassResetTitle": "Ripristina l'impostazione di fabbrica",
   "settingsView.bassResetBtn": "Ripristina",
   "settingsView.bassHelp": "0 è l'impostazione di fabbrica. Valori più bassi tolgono bassi, valori più alti ne aggiungono.",

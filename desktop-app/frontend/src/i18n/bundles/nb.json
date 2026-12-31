@@ -1064,7 +1064,7 @@
   "settingsView.startVolHelp": "Nivået denne høyttaleren går tilbake til når den våkner og begynner å spille igjen. Av betyr at den beholder det den hadde. Et volum du stiller inn mens musikken spiller, endres aldri av dette.",
   "settingsView.maxVolLabel": "Maks volum",
   "settingsView.maxVolOff": "av",
-  "settingsView.maxVolHelp": "Det høyeste denne høyttaleren spiller. Appen og Spotify stopper der, og hvis høyttalerens egne knapper eller fjernkontrollen skrur den høyere, går den rett ned igjen. Av betyr ingen grense.",
+  "settingsView.maxVolHelp": "Det høyeste denne høyttaleren spiller. Appen, Spotify og Home Assistant stopper der, og hvis høyttalerens egne knapper eller fjernkontrollen skrur den høyere, går den rett ned igjen. Av betyr ingen grense.",
   "settingsView.bassResetTitle": "Tilbakestill til fabrikkinnstilling",
   "settingsView.bassResetBtn": "Tilbakestill",
   "settingsView.bassHelp": "0 er fabrikkinnstillingen. Lavere verdier tar bort bass, høyere verdier gir mer bass.",

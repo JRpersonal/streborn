@@ -1064,7 +1064,7 @@
   "settingsView.startVolHelp": "这台音箱唤醒并重新开始播放时恢复到的音量。“关”表示保持原来的音量。音乐播放时你设置的音量永远不会被它改变。",
   "settingsView.maxVolLabel": "最大音量",
   "settingsView.maxVolOff": "关",
-  "settingsView.maxVolHelp": "这台音箱播放的最大音量。软件和 Spotify 会停在这个音量，如果音箱自身的按键或遥控器把音量调得更高，它会立刻降回来。“关”表示不限制。",
+  "settingsView.maxVolHelp": "这台音箱播放的最大音量。软件、Spotify 和 Home Assistant 会停在这个音量，如果音箱自身的按键或遥控器把音量调得更高，它会立刻降回来。“关”表示不限制。",
   "settingsView.bassResetTitle": "恢复出厂默认值",
   "settingsView.bassResetBtn": "重置",
   "settingsView.bassHelp": "0 是出厂设置。数值越低低音越少，数值越高低音越多。",

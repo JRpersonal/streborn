@@ -1064,7 +1064,7 @@
   "settingsView.startVolHelp": "Taso, jolle kaiutin palaa, kun se herää ja alkaa taas soittaa. Pois tarkoittaa, että se pitää aiemman tasonsa. Tämä ei koskaan muuta äänenvoimakkuutta, jonka asetat musiikin soidessa.",
   "settingsView.maxVolLabel": "Suurin äänenvoimakkuus",
   "settingsView.maxVolOff": "pois",
-  "settingsView.maxVolHelp": "Kovin taso, jolla tämä kaiutin soittaa. Sovellus ja Spotify pysähtyvät siihen, ja jos kaiuttimen omat painikkeet tai kaukosäädin nostavat sen korkeammalle, se laskee heti takaisin. Pois tarkoittaa, ettei rajaa ole.",
+  "settingsView.maxVolHelp": "Kovin taso, jolla tämä kaiutin soittaa. Sovellus, Spotify ja Home Assistant pysähtyvät siihen, ja jos kaiuttimen omat painikkeet tai kaukosäädin nostavat sen korkeammalle, se laskee heti takaisin. Pois tarkoittaa, ettei rajaa ole.",
   "settingsView.bassResetTitle": "Palauta tehdasasetus",
   "settingsView.bassResetBtn": "Palauta",
   "settingsView.bassHelp": "0 on tehdasasetus. Pienemmät arvot vähentävät bassoa, suuremmat lisäävät sitä.",

@@ -1064,7 +1064,7 @@
   "settingsView.startVolHelp": "O nível ao qual esta caixa de som volta quando acorda e começa a tocar de novo. Desligado significa que ela mantém o que já tinha. Um volume que você ajusta enquanto a música toca nunca é alterado por isso.",
   "settingsView.maxVolLabel": "Volume máximo",
   "settingsView.maxVolOff": "desligado",
-  "settingsView.maxVolHelp": "O volume mais alto em que esta caixa de som vai tocar. O app e o Spotify param nele, e se os botões da própria caixa de som ou o controle remoto passarem disso, o volume volta na hora. Desligado significa sem limite.",
+  "settingsView.maxVolHelp": "O volume mais alto em que esta caixa de som vai tocar. O app, o Spotify e o Home Assistant param nele, e se os botões da própria caixa de som ou o controle remoto passarem disso, o volume volta na hora. Desligado significa sem limite.",
   "settingsView.bassResetTitle": "Restaurar o padrão de fábrica",
   "settingsView.bassResetBtn": "Redefinir",
   "settingsView.bassHelp": "0 é a configuração de fábrica. Valores menores tiram graves, valores maiores adicionam graves.",
