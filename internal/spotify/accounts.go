@@ -1305,6 +1305,7 @@ func (m *Manager) spotifyWebGetWith(ctx context.Context, url, token string) ([]b
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", "application/json")
 	resp, err := m.webAPIDo(req)
 	if err != nil {
 		return nil, err
