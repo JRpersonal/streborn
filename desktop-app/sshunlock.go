@@ -60,6 +60,12 @@ var errSetupPortClosed = errors.New(":17000 setup port closed, no stick-free unl
 // is starting or just back when this is returned.
 var errUnlockDidNotOpenSSH = errors.New("the :17000 stick-free unlock did not open SSH; stock URLs restored and the speaker restarted")
 
+// errUnlockRestoreFailed: the unlock did not open SSH AND the stock-cloud-URL
+// restore could not be confirmed, so the speaker was deliberately NOT restarted
+// (restarting would start it on the injected address). Its settings are not
+// back, and the caller must say so rather than claim they were restored (M4).
+var errUnlockRestoreFailed = errors.New("the :17000 stick-free unlock did not open SSH and the stock URLs could not be put back, so the speaker was not restarted")
+
 // errBootstrapResponderUnreachable: the factory-reset bootstrap ran, the
 // speaker came back on the network, but it never called this PC's local marge
 // responder (:19080) - the Windows Firewall is the usual cause. A more specific
@@ -90,8 +96,11 @@ var errBootstrapAccountRefused = errors.New("the factory-reset bootstrap ran but
 //     tells the user about it when the install itself succeeds, because a box
 //     left on the injected .invalid host misbehaves on radio and presets.
 //   - opened == false: errSetupPortClosed when :17000 never answered (nothing
-//     was done to the speaker), errUnlockDidNotOpenSSH when the unlock ran and
-//     failed (the speaker has been restored and restarted).
+//     was done to the speaker); errUnlockDidNotOpenSSH when the unlock ran, the
+//     stock URLs were put back and the speaker was restarted; and
+//     errUnlockRestoreFailed when the unlock ran but the stock URLs could not be
+//     confirmed back, so the speaker was deliberately NOT restarted and its
+//     settings are not restored (M4).
 //
 // Why the unlock is followed by a URL restore on BOTH outcomes: the injection
 // writes a dead .invalid URL into the box's cloud config. Once SSH is open,
@@ -156,12 +165,22 @@ func (a *App) ensureSSHOpen(host, model string, o sshUnlockOptions) (opened bool
 	// live local-IP, from the bootstrap) injection URL into the box config;
 	// restore stock URLs and reboot so the box is never left marge-checking a
 	// dead/reassignable host, and keep watching :22 while that happens.
-	if late, rerr := a.recoverFailedUnlock(w); late {
+	late, rerr := a.recoverFailedUnlock(w)
+	if late {
 		a.logger.Info(o.tag+": SSH opened after the unlock's own wait had ended, continuing", "host", host, "watch", w.transcript())
 		if rerr != nil {
 			a.logger.Warn(o.tag+": could not restore stock boseurls after the :17000 unlock", "host", host, "err", rerr)
 		}
 		return true, note, rerr
+	}
+	if rerr != nil {
+		// The restore could not be confirmed, so recovery did NOT restart the
+		// speaker (restarting would start it on the injected address). Its
+		// settings are not back; say that plainly rather than claim a restore and
+		// a restart that did not happen (M4).
+		a.logger.Warn(o.tag+": the :17000 stick-free unlock did not open SSH and the stock URLs could not be put back; the speaker was left as it was, not restarted",
+			"host", host, "err", rerr, "watch", w.transcript(), "log", discovery.LastN(note, 6000))
+		return false, note, errUnlockRestoreFailed
 	}
 	// Only a restart that actually went out is remembered and logged as one.
 	// Both feed advice that is true only after a restart (the preflight's
@@ -215,13 +234,16 @@ func sinceTAPReboot(host string) (time.Duration, bool) {
 	return time.Since(v.(time.Time)), true
 }
 
-// sendTAPReboot sends "sys reboot" over an open :17000 connection and records
-// it when the command was written. Every :17000 restart goes through here, so
-// the advice that is only true after a restart can rely on tapReboots.
-func sendTAPReboot(t *tapConn, host string) {
-	if _, err := t.send("sys reboot"); err == nil {
-		noteTAPReboot(host)
-	}
+// sendTAPReboot writes "sys reboot" over an open :17000 connection and reports
+// whether the command went out. It does NOT record a restart: writing the
+// command is not proof the speaker restarted (a CineMate 220 kept running after
+// it, 2026-12). The ledger is marked only once the speaker is actually seen to
+// go down, by the watch (sshWatch.recordLive) for the plain unlock and at the
+// confirmed down/up points of the factory-reset bootstrap. Every :17000 restart
+// still goes through here so the write is in one place.
+func sendTAPReboot(t *tapConn, host string) bool {
+	_, err := t.send("sys reboot")
+	return err == nil
 }
 
 // shouldTryBootstrapUnlock decides whether, after the plain :17000 unlock failed

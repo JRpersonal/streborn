@@ -1712,6 +1712,7 @@
   "setup.unplugNoWifi": "STR ist installiert. Trage dein WLAN in den Lautsprecher-Einstellungen ein, damit er erreichbar bleibt. Falls du per Netzwerkkabel installiert hast, lass es so lange dran.",
   "setup.wifiWriteFailed": "STR ist installiert, aber das Speichern des WLANs ist fehlgeschlagen. Trage das WLAN in den Lautsprecher-Einstellungen ein. Falls du per Netzwerkkabel installiert hast, lass es so lange dran.",
   "setup.accessLate": "Der Lautsprecher hat seinen Zugang noch nicht geöffnet. ST Reborn stellt seine ursprünglichen Einstellungen wieder her, startet ihn neu und schaut weiter nach, noch bis zu {{min}} Min. Bitte lass den Lautsprecher eingeschaltet.",
+  "setup.unplugForRestart": "Der Lautsprecher reagiert nicht auf den Neustart. Zieh ihm bitte für etwa 10 Sekunden den Strom und steck ihn wieder ein. ST Reborn schaut weiter nach.",
   "setup.installFirewallHint": "Der Lautsprecher erreicht diesen Computer noch nicht (0 Rückrufe). Erlaube ST Reborn in deiner Firewall, dann sollte es weitergehen.",
   "setup.limitedNote": "Dieses Modell hat keine Hardware-Tasten 1 bis 6, die funktionieren also nicht. STR bringt trotzdem Internetradio, Presets in der App und Streaming.",
   "setup.rivalCloudNote": "Dieser Lautsprecher ist noch auf einen anderen Cloud-Ersatz wie AfterTouch eingestellt (Server {{url}}). Die Installation von STR stellt ihn auf STR um.",

@@ -49,6 +49,13 @@ import (
 // harmless on builds that append nothing.
 const remoteServicesInjection = ";touch /tmp/remote_services;/etc/init.d/sshd start #"
 
+// remoteServicesInjectionCore is remoteServicesInjection WITHOUT the defensive
+// trailing " #". A read-back is matched against this, not the whole string: the
+// firmware drops the trailing " #" when it reloads the value into its running
+// config, so a reloaded injection no longer contains remoteServicesInjection
+// verbatim and would otherwise read as clean (Low).
+const remoteServicesInjectionCore = ";touch /tmp/remote_services;/etc/init.d/sshd start"
+
 // unlockAccountID is a throwaway marge account id STR seeds over :17000 with
 // `envswitch accountid set` before injecting. It is the key to a stick-free
 // unlock on a box with no residual Bose account (every factory-fresh Portable /
@@ -154,6 +161,13 @@ func (t *tapConn) drain(maxWindow time.Duration) string {
 		n, err := t.conn.Read(buf)
 		if n > 0 {
 			sb.Write(buf[:n])
+			// The prompt is the end of the reply, so once it has arrived there is
+			// nothing more to wait for. Returning here instead of only after the
+			// next 400 ms read-timeout shortens every :17000 command: the unlock
+			// sends dozens of them, so this is most of its wall-clock time.
+			if strings.HasSuffix(strings.TrimSpace(sb.String()), "->") {
+				break
+			}
 		}
 		if err != nil {
 			var ne net.Error
@@ -267,6 +281,10 @@ func (a *App) enableSSHViaTelnet(host, model string, w *sshWatch) (bool, string)
 	// Reboot to trigger the boot-time URL re-parse without the user touching the
 	// speaker. This is STR's advantage over the manual CLI flow.
 	w.enter(unlockPhaseFirstStart)
+	// Tell the watch a restart was sent, so it credits the :17000 ledger when it
+	// actually sees the speaker go down. The command alone is not proof it
+	// restarted (H1); the watch does not block the wait for :22 that follows.
+	w.rebootSent()
 	sendTAPReboot(t, host)
 	t.close()
 	boxSSHClients.invalidateHost(host)
@@ -320,12 +338,27 @@ func (a *App) margeUUIDState(host string) string {
 	}
 }
 
+// errRestoreNotConfirmed: the restore commands went out cleanly but a read-back
+// still did not show all four stock addresses (or still showed the injection),
+// so STR cannot say the speaker's own settings are back. A firmware that does
+// not accept `sys configuration` answers each write without an error AND without
+// "OK" (envswitch can too, gesellix #515), so the only honest check is to read
+// the configuration back; this is returned when that read does not agree.
+var errRestoreNotConfirmed = errors.New("the stock cloud addresses were written but a read-back did not confirm them")
+
 // resetBoseURLsViaTelnet restores stock cloud URLs over :17000 after a stick-free
 // unlock, removing the command injection so STR's own marge interception takes
 // over and no injection lingers. Retried, because leaving the box pointed at the
 // injection URL is the worst outcome of this whole flow: retries take a
-// just-reachable box and make the restore reliable. Returns nil once all
-// commands land cleanly in one attempt, otherwise the last error.
+// just-reachable box and make the restore reliable.
+//
+// A clean write is NOT taken as success (M1): a chassis that does not expose
+// `sys configuration` answers every write without a transport error and often
+// without "OK", so the stock values would silently not land. The configuration
+// is therefore read back with `getpdo` and all four stock addresses must be
+// present, and the injection gone, before this returns nil. If the writes land
+// but the read-back never agrees, it returns errRestoreNotConfirmed so the
+// caller tells the owner the settings are NOT back rather than claiming they are.
 func (a *App) resetBoseURLsViaTelnet(host string) error {
 	var lastErr error
 	retry := a.unlockEnv().restoreRetry
@@ -350,10 +383,35 @@ func (a *App) resetBoseURLsViaTelnet(host string) error {
 				break
 			}
 		}
-		t.close()
 		if ok {
-			return nil
+			// Confirm by reading the configuration back, in the same session and
+			// before the caller's closing restart. "OK" alone is not trusted.
+			reply, _ := t.send("getpdo CurrentSystemConfiguration")
+			t.close()
+			if boseURLsAreStock(reply) {
+				return nil
+			}
+			lastErr = errRestoreNotConfirmed
+			a.logger.Warn("telnet-enable: wrote the stock boseurls but the read-back did not confirm them; retrying", "host", host, "reply", strings.TrimSpace(reply))
+			continue
 		}
+		t.close()
 	}
 	return lastErr
+}
+
+// boseURLsAreStock reports whether a getpdo read-back shows all four stock cloud
+// addresses and no trace of the unlock injection. The sshd payload is matched by
+// its core (remoteServicesInjectionCore), since the firmware drops the trailing
+// " #" when it reloads the value (Low).
+func boseURLsAreStock(reply string) bool {
+	if strings.Contains(reply, telnetEnableBase) || strings.Contains(reply, remoteServicesInjectionCore) {
+		return false
+	}
+	for _, u := range []string{stockBoseURLs.marge, stockBoseURLs.stats, stockBoseURLs.swUpdate, stockBoseURLs.bmx} {
+		if !strings.Contains(reply, u) {
+			return false
+		}
+	}
+	return true
 }

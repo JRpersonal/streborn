@@ -298,8 +298,11 @@ export async function waitForBoxAfterSetup({ ssid, pass, html, knownBox, wifiFor
       const st = i < curPhase ? 'done' : i === curPhase ? 'run' : 'pend';
       const detail = (ph === 'copy' && st === 'run') ? copyDetail : (ph === 'access' && st === 'run') ? accessHint : '';
       // The estimate shows while a step is pending or running; once done the
-      // real time is history and the suffix disappears.
-      rows += chkRow(phaseLabels[ph], st, detail, st === 'done' ? '' : phaseEtas[ph]);
+      // real time is history and the suffix disappears. It also disappears on
+      // the access step once the late-wait detail is showing: "usually 1-2 min"
+      // beside an own line that says "up to several more minutes" reads wrong.
+      const eta = (st === 'done' || (ph === 'access' && st === 'run' && accessHint)) ? '' : phaseEtas[ph];
+      rows += chkRow(phaseLabels[ph], st, detail, eta);
     });
     render(`<div class="setup-checklist"><div class="chk-head"><span>${escapeHtml(t('setup.installRunning'))}</span>` +
       `<span class="chk-timer">${fmtMS(Date.now() - installStartMs)}</span></div>${rows}` +

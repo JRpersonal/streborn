@@ -1565,6 +1565,7 @@
   "setup.unplugNoWifi": "STR ir instalēts. Pievienojiet savu Wi-Fi sadaļā Skaļruņa iestatījumi, pēc tam varat atvienot tīkla kabeli.",
   "setup.wifiWriteFailed": "STR ir instalēts, bet Wi-Fi saglabāšana skaļrunī neizdevās. Atstājiet tīkla kabeli pievienotu un pievienojiet Wi-Fi vēlāk sadaļā Skaļruņa iestatījumi.",
   "setup.accessLate": "Skaļrunis vēl nav atvēris piekļuvi. ST Reborn atjauno tā sākotnējos iestatījumus, restartē to un turpina pārbaudīt, vēl līdz {{min}} min. Atstājiet skaļruni ieslēgtu.",
+  "setup.unplugForRestart": "Skaĺrunis nereāģē uz restartēšanu. Atvienojiet tā barošanu uz aptuveni 10 sekundēm un pievienojiet to atpakaļ; ST Reborn turpina pārbaudīt.",
   "setup.installFirewallHint": "Skaļrunis vēl nevar sasniegt šo datoru (0 atbilžu). Atļaujiet ST Reborn savā ugunsmūrī, un tad instalēšanai vajadzētu turpināties.",
   "setup.limitedNote": "Šim modelim nav aparatūras iepriekšiestatījumu pogu no 1 līdz 6, tāpēc tās nedarbosies. STR tik un tā pievieno interneta radio, lietotnes iepriekšiestatījumus un straumēšanu.",
   "setup.rivalCloudNote": "Šis skaļrunis joprojām ir iestatīts citam mākoņa aizstājējam, piemēram, AfterTouch (serveris {{url}}). Instalējot STR, tas tiek pārslēgts uz STR.",

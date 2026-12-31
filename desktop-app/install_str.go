@@ -534,6 +534,19 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 	// releases, 2026-11-18 to 11-23): no firewall, no stick and no second press
 	// changes it, one setup in Bose's own SoundTouch app does. Checked before
 	// the generic restart advice, which would only send the owner round again.
+	// The unlock ran, could not put the speaker's own settings back, and so was
+	// NOT allowed to restart it. Its settings are not restored; tell the truth
+	// and say what to do, instead of the restored-and-restarted message that the
+	// other failed-unlock branches give (M4). Checked before those branches,
+	// which would otherwise claim a restart that did not happen.
+	if errors.Is(unlockErr, errUnlockRestoreFailed) {
+		res.Code = "restore-failed"
+		res.Message = withFW("ST Reborn opened the speaker's settings but could not put its original cloud addresses back, so it did not restart the speaker. "+
+			"Its settings are not changed back yet, and it was left running as it was.") +
+			"\n\n" + stickAdviceFor(noStick, restoreFailedAdvice, restoreFailedNoStickAdvice)
+		a.logger.Warn("install_str: the stock-URL restore could not be confirmed; speaker left as it was, not restarted", "host", host, "unlock", unlockOutcome)
+		return true
+	}
 	if rebootedByUs && errors.Is(unlockErr, errBootstrapAccountRefused) {
 		res.Code = "speaker-not-set-up"
 		res.Message = withFW("The speaker turned down ST Reborn's stand-in account itself (Bose error 1038) and never contacted this PC. "+
@@ -1377,9 +1390,13 @@ type InstallProgress struct {
 	RemainingMs int     `json:"remainingMs"`         // until the safety cap fires; in "access", what is left of the extra wait
 	ElapsedMs   int     `json:"elapsedMs,omitempty"` // since install start, drives the live timer
 	MargeHits   *int    `json:"margeHits,omitempty"` // factory-reset bootstrap: box->PC callbacks so far (0 => firewall?). A POINTER, not an int with omitempty: only the bootstrap sets it, so it is null (not 0) on a plain unlock and the frontend firewall hint, which keys on margeHits===0, never fires there; during the bootstrap a genuine 0 IS sent.
+	Unplug      bool    `json:"unplug,omitempty"`    // true while the unlock is asking the owner to pull the speaker's power because it ignored the restart (H1)
 }
 
 func (a *App) emitInstallProgress(p InstallProgress) {
+	if a.progressSink != nil {
+		a.progressSink(p)
+	}
 	if a.ctx != nil {
 		wailsrt.EventsEmit(a.ctx, "install:progress", p)
 	}
@@ -1397,7 +1414,13 @@ func (a *App) emitPhase(phase string) {
 // shared waitForSSHOpen/waitForAgent poll loops call it every few seconds so the
 // long silent stretches keep the checklist visibly alive. No-op before an install
 // has set a phase.
-func (a *App) emitInstallHeartbeat() {
+func (a *App) emitInstallHeartbeat() { a.emitInstallHeartbeatFor("") }
+
+// emitInstallHeartbeatFor is the heartbeat for a known speaker: it carries that
+// speaker's recovery countdown, so two speakers in recovery at once never show
+// each other's minutes (M3). host "" carries no countdown, for the callers that
+// are not inside a per-host recovery wait.
+func (a *App) emitInstallHeartbeatFor(host string) {
 	if a.installPhase == "" {
 		return
 	}
@@ -1409,8 +1432,11 @@ func (a *App) emitInstallHeartbeat() {
 		hits := int(a.installMargeHits())
 		p.MargeHits = &hits
 	}
-	if left := a.installWaitRemaining(); left > 0 {
+	if left := a.installWaitRemaining(host); left > 0 {
 		p.RemainingMs = int(left / time.Millisecond)
+	}
+	if a.unplugHintActive(host) {
+		p.Unplug = true
 	}
 	a.emitInstallProgress(p)
 }

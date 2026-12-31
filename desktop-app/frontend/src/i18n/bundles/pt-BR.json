@@ -1712,6 +1712,7 @@
   "setup.unplugNoWifi": "O STR está instalado. Adicione o seu Wi-Fi nas configurações da caixa de som para ela continuar acessível; se você instalou por cabo de rede, deixe o cabo conectado até fazer isso.",
   "setup.wifiWriteFailed": "O STR está instalado, mas não deu para salvar o Wi-Fi na caixa de som. Adicione o Wi-Fi nas configurações da caixa de som; se você instalou por cabo de rede, deixe o cabo conectado até fazer isso.",
   "setup.accessLate": "A caixa de som ainda não abriu o acesso. O ST Reborn está restaurando as configurações originais, reiniciando a caixa e continua verificando por até {{min}} min. Deixe a caixa de som ligada.",
+  "setup.unplugForRestart": "A caixa de som não responde à reinicialização. Desconecte a energia dela por cerca de 10 segundos e conecte novamente; o ST Reborn continua verificando.",
   "setup.installFirewallHint": "A caixa de som ainda não consegue alcançar este computador (0 retornos). Libere o ST Reborn no seu firewall, aí a instalação deve continuar.",
   "setup.limitedNote": "Este modelo não tem os botões físicos de predefinição 1 a 6, então eles não vão funcionar. O STR ainda adiciona rádio pela internet, predefinições no app e streaming.",
   "setup.rivalCloudNote": "Esta caixa de som ainda está configurada para outro substituto da nuvem, como o AfterTouch (servidor {{url}}). Instalar o STR passa ela para o STR.",

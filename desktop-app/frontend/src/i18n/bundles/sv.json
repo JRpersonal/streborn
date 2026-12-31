@@ -1712,6 +1712,7 @@
   "setup.unplugNoWifi": "STR är installerat. Lägg till ditt Wi-Fi i Högtalarinställningar så att högtalaren går att nå; om du installerade via nätverkskabel, låt den sitta i tills du har gjort det.",
   "setup.wifiWriteFailed": "STR är installerat, men det gick inte att spara Wi-Fi på högtalaren. Lägg till Wi-Fi i Högtalarinställningar; om du installerade via nätverkskabel, låt den sitta i tills du har gjort det.",
   "setup.accessLate": "Högtalaren har inte öppnat sin åtkomst ännu. ST Reborn återställer de ursprungliga inställningarna, startar om den och fortsätter att titta efter, i upp till {{min}} min till. Låt högtalaren vara på.",
+  "setup.unplugForRestart": "Högtalaren svarar inte på omstarten. Dra ur strömmen i cirka 10 sekunder och sätt i den igen; ST Reborn fortsätter att titta efter.",
   "setup.installFirewallHint": "Högtalaren når inte den här datorn ännu (0 anrop tillbaka). Släpp igenom ST Reborn i din brandvägg, så bör det fortsätta.",
   "setup.limitedNote": "Den här modellen har inga fysiska förvalsknappar 1 till 6, så de fungerar inte. STR lägger ändå till internetradio, förval i appen och streaming.",
   "setup.rivalCloudNote": "Den här högtalaren är fortfarande inställd för en annan molnersättning, till exempel AfterTouch (server {{url}}). Om du installerar STR byter den över till STR.",

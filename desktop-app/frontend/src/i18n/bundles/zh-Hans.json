@@ -1712,6 +1712,7 @@
   "setup.unplugNoWifi": "STR 已安装。请在“音箱设置”中添加你的 Wi-Fi，让它保持可连接；如果你是通过网线安装的，在添加完成之前请保持网线连接。",
   "setup.wifiWriteFailed": "STR 已安装，但把 Wi-Fi 保存到音箱时失败了。请在“音箱设置”中添加 Wi-Fi；如果你是通过网线安装的，在添加完成之前请保持网线连接。",
   "setup.accessLate": "音箱还没有开放访问。ST Reborn 正在恢复其原始设置、重新启动音箱并继续检查，最多还需 {{min}} 分钟。请让音箱保持开机。",
+  "setup.unplugForRestart": "音箱对重启没有响应。请拔掉它的电源约 10 秒后再插回；ST Reborn 会继续检查。",
   "setup.installFirewallHint": "音箱暂时还连不上这台电脑（0 次回调）。请在防火墙中允许 ST Reborn，之后安装应该会继续。",
   "setup.limitedNote": "这个型号没有实体预设键 1 到 6，所以这些按键无法使用。STR 仍然会提供网络电台、软件中的预设和流媒体播放。",
   "setup.rivalCloudNote": "这个音箱仍设置为使用另一种云服务替代方案，比如 AfterTouch（服务器 {{url}}）。安装 STR 会把它切换到 STR。",

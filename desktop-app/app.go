@@ -10,7 +10,6 @@ import (
 	"os/user"
 	"path/filepath"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"streborn-app/agentbin"
@@ -63,14 +62,24 @@ type App struct {
 	installPhase     string
 	installStart     time.Time
 	installMargeHits func() int64
-	// installWaitUntilNs is when a failed unlock's extra wait ends at the latest
-	// (recoverFailedUnlock), unix nanoseconds, for the progress line. Zero
-	// outside that wait. Atomic: the watch goroutine and the heartbeat both read
-	// it while recoverFailedUnlock writes it, on different speakers at once.
-	installWaitUntilNs atomic.Int64
+	// installWaitUntil is, PER SPEAKER, when a failed unlock's extra wait ends at
+	// the latest (recoverFailedUnlock), for the progress line. Absent outside that
+	// wait. A sync.Map keyed by host, not one value per app: two speakers whose
+	// recovery runs at once each have their own deadline, and the heartbeat for
+	// one must not read or count down the other's (M3). The watch goroutine and
+	// the heartbeat read it while recoverFailedUnlock writes it.
+	installWaitUntil sync.Map // host -> time.Time
+	// installUnplugHint is set per speaker while STR is asking the owner to pull
+	// its power, because it ignored "sys reboot" (confirmRestart, H1). The
+	// progress line shows the unplug message for that speaker only.
+	installUnplugHint sync.Map // host -> bool
 	// unlockSeams replaces the unlock's ports, shell and waits in tests
 	// (unlockwatch.go). Nil in the app.
 	unlockSeams *unlockSeams
+	// progressSink, when set, receives every install:progress payload before it
+	// goes to the window. A test seam only (nil in the app), so what the UI would
+	// show during the unlock can be asserted without a Wails context.
+	progressSink func(InstallProgress)
 	// installSawSetup records that the agent wait observed the SPEAKER'S OWN
 	// out-of-box setup phase at least once while it ran (#873). It is App
 	// state for the same reason installPhase is: the wait sets it, and both
@@ -556,18 +565,47 @@ func (a *App) LogClientError(msg string) {
 	}
 }
 
-// setInstallWaitUntil marks when the current failed-unlock recovery will stop
+// setInstallWaitUntil marks when host's failed-unlock recovery will stop
 // waiting, so the progress line can count down. clearInstallWaitUntil ends it.
-func (a *App) setInstallWaitUntil(t time.Time) { a.installWaitUntilNs.Store(t.UnixNano()) }
-func (a *App) clearInstallWaitUntil()          { a.installWaitUntilNs.Store(0) }
+// Keyed by host so a second speaker's recovery never overwrites this one's (M3).
+func (a *App) setInstallWaitUntil(host string, t time.Time) { a.installWaitUntil.Store(host, t) }
+func (a *App) clearInstallWaitUntil(host string)            { a.installWaitUntil.Delete(host) }
 
-// installWaitRemaining is how long that recovery still has, or 0 when none runs.
-func (a *App) installWaitRemaining() time.Duration {
-	ns := a.installWaitUntilNs.Load()
-	if ns == 0 {
+// installWaitUntilAbs is the absolute deadline host's recovery is waiting to,
+// if one runs. Read once by awaitShell so its cap is fixed, not recomputed (M2).
+func (a *App) installWaitUntilAbs(host string) (time.Time, bool) {
+	v, ok := a.installWaitUntil.Load(host)
+	if !ok {
+		return time.Time{}, false
+	}
+	return v.(time.Time), true
+}
+
+// setUnplugHint marks (or clears) that host's unlock is waiting for the owner
+// to pull its power after it ignored the restart. Per host, so only that
+// speaker's progress line asks for it.
+func (a *App) setUnplugHint(host string, on bool) {
+	if on {
+		a.installUnplugHint.Store(host, true)
+		return
+	}
+	a.installUnplugHint.Delete(host)
+}
+
+// unplugHintActive reports whether host's unlock is asking for a power pull.
+func (a *App) unplugHintActive(host string) bool {
+	_, ok := a.installUnplugHint.Load(host)
+	return ok
+}
+
+// installWaitRemaining is how long host's recovery still has, or 0 when none
+// runs (or it is already over).
+func (a *App) installWaitRemaining(host string) time.Duration {
+	until, ok := a.installWaitUntilAbs(host)
+	if !ok {
 		return 0
 	}
-	if d := time.Until(time.Unix(0, ns)); d > 0 {
+	if d := time.Until(until); d > 0 {
 		return d
 	}
 	return 0

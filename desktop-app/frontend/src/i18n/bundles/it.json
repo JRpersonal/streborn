@@ -1712,6 +1712,7 @@
   "setup.unplugNoWifi": "STR è installato. Aggiungi il tuo Wi-Fi nelle Impostazioni dell'altoparlante così resta raggiungibile; se hai installato tramite cavo di rete, lascialo collegato finché non l'hai fatto.",
   "setup.wifiWriteFailed": "STR è installato, ma il salvataggio del Wi-Fi sull'altoparlante non è riuscito. Aggiungi il Wi-Fi nelle Impostazioni dell'altoparlante; se hai installato tramite cavo di rete, lascialo collegato finché non l'hai fatto.",
   "setup.accessLate": "L'altoparlante non ha ancora aperto l'accesso. ST Reborn ripristina le impostazioni originali, lo riavvia e continua a controllare, ancora per {{min}} min al massimo. Lascia acceso l'altoparlante.",
+  "setup.unplugForRestart": "L'altoparlante non risponde al riavvio. Scollega la sua alimentazione per circa 10 secondi e ricollegala; ST Reborn continua a controllare.",
   "setup.installFirewallHint": "L'altoparlante non riesce ancora a raggiungere questo computer (0 callback). Consenti a ST Reborn di passare attraverso il firewall, poi dovrebbe proseguire.",
   "setup.limitedNote": "Questo modello non ha i pulsanti preset hardware da 1 a 6, quindi non funzioneranno. STR aggiunge comunque radio internet, preset delle app e streaming.",
   "setup.rivalCloudNote": "Questo altoparlante è ancora configurato per un altro sostituto del cloud, come AfterTouch (server {{url}}). Installando STR passerà a STR.",

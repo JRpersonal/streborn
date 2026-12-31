@@ -36,9 +36,43 @@ type fakeUnlockSpeaker struct {
 	// closeOnStock drops the connection on a stock restore write, so the restore
 	// errors while a fresh dial (the closing reboot) would still succeed.
 	closeOnStock bool
+	// ignoresReboot models the CineMate 220 that kept running after "sys reboot":
+	// the command is accepted but the speaker never goes down, so :8090/:17000
+	// keep answering. STR must resend, then ask for a power pull, and must not
+	// claim a restart it never saw (H1).
+	ignoresReboot bool
+	// rejectStock answers "Command not found" to every stock restore write and
+	// stores nothing, so a chassis that does not take the writes is modelled: the
+	// read-back still shows the injection and the restore is not confirmed (M1).
+	rejectStock bool
+	// rejectStockFirstAttempts rejects the stock writes of only the first N
+	// restore attempts (one attempt = one stock bmx write), then takes them, so a
+	// chassis whose settings go back only on a later try is modelled. The first
+	// resetBoseURLsViaTelnet call makes four internal attempts, so 4 rejects that
+	// whole first call and lets the second one through (N).
+	rejectStockFirstAttempts int
+	restoreAttemptsSeen      int
+	// downUntil is when the speaker, having been restarted, is back up on
+	// :8090/:17000. Zero means up. downFor is how long one restart keeps it down
+	// (default 40 ms, long enough for the 5 ms watch to catch).
+	downUntil time.Time
+	downFor   time.Duration
+	// reinjectOnRestart models a chassis where one address the restore wrote does
+	// not survive the restart and comes back on the injection host, so the
+	// read-back after the closing restart still finds a leftover and the recovery
+	// has to write stock once more (the rewrite branch).
+	reinjectOnRestart bool
 
 	onRestart func(s *fakeUnlockSpeaker, n int)
 	onRestore func(s *fakeUnlockSpeaker, n int)
+}
+
+// liveNow reports whether the speaker answers its own ports right now. A
+// restart takes it down until downUntil.
+func (s *fakeUnlockSpeaker) liveNow() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !time.Now().Before(s.downUntil)
 }
 
 type noHTTP struct{}
@@ -53,6 +87,20 @@ func cloneCfg(m map[string]string) map[string]string {
 		c[k] = v
 	}
 	return c
+}
+
+// isStockRestoreWrite reports whether a line is a restore write of a stock
+// (non-injection) address, i.e. one of the commands the recovery sends to put
+// the cloud addresses back.
+func isStockRestoreWrite(line string) bool {
+	return (strings.HasPrefix(line, "sys configuration ") || strings.HasPrefix(line, "envswitch boseurls set")) &&
+		!strings.Contains(line, telnetEnableBase)
+}
+
+// isStockBmxWrite reports whether a line is the stock bmxRegistryUrl write, the
+// last write of one restore attempt.
+func isStockBmxWrite(line string) bool {
+	return strings.HasPrefix(line, "sys configuration bmxRegistryUrl") && !strings.Contains(line, telnetEnableBase)
 }
 
 func (s *fakeUnlockSpeaker) set(open, shell bool) {
@@ -98,11 +146,30 @@ func (s *fakeUnlockSpeaker) serve(c net.Conn) {
 			s.restarts++
 			n := s.restarts
 			s.run = cloneCfg(s.nv) // a start loads what was committed
+			if s.reinjectOnRestart {
+				s.run["statsServerUrl"] = telnetEnableBase // one value did not persist stock
+			}
+			if !s.ignoresReboot {
+				d := s.downFor
+				if d == 0 {
+					d = 40 * time.Millisecond
+				}
+				s.downUntil = time.Now().Add(d) // the speaker drops off its ports
+			}
 			s.mu.Unlock()
 			if s.onRestart != nil {
 				s.onRestart(s, n)
 			}
 			s.mu.Lock()
+		case isStockRestoreWrite(line) && (s.rejectStock || s.restoreAttemptsSeen < s.rejectStockFirstAttempts):
+			// A chassis that does not take the stock writes (yet): answer without an
+			// error and without applying anything, so the read-back still shows the
+			// injection and the restore cannot be confirmed. The stock bmx line ends
+			// one restore attempt, so count it even while rejecting.
+			if isStockBmxWrite(line) {
+				s.restoreAttemptsSeen++
+			}
+			reply = "Command not found\n->"
 		case strings.HasPrefix(line, "envswitch boseurls set"):
 			// Set the two keys it owns in the running layer, then commit the
 			// whole running layer: this is what makes any sys configuration
@@ -123,6 +190,7 @@ func (s *fakeUnlockSpeaker) serve(c net.Conn) {
 			s.run[kv[0]] = strings.Trim(kv[1], `"`)
 			// The last sys configuration line of a restore (stock bmx).
 			if kv[0] == "bmxRegistryUrl" && !strings.Contains(kv[1], telnetEnableBase) {
+				s.restoreAttemptsSeen++
 				s.restores++
 				n := s.restores
 				s.mu.Unlock()
@@ -148,12 +216,18 @@ func (s *fakeUnlockSpeaker) serve(c net.Conn) {
 func (s *fakeUnlockSpeaker) testSeams() *unlockSeams {
 	return &unlockSeams{
 		reach: func(_ string, port int) bool {
-			if port == 17000 {
-				return true
+			switch port {
+			case 8090, 17000:
+				// The liveness ports: up except in the window after a restart. The
+				// unlock dials :17000 for its shell through env.dial (a pipe), not
+				// reach, so a dropped :17000 here never blocks a restore write.
+				return s.liveNow()
+			case 22:
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				return s.open
 			}
-			s.mu.Lock()
-			defer s.mu.Unlock()
-			return port == 22 && s.open
+			return false
 		},
 		shell: func(string) bool {
 			s.mu.Lock()
@@ -175,7 +249,9 @@ func (s *fakeUnlockSpeaker) testSeams() *unlockSeams {
 		firstStart:   func(string) time.Duration { return 300 * time.Millisecond },
 		afterRestore: 900 * time.Millisecond, secondStart: 2500 * time.Millisecond,
 		afterRewrite: 200 * time.Millisecond, settle: 900 * time.Millisecond, grace: 100 * time.Millisecond,
-		restoreRetry: 10 * time.Millisecond,
+		restoreRetry:    10 * time.Millisecond,
+		restartDownWait: 150 * time.Millisecond, restartUnplugWait: 150 * time.Millisecond,
+		lastLook: 200 * time.Millisecond,
 	}
 }
 
@@ -219,18 +295,20 @@ func TestUnlockGoesOnInWhicheverPhaseSSHOpens(t *testing.T) {
 	cases := []struct {
 		name     string
 		speaker  *fakeUnlockSpeaker
-		phase    string
+		phases   []string // the opening may be booked on any of these (adjacent phases are one moment)
 		restarts int
 	}{
 		{"in time, first start", &fakeUnlockSpeaker{onRestart: func(s *fakeUnlockSpeaker, n int) { s.later(50*ms, true, true) }},
-			unlockPhaseFirstStart, 1},
+			[]string{unlockPhaseFirstStart}, 1},
+		// It opens as the stock addresses are written; the watch may book that one
+		// moment on the restore phase or the after-restore phase that follows it.
 		{"during the restore writes", &fakeUnlockSpeaker{onRestore: func(s *fakeUnlockSpeaker, n int) { s.set(true, true) }},
-			unlockPhaseRestore, 1},
+			[]string{unlockPhaseRestore, unlockPhaseAfterRestore}, 1},
 		{"second start", &fakeUnlockSpeaker{onRestart: func(s *fakeUnlockSpeaker, n int) {
 			if n == 2 {
 				s.later(500*ms, true, true)
 			}
-		}}, unlockPhaseSecondStart, 2},
+		}}, []string{unlockPhaseSecondStart}, 2},
 		// The port answers for a moment while the speaker is going down, and
 		// comes back for good after the start.
 		{"open while going down, then up again", &fakeUnlockSpeaker{onRestart: func(s *fakeUnlockSpeaker, n int) {
@@ -239,7 +317,7 @@ func TestUnlockGoesOnInWhicheverPhaseSSHOpens(t *testing.T) {
 				s.later(700*ms, false, false)
 				s.later(1100*ms, true, true)
 			}
-		}}, unlockPhaseSecondStart, 2},
+		}}, []string{unlockPhaseSecondStart}, 2},
 		// A port without a shell is not an install access.
 		{"opens without a shell, drops, comes back", &fakeUnlockSpeaker{onRestart: func(s *fakeUnlockSpeaker, n int) {
 			if n == 1 {
@@ -248,7 +326,7 @@ func TestUnlockGoesOnInWhicheverPhaseSSHOpens(t *testing.T) {
 			} else {
 				s.later(500*ms, true, true)
 			}
-		}}, unlockPhaseSecondStart, 2},
+		}}, []string{unlockPhaseSecondStart}, 2},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -271,8 +349,14 @@ func TestUnlockGoesOnInWhicheverPhaseSSHOpens(t *testing.T) {
 					last = l
 				}
 			}
-			if !strings.Contains(last, `"`+c.phase+`"`) {
-				t.Errorf("recorded opening %q, want phase %q\n%s", last, c.phase, note)
+			okPhase := false
+			for _, p := range c.phases {
+				if strings.Contains(last, `"`+p+`"`) {
+					okPhase = true
+				}
+			}
+			if !okPhase {
+				t.Errorf("recorded opening %q, want one of phases %v\n%s", last, c.phases, note)
 			}
 			if !strings.Contains(recentSSHWatch(host), last) {
 				t.Error("the failure report does not get the watch")
@@ -400,7 +484,9 @@ func TestLeftoversRecognisedByThePlaceholderHost(t *testing.T) {
 	a := newTestApp()
 	a.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	a.unlockSeams = s.testSeams()
-	if !a.logUnlockLeftovers("fake-left", "after the closing restart") {
+	w := startSSHWatch("fake-left", "test", a.logger, a.unlockSeams)
+	defer w.stop()
+	if !a.logUnlockLeftovers(w, "after the closing restart", true) {
 		t.Error("a placeholder marge host left in the configuration was not recognised as a leftover")
 	}
 	// A fully stock speaker reads clean.
@@ -412,8 +498,15 @@ func TestLeftoversRecognisedByThePlaceholderHost(t *testing.T) {
 	a2 := newTestApp()
 	a2.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	a2.unlockSeams = clean.testSeams()
-	if a2.logUnlockLeftovers("fake-clean", "after the closing restart") {
+	w2 := startSSHWatch("fake-clean", "test", a2.logger, a2.unlockSeams)
+	defer w2.stop()
+	if a2.logUnlockLeftovers(w2, "after the closing restart", true) {
 		t.Error("a stock configuration was reported as still carrying the injection")
+	}
+	// H2: with no restart seen (confirmed=false), the read-back is not taken as
+	// an answer about whether the injection survived, even when one is present.
+	if a.logUnlockLeftovers(w, "after the first start", false) {
+		t.Error("a read-back without a confirmed restart must not be reported as a leftover verdict")
 	}
 }
 
@@ -443,22 +536,31 @@ func TestUpdateFailureReportPullsInTheWatch(t *testing.T) {
 	}
 }
 
-// The progress line has minutes only during the extra wait, and the production
-// waits are what the PR states, with a settle that is neither zero nor long
-// enough to miss an access that opens in the second start (M14).
+// The production waits are what the PR states, with a settle that is neither
+// zero nor long enough to miss an access that opens in the second start (M14),
+// and a recovery deadline that is one fixed value covering every phase, so the
+// progress countdown and the whole recovery are bounded (M2).
 func TestProductionUnlockWaitsAreBounded(t *testing.T) {
 	env := productionUnlockSeams()
 	if got := env.firstStart("Cinemate"); got != 240*time.Second {
 		t.Errorf("first wait %s, want it unchanged at 240 s", got)
 	}
-	if extra := env.afterRestore + env.secondStart + env.afterRewrite; extra != 195*time.Second {
-		t.Errorf("extra wait %s; the PR and the progress text say up to about four minutes", extra)
+	// The recovery deadline (what setInstallWaitUntil budgets, and the countdown
+	// counts down from) covers the watching phases AND the restart-confirmation
+	// waits, so an access that opens late in the second start, even after a power
+	// pull, is never cut short by the cap.
+	recovery := env.afterRestore + env.lastLook + env.secondStart + env.afterRewrite + env.restartDownWait + env.restartUnplugWait
+	if recovery != 380*time.Second {
+		t.Errorf("recovery deadline %s; the PR's waiting-times table must match it", recovery)
 	}
 	if env.settle == 0 {
 		t.Error("a zero settle would accept a port that only flickered open while the speaker goes down")
 	}
 	if env.settle >= env.secondStart {
 		t.Error("an access that opens in the second start could never be accepted")
+	}
+	if env.restartDownWait >= 45*time.Second {
+		t.Error("a real outage lasts at least 45 s, so the down-wait must be shorter, or a real restart is resent needlessly")
 	}
 }
 

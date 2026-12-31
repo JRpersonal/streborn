@@ -32,6 +32,7 @@ const (
 	unlockPhaseRestore      = "putting the original addresses back"
 	unlockPhaseAfterRestore = "after the original addresses were back"
 	unlockPhaseSecondStart  = "second start"
+	unlockPhaseUnplug       = "waiting for the speaker to be unplugged"
 	unlockPhaseRewrite      = "after putting the addresses back once more"
 )
 
@@ -58,6 +59,16 @@ type unlockSeams struct {
 	// restoreRetry is the pause between two tries of the stock-URL restore over
 	// :17000. Short in tests.
 	restoreRetry time.Duration
+	// restartDownWait is how long a "sys reboot" is given to make the speaker go
+	// down before STR sends it again; a real outage on these speakers lasts well
+	// over this. restartUnplugWait is how much longer STR keeps watching, after
+	// it has asked the owner to pull the power, for the speaker to go down.
+	restartDownWait   time.Duration
+	restartUnplugWait time.Duration
+	// lastLook is the short wait right before the closing restart, to catch an
+	// access that is just coming up and avoid restarting a speaker that was about
+	// to open on its own. Only on the already-slow recovery path.
+	lastLook time.Duration
 }
 
 func productionUnlockSeams() *unlockSeams {
@@ -77,7 +88,21 @@ func productionUnlockSeams() *unlockSeams {
 		settle:       30 * time.Second,
 		grace:        45 * time.Second,
 		restoreRetry: 3 * time.Second,
+		// A real outage on this speaker lasts at least 45 s, so 25 s is plenty to
+		// tell a restart that took from one the box ignored. After the unplug
+		// prompt STR keeps watching for a couple of minutes, long enough for an
+		// owner to reach the plug and the box to drop.
+		restartDownWait:   25 * time.Second,
+		restartUnplugWait: 150 * time.Second,
+		lastLook:          10 * time.Second,
 	}
+}
+
+// speakerLive reports whether the speaker still answers on a port a restart
+// takes down. :8090 (the Bose web API) is the primary signal; :17000 is checked
+// too so a chassis that drops one but not the other is still seen to restart.
+func speakerLive(env *unlockSeams, host string) bool {
+	return env.reach(host, 8090) || env.reach(host, 17000)
 }
 
 func (a *App) unlockEnv() *unlockSeams {
@@ -94,6 +119,7 @@ type sshWatch struct {
 	tag    string
 	logger *slog.Logger
 	reach  func(host string, port int) bool
+	live   func(host string) bool
 	poll   time.Duration
 
 	mu        sync.Mutex
@@ -104,6 +130,17 @@ type sshWatch struct {
 	openSince time.Time
 	lines     []string
 
+	// liveness of the speaker itself (:8090/:17000), so a restart can be
+	// confirmed by seeing it go down. upKnown guards the first observation (no
+	// transition is logged for it). lastDownAt is the most recent time it was
+	// seen down. rebootAt/rebootCredited credit a restart to the :17000 ledger
+	// the first time the box is seen down after one was sent (H1).
+	up             bool
+	upKnown        bool
+	lastDownAt     time.Time
+	rebootAt       time.Time
+	rebootCredited bool
+
 	quit chan struct{}
 	done chan struct{}
 }
@@ -111,6 +148,7 @@ type sshWatch struct {
 func startSSHWatch(host, tag string, logger *slog.Logger, env *unlockSeams) *sshWatch {
 	now := time.Now()
 	w := &sshWatch{host: host, tag: tag, logger: logger, reach: env.reach, poll: env.poll,
+		live:  func(h string) bool { return speakerLive(env, h) },
 		began: now, phase: unlockPhaseWrite, phaseAt: now,
 		quit: make(chan struct{}), done: make(chan struct{})}
 	go w.run()
@@ -126,12 +164,81 @@ func (w *sshWatch) run() {
 		at, phase, phaseAt := time.Now(), w.phase, w.phaseAt
 		w.mu.Unlock()
 		w.record(w.reach(w.host, 22), at, phase, phaseAt)
+		w.recordLive(w.live(w.host), at, phase)
 		select {
 		case <-w.quit:
 			return
 		case <-time.After(w.poll):
 		}
 	}
+}
+
+// recordLive logs each change of whether the speaker itself answers, and
+// credits a restart to the :17000 ledger the first time it is seen DOWN after a
+// "sys reboot" was sent. Seeing it go down is the only proof it restarted, so
+// this is where the restart STR is allowed to claim is decided (H1).
+func (w *sshWatch) recordLive(up bool, at time.Time, phase string) {
+	w.mu.Lock()
+	changed := false
+	switch {
+	case !w.upKnown:
+		w.upKnown = true
+	case up != w.up:
+		changed = true
+	}
+	w.up = up
+	if !up {
+		w.lastDownAt = at
+	}
+	credit := !up && !w.rebootAt.IsZero() && !w.rebootCredited
+	if credit {
+		w.rebootCredited = true
+	}
+	total := at.Sub(w.began).Round(100 * time.Millisecond)
+	w.mu.Unlock()
+
+	if changed {
+		word := "went down"
+		now := "down"
+		if up {
+			word, now = "is back up", "up"
+		}
+		line := fmt.Sprintf("%s speaker %s, %q (%s in all)", at.Format("15:04:05"), word, phase, total)
+		w.mu.Lock()
+		w.lines = append(w.lines, line)
+		w.mu.Unlock()
+		w.logger.Info(w.tag+": speaker liveness changed", "host", w.host, "now", now, "phase", phase, "sinceUnlock", total)
+	}
+	if credit {
+		noteTAPReboot(w.host)
+		w.logger.Info(w.tag+": the speaker went down after a restart was sent; recording a confirmed restart", "host", w.host, "sinceUnlock", total)
+	}
+}
+
+// rebootSent tells the watch a "sys reboot" just went out, so the next time it
+// sees the speaker go down it credits that restart to the ledger.
+func (w *sshWatch) rebootSent() {
+	w.mu.Lock()
+	w.rebootAt = time.Now()
+	w.rebootCredited = false
+	w.mu.Unlock()
+}
+
+// downSeenSince reports whether the speaker has been seen down at or after t.
+func (w *sshWatch) downSeenSince(t time.Time) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return !w.lastDownAt.IsZero() && !w.lastDownAt.Before(t)
+}
+
+// sawDown reports whether the speaker has been seen down at all, i.e. whether
+// any restart in this unlock actually took. It gates the read-back lines: a
+// configuration read only says whether a write survived a restart once a
+// restart has been seen (H2).
+func (w *sshWatch) sawDown() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return !w.lastDownAt.IsZero()
 }
 
 func (w *sshWatch) stop() {
@@ -179,6 +286,16 @@ func (w *sshWatch) enter(phase string) {
 	w.logger.Info(w.tag+": unlock phase begins", "host", w.host, "phase", phase, "port22", portWord(w.open), "sinceUnlock", now.Sub(w.began).Round(100*time.Millisecond))
 }
 
+// note appends a free-form, timestamped line to the transcript, so a fact that
+// is not a port change (a read-back verdict, say) still reaches the report's
+// own "install access" section rather than depending on the capped log tail.
+func (w *sshWatch) note(at time.Time, text string) {
+	total := at.Sub(w.began).Round(100 * time.Millisecond)
+	w.mu.Lock()
+	w.lines = append(w.lines, fmt.Sprintf("%s %s (%s in all)", at.Format("15:04:05"), text, total))
+	w.mu.Unlock()
+}
+
 // openFor reports whether :22 is open and for how long, counted from the start
 // of the running phase at the earliest.
 func (w *sshWatch) openFor() (bool, time.Duration) {
@@ -209,6 +326,18 @@ func (w *sshWatch) transcript() string {
 func (a *App) awaitShell(w *sshWatch, budget, settle time.Duration) bool {
 	env := a.unlockEnv()
 	deadline := time.Now().Add(budget)
+	// The ceiling an open-but-silent port may run to is computed ONCE here, not
+	// per iteration (M2). It is this phase's own deadline plus one grace, capped
+	// by the whole recovery's single fixed deadline (installWaitUntil, set once
+	// in recoverFailedUnlock). Reading installWaitRemaining() every loop made the
+	// cap a moving target that never bit: now+remaining is always the same
+	// absolute instant, so "before(ceiling)" flipped on rounding alone and the
+	// grace of each phase could in effect stack. The absolute deadline is read
+	// once and the separate grace windows can no longer add up.
+	ceiling := deadline.Add(env.grace)
+	if until, ok := a.installWaitUntilAbs(w.host); ok && until.Before(ceiling) {
+		ceiling = until
+	}
 	var beat time.Time
 	for {
 		open, held := w.openFor()
@@ -216,17 +345,11 @@ func (a *App) awaitShell(w *sshWatch, budget, settle time.Duration) bool {
 			return true
 		}
 		now := time.Now()
-		if now.After(deadline) {
-			ceiling := deadline.Add(env.grace)
-			if rem := a.installWaitRemaining(); rem > 0 && now.Add(rem).Before(ceiling) {
-				ceiling = now.Add(rem)
-			}
-			if !open || now.After(ceiling) {
-				return false
-			}
+		if now.After(deadline) && (!open || now.After(ceiling)) {
+			return false
 		}
 		if now.Sub(beat) >= 4*time.Second {
-			a.emitInstallHeartbeat()
+			a.emitInstallHeartbeatFor(w.host)
 			beat = now
 		}
 		time.Sleep(env.step)
@@ -245,16 +368,18 @@ func (a *App) awaitShell(w *sshWatch, budget, settle time.Duration) bool {
 // opened means a shell answered; err is then the restore's failure, or nil.
 func (a *App) recoverFailedUnlock(w *sshWatch) (opened bool, err error) {
 	env, host := a.unlockEnv(), w.host
-	a.setInstallWaitUntil(time.Now().Add(env.afterRestore + env.secondStart + env.afterRewrite))
-	defer a.clearInstallWaitUntil()
+	// One fixed deadline for the whole recovery, set once: the phases below each
+	// wait against it, so their grace windows cannot stack (M2). Per host, so a
+	// second speaker's recovery never counts down over this one's (M3).
+	a.setInstallWaitUntil(host, time.Now().Add(env.afterRestore+env.lastLook+env.secondStart+env.afterRewrite+env.restartDownWait+env.restartUnplugWait))
+	defer a.clearInstallWaitUntil(host)
 
 	// Read the configuration back once now, after the first start and BEFORE the
-	// restore, and log whether the injection survived that start. The "(after)"
-	// dump the unlock already logged shows only the runtime layer as it was
-	// written, not what a restart keeps, so this is the one line that answers
-	// whether the plain unlock's own write persists on this speaker. The restore
-	// below sends envswitch last, so the stock addresses it writes do persist.
-	a.logUnlockLeftovers(host, "after the first start")
+	// restore, but only if that start's restart was actually SEEN: the read says
+	// whether a write survived a restart, so without a confirmed restart it is
+	// not an answer and is not logged as one (H2). The restore below sends
+	// envswitch last, so the stock addresses it writes do persist.
+	a.logUnlockLeftovers(w, "after the first start", w.sawDown())
 
 	w.enter(unlockPhaseRestore)
 	err = a.resetBoseURLsViaTelnet(host)
@@ -270,14 +395,17 @@ func (a *App) recoverFailedUnlock(w *sshWatch) (opened bool, err error) {
 		return true, err
 	}
 	if err != nil {
-		// No restart: it would start the speaker with the injected address.
+		// No restart: it would start the speaker with the injected address, and
+		// the caller must tell the owner the truth that the settings are NOT back.
 		a.logger.Warn("telnet-enable: failed to restore stock boseurls on the recovery path; box may keep dialing the unlock URL until a manual factory reset", "host", host, "err", err)
 		return false, err
 	}
 
-	// One last look right before the restart: the access may have come up in the
-	// seconds since the wait above ended, and restarting would take it away.
-	if a.awaitShell(w, 0, 0) {
+	// One last short look right before the restart: the access may be coming up
+	// just now, and restarting would take it away. A brief wait here, only on the
+	// recovery path, avoids restarting a speaker that was about to open on its
+	// own (F).
+	if a.awaitShell(w, env.lastLook, 0) {
 		return true, nil
 	}
 
@@ -287,18 +415,22 @@ func (a *App) recoverFailedUnlock(w *sshWatch) (opened bool, err error) {
 		return false, nil
 	}
 	w.enter(unlockPhaseSecondStart)
-	sendTAPReboot(t, host)
-	t.close()
-	boxSSHClients.invalidateHost(host)
+	// Send the restart and make sure the speaker actually goes down. A box that
+	// ignores "sys reboot" (seen on the CineMate 220) is sent it again and then
+	// the owner is asked to pull the power; only a speaker seen to go down counts
+	// as restarted (H1). The access may also open during this, which the watch
+	// and awaitShell below catch regardless.
+	a.confirmRestart(host, w, t)
 	a.logger.Info("telnet-enable: restored stock boseurls and rebooted after a failed unlock; still watching for SSH", "host", host)
 	if a.awaitShell(w, env.secondStart, env.settle) {
 		return true, nil
 	}
-	// With the restore now committed by a trailing envswitch, the injection
-	// should be gone after this restart. Read back to confirm it on the next
-	// bundle rather than assume it; if anything did linger, write stock once
-	// more (correctly ordered) WITHOUT another restart and look a last time.
-	if !a.logUnlockLeftovers(host, "after the closing restart") {
+	// With the restore committed by a trailing envswitch, the injection should
+	// be gone after this restart. Read back to confirm it on the next bundle
+	// rather than assume it, but only now that a restart has been seen (H2); if
+	// anything lingered, write stock once more (correctly ordered) WITHOUT
+	// another restart and look a last time.
+	if !a.logUnlockLeftovers(w, "after the closing restart", w.sawDown()) {
 		return false, nil
 	}
 	w.enter(unlockPhaseRewrite)
@@ -309,22 +441,128 @@ func (a *App) recoverFailedUnlock(w *sshWatch) (opened bool, err error) {
 	return a.awaitShell(w, env.afterRewrite, 0), nil
 }
 
+// confirmRestart sends "sys reboot" over t and makes sure the speaker actually
+// goes down, the only proof it restarted. If it keeps answering it is sent the
+// command again; if it still will not go down, the owner is asked to pull the
+// power for ten seconds (the injection is written, so a cold start fires it just
+// as the command would) and STR keeps watching. The watch logs the down and the
+// up and credits the restart to the :17000 ledger when it sees the box drop, so
+// no caller claims a restart STR never saw (H1). t is closed here. Returns
+// whether the speaker was seen to go down.
+func (a *App) confirmRestart(host string, w *sshWatch, t *tapConn) bool {
+	env := a.unlockEnv()
+	mark := time.Now()
+	w.rebootSent()
+	sendTAPReboot(t, host)
+	t.close()
+	boxSSHClients.invalidateHost(host)
+	if a.waitForDownSince(w, mark, env.restartDownWait) {
+		return true
+	}
+	a.logger.Warn("telnet-enable: the speaker did not go down after the restart; sending it again", "host", host)
+	if t2, derr := env.dial(host); derr == nil {
+		w.rebootSent()
+		sendTAPReboot(t2, host)
+		t2.close()
+		boxSSHClients.invalidateHost(host)
+	}
+	if a.waitForDownSince(w, mark, env.restartDownWait) {
+		return true
+	}
+	// Twice ignored: ask the owner to cut the power, and keep watching.
+	w.enter(unlockPhaseUnplug)
+	a.setUnplugHint(host, true)
+	defer a.setUnplugHint(host, false)
+	a.emitInstallHeartbeatFor(host)
+	a.logger.Warn("telnet-enable: the speaker ignored the restart twice; asked the owner to unplug it for about 10 s while the injection is written", "host", host)
+	if a.waitForDownSince(w, mark, env.restartUnplugWait) {
+		return true
+	}
+	a.logger.Warn("telnet-enable: the speaker never went down; STR saw no restart and does not claim one", "host", host)
+	return false
+}
+
+// waitForDownSince blocks until the watch has seen the speaker go down at or
+// after mark, or budget runs out, keeping the heartbeat alive meanwhile.
+func (a *App) waitForDownSince(w *sshWatch, mark time.Time, budget time.Duration) bool {
+	env := a.unlockEnv()
+	deadline := time.Now().Add(budget)
+	var beat time.Time
+	for time.Now().Before(deadline) {
+		if w.downSeenSince(mark) {
+			return true
+		}
+		now := time.Now()
+		if now.Sub(beat) >= 4*time.Second {
+			a.emitInstallHeartbeatFor(w.host)
+			beat = now
+		}
+		time.Sleep(env.step)
+	}
+	return w.downSeenSince(mark)
+}
+
+// awaitSpeakerDown blocks until the speaker stops answering on :8090/:17000, or
+// budget runs out. Used by the factory-reset bootstrap, which has no :22 watch
+// of its own, to credit its restart honestly. Returns whether down was seen.
+func (a *App) awaitSpeakerDown(host string, budget time.Duration) bool {
+	env := a.unlockEnv()
+	deadline := time.Now().Add(budget)
+	var beat time.Time
+	for time.Now().Before(deadline) {
+		if !speakerLive(env, host) {
+			return true
+		}
+		now := time.Now()
+		if now.Sub(beat) >= 4*time.Second {
+			a.emitInstallHeartbeatFor(host)
+			beat = now
+		}
+		time.Sleep(env.poll)
+	}
+	return !speakerLive(env, host)
+}
+
 // logUnlockLeftovers reads the speaker's configuration back over :17000 and
 // logs whether anything the unlock wrote (the placeholder host or the sshd
 // payload) is still there, naming the moment. Returns true when something
 // lingered. A read that fails is logged and counts as nothing left, so it never
 // drives an extra write on its own.
-func (a *App) logUnlockLeftovers(host, when string) bool {
+//
+// It reads only when a restart was CONFIRMED (confirmed): the read answers
+// whether a write survived a restart, so without one it would not be an answer,
+// and logging it as "injectionStillThere" would mislead the next diagnosis (H2).
+// The verdict is also mirrored onto the watch transcript, which the failure
+// report prints in its own section, so the 4 KB app-log tail can never push it
+// out of a mailed report (Low).
+func (a *App) logUnlockLeftovers(w *sshWatch, when string, confirmed bool) bool {
+	host := w.host
+	if !confirmed {
+		a.logger.Info("telnet-enable: not reading the addresses back "+when+": no restart was seen, so what the speaker carries now would not say whether the write survives one", "host", host)
+		w.note(time.Now(), "addresses not read back "+when+": no restart seen")
+		return false
+	}
 	t, err := a.unlockEnv().dial(host)
 	if err != nil {
 		a.logger.Info("telnet-enable: could not read the speaker's addresses back "+when, "host", host, "err", err)
+		w.note(time.Now(), "addresses could not be read back "+when)
 		return false
 	}
 	defer t.close()
 	reply, _ := t.send("getpdo CurrentSystemConfiguration")
-	left := strings.Contains(reply, telnetEnableBase) || strings.Contains(reply, remoteServicesInjection)
+	left := injectionLingers(reply)
 	a.logger.Info("telnet-enable: read the speaker's addresses back "+when, "host", host, "injectionStillThere", left, "reply", strings.TrimSpace(reply))
+	w.note(time.Now(), fmt.Sprintf("read the addresses back %s: injection still there = %v", when, left))
 	return left
+}
+
+// injectionLingers reports whether a configuration read-back still carries the
+// unlock. It matches the placeholder host and the stable core of the sshd
+// payload, NOT the whole injection string: the firmware drops the defensive
+// trailing " #" when it reloads the value, so matching remoteServicesInjection
+// verbatim stopped recognising a reloaded value as a leftover (Low).
+func injectionLingers(reply string) bool {
+	return strings.Contains(reply, telnetEnableBase) || strings.Contains(reply, remoteServicesInjectionCore)
 }
 
 // sshWatchMemory keeps the last watch per speaker for the failure report.

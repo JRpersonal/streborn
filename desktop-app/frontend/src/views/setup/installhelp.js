@@ -124,6 +124,9 @@ const INSTALL_HELP_STEPS = {
   // The speaker is on the network and its settings are back: no Wi-Fi, cable
   // or stick step changes whether it opens its access.
   'restarting-after-unlock': ['netRetry', 'logs'],
+  // The restore could not be confirmed, so STR did not restart the speaker; it
+  // is still on the network and running. Retrying runs the restore again.
+  'restore-failed': ['netRetry', 'logs'],
 };
 
 // INSTALL_HELP_STEPS_NET is the OTA/network-install counterpart of the map
@@ -151,6 +154,7 @@ const INSTALL_HELP_STEPS_NET = {
   'speaker-not-set-up': ['boseAppSetup', 'boseAppRetry', 'netLogs'],
   'speaker-setup-wifi': ['setupWifi', 'netLogs'],
   'restarting-after-unlock': ['netRetry', 'netLogs'],
+  'restore-failed': ['netRetry', 'netLogs'],
 };
 const NET_HELP_DEFAULT = ['netOnNetwork', 'netWifi', 'netCable', 'netRetry', 'netLogs'];
 
@@ -333,9 +337,13 @@ export function installHelpHtml(code, isNetwork, box) {
 }
 
 // accessWaitHint is the line under the access step while a speaker that did not
-// open its access in time gets its settings back and is watched on.
-// remainingMs is set by the backend only then (recoverFailedUnlock).
+// open its access in time gets its settings back and is watched on. unplug asks
+// the owner to pull the power when the speaker ignored the restart; otherwise
+// remainingMs names the minutes left. Both are set by the backend only during
+// the recovery (recoverFailedUnlock / confirmRestart).
 export function accessWaitHint(p) {
-  const left = (p && p.phase === 'access' && p.remainingMs) || 0;
+  if (!p || p.phase !== 'access') return '';
+  if (p.unplug) return escapeHtml(t('setup.unplugForRestart'));
+  const left = p.remainingMs || 0;
   return left > 0 ? escapeHtml(t('setup.accessLate', { min: Math.ceil(left / 60000) })) : '';
 }

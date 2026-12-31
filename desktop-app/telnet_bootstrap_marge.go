@@ -396,10 +396,16 @@ func (a *App) retryAccountAfterRestartOntoResponder(host, model string, t *tapCo
 	a.logger.Info("telnet-bootstrap: restarting the speaker onto the local responder before asking for the account again", "host", host)
 	sendTAPReboot(t, host)
 	boxSSHClients.invalidateHost(host)
-	// Down first (the restart takes a few seconds to drop :8090), then up.
+	// Down first (the restart takes a few seconds to drop :8090), then up. The
+	// restart is only recorded in the :17000 ledger once the box is actually seen
+	// to go down, not just because the command was written (H1): the advice that
+	// a restart happened must be true.
 	for i := 0; i < 20 && tcpReachable(host, 8090, 2*time.Second); i++ {
 		a.emitInstallHeartbeat()
 		time.Sleep(2 * time.Second)
+	}
+	if !tcpReachable(host, 8090, 2*time.Second) {
+		noteTAPReboot(host)
 	}
 	back := false
 	deadline := time.Now().Add(agentWaitBudget(model))
@@ -611,6 +617,11 @@ func (a *App) enableSSHViaTelnetBootstrap(host, model string) (bool, string, err
 	t.close()
 	boxSSHClients.invalidateHost(host)
 	a.logger.Info("telnet-bootstrap: dummy account set, envswitch injection written, sys reboot sent; waiting for the box to check marge and open SSH", "host", host, "pcMarge", base)
+	// Record the restart only once the box is actually seen to go down, so the
+	// caller's "restored and restarted it" advice is true and not merely sent (H1).
+	if a.awaitSpeakerDown(host, 30*time.Second) {
+		noteTAPReboot(host)
+	}
 
 	// Budget: boot (~90s) plus at least one ~60s marge-check cycle.
 	budget := agentWaitBudget(model) + 90*time.Second
