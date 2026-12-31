@@ -245,7 +245,7 @@
   "library.sortLabel": "並び順",
   "library.sortServer": "サーバーの順番",
   "library.sortAZ": "A〜Z順",
-  "library.wholeSearchPlaceholder": "ミュージックライブラリ全体を検索...",
+  "library.wholeSearchPlaceholder": "アーティスト、アルバム、または曲",
   "library.wholeSearchBtn": "検索",
   "library.wholeSearching": "検索中…",
   "library.searchIn": "検索対象",

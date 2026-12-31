@@ -260,7 +260,7 @@
   "library.sortLabel": "Järjestys",
   "library.sortServer": "Kuten palvelin sen lähettää",
   "library.sortAZ": "A-Ö",
-  "library.wholeSearchPlaceholder": "Hae koko musiikkikirjastostasi...",
+  "library.wholeSearchPlaceholder": "Esittäjä, albumi tai kappale",
   "library.wholeSearchBtn": "Hae",
   "library.wholeSearching": "Haetaan…",
   "library.searchIn": "Hae kohteesta",

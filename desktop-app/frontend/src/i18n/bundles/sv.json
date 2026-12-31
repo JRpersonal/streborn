@@ -260,7 +260,7 @@
   "library.sortLabel": "Ordning",
   "library.sortServer": "Som servern skickar den",
   "library.sortAZ": "A till Ö",
-  "library.wholeSearchPlaceholder": "Sök i hela ditt musikbibliotek...",
+  "library.wholeSearchPlaceholder": "Artist, album eller låt",
   "library.wholeSearchBtn": "Sök",
   "library.wholeSearching": "Söker…",
   "library.searchIn": "Sök i",

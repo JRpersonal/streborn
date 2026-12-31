@@ -260,7 +260,7 @@
   "library.sortLabel": "Order",
   "library.sortServer": "As the server sends it",
   "library.sortAZ": "A to Z",
-  "library.wholeSearchPlaceholder": "Search your whole music library...",
+  "library.wholeSearchPlaceholder": "Artist, album, or track",
   "library.wholeSearchBtn": "Search",
   "library.wholeSearching": "Searching…",
   "library.searchIn": "Search in",

@@ -260,7 +260,7 @@
   "library.sortLabel": "Ordine",
   "library.sortServer": "Come lo invia il server",
   "library.sortAZ": "Dalla A alla Z",
-  "library.wholeSearchPlaceholder": "Cerca in tutta la tua libreria musicale...",
+  "library.wholeSearchPlaceholder": "Artista, album o brano",
   "library.wholeSearchBtn": "Cerca",
   "library.wholeSearching": "Ricerca in corso…",
   "library.searchIn": "Cerca in",

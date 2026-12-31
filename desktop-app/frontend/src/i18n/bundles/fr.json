@@ -245,7 +245,7 @@
   "library.sortLabel": "Ordre",
   "library.sortServer": "Comme le serveur l’envoie",
   "library.sortAZ": "De A à Z",
-  "library.wholeSearchPlaceholder": "Chercher dans toute ta bibliothèque musicale...",
+  "library.wholeSearchPlaceholder": "Artiste, album ou titre",
   "library.wholeSearchBtn": "Chercher",
   "library.wholeSearching": "Recherche…",
   "library.searchIn": "Chercher dans",

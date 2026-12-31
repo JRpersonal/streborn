@@ -260,7 +260,7 @@
   "library.sortLabel": "排序",
   "library.sortServer": "按服务器发送的顺序",
   "library.sortAZ": "A 到 Z",
-  "library.wholeSearchPlaceholder": "搜索你的整个音乐媒体库……",
+  "library.wholeSearchPlaceholder": "艺人、专辑或曲目",
   "library.wholeSearchBtn": "搜索",
   "library.wholeSearching": "正在搜索……",
   "library.searchIn": "搜索范围",
