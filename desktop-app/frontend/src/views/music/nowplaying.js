@@ -17,8 +17,9 @@ import { isPlaying } from '../../boxes.js';
 import { nowLine, playingLibraryURLs, queueNowItem } from '../../librarynow.js';
 import { formatClock } from '../../format.js';
 import { reportHook } from '../../shell2/state.js';
+import { repeatLabelKey } from '../../shell2/library.js';
 import { nowStateGlyph, nowStateLabel, stateLineHTML } from '../../stoppedstate.js';
-import { PLAY_ICON } from '../../glyphs.js';
+import { PAUSE_ICON, PLAY_ICON, REPEAT_ICON, REPEAT_ONE_ICON } from '../../glyphs.js';
 import { setClassIfChanged, setHTMLIfChanged, setTextIfChanged } from '../../domwrite.js';
 import { applyTrackScroll, marqueeMayRun } from '../../marquee.js';
 import { playButtonOffersPlay } from '../../playbutton.js';
@@ -230,9 +231,12 @@ export function renderQueueControls() {
   if (repeatBtn) {
     const mode = spotify ? buttonRepeatMode(pm.repeat) : shownRepeat(q.repeat, lone);
     repeatBtn.classList.toggle('active', mode !== 'off');
-    // "Repeat one" gets a small superscript 1 so the two repeat modes are
-    // distinguishable at a glance.
-    repeatBtn.innerHTML = mode === 'one' ? '&#128257;¹' : '&#128257;';
+    // "Repeat one" has a 1 beside the loop, and the button's name says the mode.
+    // Written only on a change: this runs on every status poll, and an icon
+    // swapped between mouse down and mouse up loses the press.
+    setHTMLIfChanged(repeatBtn, mode === 'one' ? REPEAT_ONE_ICON : REPEAT_ICON);
+    repeatBtn.title = t(repeatLabelKey(mode));
+    repeatBtn.setAttribute('aria-label', repeatBtn.title);
   }
   const pos = $('queuePos');
   if (pos && !spotify) {
@@ -315,7 +319,7 @@ export function renderNowPlayingBar() {
   // (domwrite.js, #2227).
   setHTMLIfChanged(ppBtn, playButtonOffersPlay(ps, src)
     ? PLAY_ICON + ' ' + escapeHtml(t('controls.play'))
-    : '&#9208; ' + escapeHtml(t('controls.pause')));
+    : PAUSE_ICON + ' ' + escapeHtml(t('controls.pause')));
   // Track skip/previous: for a Spotify playlist, and for Bluetooth, AirPlay or
   // the speaker's own Spotify entry from a phone, where the agent sends the speaker the remote's Next/Prev key
   // (#1903). The DLNA folder queue has its own prev/next in #queueControls. The

@@ -43,7 +43,7 @@ func TestPlayDenialHintSeparatesAClosedConnectionFromADenial(t *testing.T) {
 			m.lastPlayFailLine = c.line
 			m.lastPlayFailAt = time.Now()
 
-			got := m.playDenialHint()
+			got := m.playDenialHint(engineRunAccount{})
 			if got == "" {
 				t.Fatal("an audio-key failure must always produce a hint")
 			}

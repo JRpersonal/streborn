@@ -7,7 +7,7 @@ import { state } from '../../state.js';
 import { boxIsPi } from '../../boxstate.js';
 import { $, escapeHtml, escapeAttr, showToast } from '../../utils.js';
 import { t } from '../../i18n/index.js';
-import { INFO_ICON, POWER_ICON_PATHS } from '../../glyphs.js';
+import { INFO_ICON, NEXT_ICON, PAUSE_ICON, PLAY_ICON, POWER_ICON_PATHS, PREV_ICON, THUMB_DOWN_ICON, THUMB_ICON, VOLUME_ICON, sized } from '../../glyphs.js';
 import { boxPresetRows, keyLabel, keyNum, rowSlots } from '../../presetrows.js';
 // Group keys (#863): the thumbs keys that carry a saved group are marked on
 // the remote key map; the document itself is edited on the Multi-Room tab.
@@ -47,8 +47,11 @@ const VOICE_GUIDE_URL = 'https://github.com/JRpersonal/streborn/blob/main/docs/A
 // alive plus the integrations that target them (Jens, 2026-09-06).
 const HOME_ASSISTANT_GUIDE_URL = 'https://github.com/JRpersonal/streborn/blob/main/docs/HOME-ASSISTANT.md';
 
-// POWER_KEY marks the one key remoteSvg draws as an icon rather than a label.
+// POWER_KEY marks the power key, whose symbol is bare paths (glyphs.js).
 const POWER_KEY = Symbol('power');
+// keyArt marks a key drawn with the app's own icons (18 px each, side by side),
+// with an optional sign behind them.
+const keyArt = (icons, sign = '') => ({ icons, sign });
 
 // remoteSvg draws the SoundTouch remote as a clickable key map for the
 // webhook section, laid out from a photo of the real remote (2026-09-06):
@@ -64,16 +67,23 @@ function remoteSvg() {
       // The power symbol is drawn: U+23FB is a tofu box on a Debian desktop
       // (#1948). The 24-unit icon at 18 px, centred on the key.
       ? `<g class="rc-icon" transform="translate(${x + w / 2 - 9} ${y + h / 2 - 9}) scale(0.75)">${POWER_ICON_PATHS}</g>`
-      : `<text class="rc-label" x="${x + w / 2}" y="${y + h / 2 + 1}">${label}</text>`)
+      : label.icons ? artLabel(label, x + w / 2, y + h / 2)
+        : `<text class="rc-label" x="${x + w / 2}" y="${y + h / 2 + 1}">${label}</text>`)
     + `</g>`;
+  // The icons centred on the key, the sign right of them.
+  const artLabel = ({ icons, sign }, cx, cy) => {
+    const x0 = cx - (icons.length * 18 + (sign ? 12 : 0)) / 2;
+    return `<g class="rc-art">${icons.map((ic, i) => sized(ic, 18, { x: x0 + i * 18, y: cy - 9 })).join('')}</g>`
+      + (sign ? `<text class="rc-label" x="${x0 + icons.length * 18 + 7}" y="${cy + 1}">${sign}</text>` : '');
+  };
   const keys = [
     key('power', 16, 22, 80, 46, POWER_KEY), key('aux', 104, 22, 80, 46, 'AUX'),
     key('preset1', 16, 78, 50, 46, '1'), key('preset2', 75, 78, 50, 46, '2'), key('preset3', 134, 78, 50, 46, '3'),
     key('preset4', 16, 134, 50, 46, '4'), key('preset5', 75, 134, 50, 46, '5'), key('preset6', 134, 134, 50, 46, '6'),
-    key('volUp', 16, 190, 80, 46, '&#128266;+', 'rc-off'), key('volDown', 16, 246, 80, 46, '&#128266;&#8722;', 'rc-off'),
-    key('playPause', 104, 190, 80, 102, '&#9654;&#10074;&#10074;'),
-    key('prev', 16, 302, 80, 46, '&#9198;'), key('next', 104, 302, 80, 46, '&#9197;'),
-    key('thumbsDown', 16, 358, 80, 46, '&#128078;'), key('thumbsUp', 104, 358, 80, 46, '&#128077;'),
+    key('volUp', 16, 190, 80, 46, keyArt([VOLUME_ICON], '+'), 'rc-off'), key('volDown', 16, 246, 80, 46, keyArt([VOLUME_ICON], '&#8722;'), 'rc-off'),
+    key('playPause', 104, 190, 80, 102, keyArt([PLAY_ICON, PAUSE_ICON])),
+    key('prev', 16, 302, 80, 46, keyArt([PREV_ICON])), key('next', 104, 302, 80, 46, keyArt([NEXT_ICON])),
+    key('thumbsDown', 16, 358, 80, 46, keyArt([THUMB_DOWN_ICON])), key('thumbsUp', 104, 358, 80, 46, keyArt([THUMB_ICON])),
   ].join('');
   // A "G" in the corner of a thumbs key that carries a saved group (#863).
   // Hidden until the speaker's group keys are read; paintRemote shows it.

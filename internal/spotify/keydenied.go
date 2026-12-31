@@ -44,10 +44,11 @@ func (m *Manager) noteEngineKeyDenied(detail string) {
 	now := time.Now()
 	m.mu.Lock()
 	// A report after real audio has played is a new episode even inside the
-	// run gap: whatever was refused before, something played in between.
+	// run gap: whatever was refused before, something played in between. So is
+	// one of another engine run (noteKeyRefusalEpisode).
 	fresh := m.engineKeyDeniedAt.IsZero() || now.Sub(m.engineKeyDeniedAt) > keyRefusalRunGap ||
-		!m.engineKeyDeniedAt.After(m.keyRefusalClearedAt)
-	m.engineKeyDeniedAt = now
+		!m.engineKeyDeniedAt.After(m.keyRefusalClearedAt) || m.engineKeyDeniedRun.run != m.engineRun
+	m.engineKeyDeniedAt, m.engineKeyDeniedRun = now, m.engineRunNowLocked()
 	m.engineKeyDeniedMsg = detail
 	// From now on this engine is known to stop by itself, so the agent's own
 	// pause at the end of a refusal run is not needed.

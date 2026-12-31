@@ -237,9 +237,18 @@ jobs:
       - name: busybox ash parse gate
         run: |
           sudo apt-get update && sudo apt-get install -y busybox-static
+          bad=0
           for f in usb-stick/*.sh usb-stick/shim/*.sh usb-stick/tests/*.sh usb-stick/rc.local setup/run.sh; do
-            busybox sh -n "$f" && echo "ok: $f"
+            # Not `sh -n ... && echo`: bash -e ignores a failure on the left of
+            # &&, so only the last file of the list could fail this step.
+            if busybox sh -n "$f"; then
+              echo "ok: $f"
+            else
+              echo "::error file=$f::the speaker's shell cannot parse this script"
+              bad=1
+            fi
           done
+          exit "$bad"
 
       # Behaviour gate, not a syntax one. Both checks above pass happily on a
       # verdict function that answers the wrong question, which is exactly what

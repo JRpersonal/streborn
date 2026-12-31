@@ -21,6 +21,7 @@
 // exactly as it did when it lived at module scope in main.js.
 
 import { state } from '../state.js';
+import { REFRESH_ICON } from '../glyphs.js';
 import {
   $,
   escapeHtml,
@@ -81,7 +82,7 @@ function mountSettingsShell() {
     <div class="settings-box-switcher">
       <span class="muted small">${escapeHtml(t('settingsView.forSpeaker'))}</span>
       <select id="settingsBoxSelect"></select>
-      <button class="btn-icon" id="settingsRefreshBtn" title="${escapeAttr(t('settingsView.refreshListTitle'))}"><span class="refresh-icon">&#x21bb;</span></button>
+      <button class="btn-icon" id="settingsRefreshBtn" title="${escapeAttr(t('settingsView.refreshListTitle'))}"><span class="refresh-icon">${REFRESH_ICON}</span></button>
     </div>
     <div id="settingsBody">
       <div class="muted">${escapeHtml(t('settingsView.selectFirst'))}</div>

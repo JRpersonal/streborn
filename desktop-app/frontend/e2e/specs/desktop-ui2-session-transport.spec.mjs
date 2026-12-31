@@ -174,7 +174,7 @@ test.describe('UI 2.0 sidebar: Play/Pause lies over the speaker drawing', () => 
     expect(hov.tp.right, msg).toBeGreaterThanOrEqual(hov.icons.right);
     expect(Math.abs(centerOf(hov.tp).x - centerOf(hov.icons).x), msg).toBeLessThanOrEqual(1);
     const glyph = await tp(page, BR.host).locator('.ui2-spk-tp-glyph').boundingBox();
-    expect(Math.abs(glyph.y + glyph.height / 2 - centerOf(hov.icons).y), `${msg} ${JSON.stringify(glyph)}`).toBeLessThanOrEqual(2);
+    expect(Math.abs(glyph.y + glyph.height / 2 - centerOf(hov.icons).y), `${msg} ${JSON.stringify(glyph)}`).toBeLessThanOrEqual(0.6);
     // A 40 x 40 target that ends where the name's words start and stays in its row.
     expect(hov.tp.width, msg).toBeGreaterThanOrEqual(40);
     expect(hov.tp.height, msg).toBeGreaterThanOrEqual(40);

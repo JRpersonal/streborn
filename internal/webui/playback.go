@@ -557,7 +557,7 @@ func (s *Server) playSlot(ctx context.Context, slot int) (playResult, *playRefus
 	playSent := func(bool) {}
 	// Before the wake: the app looks at /spotify/info from the click on.
 	release := func() {}
-	if p.Type == "spotify" && s.spotifyHoldKeyRefusal != nil {
+	if p.Type == "spotify" && p.URI != "" && s.spotifyHoldKeyRefusal != nil {
 		release = s.spotifyHoldKeyRefusal(p.Account, p.URI)
 	}
 	defer func() {
