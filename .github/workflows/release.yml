@@ -2362,7 +2362,9 @@ jobs:
                  --arg sha "$(sha "${pi_file}")" --arg arch "${arch}" \
                  --arg file "${pi_file}" --arg purpose "${pi_purpose}" \
                  '.artifacts["pi_agent_" + $arch] = {url: ($base + "/" + $file), latest_url: ($latest + "/" + $file), sha256: $sha, platform: "linux", arch: $arch, filename: $file, purpose: $purpose}' \
-                 manifest.json > manifest.tmp && mv manifest.tmp manifest.json
+                 manifest.json > manifest.tmp
+              # On its own line: behind && a failed jq would not stop the step.
+              mv manifest.tmp manifest.json
             else
               echo "::warning::${pi_file} was not built; manifest has no pi_agent_${arch} entry"
             fi

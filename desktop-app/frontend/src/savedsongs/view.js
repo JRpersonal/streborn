@@ -12,12 +12,13 @@ import { $, escapeHtml, escapeAttr, confirmWarn, showError, friendlyErrorText } 
 import { t, getLocale } from '../i18n/index.js';
 import { BrowserOpenURL, ClipboardSetText, ExportSavedSongsFile, PlayURL } from '../api.js';
 import { remoteArtSVG } from './remoteart.js';
+import { thumbText } from './thumb.js';
 import { saved, loadSavedSongs, deleteSavedSongs, saveSong, clearSavedSongs, onSavedSongsChange } from './store.js';
 import {
   exportText, exportCSV, exportLine, spotifySearchURL, fillState, PLAYLIST_SITE, PLAYLIST_SITE_ALT,
   PLAYLIST_SITE_NAME, PLAYLIST_SITE_ALT_NAME,
 } from './model.js';
-import { PLAY_ICON } from '../glyphs.js';
+import { PLAY_ICON, TRASH_ICON } from '../glyphs.js';
 import './savedsongs.css';
 
 const selected = new Set();
@@ -28,8 +29,8 @@ let unsubscribe = null;
 // howtoHTML is the explanation of how the list fills, with the drawing.
 export function howtoHTML(open) {
   const body = `<div class="ss-howto-body">${remoteArtSVG(t('savedSongs.remoteAlt'), 80)}`
-    + `<div class="ss-howto-text"><p>${escapeHtml(t('savedSongs.howto'))}</p>`
-    + `<p class="ss-howto-old">${escapeHtml(t('savedSongs.howtoOld'))}</p></div></div>`;
+    + `<div class="ss-howto-text"><p>${thumbText(t('savedSongs.howto'))}</p>`
+    + `<p class="ss-howto-old">${thumbText(t('savedSongs.howtoOld'))}</p></div></div>`;
   if (open) return `<div class="ss-howto ss-howto--empty">${body}</div>`;
   return `<details class="ss-howto"><summary>${escapeHtml(t('savedSongs.howtoTitle'))}</summary>${body}</details>`;
 }
@@ -62,7 +63,7 @@ function rowHTML(s, i) {
     + `<div class="ss-acts">${play}`
     + `<button type="button" class="ss-act" data-act="spotify" data-i="${i}" aria-label="${escapeAttr(t('savedSongs.searchSpotify') + ': ' + label)}">${escapeHtml(t('savedSongs.searchSpotify'))}</button>`
     + `<button type="button" class="ss-act" data-act="copy" data-i="${i}" aria-label="${escapeAttr(t('savedSongs.copy') + ': ' + label)}">${escapeHtml(t('savedSongs.copy'))}</button>`
-    + `<button type="button" class="ss-act ss-remove" data-act="remove" data-i="${i}" aria-label="${escapeAttr(t('savedSongs.remove') + ': ' + label)}">${escapeHtml(t('savedSongs.remove'))}</button>`
+    + `<button type="button" class="ss-act ss-remove" data-act="remove" data-i="${i}" aria-label="${escapeAttr(t('savedSongs.remove') + ': ' + label)}">${TRASH_ICON} ${escapeHtml(t('savedSongs.remove'))}</button>`
     + `</div></li>`;
 }
 
