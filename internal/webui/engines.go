@@ -78,6 +78,11 @@ type SpotifyEngine interface {
 	PremiumRequiredFor(account, uri string) (required bool, why string)
 	// SetRecalling (spotifySetRecalling): mark an in-flight recall.
 	SetRecalling()
+	// HoldKeyRefusal (spotifyHoldKeyRefusal): a key saved under account is
+	// pressed. Until its play decides, /spotify/info does not report the
+	// refusal of the signed-in account when another one is to play the key.
+	// release ends that for a press that never got to its play.
+	HoldKeyRefusal(account, uri string) (release func())
 	// SuppressActivate (spotifySuppressActivate): hold the auto-repoint off
 	// for the window.
 	SuppressActivate(d time.Duration)
@@ -413,6 +418,7 @@ func WithSpotify(e SpotifyEngine) Option {
 		s.spotifyCanRecall = e.CanRecall
 		s.spotifyPremiumRequired = e.PremiumRequiredFor
 		s.spotifySetRecalling = e.SetRecalling
+		s.spotifyHoldKeyRefusal = e.HoldKeyRefusal
 		s.spotifySuppressActivate = e.SuppressActivate
 		s.spotifyExpectReattach = e.ExpectReattach
 		s.spotifyHoldSpeaker = e.HoldSpeaker
