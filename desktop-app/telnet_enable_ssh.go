@@ -184,31 +184,13 @@ func sendAndLog(t *tapConn, log *strings.Builder, cmd string) error {
 // unlockExtraWait is what the unlock waits beyond an ordinary restart. SSH only
 // opens once the speaker's own marge check has run the injection, some time
 // after its ports answer again. A CineMate 220 answered on :8090 after 70 s, had
-// no SSH when the 180 s were up, and had it open seconds later, just as STR
-// restarted it and took it away again (eight attempts, 2026-12-27 to 12-29).
+// no SSH when the 180 s were up, and was seen with it open a few seconds later,
+// after the stock addresses were back and the next restart was sent (2026-12-29).
+// On 12-31 it had not opened after 240 s either; see unlockwatch.go.
 const unlockExtraWait = 60 * time.Second
 
-// lateSSHWait is how long the failing unlock looks for SSH once more after the
-// stock addresses are back and before the restart that would close it.
-const lateSSHWait = 15 * time.Second
-
-// unlockLateWatch is how much longer the PLAIN stick-free unlock (the dead
-// .invalid injection, not the live-responder bootstrap) keeps polling :22 after
-// its budget runs out, with the injection still in place and WITHOUT restarting
-// the speaker. The box's own marge check opens :22 at a delay no fixed wait
-// bounds: a CineMate 220 (lisa/sm2/SMSC) opened it near 180 s on one attempt
-// (the 2026-12-29 v1.26.2 report caught port 22 answering SSH-2.0-OpenSSH_6.6
-// the moment STR gave up) and not within 240 s on another (the 2026-12-31
-// v1.26.4 run). Because the injected host is a dead .invalid that fails DNS
-// instantly, leaving the box pointed at it until its next natural restart does
-// no harm, so STR keeps watching instead of guessing a longer budget. The one
-// action that is NOT harmless is the recovery restart: it closes a :22 the box
-// has just opened and resets the marge-check clock, which is why the plain path
-// no longer restarts (restoreStockBoseURLsWatchingSSH). See recoveryNeedsReboot.
-const unlockLateWatch = 120 * time.Second
-
 // waitForSSHOpen polls TCP :22 until it accepts a connection or budget elapses.
-// Shared by both unlock paths.
+// Used by the bootstrap; the plain unlock waits with awaitShell.
 func (a *App) waitForSSHOpen(host string, budget time.Duration) bool {
 	deadline := time.Now().Add(budget)
 	for time.Now().Before(deadline) {
@@ -232,9 +214,10 @@ func (a *App) waitForSSHOpen(host string, budget time.Duration) bool {
 // injection never fired - see unlockAccountID). The placeholder .invalid base
 // means nothing on the LAN is left pointed at a live host on failure, so this
 // path needs no recovery reset.
-func (a *App) enableSSHViaTelnet(host, model string) (bool, string) {
+func (a *App) enableSSHViaTelnet(host, model string, w *sshWatch) (bool, string) {
 	var log strings.Builder
-	t, err := dialTAP(host, 5*time.Second)
+	env := a.unlockEnv()
+	t, err := env.dial(host)
 	if err != nil {
 		a.logger.Info("telnet-enable: :17000 not reachable, cannot unlock SSH stick-free", "host", host, "err", err)
 		return false, "port 17000 not reachable: " + err.Error()
@@ -273,12 +256,18 @@ func (a *App) enableSSHViaTelnet(host, model string) (bool, string) {
 	}
 	// Reboot to trigger the boot-time URL re-parse without the user touching the
 	// speaker. This is STR's advantage over the manual CLI flow.
+	w.enter(unlockPhaseFirstStart)
 	sendTAPReboot(t, host)
 	t.close()
 	boxSSHClients.invalidateHost(host)
 	a.logger.Info("telnet-enable: injection written and sys reboot sent; polling for SSH", "host", host, "model", model)
 
-	opened := a.waitForSSHOpen(host, agentWaitBudget(model)+unlockExtraWait)
+	opened := a.awaitShell(w, env.firstStart(model), 0)
+	if !opened {
+		// Open but not answering as a shell yet: the install's own handshake
+		// has more patience, and always got its turn here.
+		opened, _ = w.openFor()
+	}
 	// Prove whether the account seed actually took. The injection rides on the
 	// box's periodic marge check, which a box with an empty margeAccountUUID
 	// never runs, and the seed (`envswitch accountid set`) is meant to populate
@@ -333,7 +322,7 @@ func (a *App) resetBoseURLsViaTelnet(host string) error {
 		if attempt > 0 {
 			time.Sleep(3 * time.Second)
 		}
-		t, err := dialTAP(host, 5*time.Second)
+		t, err := a.unlockEnv().dial(host)
 		if err != nil {
 			lastErr = err
 			continue
@@ -353,79 +342,4 @@ func (a *App) resetBoseURLsViaTelnet(host string) error {
 		}
 	}
 	return lastErr
-}
-
-// restoreStockBoseURLsAndReboot restores stock cloud URLs AND reboots the box so
-// the running marge client stops dialing whatever custom/dead host the unlock
-// pointed it at. Best-effort recovery for a FAILED stick-free unlock: without it
-// a box left with an injection URL (especially a live-LAN-IP one from the
-// bootstrap path) would marge-check a now-dead responder forever and defeat
-// STR's later streaming.bose.com interception. Errors are logged, not returned -
-// this runs on an already-failing path.
-//
-// Reports true when SSH turned out to be open after all: the stock addresses are
-// back, the restart is left out, and the caller carries on as if the unlock had
-// opened it in time.
-func (a *App) restoreStockBoseURLsAndReboot(host string) (sshOpen bool) {
-	if err := a.resetBoseURLsViaTelnet(host); err != nil {
-		a.logger.Warn("telnet-enable: failed to restore stock boseurls on the recovery path; box may keep dialing the unlock URL until a manual factory reset", "host", host, "err", err)
-		return false
-	}
-	if a.waitForSSHOpen(host, lateSSHWait) {
-		a.logger.Info("telnet-enable: SSH opened late, right after the wait for it ended; keeping it and not restarting the speaker", "host", host)
-		return true
-	}
-	if t, err := dialTAP(host, 5*time.Second); err == nil {
-		sendTAPReboot(t, host)
-		t.close()
-		boxSSHClients.invalidateHost(host)
-		a.logger.Info("telnet-enable: restored stock boseurls and rebooted after a failed unlock", "host", host)
-	}
-	return false
-}
-
-// recoveryNeedsReboot decides whether the recovery after a failed unlock must
-// restart the speaker. Only the factory-reset bootstrap injects a live LAN-IP
-// marge URL (this PC's :19080 responder), and a box left dialing a now-dead,
-// reassignable LAN address must be restarted off it. The plain unlock injects
-// only a dead .invalid host, which fails DNS instantly and is harmless to leave
-// in place, so that path must NOT restart: a restart is what closes a :22 the
-// box opened late and resets its marge-check clock (CineMate 220, 2026-12-27 to
-// 12-31). Pure so the routing invariant is unit-tested without hardware.
-func recoveryNeedsReboot(ranBootstrap bool) bool { return ranBootstrap }
-
-// restoreStockBoseURLsWatchingSSH is the recovery for a failed PLAIN stick-free
-// unlock (dead .invalid injection, no live responder). It keeps polling :22 for
-// unlockLateWatch with the injection still in place - giving the box's late
-// marge check its best chance to open SSH - then restores the stock cloud URLs,
-// and it NEVER restarts the speaker.
-//
-// This is the fix for the CineMate 220 install that failed at
-// restarting-after-unlock on every attempt: the box does open :22, but at a
-// delay no fixed budget bounds, and STR's old recovery restart closed the port
-// again just as it came up (the 2026-12-29 report shows port 22 answering
-// SSH-2.0-OpenSSH_6.6 while :8090 was already mid-restart). Not restarting means
-// a port that opens late is kept, and a box whose check fires after STR has
-// stopped watching is left up and reachable, so the next Install press finds
-// :22 already open at preflight instead of starting the whole unlock over.
-//
-// Reports true when :22 opened (the stock URLs are put back first, so the
-// installed box is not left on the .invalid host); false when it stayed closed
-// for the whole window (stock URLs restored, speaker left running).
-func (a *App) restoreStockBoseURLsWatchingSSH(host string) (sshOpen bool) {
-	opened := a.waitForSSHOpen(host, lateSSHWait+unlockLateWatch)
-	if err := a.resetBoseURLsViaTelnet(host); err != nil {
-		a.logger.Warn("telnet-enable: could not restore stock boseurls after a failed plain unlock; box left pointed at the dead str-setup.invalid host until its next restart (harmless, fails DNS instantly)", "host", host, "err", err)
-	}
-	if opened {
-		a.logger.Info("telnet-enable: SSH opened while watching after the plain unlock; stock URLs restored, speaker NOT restarted", "host", host)
-		return true
-	}
-	// One last look: :22 can come up during the restore itself.
-	if a.waitForSSHOpen(host, lateSSHWait) {
-		a.logger.Info("telnet-enable: SSH opened during the stock-URL restore; speaker NOT restarted", "host", host)
-		return true
-	}
-	a.logger.Info("telnet-enable: SSH did not open across the plain unlock and the full watch after it; stock URLs restored and the speaker left running (not restarted) so a late marge check can still open :22 for the next attempt", "host", host)
-	return false
 }

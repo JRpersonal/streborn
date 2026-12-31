@@ -538,15 +538,6 @@ const (
 
 	controlUnresponsiveAdvice = "Power the speaker fully off and back on with the STR stick plugged in, then refresh the speaker list and try again."
 
-	// Shown after a plain stick-free unlock where the speaker came back on the
-	// network but did not open its install access inside the watch window. This
-	// is the CineMate-type box (lisa/sm2) that opens SSH only once its own cloud
-	// check has run, at a delay nothing on this PC can hurry. ST Reborn left it
-	// running on purpose, so the check can still open the access by itself; a
-	// second press a minute or two later usually finds it already open. No stick,
-	// no power cut and no firewall change are involved here, so none is suggested.
-	installAccessLateAdvice = "The speaker is back on the network and finished restarting, but it had not opened its install access yet when ST Reborn stopped watching. This kind of speaker opens it a little while after the restart, on its own clock. Wait a minute or two, press Refresh in the speaker list, then press Install again. If it fails the same way a few times in a row, leave the speaker powered on and untouched for ten minutes before the next try."
-
 	// The stick leads, because the stick is the only thing that has actually
 	// brought a speaker back from this state. STR unlocks the speaker over its
 	// service port and restarts it; when the speaker does not come back, the

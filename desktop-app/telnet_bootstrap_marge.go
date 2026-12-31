@@ -22,7 +22,7 @@
 //      SSH.
 //
 // Because this injection embeds THIS PC's live LAN IP into the box's persistent
-// config, a failed attempt must not leave it there: restoreStockBoseURLsAndReboot
+// config, a failed attempt must not leave it there: recoverFailedUnlock
 // runs on every failure exit once the injection has been written, so the box is
 // never left marge-checking a dead/reassignable local host.
 //
@@ -192,7 +192,7 @@ func buildBootstrapEnableSSHCommands(base string) []string {
 // throwaway used only to trigger the check cycle. It is not cleared explicitly;
 // instead, restoring stock boseurls and rebooting the box (both the success
 // install-reboot via RepairInstallViaSSH and the failure-path
-// restoreStockBoseURLsAndReboot) makes the box drop the account it cannot
+// recoverFailedUnlock) makes the box drop the account it cannot
 // re-validate against streaming.bose.com, which was confirmed live (the UUID
 // went back to empty after a stock-URL reboot). STR then pairs with its own
 // account on the installed box.
@@ -485,7 +485,7 @@ func (a *App) boxHasStoredMargeUUID(host string) bool {
 //
 // Cleanup contract: once the injection is written it embeds this PC's live LAN
 // IP in the box's persistent config, so ANY failure exit after that point calls
-// restoreStockBoseURLsAndReboot before returning, leaving the box back on stock
+// recoverFailedUnlock before returning, leaving the box back on stock
 // URLs. On success the caller resets boseurls to stock (so STR's own marge
 // interception takes over) before installing.
 func (a *App) enableSSHViaTelnetBootstrap(host, model string) (bool, string, error) {

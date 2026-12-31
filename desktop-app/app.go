@@ -62,6 +62,12 @@ type App struct {
 	installPhase     string
 	installStart     time.Time
 	installMargeHits func() int64
+	// installWaitUntil is when a failed unlock's extra wait ends at the latest
+	// (recoverFailedUnlock), for the progress line. Zero outside that wait.
+	installWaitUntil time.Time
+	// unlockSeams replaces the unlock's ports, shell and waits in tests
+	// (unlockwatch.go). Nil in the app.
+	unlockSeams *unlockSeams
 	// installSawSetup records that the agent wait observed the SPEAKER'S OWN
 	// out-of-box setup phase at least once while it ran (#873). It is App
 	// state for the same reason installPhase is: the wait sets it, and both

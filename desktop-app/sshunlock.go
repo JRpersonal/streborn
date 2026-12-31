@@ -56,7 +56,8 @@ var errSetupPortClosed = errors.New(":17000 setup port closed, no stick-free unl
 
 // errUnlockDidNotOpenSSH: the unlock ran and :22 did not open within its
 // budget. The speaker's stock cloud URLs have been restored and it has been
-// restarted (best-effort), so it is booting when this is returned.
+// restarted (best-effort); the wait for :22 went on through that restart, so it
+// is starting or just back when this is returned.
 var errUnlockDidNotOpenSSH = errors.New("the :17000 stick-free unlock did not open SSH; stock URLs restored and the speaker restarted")
 
 // errBootstrapResponderUnreachable: the factory-reset bootstrap ran, the
@@ -67,18 +68,6 @@ var errUnlockDidNotOpenSSH = errors.New("the :17000 stick-free unlock did not op
 // against errUnlockDidNotOpenSSH stays false; callers that only care that the
 // unlock failed check `!opened` instead.
 var errBootstrapResponderUnreachable = errors.New("the factory-reset bootstrap ran but the speaker never reached this PC's marge responder; stock URLs restored and the speaker restarted (likely a firewall block)")
-
-// errUnlockDidNotOpenSSHBoxUp: the PLAIN stick-free unlock ran, its one restart
-// (the unlock reboot that triggers the injection) went out, the speaker came
-// back on the network, but :22 did not open within the watch window. STR did
-// NOT restart the box a second time (the plain injection is a harmless dead
-// .invalid host), so unlike errUnlockDidNotOpenSSH the speaker is up and
-// answering now, not booting. The install reports this honestly ("came back but
-// did not open its install access") and tells the owner to try again shortly,
-// because the box's late marge check may open :22 on its own. errors.Is against
-// errUnlockDidNotOpenSSH stays false; callers that only care that the unlock
-// failed check `!opened`.
-var errUnlockDidNotOpenSSHBoxUp = errors.New("the :17000 stick-free unlock did not open SSH; stock URLs restored and the speaker left running")
 
 // errBootstrapAccountRefused: the factory-reset bootstrap ran and the speaker
 // turned the stand-in account down itself (SET_MARGE_ACCOUNT_ERROR 1038 in a
@@ -101,24 +90,19 @@ var errBootstrapAccountRefused = errors.New("the factory-reset bootstrap ran but
 //     tells the user about it when the install itself succeeds, because a box
 //     left on the injected .invalid host misbehaves on radio and presets.
 //   - opened == false: errSetupPortClosed when :17000 never answered (nothing
-//     was done to the speaker); errUnlockDidNotOpenSSH when a live-responder
-//     bootstrap ran and failed (the speaker has been restored and restarted, so
-//     it is booting); errUnlockDidNotOpenSSHBoxUp when only the plain unlock ran
-//     and failed (the speaker has been restored but left running, so it is up).
+//     was done to the speaker), errUnlockDidNotOpenSSH when the unlock ran and
+//     failed (the speaker has been restored and restarted).
 //
-// Why the unlock is followed by a URL restore on every outcome: the injection
+// Why the unlock is followed by a URL restore on BOTH outcomes: the injection
 // writes a dead .invalid URL into the box's cloud config. Once SSH is open,
 // restoring it while :17000 is still the plain Bose TAP keeps the box from
 // marge-checking a dead host (and STR's install may REDIRECT :17008
-// afterwards). When SSH did not open, the restore puts the stock URLs back so
-// the box is not left dialing that host, which would also defeat STR's later
-// streaming.bose.com interception on a subsequent stick install. The restart
-// that follows the restore is only for the bootstrap's live-LAN-IP URL
-// (recoveryNeedsReboot); the plain .invalid path keeps watching :22 without
-// restarting, because a restart closes a :22 the box's own late marge check has
-// just opened (CineMate 220, 2026-12-27 to 12-31).
+// afterwards). When SSH did not open, the restore plus a reboot keeps the box
+// from being left dialing that host forever, which would also defeat STR's
+// later streaming.bose.com interception on a subsequent stick install.
 func (a *App) ensureSSHOpen(host, model string, o sshUnlockOptions) (opened bool, note string, err error) {
-	if !tcpReachable(host, 17000, 2*time.Second) {
+	env := a.unlockEnv()
+	if !env.reach(host, 17000) {
 		return false, "", errSetupPortClosed
 	}
 	start := time.Now()
@@ -130,22 +114,27 @@ func (a *App) ensureSSHOpen(host, model string, o sshUnlockOptions) (opened bool
 	// throwaway marge account (unlockAccountID) so even a factory-fresh box
 	// with an empty margeAccountUUID runs the marge check the injection rides
 	// on, then injects, reboots and waits for :22.
-	opened, note = a.enableSSHViaTelnet(host, model)
+	w := startSSHWatch(host, o.tag, a.logger, env)
+	defer func() {
+		w.stop()
+		seen := w.transcript()
+		sshWatchMemory.Store(host, sshWatchRecord{at: time.Now(), text: seen})
+		note += "-> install access (port 22) during the unlock\n" + seen + "\n"
+	}()
+	opened, note = a.enableSSHViaTelnet(host, model, w)
 	failErr := errUnlockDidNotOpenSSH
-	ranBootstrap := false
 	// Second rung: the factory-reset bootstrap (local marge responder +
 	// setMargeAccount). It runs unconditionally for the uninstall (o.bootstrap),
 	// and for the install only on a box that positively reports NO marge account
 	// (o.bootstrapIfNoAccount - the account seed in the plain unlock did not
 	// cover it, and it has no account for the dummy account to overwrite). Each
 	// of enableSSHViaTelnet and enableSSHViaTelnetBootstrap reboots the box at
-	// most once. On the failing exit the recovery reboots at most once more and
-	// only when a live-responder bootstrap ran (recoveryNeedsReboot): the plain
-	// .invalid unlock's recovery watches :22 without restarting. The reboot
-	// count stays bounded and every one is logged.
+	// most once, and recoverFailedUnlock below reboots at most once
+	// more on the failing exit: the reboot count stays bounded and every one is
+	// logged.
 	if !opened && a.shouldTryBootstrapUnlock(host, o) {
 		a.logger.Info(o.tag+": plain unlock did not open SSH and the box carries no account; trying the factory-reset bootstrap", "host", host, "model", model)
-		ranBootstrap = true
+		w.enter(unlockPhaseBootstrap)
 		var blog string
 		var kind error
 		opened, blog, kind = a.enableSSHViaTelnetBootstrap(host, model)
@@ -163,25 +152,16 @@ func (a *App) ensureSSHOpen(host, model string, o sshUnlockOptions) (opened bool
 		}
 		return true, note, nil
 	}
-	// The unlock did not open SSH. The box is now carrying an injection URL that
-	// must be restored to stock, but the recovery differs by injection kind
-	// (recoveryNeedsReboot):
-	//
-	//   - The live-responder bootstrap wrote this PC's LAN-IP marge URL, which
-	//     the box must be restarted off so it never dials a now-dead,
-	//     reassignable address. restoreStockBoseURLsAndReboot does that.
-	//   - The plain unlock wrote only a dead str-setup.invalid host, harmless to
-	//     leave in place. Here a restart is the WRONG move: the box opens :22 at
-	//     a delay no fixed budget bounds, and a restart closes a port it has just
-	//     opened and resets its marge-check clock (CineMate 220, 2026-12-27 to
-	//     12-31). restoreStockBoseURLsWatchingSSH keeps watching :22 without
-	//     restarting and restores the stock URLs.
-	if recoveryNeedsReboot(ranBootstrap) {
-		if a.restoreStockBoseURLsAndReboot(host) {
-			return true, note, nil
+	// The unlock did not open SSH. It may have written a dead .invalid (or a
+	// live local-IP, from the bootstrap) injection URL into the box config;
+	// restore stock URLs and reboot so the box is never left marge-checking a
+	// dead/reassignable host, and keep watching :22 while that happens.
+	if late, rerr := a.recoverFailedUnlock(w); late {
+		a.logger.Info(o.tag+": SSH opened after the unlock's own wait had ended, continuing", "host", host, "watch", w.transcript())
+		if rerr != nil {
+			a.logger.Warn(o.tag+": could not restore stock boseurls after the :17000 unlock", "host", host, "err", rerr)
 		}
-	} else if a.restoreStockBoseURLsWatchingSSH(host) {
-		return true, note, nil
+		return true, note, rerr
 	}
 	// Only a restart that actually went out is remembered and logged as one.
 	// Both feed advice that is true only after a restart (the preflight's
@@ -194,27 +174,16 @@ func (a *App) ensureSSHOpen(host, model string, o sshUnlockOptions) (opened bool
 			"host", host, "log", discovery.LastN(note, 6000))
 		return false, note, failErr
 	}
-	// A "sys reboot" went out. Whether the speaker is BOOTING right now depends
-	// on which recovery ran. The bootstrap path restarts it as its last step, so
-	// it is still coming up: remember that restart (a second Install press inside
-	// the grace then reports "still starting up" rather than unlocking again).
-	// The plain path's only restart was the unlock reboot minutes ago; the box
-	// has long since come back and is up, and the recovery left it running, so no
-	// restart is remembered and the install is told the box is up, not booting.
-	if recoveryNeedsReboot(ranBootstrap) {
-		if o.rememberReboot {
-			markUnlockReboot(host)
-		}
-	} else if failErr == errUnlockDidNotOpenSSH {
-		failErr = errUnlockDidNotOpenSSHBoxUp
+	if o.rememberReboot {
+		markUnlockReboot(host)
 	}
 	// The whole transcript, not its last 200 characters: the account-id seed,
 	// the getpdo reads around it, and the margeAccountUUID line after the reboot
 	// sit at the start, and a bundle from a factory-fresh Wave that failed five
 	// unlocks in a row could not say whether the seed took (2026-11-15). The
 	// bundle export anonymises it.
-	a.logger.Warn(o.tag+": the :17000 stick-free unlock did not open SSH; stock URLs restored",
-		"host", host, "restarted", recoveryNeedsReboot(ranBootstrap), "firewallSuspected", errors.Is(failErr, errBootstrapResponderUnreachable), "accountRefused", errors.Is(failErr, errBootstrapAccountRefused), "log", discovery.LastN(note, 6000))
+	a.logger.Warn(o.tag+": the :17000 stick-free unlock did not open SSH; stock URLs restored and the speaker restarted",
+		"host", host, "watch", w.transcript(), "firewallSuspected", errors.Is(failErr, errBootstrapResponderUnreachable), "accountRefused", errors.Is(failErr, errBootstrapAccountRefused), "log", discovery.LastN(note, 6000))
 	return false, note, failErr
 }
 
@@ -235,6 +204,15 @@ func tapRebootSentSince(host string, t time.Time) bool {
 	}
 	at, ok := v.(time.Time)
 	return ok && !at.Before(t)
+}
+
+// sinceTAPReboot reports how long ago the last "sys reboot" went to host.
+func sinceTAPReboot(host string) (time.Duration, bool) {
+	v, ok := tapReboots.Load(host)
+	if !ok {
+		return 0, false
+	}
+	return time.Since(v.(time.Time)), true
 }
 
 // sendTAPReboot sends "sys reboot" over an open :17000 connection and records

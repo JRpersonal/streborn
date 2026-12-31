@@ -1564,6 +1564,7 @@
   "setup.unplugWiredWpa": "STR est installé et votre Wi-Fi est enregistré sur l'enceinte. Tant que le câble réseau est branché, l'enceinte garde son Wi-Fi éteint. Débranchez le câble, puis coupez l'alimentation de l'enceinte pendant 10 secondes : elle redémarre sur votre Wi-Fi.",
   "setup.unplugNoWifi": "STR est installé. Ajoutez votre Wi-Fi dans Réglages de l'enceinte, puis vous pourrez débrancher le câble réseau.",
   "setup.wifiWriteFailed": "STR est installé, mais l'enregistrement du Wi-Fi sur l'enceinte a échoué. Gardez le câble réseau branché et ajoutez le Wi-Fi plus tard dans Réglages de l'enceinte.",
+  "setup.accessLate": "L'enceinte n'a pas encore ouvert son accès. ST Reborn rétablit ses réglages d'origine, la redémarre et continue de vérifier, pendant {{min}} min au maximum. Laissez l'enceinte allumée.",
   "setup.installFirewallHint": "L'enceinte ne peut pas encore atteindre cet ordinateur (0 rappel). Autorisez ST Reborn dans votre pare-feu, puis l'installation devrait continuer.",
   "setup.limitedNote": "Ce modèle n'a pas de boutons de préréglage matériels 1 à 6, ils ne fonctionneront donc pas. STR ajoute tout de même la radio Internet, les préréglages dans l'application et le streaming.",
   "setup.rivalCloudNote": "Cette enceinte est encore configurée pour un autre remplaçant du cloud, comme AfterTouch (serveur {{url}}). L'installation de STR la fait passer à STR.",

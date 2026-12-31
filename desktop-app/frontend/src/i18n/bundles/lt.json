@@ -1564,6 +1564,7 @@
   "setup.unplugWiredWpa": "STR įdiegtas, o jūsų Wi-Fi išsaugotas garsiakalbyje. Kol tinklo kabelis prijungtas, garsiakalbio Wi-Fi lieka išjungtas. Atjunkite kabelį, tada 10 sekundžių atjunkite garsiakalbio maitinimą: jis pasileis jūsų Wi-Fi tinkle.",
   "setup.unplugNoWifi": "STR įdiegtas. Įveskite savo Wi-Fi skiltyje Garsiakalbio nustatymai, tada galėsite atjungti tinklo kabelį.",
   "setup.wifiWriteFailed": "STR įdiegtas, bet nepavyko įrašyti Wi-Fi į garsiakalbį. Palikite tinklo kabelį prijungtą ir pridėkite Wi-Fi vėliau skiltyje Garsiakalbio nustatymai.",
+  "setup.accessLate": "Garsiakalbis dar neatvėrė prieigos. ST Reborn grąžina pradinius jo nustatymus, paleidžia jį iš naujo ir toliau tikrina, dar iki {{min}} min. Palikite garsiakalbį įjungtą.",
   "setup.installFirewallHint": "Garsiakalbis dar negali pasiekti šio kompiuterio (0 atsakymų). Leiskite ST Reborn savo užkardoje, tada diegimas turėtų tęstis.",
   "setup.limitedNote": "Šis modelis neturi aparatinių išankstinių nustatymų mygtukų nuo 1 iki 6, todėl jie neveiks. STR vis tiek prideda interneto radiją, programėlės išankstinius nustatymus ir transliaciją.",
   "setup.rivalCloudNote": "Šis garsiakalbis vis dar nustatytas kitam debesies pakaitalui, pvz., AfterTouch (serveris {{url}}). Įdiegus STR, jis perjungiamas į STR.",

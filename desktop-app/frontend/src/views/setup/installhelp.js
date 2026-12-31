@@ -121,6 +121,9 @@ const INSTALL_HELP_STEPS = {
   'speaker-not-set-up': ['boseAppSetup', 'boseAppRetry', 'logs'],
   // The speaker is on its own setup Wi-Fi: home Wi-Fi first, by Bose's app.
   'speaker-setup-wifi': ['setupWifi', 'netLogs'],
+  // The speaker is on the network and its settings are back: no Wi-Fi, cable
+  // or stick step changes whether it opens its access.
+  'restarting-after-unlock': ['netRetry', 'logs'],
 };
 
 // INSTALL_HELP_STEPS_NET is the OTA/network-install counterpart of the map
@@ -147,6 +150,7 @@ const INSTALL_HELP_STEPS_NET = {
   'repair-box-restarted': ['repairRestarted', 'netLogs'],
   'speaker-not-set-up': ['boseAppSetup', 'boseAppRetry', 'netLogs'],
   'speaker-setup-wifi': ['setupWifi', 'netLogs'],
+  'restarting-after-unlock': ['netRetry', 'netLogs'],
 };
 const NET_HELP_DEFAULT = ['netOnNetwork', 'netWifi', 'netCable', 'netRetry', 'netLogs'];
 
@@ -326,4 +330,12 @@ export function installHelpHtml(code, isNetwork, box) {
   // other two paths ended up with none.
   return `<div class="setup-help"><b>${escapeHtml(t('setup.helpTitle'))}</b><ul>${items}</ul>`
     + `<p class="small">${escapeHtml(t('setup.helpLogsInstruction'))}</p></div>`;
+}
+
+// accessWaitHint is the line under the access step while a speaker that did not
+// open its access in time gets its settings back and is watched on.
+// remainingMs is set by the backend only then (recoverFailedUnlock).
+export function accessWaitHint(p) {
+  const left = (p && p.phase === 'access' && p.remainingMs) || 0;
+  return left > 0 ? escapeHtml(t('setup.accessLate', { min: Math.ceil(left / 60000) })) : '';
 }

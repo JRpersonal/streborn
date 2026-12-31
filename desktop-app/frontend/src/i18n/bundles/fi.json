@@ -1711,6 +1711,7 @@
   "setup.unplugWiredWpa": "STR on asennettu, ja Wi-Fi-tietosi on tallennettu kaiuttimeen. Kun verkkokaapeli on kiinni, kaiutin pitää Wi-Fi-yhteyden pois päältä. Irrota kaapeli ja irrota sitten kaiuttimen virtajohto 10 sekunniksi: se käynnistyy Wi-Fi-verkkoosi.",
   "setup.unplugNoWifi": "STR on asennettu. Lisää Wi-Fi-verkkosi kaiuttimen asetuksissa, jotta kaiutin pysyy tavoitettavissa. Jos asensit verkkokaapelin kautta, pidä kaapeli kiinni siihen asti.",
   "setup.wifiWriteFailed": "STR on asennettu, mutta Wi-Fi-tietojen tallennus kaiuttimeen epäonnistui. Lisää Wi-Fi kaiuttimen asetuksissa. Jos asensit verkkokaapelin kautta, pidä kaapeli kiinni siihen asti.",
+  "setup.accessLate": "Kaiutin ei ole vielä avannut pääsyä. ST Reborn palauttaa alkuperäiset asetukset, käynnistää kaiuttimen uudelleen ja jatkaa tarkkailua vielä enintään {{min}} min. Pidä kaiutin päällä.",
   "setup.installFirewallHint": "Kaiutin ei vielä saa yhteyttä tähän tietokoneeseen (0 takaisinkutsua). Salli ST Reborn palomuurissa, niin asennus jatkuu.",
   "setup.limitedNote": "Tässä mallissa ei ole laitteen pikavalintapainikkeita 1-6, joten ne eivät toimi. STR tuo silti nettiradion, sovelluksen pikavalinnat ja suoratoiston.",
   "setup.rivalCloudNote": "Tämä kaiutin on yhä määritetty toiselle pilvipalvelun korvaajalle, kuten AfterTouchille (palvelin {{url}}). STR:n asentaminen vaihtaa sen STR:ään.",

@@ -1564,6 +1564,7 @@
   "setup.unplugWiredWpa": "STR kuruldu ve Wi-Fi ağınız hoparlöre kaydedildi. Ağ kablosu takılı olduğu sürece hoparlör Wi-Fi'ı kapalı tutar. Kabloyu çıkarın, ardından hoparlörün elektriğini 10 saniye kesin: Wi-Fi ağınızla açılır.",
   "setup.unplugNoWifi": "STR kuruldu. Wi-Fi'nizi Hoparlör ayarları bölümünde ekleyin, ardından ağ kablosunu çıkarabilirsiniz.",
   "setup.wifiWriteFailed": "STR kuruldu, ancak Wi-Fi'nin hoparlöre kaydedilmesi başarısız oldu. Ağ kablosunu bağlı tutun ve Wi-Fi'yi daha sonra Hoparlör ayarları bölümünde ekleyin.",
+  "setup.accessLate": "Hoparlör erişimini henüz açmadı. ST Reborn özgün ayarlarını geri yüklüyor, hoparlörü yeniden başlatıyor ve en fazla {{min}} dk daha kontrol etmeyi sürdürüyor. Lütfen hoparlörü açık bırakın.",
   "setup.installFirewallHint": "Hoparlör bu bilgisayara henüz ulaşamıyor (0 geri arama). ST Reborn'a güvenlik duvarınızda izin verin, ardından işlem devam etmelidir.",
   "setup.limitedNote": "Bu modelde 1'den 6'ya donanımsal ön ayar düğmeleri yok, bu yüzden çalışmazlar. STR yine de internet radyosu, uygulama ön ayarları ve streaming ekler.",
   "setup.rivalCloudNote": "Bu hoparlör hâlâ AfterTouch gibi başka bir bulut yerine geçen araca ayarlı (sunucu {{url}}). STR'yi kurmak onu STR'ye geçirir.",

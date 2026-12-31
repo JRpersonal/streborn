@@ -410,8 +410,13 @@ func (a *App) installPreflight(r *installRun) bool {
 		// reason alone, and running the unlock again would only restart it a
 		// third time. Report the restart instead of starting another round.
 		if since, ok := recentUnlockReboot(host); ok {
+			// The memory starts when that attempt ended; the restart itself was
+			// sent before its last wait.
+			if sent, ok := sinceTAPReboot(host); ok && sent > since {
+				since = sent
+			}
 			res.Code = "restarting-after-unlock"
-			res.Message = withFW("ST Reborn restarted this speaker "+since.Round(time.Second).String()+" ago after the last install attempt, and it is still starting up.") +
+			res.Message = withFW("ST Reborn restarted this speaker "+since.Round(time.Second).String()+" ago after the last install attempt, and it may still be starting up.") +
 				"\n\n" + stickAdviceFor(noStick, restartingAfterUnlockAdvice, restartingAfterUnlockNoStickAdvice)
 			a.logger.Warn("install_str: preflight, speaker still booting from our own post-unlock restart in an earlier attempt; not unlocking again",
 				"host", host, "since", since.Round(time.Second))
@@ -507,17 +512,10 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 		// connection broke before any "sys reboot" left the speaker running,
 		// so the reachability probes below are measuring it as it is.
 		rebootedByUs = tapRebootSentSince(host, unlockStart)
-		switch {
-		case errors.Is(unlockErr, errUnlockDidNotOpenSSHBoxUp):
-			// The only restart was the unlock's own, minutes ago; the recovery
-			// deliberately left the box running so a late cloud check can still
-			// open its access. So the box is up now, not booting.
-			unlockOutcome = "plain unlock ran but did not open SSH; stock URLs restored and the speaker left running"
-			a.logger.Info("install_str: :17000 plain stick-free unlock did not open SSH; restored stock URLs and left the speaker running", "host", host)
-		case rebootedByUs:
+		if rebootedByUs {
 			unlockOutcome = "unlock ran but did not open SSH; stock URLs restored and speaker restarted"
 			a.logger.Info("install_str: :17000 stick-free unlock did not open SSH; restored stock URLs and restarted the speaker", "host", host)
-		default:
+		} else {
 			unlockOutcome = "unlock ran but did not open SSH; no restart reached the speaker"
 			a.logger.Info("install_str: :17000 stick-free unlock did not open SSH and no restart reached the speaker", "host", host)
 		}
@@ -538,21 +536,6 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 	// releases, 2026-11-18 to 11-23): no firewall, no stick and no second press
 	// changes it, one setup in Bose's own SoundTouch app does. Checked before
 	// the generic restart advice, which would only send the owner round again.
-	// The plain stick-free unlock ran, the box came back from its unlock restart
-	// and is on the network, but it did not open its install access inside the
-	// watch window. ST Reborn did NOT restart it a second time (the plain
-	// injection is a harmless dead .invalid host), so it is up and answering now,
-	// not booting. Checked before the rebootedByUs blocks, whose "still booting"
-	// wording the unlock restart would otherwise trigger: that restart is minutes
-	// old and the box is long back. The box opens its access on its own clock, so
-	// the advice is to wait briefly and try again, with no stick or power cut.
-	if errors.Is(unlockErr, errUnlockDidNotOpenSSHBoxUp) {
-		res.Code = "install-access-late"
-		res.Message = withFW("The speaker at "+host+" came back on the network after ST Reborn opened its install access and restarted it, but it had not opened the access itself when ST Reborn stopped watching.") +
-			"\n\n" + installAccessLateAdvice
-		a.logger.Warn("install_str: plain unlock ran, box back on the network with SSH still closed; left it running (not restarted), advising a retry shortly", "host", host, "unlock", unlockOutcome)
-		return true
-	}
 	if rebootedByUs && errors.Is(unlockErr, errBootstrapAccountRefused) {
 		res.Code = "speaker-not-set-up"
 		res.Message = withFW("The speaker turned down ST Reborn's stand-in account itself (Bose error 1038) and never contacted this PC. "+
@@ -571,7 +554,7 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 		// only into the log (field report 2026-08-04).
 		res.Code = "restarting-after-unlock"
 		res.Message = withFW("The speaker did not open its install access, so ST Reborn put its original settings back and restarted it. "+
-			"It is still booting, which is why it does not answer right now.") +
+			"It may still be starting up, so it can take a moment until it answers again.") +
 			"\n\n" + stickAdviceFor(noStick, restartingAfterUnlockAdvice, restartingAfterUnlockNoStickAdvice)
 		// A factory-fresh box with no Bose account can only be unlocked through
 		// the bootstrap, which needs the speaker to call a helper on THIS PC
@@ -1382,7 +1365,7 @@ type InstallProgress struct {
 	Load        float64 `json:"load"`                // box 1-min load average
 	Threshold   float64 `json:"threshold"`           // calm threshold (per-core scaled)
 	Busy        bool    `json:"busy"`                // true while still waiting to settle
-	RemainingMs int     `json:"remainingMs"`         // until the safety cap fires
+	RemainingMs int     `json:"remainingMs"`         // until the safety cap fires; in "access", what is left of the extra wait
 	ElapsedMs   int     `json:"elapsedMs,omitempty"` // since install start, drives the live timer
 	MargeHits   int     `json:"margeHits,omitempty"` // factory-reset bootstrap: box->PC callbacks so far (0 => firewall?)
 }
@@ -1415,6 +1398,9 @@ func (a *App) emitInstallHeartbeat() {
 	}
 	if a.installMargeHits != nil {
 		p.MargeHits = int(a.installMargeHits())
+	}
+	if left := time.Until(a.installWaitUntil); left > 0 {
+		p.RemainingMs = int(left / time.Millisecond)
 	}
 	a.emitInstallProgress(p)
 }

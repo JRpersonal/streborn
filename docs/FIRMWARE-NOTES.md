@@ -570,6 +570,26 @@ checked when the fault list is read. It is a notice, not an error: the group
 plays on. Nothing of its own is read or written: the syslog reader and the
 gabbo zone frame already deliver both halves.
 
+## A CineMate 220 whose install access opens late, or not at all
+
+On a CineMate 220 (`/info` type `Cinemate`, `sm2`, `lisa`, firmware 27.0.6)
+the stick-free unlock over `:17000` failed on every attempt from 2026-12-27 to
+12-31, with `:22` closed for 180 s and, on 12-31, for 240 s after the restart.
+`:22` was seen open once: in the failure report gathered about two seconds
+after the stock addresses had been written back and the next restart sent
+(2026-12-29 12:03). So the injected command does run on this chassis. What
+starts it is **not known**: a late run from the first start, the write of the
+stock addresses, or the second restart all fit.
+
+Writes over `:17000` do not always survive the restart that follows them. At
+the start of the next attempt `statsServerUrl` and `bmxRegistryUrl` still held
+the unlock's placeholder five times, and once (12-29 11:38) the whole injection
+was back. `:22` was closed at that moment, eleven minutes after the restart.
+
+STR therefore watches `:22` without a gap through the restore and the closing
+restart, and logs each change with its phase (`unlockwatch.go`). Look for
+"install access (port 22)" in a report.
+
 ## A CineMate that joins a group can hang on DOWNLOAD
 
 On a SoundTouch 120 / CineMate 120 (`/info` type `Cinemate`, `sm2`, `lisa`)

@@ -56,6 +56,7 @@ import {
   wireInstallDarkChecklist,
   installHelpHtml,
   installFailureText,
+  accessWaitHint,
 } from './installhelp.js';
 import { showPairAfterInstall } from './stereopair.js';
 
@@ -326,8 +327,8 @@ export async function waitForBoxAfterSetup({ ssid, pass, html, knownBox, wifiFor
           // Let main.js re-read the Windows Firewall rules once, so a real
           // block gets its banner with the one-click fix.
           try { window.dispatchEvent(new CustomEvent('str:firewall-suspect')); } catch { /* no window in tests */ }
-        } else if (p.margeHits > 0) {
-          accessHint = '';
+        } else {
+          accessHint = accessWaitHint(p);
         }
       }
     }
