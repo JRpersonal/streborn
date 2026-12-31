@@ -356,6 +356,8 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	// recall cut waits for. The cut ends here whether or not a speaker is on
 	// the stream (see below).
 	cutBoundary, skipped := false, false
+	// joined: a skip in the Spotify app met a speaker that has just joined.
+	joined := false
 	switch {
 	case htype&0x02 != 0: // BOS
 		cutBoundary = d.keptOwnBoundary || m.skipCutArmed()
@@ -387,8 +389,9 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		// clearly short, with no STR skip or recall cut armed, came from
 		// the Spotify app itself; re-point the box so it drops the old
 		// track's buffered tail (see durQueueMs in Manager).
-		if m.noteTrackBoundaryCutOwn(d.maxGran, d.trackBody, cutBoundary) {
-			skipped = true
+		fresh := d.freshSpeaker()
+		if m.noteTrackBoundaryCutOwn(d.maxGran, d.trackBody, cutBoundary, fresh) {
+			joined, skipped = fresh, !fresh // no second fetch to keep the start for
 		}
 		// A fresh logical stream means the engine is demonstrably
 		// delivering audio: that is the recovery signal the delayed
@@ -537,6 +540,12 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 				// Named apart for the lag measurement below: a skip makes the
 				// box drop its buffer, so the two clocks are mid-jump here and
 				// the number must not be read like a steady-state one.
+				boundary = boxLagReasonAfterSkip
+			} else if joined {
+				// The old song's batch never went out and is not wanted now.
+				d.pending = d.pending[:0]
+				d.dropUnsent()
+				d.leadAnchored = false
 				boundary = boxLagReasonAfterSkip
 			} else if len(d.pending) > 0 {
 				d.flushTo(sink)

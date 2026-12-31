@@ -951,6 +951,18 @@ start of a song, handed it the song from its first page`, with `keptKB` and `kep
 behind `box attached to Ogg stream`. `keptSec` is what the room would have
 missed. Not measured on a speaker yet.
 
+A skip in the Spotify app that meets a speaker with at most 3 s of audio on its
+connection does not re-point it (`freshSpeaker`, discussion #1761): hearing that
+out is shorter than a second fetch, and the re-point took the new song away
+again after it had begun to play. The old song's unsent batch is thrown away and
+the new song goes to the connection that is waiting. In a bundle: `Spotify-app
+skip on a speaker that has just joined`.
+
+Where the time of a re-point goes: `spotify: speaker pointed at the stream`
+(`stateMs` and `sourceMs` are the two now_playing reads, `pushMs` the rest) and
+`upnp: the speaker took a stream` (`setURIms`, `playMs`, one per push). Gaps of
+the engine from 2 s on have a line too, `spotify: a gap in the engine's audio`.
+
 ### Pause and resume from STR keep the song's place (`pausekeep.go`)
 
 Field case (Portable, 2026-12-04): a Spotify preset paused in the app at about

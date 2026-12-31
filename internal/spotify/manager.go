@@ -456,6 +456,10 @@ type Manager struct {
 	// actually plays (#14). nil until wired. lastActivate debounces it.
 	onActivate   func(context.Context)
 	lastActivate time.Time
+	// freshSkipAt is the lastActivate a skip on a speaker that had just joined
+	// stamped without a re-point, beforeFreshSkip the one it replaced
+	// (noteTrackBoundaryCutOwn): the next skip's re-point goes by the latter.
+	freshSkipAt, beforeFreshSkip time.Time
 	// activateBackoff grows each time the box re-attaches to the Ogg stream in a
 	// rapid storm (the INVALID_SOURCE re-point loop: the box keeps dropping and
 	// re-fetching, heard as the song restarting every minute). While it is set,

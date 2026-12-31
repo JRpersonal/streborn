@@ -354,14 +354,15 @@ func cutShortOfDuration(prevGran, prevBody, durMs int64) bool {
 // boundary with no known duration (agent restarted mid-play) is
 // conservatively treated as natural.
 func (m *Manager) noteTrackBoundaryCut(prevGran, prevBody int64) {
-	m.noteTrackBoundaryCutOwn(prevGran, prevBody, false)
+	m.noteTrackBoundaryCutOwn(prevGran, prevBody, false, false)
 }
 
 // noteTrackBoundaryCutOwn is noteTrackBoundaryCut for a boundary the drain
 // already knows to be STR's own (own): a skip's boundary whose cut was
-// consumed before the boundary reached this point (pauseskip.go). It reports
-// whether the boundary was a skip in the Spotify app.
-func (m *Manager) noteTrackBoundaryCutOwn(prevGran, prevBody int64, own bool) bool {
+// consumed before the boundary reached this point (pauseskip.go). fresh says
+// the speaker has next to nothing of the old song (freshSpeaker), and is not
+// re-pointed. It reports whether the boundary was a skip in the Spotify app.
+func (m *Manager) noteTrackBoundaryCutOwn(prevGran, prevBody int64, own, fresh bool) bool {
 	m.mu.Lock()
 	endedMs := m.streamTrackDurMs
 	m.streamTrackDurMs = m.loadedTrackDurMs
@@ -377,13 +378,45 @@ func (m *Manager) noteTrackBoundaryCutOwn(prevGran, prevBody int64, own bool) bo
 	if armed || prevGran < minAppSkipPlayedSec*vorbisRate || !cutShortOfDuration(prevGran, prevBody, endedMs) {
 		return false
 	}
-	m.logger.Info("spotify: mid-track boundary without an STR skip (Spotify-app skip), re-pointing the box to drop its buffered tail",
-		"playedSec", prevGran/vorbisRate, "durationSec", endedMs/1000)
 	// Stamp the boundary like an STR skip would, so the webui's soft-skip
 	// bookkeeping (LastSkipBoundary consumers) sees a consistent timeline.
 	m.noteSkipBoundary()
+	if fresh {
+		// A re-point only took the new song away again once it had begun to
+		// play (discussion #1761).
+		m.mu.Lock()
+		// A context change that comes with this skip must not re-point the
+		// speaker either, so the shared debounce starts here. A further skip
+		// is not held back by it (repointForForeignSkip).
+		m.beforeFreshSkip, m.freshSkipAt = m.lastSkipRepointLocked(), now
+		m.lastActivate = now
+		m.mu.Unlock()
+		m.logger.Info("spotify: Spotify-app skip on a speaker that has just joined, the new song goes to it directly",
+			"playedSec", prevGran/vorbisRate, "durationSec", endedMs/1000)
+		return true
+	}
+	m.logger.Info("spotify: mid-track boundary without an STR skip (Spotify-app skip), re-pointing the box to drop its buffered tail",
+		"playedSec", prevGran/vorbisRate, "durationSec", endedMs/1000)
 	m.repointForForeignSkip()
 	return true
+}
+
+// freshSpeakerSec is the audio of the old song a skip leaves with a speaker
+// that has just joined: hearing it out is shorter than a second fetch of the
+// stream.
+const freshSpeakerSec = 3
+
+// freshSpeaker reports whether the speaker on the stream was sent at most
+// freshSpeakerSec of audio on this connection.
+func (d *oggDrain) freshSpeaker() bool {
+	m := d.m
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.sink == nil {
+		return false
+	}
+	return m.sinkFirstAudioAt.IsZero() ||
+		!m.lagRebase && !m.lagBaseAt.IsZero() && d.deliveredBase+d.flushed-m.lagBaseGran <= freshSpeakerSec*vorbisRate
 }
 
 // skipCutArmed reports whether an armed user skip is awaiting its track

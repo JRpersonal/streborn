@@ -1880,6 +1880,7 @@ func (m *Manager) maybeActivateFor(appPlay bool) {
 // armRepoint applies the shared re-point debounces (activate callback wired,
 // not within maybeActivate's window, not suppressed) and, when the re-point
 // may fire, stamps them and returns the callback to run. Nil means stand down.
+// skip says a skip in the Spotify app asks (lastSkipRepointLocked).
 //
 // It also keeps the engine playing across the re-point, exactly as
 // SetRecalling does for a preset recall. The UPnP push the callback performs
@@ -1892,11 +1893,15 @@ func (m *Manager) maybeActivateFor(appPlay bool) {
 // long an album runs before Spotify moves to the next context and triggers
 // this path (field bundle 2026-07-27, seven boxes, every occurrence). PR #454
 // closed the identical hole for hardware presets and missed this one.
-func (m *Manager) armRepoint() func(context.Context) {
+func (m *Manager) armRepoint(skip bool) func(context.Context) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	cb := m.onActivate
-	if cb == nil || time.Since(m.lastActivate) < 5*time.Second ||
+	last := m.lastActivate
+	if skip {
+		last = m.lastSkipRepointLocked()
+	}
+	if cb == nil || time.Since(last) < 5*time.Second ||
 		time.Now().Before(m.suppressActivateUntil) || m.speakerHeldLocked(time.Now()) {
 		return nil
 	}
@@ -1916,6 +1921,15 @@ func (m *Manager) armRepoint() func(context.Context) {
 	return cb
 }
 
+// lastSkipRepointLocked is lastActivate as a skip's re-point sees it: without
+// the stamp of a skip that re-pointed nothing. mu held.
+func (m *Manager) lastSkipRepointLocked() time.Time {
+	if !m.freshSkipAt.IsZero() && m.lastActivate.Equal(m.freshSkipAt) {
+		return m.beforeFreshSkip
+	}
+	return m.lastActivate
+}
+
 // repointForForeignSkip drops the box's buffered tail after a skip that came
 // from the Spotify app itself (noteTrackBoundaryCut). It requires an attached
 // sink on top of the shared debounces: a paused or detached box must not be
@@ -1927,7 +1941,7 @@ func (m *Manager) repointForForeignSkip() {
 	if !attached {
 		return
 	}
-	cb := m.armRepoint()
+	cb := m.armRepoint(true)
 	if cb == nil {
 		return
 	}
@@ -1938,7 +1952,7 @@ func (m *Manager) repointForForeignSkip() {
 // attached, so a playlist switch from the app flushes the box buffer and plays
 // the new stream promptly. Debounced and shares lastActivate with maybeActivate.
 func (m *Manager) repointBox(from, to string) {
-	cb := m.armRepoint()
+	cb := m.armRepoint(false)
 	if cb == nil {
 		return
 	}
