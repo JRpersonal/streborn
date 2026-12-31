@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"syscall"
@@ -14,6 +15,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/JRpersonal/streborn/internal/webui"
 	usbstick "github.com/JRpersonal/streborn/usb-stick"
 )
 
@@ -373,6 +375,81 @@ func TestBootstrapRebootTellsALateAcceptanceFromALostWrite(t *testing.T) {
 	stampFile = filepath.Join(t.TempDir(), "no-dir", "stamp")
 	if ok, _ := claim("v3"); ok {
 		t.Error("without a stamp nothing stops a reboot loop")
+	}
+}
+
+// The test above swaps the registration out, so it cannot see where the real
+// one goes.
+func TestBootScriptRefusalsAreRegisteredWithTheDebugState(t *testing.T) {
+	if reflect.ValueOf(bootScriptRegister).Pointer() != reflect.ValueOf(webui.RegisterDebugSection).Pointer() {
+		t.Error("boot_scripts_refused does not go to webui.RegisterDebugSection, so /api/debug/state never shows it")
+	}
+}
+
+// A good script that did not get onto the NAND is no refusal, and the section
+// must say which of the two it was.
+func TestFailedBootScriptInstallShowsInDebugState(t *testing.T) {
+	needShell(t)
+	clearRefusals(t)
+	swap(t, &bootScriptRegister, func(string, func() any) {})
+	dir := t.TempDir()
+	stick, nand := filepath.Join(dir, "run.sh"), filepath.Join(dir, "run-override.sh")
+	put(t, stick, goodScript, 0o600)
+	logger := slog.New(slog.DiscardHandler)
+	writers := map[string]func(){
+		bootScriptFromStick: func() { syncRunOverride(logger, stick, nand) },
+		bootScriptFromAgent: func() {
+			syncBootFiles(logger, fstest.MapFS{"run.sh": {Data: []byte(goodScript)}}, []bootstrapTarget{{"run.sh", nand, "a"}})
+		},
+	}
+	realWrite, realSync := bootScriptWrite, bootScriptSync
+	swap(t, &bootScriptWrite, realWrite)
+	swap(t, &bootScriptSync, realSync)
+	for source, run := range writers {
+		for want, breakIt := range map[string]func(){
+			syscall.ENOSPC.Error(): func() { bootScriptWrite = writeHalf },
+			syscall.EIO.Error():    func() { bootScriptSync = func(*os.File) error { return syscall.EIO } },
+		} {
+			put(t, nand, "echo old\n", 0o600)
+			breakIt()
+			run()
+			bootScriptWrite, bootScriptSync = realWrite, realSync
+			got, _ := bootScriptsRefused().([]map[string]string)
+			if len(got) != 1 || got[0]["source"] != source || got[0]["file"] != nand ||
+				!strings.HasPrefix(got[0]["reason"], bootScriptNotWritten) || !strings.Contains(got[0]["reason"], want) {
+				t.Errorf("%s, %s: the section says %v", source, want, got)
+			}
+			wantFile(t, nand, "echo old\n")
+			run()
+			if got, _ := bootScriptsRefused().([]map[string]string); len(got) != 0 {
+				t.Errorf("%s, %s: still listed after it was written: %v", source, want, got)
+			}
+			wantFile(t, nand, goodScript)
+		}
+	}
+}
+
+// The call to claimBootstrapReboot is all that stands between a NAND that does
+// not keep a write and a speaker that restarts at every start.
+func TestBootstrapRebootsOnlyOncePerVersion(t *testing.T) {
+	clearRefusals(t)
+	dir := t.TempDir()
+	swap(t, &stickReadMarkPath, filepath.Join(dir, "no-stick"))
+	swap(t, &wlanModePath, filepath.Join(dir, "no-wlan-mode"))
+	swap(t, &bootstrapRebootStampPath, filepath.Join(dir, "stamp"))
+	reboots := 0
+	swap(t, &bootstrapReboot, func(*slog.Logger) { reboots++ })
+	logger := slog.New(slog.DiscardHandler)
+	for start := 1; start <= 3; start++ {
+		maybeRebootAfterBootstrapSync(logger)
+		if reboots != 1 {
+			t.Fatalf("start %d: %d reboots so far, want exactly 1", start, reboots)
+		}
+	}
+	bootstrapRebootStampPath = filepath.Join(dir, "no-dir", "stamp")
+	maybeRebootAfterBootstrapSync(logger)
+	if reboots != 1 {
+		t.Error("rebooted without a stamp, so nothing stops the next one")
 	}
 }
 

@@ -130,6 +130,10 @@ const (
 	bootScriptFromAgent = "embedded"
 )
 
+// bootScriptNotWritten starts the reason when the script itself was fine but
+// did not get onto the NAND (full, or a write or flush error).
+const bootScriptNotWritten = "could not be written: "
+
 type bootScriptKey struct{ target, source string }
 
 type bootScriptRefusal struct {
@@ -142,9 +146,10 @@ var (
 	bootScriptRefusals = map[bootScriptKey]bootScriptRefusal{}
 )
 
-// noteBootScript records whether the script from source was refused for target
-// (reason "" means it was not). The first refusal adds the boot_scripts_refused
-// section to /api/debug/state; without one the section is absent.
+// noteBootScript records why the script from source is not in place at target:
+// refused, or not written (reason "" means it is in place). The first reason
+// adds the boot_scripts_refused section to /api/debug/state; without one the
+// section is absent.
 func noteBootScript(target, source, reason string) {
 	bootScriptMu.Lock()
 	defer bootScriptMu.Unlock()
@@ -182,7 +187,8 @@ func bootScriptsRefused() any {
 	return out
 }
 
-// refusedEmbedded lists the targets whose embedded script this run refused.
+// refusedEmbedded lists the targets whose embedded script this run refused or
+// could not write.
 func refusedEmbedded() []string {
 	bootScriptMu.Lock()
 	defer bootScriptMu.Unlock()
@@ -198,7 +204,8 @@ func refusedEmbedded() []string {
 
 // claimBootstrapReboot says whether the one reboot for this set of embedded
 // boot files is still free, and takes it. The stamp file at path holds the
-// fingerprint and, one per line below it, the scripts refused at that time.
+// fingerprint and, one per line below it, the scripts refused or not written
+// at that time.
 func claimBootstrapReboot(logger *slog.Logger, path, stamp string) bool {
 	refused := refusedEmbedded()
 	content := strings.Join(append([]string{stamp}, refused...), "\n") + "\n"
@@ -206,9 +213,9 @@ func claimBootstrapReboot(logger *slog.Logger, path, stamp string) bool {
 	lines := strings.Fields(string(prev))
 	rebooted := len(lines) > 0 && lines[0] == stamp
 	if rebooted {
-		// A script refused back then and written only now differs for that
-		// reason, not because the NAND lost it. Forget the refusal, so a write
-		// that really does not persist is still reported at the next start.
+		// A script refused or not written back then and in place only now differs
+		// for that reason, not because the NAND lost it. Forget it here, so a
+		// write that really does not persist is still reported at the next start.
 		var accepted []string
 		for _, l := range lines[1:] {
 			if i := sort.SearchStrings(refused, l); i == len(refused) || refused[i] != l {
@@ -220,7 +227,7 @@ func claimBootstrapReboot(logger *slog.Logger, path, stamp string) bool {
 				"stamp", stamp)
 			return false
 		}
-		logger.Warn("bootstrap reboot: a boot script this speaker refused earlier is now in place; no second reboot for this version, it runs from the next boot on",
+		logger.Warn("bootstrap reboot: a boot script this speaker refused or could not write earlier is now in place; no second reboot for this version, it runs from the next boot on",
 			"scripts", accepted, "stamp", stamp)
 	}
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {

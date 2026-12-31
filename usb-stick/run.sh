@@ -1293,6 +1293,15 @@ install_boot_script() {
         rm -f "$_ibs_new" 2>/dev/null
         return 1
     fi
+    # bash skips NUL bytes without a word, so sh -n often passes a copy with a
+    # zeroed block. No script has one. Refuse only when bytes really vanish: a
+    # tr that fails adds the whole file through cat, a wc that fails counts
+    # nothing, and either way a good script gets in.
+    _ibs_tsz=$({ tr -d '\000' < "$_ibs_new" || cat "$_ibs_new"; } 2>/dev/null | wc -c 2>/dev/null | tr -d " \t")
+    if [ "${_ibs_tsz:-$_ibs_nsz}" -lt "$_ibs_nsz" ] 2>/dev/null; then
+        rm -f "$_ibs_new" 2>/dev/null
+        return 1
+    fi
     # A script the box's own shell cannot parse must never become the boot
     # path. This is what catches a SOURCE that is itself half-written.
     sh -n "$_ibs_new" 2>/dev/null || { rm -f "$_ibs_new" 2>/dev/null; return 1; }
