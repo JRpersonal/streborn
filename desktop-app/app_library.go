@@ -732,8 +732,9 @@ type LibrarySearchResult struct {
 	// action is missing or broken is NOT in here; it is walked instead (#1705).
 	Unanswered []string `json:"unanswered,omitempty"`
 	// Incomplete names the servers whose folders had to be walked (they cannot
-	// search themselves) and whose walk could not cover the whole library in
-	// the time and reads a search has. Their hits are in Items; more of their
+	// search themselves, or their own search is not to be trusted when it finds
+	// nothing) and whose walk could not cover the whole library in the time and
+	// reads a search has. Their hits are in Items; more of their
 	// library may match.
 	Incomplete []string `json:"incomplete,omitempty"`
 	// Partial is true when the list is not the whole answer: a server had more
@@ -878,7 +879,13 @@ func librarySearchOne(ctx context.Context, srv dlna.Server, query, field string)
 		return out
 	}
 
-	return librarySearchWalk(ctx, srv, query, field, out)
+	out = librarySearchWalk(ctx, srv, query, field, out)
+	// The server searched everything itself and found nothing: a walk cut
+	// short takes nothing away from that answer (discussion #2967).
+	if err == nil && out.Err == nil && len(out.Items) == 0 && dlna.SearchesWholeLibrary(srv) {
+		out.Incomplete = false
+	}
+	return out
 }
 
 // errSearchHungBefore is the SearchErr of a server walked without asking,

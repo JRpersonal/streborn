@@ -1900,16 +1900,26 @@ export async function libraryWholeSearch(query, field, all = false) {
   renderLibrary();
 }
 
+// librarySearchedNames names the servers a search was sent to: the one it was
+// limited to, or all of them.
+function librarySearchedNames(s) {
+  return libState.servers.filter((srv) => !s.udn || srv.udn === s.udn)
+    .map((srv) => srv.friendlyName || srv.address).filter(Boolean);
+}
+
 // libraryWholeSearchNote picks the one note under the results, in the phone
 // page's order: a server that did not answer, then a partial list, then no hits.
 // A partial list is one of two things (#1705): a server whose folders could not
-// all be looked through in time (named), or one with more hits than it hands
-// over at once, the only case a more exact search helps.
+// all be looked through (named), or one with more hits than it hands over at
+// once. A partial search without any hit has no list to be incomplete: it says
+// that nothing was found and that only part was searched, in the phone page's
+// words (#2967).
 function libraryWholeSearchNote(s) {
   if (s.unanswered.length) return t('library.wholeSearchOffline', { name: s.unanswered.join(', ') });
+  if (!s.items.length && ((s.incomplete || []).length || s.partial)) return t('library.wholeSearchNonePartial');
   if ((s.incomplete || []).length) return t('library.wholeSearchIncomplete', { name: s.incomplete.join(', ') });
   if (s.partial) return t('library.wholeSearchPartial');
-  if (!s.items.length) return t('library.wholeSearchNone');
+  if (!s.items.length) return s.udn ? t('library.wholeSearchNoHits', { names: librarySearchedNames(s).join(', ') }) : t('library.wholeSearchNone');
   return '';
 }
 
@@ -1920,14 +1930,16 @@ function libraryWholeSearchNote(s) {
 // already has its own note and is left out here. '' while nothing was asked.
 function libraryWholeSearchCoverage(s) {
   if (s.loading) return '';
+  // Nothing on the one server that was searched: the note names it already.
+  if (s.udn && !s.items.length && !s.unanswered.length && !s.partial) return '';
   const named = (list, name) => (list || []).some((x) => String(x).includes(name));
-  const asked = libState.servers.filter((srv) => !s.udn || srv.udn === s.udn)
-    .map((srv) => srv.friendlyName || srv.address).filter(Boolean)
-    .filter((name) => !named(s.unanswered, name));
+  const asked = librarySearchedNames(s).filter((name) => !named(s.unanswered, name));
   if (!asked.length) return '';
   const hits = new Set(s.items.map((it) => it.server).filter(Boolean));
-  // One server with hits has no other to report as empty.
-  const empty = s.udn && s.items.length ? [] : asked.filter((name) => !hits.has(name) && !named(s.incomplete, name));
+  // One server with hits has no other to report as empty, and without any hit
+  // the note above has said that nothing was found.
+  const tell = !s.udn && (s.items.length || s.unanswered.length);
+  const empty = !tell ? [] : asked.filter((name) => !hits.has(name) && !named(s.incomplete, name));
   const lines = [t('library.wholeSearchAsked', { names: asked.join(', ') })];
   if (empty.length) lines.push(t('library.wholeSearchNoHits', { names: empty.join(', ') }));
   return lines.join(' ');
@@ -1947,7 +1959,7 @@ function libraryWholeSearchBox() {
         <select id="libWholeField">${opts}</select>
         <button class="btn btn-mini" id="libWholeBtn">${escapeHtml(t('library.wholeSearchBtn'))}</button>
       </div>${scope ? `
-      <p class="muted small library-search-scope">${escapeHtml(scope)}</p>` : ''}`;
+      <p class="library-search-scope">${escapeHtml(scope)}</p>` : ''}`;
 }
 
 // libraryWholeSearchBody lists the hits the way the phone page does: the title,

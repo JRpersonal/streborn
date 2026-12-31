@@ -474,6 +474,10 @@ func (s *Server) searchOneServerBy(ctx context.Context, srv dlna.Server, q, fiel
 		// shows file names).
 		s.logger.Info("library search: Search answered nothing, walking the tree (bounded)",
 			"server", srv.FriendlyName, "q", q, "field", field)
+		items, partial := s.walkOneServerBy(ctx, srv, q, field)
+		// The server searched everything itself: a walk cut short takes nothing
+		// away from its answer (discussion #2967).
+		return items, partial && (len(items) > 0 || !dlna.SearchesWholeLibrary(srv))
 	}
 	return s.walkOneServerBy(ctx, srv, q, field)
 }

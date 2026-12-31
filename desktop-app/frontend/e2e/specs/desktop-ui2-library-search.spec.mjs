@@ -63,7 +63,7 @@ test.describe('UI 2.0 Library search', () => {
       await search(page, 'zzz', 'artist');
       const empty = lib(page).locator('.lib2-state');
       await expect(empty).toHaveAttribute('role', 'status');
-      await expect(empty.locator('.lib2-state-title')).toHaveText(en('library.wholeSearchNone'));
+      await expect(empty.locator('.lib2-state-title')).toHaveText(en('library.wholeSearchNoHits', { names: NAS }));
       await expect(empty.locator('.lib2-state-body')).toHaveText(en('ui2.feedback.tryAnotherField', { field: en('library.fieldAll') }));
       const again = lib(page).locator('#lib2SearchFocus');
       await expect(again).toHaveText(en('ui2.library.searchAgain'));
@@ -77,10 +77,23 @@ test.describe('UI 2.0 Library search', () => {
       await openLibrary(page);
       await search(page, 'zzz', 'any');
       const empty = lib(page).locator('.lib2-state');
-      await expect(empty.locator('.lib2-state-title')).toHaveText(en('library.wholeSearchNone'));
+      await expect(empty.locator('.lib2-state-title')).toHaveText(en('library.wholeSearchNoHits', { names: NAS }));
       await expect(empty.locator('.lib2-state-body')).toHaveCount(0);
       await expect(lib(page).locator('#lib2SearchFocus')).toBeVisible();
     });
+  });
+});
+
+test.describe('no hits, and only part of the library searched', () => {
+  test.use({ ui2: true, scenario: { bindings: { SearchLibrary: { value: { items: [], unanswered: [], incomplete: [NAS], partial: true } } } } });
+
+  test('8. says that nothing was found, in the phone page\'s words (#2967)', async ({ app }) => {
+    const { page } = app;
+    await openLibrary(page);
+    await search(page, 'xz', 'any');
+    await expect(lib(page).locator('.lib2-note[role="status"]')).toHaveText(en('library.wholeSearchNonePartial'));
+    await expect(lib(page).locator('.lib2-search-coverage')).toHaveText(en('library.wholeSearchAsked', { names: NAS }));
+    await expect(lib(page)).not.toContainText(en('library.wholeSearchIncomplete', { name: NAS }));
   });
 });
 

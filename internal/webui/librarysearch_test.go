@@ -397,6 +397,17 @@ func TestLibrarySearchReportsPartialOnBudget(t *testing.T) {
 	if _, browses := f.counts(); browses > libraryWalkMaxBrowses {
 		t.Errorf("the browse budget was exceeded: %d calls", browses)
 	}
+
+	// MinimServer searched all of it itself before the walk (discussion #2967):
+	// its empty answer is about the whole library. One whose Search failed is not.
+	srv.ModelName = "MinimServer"
+	if items, partial := s.searchOneServer(context.Background(), srv, "no such song"); len(items) != 0 || partial {
+		t.Errorf("MinimServer: got %d items, partial %v; want its empty answer as complete", len(items), partial)
+	}
+	f.searchFaults = true
+	if _, partial := s.searchOneServer(context.Background(), srv, "no such song"); !partial {
+		t.Error("MinimServer without an answer from its Search: a walk cut short is partial")
+	}
 }
 
 // The same file is reachable through the Songs list, its album and the folder

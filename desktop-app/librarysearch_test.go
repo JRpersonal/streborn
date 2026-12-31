@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -119,6 +120,37 @@ func TestSearchLibraryAsksOnlyTheChosenServer(t *testing.T) {
 	asked = nil
 	if _, err = a.SearchLibrary("limelight", dlna.SearchAny, "uuid:gone"); err == nil || len(asked) != 0 {
 		t.Fatalf("asked %v, err %v; want an error and nothing asked", asked, err)
+	}
+}
+
+// Discussion #2967: MinimServer searched its whole library and had nothing for
+// "Xz"; the walk after it stopped at its read budget, and the app said that
+// MinimServer cannot search by itself. Its own empty answer is complete, that
+// of any other server is not (the FRITZ!Box quirk of #666).
+func TestLibrarySearchOneEmptyMinimServerAnswerIsComplete(t *testing.T) {
+	children := map[string]dlnatest.Container{}
+	var root dlnatest.Container
+	for i := 0; i < librarySearchMaxBrowses+10; i++ {
+		id := fmt.Sprintf("c%d", i)
+		root.Folders = append(root.Folders, dlnatest.Folder{ID: id, Title: id})
+		children[id] = dlnatest.Container{Tracks: []dlnatest.Track{{ID: "t" + id, Title: "Filler", URL: "http://192.0.2.10/" + id}}}
+	}
+	children["0"] = root
+	for _, c := range []struct {
+		model      string
+		faults     bool
+		incomplete bool
+	}{
+		{"MinimServer", false, false},
+		{"MinimServer", true, true}, // no answer from its Search: the walk is all there is
+		{"FRITZ!Box", false, true},
+	} {
+		srv := fakeLibraryServer(t, "server", &dlnatest.FakeCDS{SearchFaults: c.faults, Children: children})
+		srv.ModelName = c.model
+		res := librarySearchOne(context.Background(), srv, "xz", dlna.SearchAny)
+		if res.Err != nil || len(res.Items) != 0 || res.Path != searchPathWalk || res.Incomplete != c.incomplete {
+			t.Errorf("%s, Search faults %v: got %+v, want incomplete=%v", c.model, c.faults, res, c.incomplete)
+		}
 	}
 }
 
