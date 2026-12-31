@@ -172,6 +172,9 @@ type App struct {
 	// (discovery_remembered.go). Guarded by discMu.
 	remembered       []knownSpeaker
 	rememberedLoaded bool
+	// firstSearch is closed once the first speaker search of this run has
+	// ended, and nil before one began. Guarded by discMu.
+	firstSearch chan struct{}
 
 	// otaPinned maps a speaker IP to the time STR last initiated an agent OTA
 	// on it. During the post-OTA reboot the agent is down while the box's stock

@@ -34,6 +34,7 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 	if timeoutSec <= 0 {
 		timeoutSec = 6
 	}
+	defer a.beginSearch()()
 	ctx, cancel := context.WithTimeout(a.appCtx(), time.Duration(timeoutSec)*time.Second)
 	defer cancel()
 
@@ -288,6 +289,19 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 		return out[i].Host < out[j].Host
 	})
 	return out, nil
+}
+
+// beginSearch notes that a speaker search runs. The func it returns ends it,
+// which only matters for the first one of this run (firstSearch).
+func (a *App) beginSearch() (end func()) {
+	a.discMu.Lock()
+	defer a.discMu.Unlock()
+	if a.firstSearch != nil {
+		return func() {}
+	}
+	done := make(chan struct{})
+	a.firstSearch = done
+	return func() { close(done) }
 }
 
 // upsertSighting folds one sighting into this cycle's result set, keyed by
