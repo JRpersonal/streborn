@@ -17,9 +17,18 @@
 //	  "androidGroup": "https://groups.google.com/g/...",            // beta, Android step 1
 //	  "androidOptIn": "https://play.google.com/apps/testing/...",   // beta, Android step 2
 //	  "feedback":     "https://github.com/JRpersonal/streborn/discussions/...",
-//	  "iosStore":     "https://apps.apple.com/app/...",             // store
+//	  "iosStore":     "https://apps.apple.com/app/...",             // store, or beta with only the iPhone app out
 //	  "androidStore": "https://play.google.com/store/apps/details?id=de.streborn.app"
 //	}
+//
+// The two platforms need not reach their stores together. In state "beta" a
+// store link moves its own platform to its store way and drops that platform's
+// beta links, while the other platform keeps its beta steps ("beta" with
+// iosStore: the iPhone app comes from the App Store, Android stays in the
+// closed test). With both store links set, "beta" reads as "store". STR
+// versions up to v1.26.3 ignore the store links in state "beta" and go on
+// showing the beta links, so the file keeps "ios" filled next to "iosStore" for
+// them, and no new state value may be invented: they would read it as "off".
 //
 // A bare object of that shape (no "mobileBeta" key around it) is read too.
 // update-check.php, which the desktop app's update banner asks, passes only its
@@ -117,9 +126,17 @@ func Parse(b []byte) Config {
 		IOSStore:     checkURL(str("iosStore"), "apps.apple.com", ""),
 		AndroidStore: checkURL(str("androidStore"), "play.google.com", ""),
 	}
+	if c.State == StateBeta && c.IOSStore != "" && c.AndroidStore != "" {
+		c.State = StateStore
+	}
 	switch c.State {
 	case StateBeta:
-		c.IOSStore, c.AndroidStore = "", ""
+		if c.IOSStore != "" {
+			c.IOS = ""
+		}
+		if c.AndroidStore != "" {
+			c.AndroidGroup, c.AndroidOptIn = "", ""
+		}
 	case StateStore:
 		c.IOS, c.AndroidGroup, c.AndroidOptIn = "", "", ""
 	default:

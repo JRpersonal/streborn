@@ -18,13 +18,42 @@ const (
 )
 
 func TestParseBetaKeepsTheLinksOnTheirHosts(t *testing.T) {
-	c := Parse([]byte(`{"state":"beta","ios":"` + tf + `","androidGroup":"` + grp + `","androidOptIn":"` + optIn + `","feedback":"` + fb + `","iosStore":"` + ios + `"}`))
+	c := Parse([]byte(`{"state":"beta","ios":"` + tf + `","androidGroup":"` + grp + `","androidOptIn":"` + optIn + `","feedback":"` + fb + `"}`))
 	want := Config{State: StateBeta, IOS: tf, AndroidGroup: grp, AndroidOptIn: optIn, Feedback: fb}
 	if c != want {
-		t.Fatalf("got %+v, want %+v (store links must not show during the beta)", c, want)
+		t.Fatalf("got %+v, want %+v", c, want)
 	}
 	if !c.Open() {
 		t.Fatal("a beta with links is open")
+	}
+}
+
+func TestParseBetaWithOneStoreLinkMovesOnlyThatPlatform(t *testing.T) {
+	links := `"ios":"` + tf + `","androidGroup":"` + grp + `","androidOptIn":"` + optIn + `","feedback":"` + fb + `"`
+	for name, tc := range map[string]struct {
+		store string
+		want  Config
+	}{
+		"iPhone in the App Store": {
+			`"iosStore":"` + ios + `","androidStore":""`,
+			Config{State: StateBeta, IOSStore: ios, AndroidGroup: grp, AndroidOptIn: optIn, Feedback: fb},
+		},
+		"Android in Google Play": {
+			`"androidStore":"` + play + `"`,
+			Config{State: StateBeta, IOS: tf, AndroidStore: play, Feedback: fb},
+		},
+		"both": {
+			`"iosStore":"` + ios + `","androidStore":"` + play + `"`,
+			Config{State: StateStore, IOSStore: ios, AndroidStore: play, Feedback: fb},
+		},
+		"a link on another host leaves the beta way": {
+			`"iosStore":"https://example.com/app/id1"`,
+			Config{State: StateBeta, IOS: tf, AndroidGroup: grp, AndroidOptIn: optIn, Feedback: fb},
+		},
+	} {
+		if c := Parse([]byte(`{"state":"beta",` + links + `,` + tc.store + `}`)); c != tc.want {
+			t.Errorf("%s: got %+v, want %+v", name, c, tc.want)
+		}
 	}
 }
 

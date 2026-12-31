@@ -119,6 +119,58 @@ test.describe('phone: the beta open, on an iPhone', () => {
   });
 });
 
+// One platform in its store, the other still in beta: a phone reads only about
+// its own app, a computer about both. Somebody who closed the beta note sees
+// the store news once.
+const APP_STORE = 'https://apps.apple.com/app/id6851684276';
+const PLAY = 'https://play.google.com/store/apps/details?id=de.streborn.app';
+const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const COMPUTER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const IOS_OUT = { ...BETA, iosStore: APP_STORE };
+const ANDROID_OUT = { ...BETA, androidStore: PLAY };
+const TESTFLIGHT = 'https://apps.apple.com/app/testflight/id899247664';
+for (const c of [
+  { name: 'iphone', cfg: IOS_OUT, ua: PHONE.USER_AGENT, note: ['abIosStoreNow'], intro: ['abIosStoreNow', 'abWhat'], links: [APP_STORE], again: true, never: /beta|TestFlight|Android \(/i },
+  { name: 'android', cfg: IOS_OUT, ua: ANDROID_UA, note: ['abAndroidBetaNow'], intro: ['abAndroidBetaNow', 'abWhat', 'abBugs'], links: [BETA.androidGroup, BETA.androidOptIn], again: false, never: /App Store|iPhone \(/ },
+  { name: 'computer', cfg: IOS_OUT, ua: COMPUTER_UA, note: ['abIosStoreNow', 'abAlsoAndroidBeta'], intro: ['abIosStoreNow', 'abAlsoAndroidBeta', 'abWhat'], links: [APP_STORE, BETA.androidGroup, BETA.androidOptIn], again: true, never: /TestFlight/ },
+  { name: 'iphone, Android out', cfg: ANDROID_OUT, ua: PHONE.USER_AGENT, note: ['abIosBetaNow'], intro: ['abIosBetaNow', 'abWhat', 'abBugs'], links: [TESTFLIGHT, BETA.ios], again: false, never: /Google Play|Android \(/ },
+  { name: 'android, Android out', cfg: ANDROID_OUT, ua: ANDROID_UA, note: ['abAndroidStoreNow'], intro: ['abAndroidStoreNow', 'abWhat'], links: [PLAY], again: true, never: /beta|TestFlight|iPhone \(/i },
+  { name: 'computer, Android out', cfg: ANDROID_OUT, ua: COMPUTER_UA, note: ['abAndroidStoreNow', 'abAlsoIosBeta'], intro: ['abAndroidStoreNow', 'abAlsoIosBeta', 'abWhat'], links: [TESTFLIGHT, BETA.ios, PLAY], again: true, never: /tester group/ },
+]) {
+  test.describe(`phone: one app in its store, on ${c.name}`, () => {
+    test.use({ phoneOverrides: { '/api/mobile-beta': { body: c.cfg } }, userAgent: c.ua });
+
+    test('note and card fit this device', async ({ phone }) => {
+      const { page } = phone;
+      const text = (keys) => page.evaluate((ks) => ks.map((k) => window.T[k]).join(' '), keys);
+      const note = page.locator('#appBetaNote'), card = page.locator('#appBetaCard');
+      await expect(page.locator('#appBetaNoteTxt')).toHaveText(await text(c.note));
+      if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/mixed-phone-${c.name.replace(/\W+/g, '-')}-note.png`, animations: 'disabled' });
+      await page.locator('#appBetaNoteOpen').click();
+      await expect(card).toBeVisible();
+      await expect(page.locator('#appBetaIntro')).toHaveText(await text(c.intro));
+      expect(await card.locator('#appBetaWays a').evaluateAll((as) => as.map((a) => a.href))).toEqual(c.links);
+      await expect(card.locator('#appBetaIntro, #appBetaWays').filter({ hasText: c.never })).toHaveCount(0);
+      if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/mixed-phone-${c.name.replace(/\W+/g, '-')}-card.png`, animations: 'disabled' });
+      await page.reload();
+      await expect(page.locator('#appBetaCard')).toHaveJSProperty('hidden', false);
+      await expect(note).toBeHidden();
+      await expect(page.locator('#appBetaDot')).toHaveCount(0);
+
+      // Closed for the beta before: only a device with store news hears again.
+      await page.evaluate(() => {
+        Object.keys(localStorage).filter((k) => k.startsWith('str.appBeta')).forEach((k) => localStorage.removeItem(k));
+        localStorage.setItem('str.appBetaNoteClosed.beta', '1');
+        localStorage.setItem('str.appBetaSeen.beta', '1');
+      });
+      await page.reload();
+      await expect(page.locator('#appBetaCard')).toHaveJSProperty('hidden', false);
+      await expect(note).toBeVisible({ visible: c.again });
+      await expect(page.locator('#appBetaDot')).toHaveCount(c.again ? 1 : 0);
+    });
+  });
+}
+
 test.describe('phone: the beta open, inside the app', () => {
   test.use({
     phoneOverrides: { '/api/mobile-beta': { body: BETA } },
