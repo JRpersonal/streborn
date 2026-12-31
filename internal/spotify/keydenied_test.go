@@ -139,14 +139,14 @@ func TestPlayDenialHintCoversTheBackoff(t *testing.T) {
 		m := &Manager{}
 		m.lastPlayFailLine = strings.ToLower(`level=error msg="failed handling request play" error="spotify refused the audio key for several tracks in a row: not asking again for 25s"`)
 		m.lastPlayFailAt = time.Now()
-		if got := m.playDenialHint(); got != keyDeniedBackoffHint {
+		if got := m.playDenialHint(engineRunAccount{}); got != keyDeniedBackoffHint {
 			t.Fatalf("hint = %q, want the back-off hint", got)
 		}
 	})
 	t.Run("key_denied event with the failure", func(t *testing.T) {
 		m := refusalManager()
 		m.noteEngineKeyDenied("spotify refused the audio key for several tracks in a row: not asking again for 25s")
-		if got := m.playDenialHint(); got != keyDeniedBackoffHint {
+		if got := m.playDenialHint(engineRunAccount{}); got != keyDeniedBackoffHint {
 			t.Fatalf("hint = %q, want the back-off hint", got)
 		}
 	})
@@ -154,7 +154,7 @@ func TestPlayDenialHintCoversTheBackoff(t *testing.T) {
 		m := &Manager{}
 		m.lastPlayFailLine = `failed retrieving audio key: denied`
 		m.lastPlayFailAt = time.Now()
-		if got := m.playDenialHint(); !strings.Contains(got, "Premium") {
+		if got := m.playDenialHint(engineRunAccount{}); !strings.Contains(got, "Premium") {
 			t.Fatalf("hint = %q, want the Premium hint", got)
 		}
 	})
