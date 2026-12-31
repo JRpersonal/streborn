@@ -17,6 +17,7 @@ func TestReaddOrEvictLockedByMissAge(t *testing.T) {
 	cases := []struct {
 		name        string
 		kind        string
+		restarting  bool
 		missAge     time.Duration // 0 = no miss streak yet
 		wantServed  bool
 		wantOffline bool
@@ -27,11 +28,12 @@ func TestReaddOrEvictLockedByMissAge(t *testing.T) {
 		{name: "stock at the sticky TTL", kind: "stock", missAge: discoveryStickyTTL, wantServed: true, wantCached: true},
 		{name: "stock just past the sticky TTL goes offline", kind: "stock", missAge: discoveryStickyTTL + time.Second,
 			wantServed: true, wantOffline: true, wantCached: true, wantSince: int((discoveryStickyTTL + time.Second).Seconds())},
-		{name: "str past the stock TTL is still in its longer grace", kind: "str", missAge: discoveryStickyTTL + time.Second,
-			wantServed: true, wantCached: true},
-		{name: "str at its sticky TTL", kind: "str", missAge: discoverySTRStickyTTL, wantServed: true, wantCached: true},
-		{name: "str just past its sticky TTL goes offline", kind: "str", missAge: discoverySTRStickyTTL + time.Second,
-			wantServed: true, wantOffline: true, wantCached: true, wantSince: int((discoverySTRStickyTTL + time.Second).Seconds())},
+		{name: "str at the sticky TTL", kind: "str", missAge: discoveryStickyTTL, wantServed: true, wantCached: true},
+		{name: "str just past the sticky TTL goes offline", kind: "str", missAge: discoveryStickyTTL + time.Second,
+			wantServed: true, wantOffline: true, wantCached: true, wantSince: int((discoveryStickyTTL + time.Second).Seconds())},
+		{name: "a restarting one is still in its longer grace", kind: "str", restarting: true, missAge: discoveryRestartGrace, wantServed: true, wantCached: true},
+		{name: "a restarting one just past its grace goes offline", kind: "str", restarting: true, missAge: discoveryRestartGrace + time.Second,
+			wantServed: true, wantOffline: true, wantCached: true, wantSince: int((discoveryRestartGrace + time.Second).Seconds())},
 		{name: "offline at the retention limit", kind: "str", missAge: discoveryOfflineRetention,
 			wantServed: true, wantOffline: true, wantCached: true, wantSince: int(discoveryOfflineRetention.Seconds())},
 		{name: "evicted past the retention", kind: "str", missAge: discoveryOfflineRetention + time.Second},
@@ -40,7 +42,7 @@ func TestReaddOrEvictLockedByMissAge(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			a := testApp()
-			e := discEntry{box: BoxInfo{Host: host, Kind: tc.kind, DeviceID: "device-id-here"}, seen: phaseNow.Add(-48 * time.Hour)}
+			e := discEntry{box: BoxInfo{Host: host, Kind: tc.kind, DeviceID: "device-id-here"}, seen: phaseNow.Add(-48 * time.Hour), restarting: tc.restarting}
 			if tc.missAge != 0 {
 				e.firstMiss = phaseNow.Add(-tc.missAge)
 			}

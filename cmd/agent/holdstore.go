@@ -95,6 +95,17 @@ func heldLiveFrom(srv *atomic.Pointer[webui.Server]) heldLive {
 func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logger) marge.PresetKeeper {
 	keep := func(item marge.HeldItem) (_ string, err error) {
 		candidate, changed, err := heldPresetCandidate(store, live, item)
+		// A store of something new on a key that was tapped just before may
+		// be the hold of a tap+hold, or hit a key that still loads
+		// (tapholdsave.go). A re-statement of the key's preset, which is what
+		// the speaker's sync sends, changes nothing and passes.
+		if hs := heldGestureSaver.Load(); hs != nil && (err != nil || changed) {
+			if refused := hs.refuseStoreOnTappedKey(item.Slot, hs.now()); refused != nil {
+				logger.Info("hold-to-store: the speaker's own store on a key tapped just before is refused, the key keeps its preset",
+					"slot", item.Slot, "source", item.Source, "name", item.ItemName, "why", refused.Error())
+				return "", refused
+			}
+		}
 		if err != nil {
 			return "", err
 		}
@@ -141,8 +152,9 @@ func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logge
 	// The display tells the user how the hold went (displaynotices.go).
 	return func(item marge.HeldItem) error {
 		// Any store of the firmware's own on a key says the press on it was
-		// a hold, so it is no press on a dead key (deadkey.go).
-		if hs := heldGestureSaver.Load(); hs != nil {
+		// a hold, so it is no press on a dead key (deadkey.go). STR's own
+		// write-back of a lost key comes in the same way and says nothing.
+		if hs := heldGestureSaver.Load(); hs != nil && !ownKeyStore(item.Slot) {
 			hs.NoteFirmwareStore(item.Slot)
 		}
 		// A hold that follows a tap of the same key saves onto the key's

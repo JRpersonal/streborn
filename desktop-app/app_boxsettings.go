@@ -80,6 +80,7 @@ func (a *App) RepairSpeakerName(host string, port int, knownName string) (string
 			return out.Name, nil
 		}
 		a.recordOTA(host, "reboot: STR renamed the speaker to a name its firmware can handle and restarted it (the user asked for it)")
+		a.noteRestartRequested(host)
 		boxSSHClients.invalidateHost(host)
 		return out.Name, nil
 	}

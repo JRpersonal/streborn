@@ -10,6 +10,7 @@
 
 import { escapeHtml, escapeAttr } from '../../utils.js';
 import { t, getLocale } from '../../i18n/index.js';
+import { isPortableSpeaker } from '../../speakercheck.js';
 
 // The settings a backup can carry, in the order Go restores them
 // (backup_settings.go). Each has a backup.setting.<key> label.
@@ -52,12 +53,14 @@ export function modelDiffers(sp, box) {
 
 // rowFor sets a row's choices for a target: everything on, the name only when
 // the speaker gets its own settings back, nothing without a target. Moving the name onto another
-// speaker is a deliberate choice, so it starts off there.
+// speaker is a deliberate choice, so it starts off there. The target's id goes
+// along: its address may be another speaker's by the time Restore is pressed.
 export function rowFor(sp, host, preview) {
   const box = host ? boxFor(preview, host) : null;
   return {
     index: sp.index,
     host: box ? box.host : '',
+    deviceId: (box && box.deviceId) || '',
     presets: !!box && (sp.presets || 0) > 0,
     settings: !!box && settingsCount(sp) > 0 && !sp.newer,
     name: !!box && hasName(sp) && !sp.newer && !isTransfer(sp, box),
@@ -89,7 +92,7 @@ export function rowDoesSomething(r) {
 // restorePayload is the JSON RestoreBackup takes.
 export function restorePayload(rows) {
   return JSON.stringify((rows || []).filter(rowDoesSomething).map((r) => ({
-    index: r.index, host: r.host, presets: !!r.presets, settings: !!r.settings, name: !!r.name,
+    index: r.index, host: r.host, deviceId: r.deviceId || '', presets: !!r.presets, settings: !!r.settings, name: !!r.name,
   })));
 }
 
@@ -177,6 +180,12 @@ function skippedLabel(o) {
   return reason ? `${settingLabel(o.key)} (${reason})` : settingLabel(o.key);
 }
 
+// noAnswerText: how to restart a speaker that does not say who it is. A
+// Portable runs on its battery, so unplugging it does nothing (powercycle.js).
+function noAnswerText(r) {
+  return isPortableSpeaker({ model: r.targetModel }) ? t('backup.resultNoAnswerPortable') : t('backup.resultNoAnswer');
+}
+
 // restoreResultHTML draws RestoreBackup's per-speaker outcome: what was written,
 // what already matched, what was skipped and why, what failed.
 export function restoreResultHTML(results, favAdded = 0) {
@@ -186,6 +195,7 @@ export function restoreResultHTML(results, favAdded = 0) {
       : r.target;
     const lines = [];
     if (r.error === 'offline') lines.push(`<div class="setup-warn">${escapeHtml(t('backup.resultOffline'))}</div>`);
+    else if (r.error === 'no answer') lines.push(`<div class="setup-warn">${escapeHtml(noAnswerText(r))}</div>`);
     else if (r.error) lines.push(`<div class="setup-err">${escapeHtml(t('backup.resultNotFound'))}</div>`);
     if (r.presetsWritten) lines.push(`<div class="setup-ok">${escapeHtml(t('backup.resultPresets', { n: r.presetsWritten }))}</div>`);
     if (r.presetsSkipped) lines.push(`<div class="setup-warn">${escapeHtml(t('backup.resultPresetsSkipped', { n: r.presetsSkipped }))}</div>`);
@@ -218,12 +228,19 @@ export function exportDoneHTML(r) {
     favs: res.favorites || 0, speakers: res.speakers || 0, presets: res.presets || 0, settings: res.settings || 0,
   }))}</div>`;
   if (skipped.length) html += `<div class="setup-warn">${escapeHtml(t('settingsView.backupNotReached', { names: skipped.join(', ') }))}</div>`;
+  if (knewNoSpeaker(res)) html += `<div class="setup-warn">${escapeHtml(t('settingsView.backupNoSpeakers'))}</div>`;
   if ((res.webhooks || 0) > 0) html += `<div class="setup-warn" data-bk-private>${escapeHtml(t('settingsView.backupPrivateNote'))}</div>`;
   return html;
+}
+
+// knewNoSpeaker: the backup holds the favorites only, and there is no speaker
+// to name as left out, because the search had found none.
+function knewNoSpeaker(res) {
+  return !res.speakers && !(res.skipped && res.skipped.length);
 }
 
 // exportDoneTone: a plain success fades, a line to be read does not.
 export function exportDoneTone(r) {
   const res = r || {};
-  return (res.skipped && res.skipped.length) || (res.webhooks || 0) > 0 ? 'warn' : 'ok';
+  return knewNoSpeaker(res) || (res.skipped && res.skipped.length) || (res.webhooks || 0) > 0 ? 'warn' : 'ok';
 }

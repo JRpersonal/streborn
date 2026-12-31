@@ -53,6 +53,7 @@ import { withoutMacMetadata, speakerRefusingPushes } from '../libraryplayfail.js
 import { parsePresetConflict } from '../presetmove.js';
 import { libraryRowStatus } from '../librarynow.js';
 import { fadeOk } from '../shell2/feedback.js';
+import { firstSpeakersRescan, typingIn } from '../libraryrescan.js';
 import { nextRepeat, playModeInUse, shownRepeat } from '../playmodeinuse.js';
 import { folderStack, sharedAlbum, splitCardFolder } from '../shell2/gotosource.js';
 import { PLAY_ICON } from '../glyphs.js';
@@ -221,6 +222,17 @@ export async function openLibrary() {
 
 // The search for media servers in flight, so openLibrary can join it.
 let serversLoad = null;
+
+// libraryAfterSpeakerSearch is told by main.js how many running speakers each
+// speaker search found (libraryrescan.js). The speakers know the music servers on a
+// computer that cannot find them itself.
+export const libraryAfterSpeakerSearch = firstSpeakersRescan({
+  isOpen: () => state.view === 'library',
+  isEmpty: () => libState.servers.length === 0,
+  isTyping: () => typingIn($('view-library'), document.activeElement),
+  inFlight: () => serversLoad,
+  scan: () => loadMediaServers(),
+});
 
 // The folder the UI 2.0 player's "Show in Library" asked for, taken by the
 // next openLibrary (shell2/gotosource.js): { card } from a running queue's

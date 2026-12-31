@@ -74,6 +74,8 @@ the desktop app falls back to a configured external path.
 A third stub, `desktop-app/agentbin/go-librespot-armv7l` (the Spotify
 engine), is filled only by CI; `make engine-embed` pulls the latest
 release's engine for a dev build. Restore the stub before committing.
+The fourth, `usb-stick/str-shim.so`, is filled by `make shim-embed`, which
+`make wails-dev`, `make wails-build` and `make strctl` run for you.
 
 ## Architecture
 

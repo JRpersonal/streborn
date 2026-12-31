@@ -265,7 +265,8 @@ func (h *presetWsHandler) logKeyEvent(ev boxlog.KeyEvent) {
 		keyLogLast[ev.Name] = time.Now()
 		keyLogMu.Unlock()
 	}
-	h.logger.Info("box key", "key", ev.Name, "producer", ev.Producer.String(), "state", ev.State.String(), "origin", string(ev.Origin))
+	h.logger.Info("box key", "key", ev.Name, "producer", ev.Producer.String(), "state", ev.State.String(), "origin", string(ev.Origin),
+		"stamp", ev.Stamp)
 	if ev.Name == "POWER" && ev.Producer.Physical() {
 		h.notePowerKey(ev)
 	}

@@ -1118,20 +1118,47 @@ the engine with `/player/volume`, waiting out a key burst first. Every value
 STR sends either way is remembered for 3 s and its echo is dropped by value,
 so nothing bounces.
 
-go-librespot announces a new device at volume 100 % whatever
+In a group the engine runs only on the main speaker, so STR moves the members
+(`internal/webui/spotifygroupvolume.go`): by the number of steps the main
+speaker moved, like the group slider, and never to its level. The step is
+counted from the speaker's own level, read at the start of a drag. Values that
+are skipped during a drag cost no distance, because each write is worked out
+from the level the member had when the drag began. A member that reached 0 or
+100 gets its distance back within the drag, 0 silences the whole group until
+the slider goes up again (each member's distance is kept as long as it is
+silent, less what the main speaker was turned up on its own meanwhile above its
+old level; a volume key in the first 3 s ends the silence only once they are
+over, because its frame can be from before the 0), the other half of a stereo pair gets the main
+speaker's level, and a level somebody gives a member meanwhile is where that
+member goes on from. When the main speaker's level is not known, or STR is
+holding it for a muted wake, the members keep theirs; only 0 is always passed
+on. The volume keys and the Spotify app share one gesture, so a member has one
+writer. As a safety net a member never rises by more than the main speaker
+rose since the gesture took it, and never when that one fell. A line `held a
+member back` at WARN with all inputs says when it bit.
+
+An older go-librespot announces a new device at volume 100 % whatever
 `initial_volume` says: under `external_volume` `daemon/player.go` skips its
 `initialVolumeOnce` block and `initState` (`daemon/player_state.go`) hard-codes
 `player.MaxStateVolume`. That is why the app's slider sat at max and the first
 touch sent max to the speaker. STR therefore seeds the speaker's level at the
 engine's `playback_ready` event (the session has just registered the device),
 again when its events socket connects, and on `active` only if the engine
-does not hold the level yet. The fork fix that removes the window entirely:
-let `initState` start `device.Volume` at
-`InitialVolume * MaxStateVolume / VolumeSteps` (or the last volume unless
-`ignore_last_volume`) for every volume mode, so the very first `NEW_DEVICE`
-PutState carries it. Until that ships, a narrow guard holds a Spotify volume
-of 100 that would raise the speaker by 25 points or more for 1.2 s and drops
-it if another level follows (logged `ignored a jump to full volume`). The
+does not hold the level yet. The current fork starts a session at the last
+volume set in this process, else at `initial_volume` (`sessionVolume` in
+`daemon/controls.go`). STR writes `initial_volume` before the speaker answers,
+so the value for "not known yet" is a quiet one and not 100. A narrow guard
+stays: a Spotify volume of 100 that would raise the speaker by 25 points or
+more, or that arrives while the speaker's level is not known, is held for 1.2 s
+and dropped if another level follows (logged `ignored a jump to full volume`).
+
+`volume mirrored to box` is the line to read when a speaker "jumped by
+itself": `from` and `pct` are the old and the new level (`from=-1` not known),
+`sliderWas` is the Connect volume before it, `sameValuePushedAgoMs` how long
+ago STR itself last put that value into the engine (a little over 3000 means an
+echo that came back too late, -1 never) and `groupMembers` how many members
+moved with it (-1 while they are still being looked up). One line every 2 s at
+most, but every rise of 25 or more is logged. The
 `spotify_volume` debug section shows both sides and the engine's live Connect
 volume.
 
@@ -1893,6 +1920,54 @@ the playing device by type only (`smartphone`), never by name; when no account
 qualifies (`no-free-account`) the line and the debug section say for each one
 why it was passed over (`skipped`).
 
+**A start that names no account** (`avoidBusyLoggedIn`). `POST /api/spotify/play`
+(an app, Home Assistant, a card of Recently played) and a key saved without an
+account play with whoever is logged in, and until 2026-12-30 skipped the check:
+a playlist started that way ended a podcast on the owner's phone. The logged-in
+account now stands in for the key's. The question is put after the engine has
+its session, costs one local call when nothing plays elsewhere, and ends the
+same three ways: another household account plays, the account is taken because
+the list is its own or nobody else is free (somebody pressed Play), or nothing
+is known and it plays as before. `GET /api/spotify/play` carries the result as
+`note` (`account-busy-taken-over` with `own-list`, `no-free-account` or
+`switch-failed` when the account was taken).
+
+After such a switch the other account stays logged in. So that the next start
+without an account does not run as the wrong person, the speaker remembers whom
+it set aside (`accountaside.go`, file `sp-accounts/account-set-aside`) and goes
+back to that account when the list is its own or not confirmed public, or once
+it is confirmed not playing. A pick in the Spotify app, a key that plays
+with its own account, and a login copied here from another speaker end the
+memory. A pick that arrives while a start is still loading does not: it looks
+like that start's own echo, so only the next pick counts. While an account is
+set aside such a start asks first whether anyone can play the list (at most 3 s,
+once per playlist), then Spotify about the account (at most 4 s).
+
+Liked Songs never play as the stand-in in that state, they would be the
+stand-in's. When the account set aside cannot be logged in here (no usable login,
+refused, free), the start ends with `spotify-not-logged-in`; when the switch back
+fails, with `spotify-not-reachable`.
+
+**A start that is no longer wanted** (`startwanted.go`). The checks and a switch
+can take seconds. When another start, a stop or another source comes in that
+time, the older start ends without switching, loading or leaving a note
+(`ErrStartSuperseded`); this holds for keys too. It also takes back the cut it
+armed for its first song, unless a newer start is under way.
+
+Which start asks:
+
+| Start | Asks |
+|---|---|
+| a key on the speaker or the remote, in the app, on the phone page, over the API | yes |
+| an alarm, a snooze, the repeat of a key that fell silent, a re-push after a dropped stream | yes, each is a key's start (`recallSlotClean`) |
+| `POST /api/spotify/play`, a key without an account | yes (`avoidBusyLoggedIn`) |
+| Play after a pause, the engine's resume when the speaker attaches | the resume itself no, and it cannot take a session: once another device of the account plays, the engine has dropped its song and `/player/resume` has nothing to start. When the speaker does not hold the play, the repair (`watchResume`, `repairResume`) recalls the key that played, which is a key's start and asks |
+| forming a group | no: at most the main speaker is pointed at the Spotify stream again (`zones_afterform.go`), which loads nothing in the engine |
+| a pick in the Spotify app | no, the person moves the music there |
+
+`GET /api/spotify/elsewhere` (LAN only, `elsewhere.go`) answers the question
+without starting anything.
+
 **Learning a copied login's plan (`accountplanlearn.go`).** "Known to work"
 needs a plan, and the plan of an account used to be read only while the engine
 was logged in as it. A login copied from another speaker that never played here
@@ -1983,6 +2058,35 @@ that claims the session (`startTrack`, plus `recallintent.WithKeepTrack` for
 the case the song is not known), never with the re-press skip. And a resume
 point whose load only came to nothing because of the transfer is kept
 instead of being forgotten as stale.
+
+**When the take-back happens** (`reclaimLostLoad`, `waitSessionBack`). On a
+transfer the engine drops the running load with the session (`stopPlayback`),
+signs in again and holds nothing. Until 2026-12-31 the recall did not know that:
+it waited 5 s and then 8 s for the load, and only the check after its resume saw
+the transfer and waited 3 s more. A key press on a Portable took 21 s to its
+first audio, twice, when the account was last used on another STR speaker that
+had been switched off; the transfer was in the log one second after the press.
+A recall with a resume point even played again from the top after those waits,
+without asking who plays the account. Now the wait for the load ends as soon as
+the engine, after a transfer, reports no track and no load running. The decision
+is asked as soon as the engine has its new session (`playback_ready`), at the
+latest 3 s after the transfer, or up to 12 s while the engine is still signing
+in (an engine that never sent `playback_ready` has to show its cluster, the user
+name in `/status` comes too early). A device the engine named always gets the
+full 3 s to show up as playing. A listed device that holds the session without
+playing may be another STR speaker that is still loading, whose key press is the
+newer one: it is asked about again until 10 s after the transfer. Who may be
+taken back from is otherwise unchanged (`reclaimIsSafe`). A key, a stop, another
+source or an input chosen since the transfer ends the take-back, and also going
+on with another account. The last repeat of a start the speaker did not play
+(`recallintent.WithLastResort`) stands down when the start left its session to
+another device.
+
+The other speaker's side: its power key pauses the engine there, and a paused
+engine stays the account's active device until another one takes over. The
+engine could let go (`POST /player/stop`), but it would then hold nothing, and
+the resume at the next power-on only points the speaker at the stream and
+counts on the engine still holding the song. So the agent does not do that.
 
 **How "playing elsewhere" is found out, and what it costs.**
 

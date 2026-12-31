@@ -80,9 +80,20 @@ func (e *transferEngine) snapshot() (plays int, paused bool) {
 func fastReclaim(t *testing.T) {
 	t.Helper()
 	fastConfirm(t)
-	s := recallReclaimSettle
-	recallReclaimSettle = 50 * time.Millisecond
-	t.Cleanup(func() { recallReclaimSettle = s })
+	s, in := recallReclaimSettle, recallReclaimSignIn
+	recallReclaimSettle, recallReclaimSignIn = 50*time.Millisecond, 100*time.Millisecond
+	t.Cleanup(func() { recallReclaimSettle, recallReclaimSignIn = s, in })
+}
+
+// noTransferHook keeps the log hook's own decision about a transfer
+// (onTransferredAway) from starting. It stands down during a recall anyway, and
+// its goroutine would outlive the test and read timings the next one changes.
+// The take-back asks either way.
+func noTransferHook(t *testing.T, m *Manager) {
+	t.Helper()
+	if err := m.SetBusyCheckEnabled(false); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // A recall whose session Spotify moved away while it started takes it back
@@ -96,6 +107,7 @@ func TestRecallTakesBackATransferredSession(t *testing.T) {
 	var logBuf syncBuf
 	m.logger = slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	e.m = m
+	noTransferHook(t, m)
 	if err := m.Play(context.Background(), "spotify:playlist:abc", PlayOptions{}); err != nil {
 		t.Fatalf("Play: %v", err)
 	}
@@ -135,6 +147,7 @@ func TestRecallReclaimIsBounded(t *testing.T) {
 	defer ts.Close()
 	m := newTestManagerAt(t, ts.URL)
 	e.m = m
+	noTransferHook(t, m)
 	if err := m.Play(context.Background(), "spotify:playlist:abc", PlayOptions{}); err != nil {
 		t.Fatalf("Play: %v", err)
 	}
@@ -220,6 +233,7 @@ func TestRecallDoesNotTakeBackASessionItsLoadOutlasted(t *testing.T) {
 	var logBuf syncBuf
 	m.logger = slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	e.m = m
+	noTransferHook(t, m)
 	if err := m.Play(context.Background(), "spotify:playlist:abc", PlayOptions{}); err != nil {
 		t.Fatalf("Play: %v", err)
 	}
@@ -265,6 +279,7 @@ func TestRecallTakeBackStartsTheSameSong(t *testing.T) {
 	var logBuf syncBuf
 	m.logger = slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	e.m = m
+	noTransferHook(t, m)
 	if err := m.Play(context.Background(), "spotify:playlist:abc", PlayOptions{}); err != nil {
 		t.Fatalf("Play: %v", err)
 	}

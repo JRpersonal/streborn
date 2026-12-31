@@ -371,7 +371,7 @@ func TestRepeatedLineFoldsIntoOneEntry(t *testing.T) {
 	if stall["class"] != string(ClassPlayUnderrun) || stall["repeats"] != 49 {
 		t.Fatalf("folded entry %v, want underrun with 49 repeats", stall)
 	}
-	if stall["at"] != now.Add(time.Second).Format(time.RFC3339) || stall["lastAt"] != now.Add(50*time.Second).Format(time.RFC3339) {
+	if stall["at"] != now.Add(time.Second).Format(eventTimeFormat) || stall["lastAt"] != now.Add(50*time.Second).Format(eventTimeFormat) {
 		t.Fatalf("folded entry spans %v .. %v", stall["at"], stall["lastAt"])
 	}
 	if _, ok := evs[3]["repeats"]; ok {

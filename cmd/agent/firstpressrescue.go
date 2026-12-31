@@ -305,6 +305,9 @@ func (h *presetWsHandler) OnSourceLeft(_ context.Context, from, fromAccount, to 
 // OnSourceChanged is the boxws hook for every source transition. It runs on
 // the gabbo read loop, so the press happens in its own goroutine.
 func (h *presetWsHandler) OnSourceChanged(_ context.Context, from, to string) {
+	// the key writes into a running station stop when it is left
+	// (reassertdrop.go)
+	h.resync.noteSourceChange()
 	// leaving STR's sources takes the track off the panel (displaytrack.go);
 	// coming back out of standby is checked with the speaker first
 	// (phantomwake.go)

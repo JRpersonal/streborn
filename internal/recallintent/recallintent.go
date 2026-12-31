@@ -46,6 +46,21 @@ func PressSince(ctx context.Context) (time.Time, bool) {
 	return t, ok && !t.IsZero()
 }
 
+type lastResortKey struct{}
+
+// WithLastResort marks STR's own full repeat of a start the speaker did not
+// play after several tries. Nobody pressed anything, so it must not take the
+// session from a device the start itself left it to.
+func WithLastResort(ctx context.Context) context.Context {
+	return context.WithValue(ctx, lastResortKey{}, true)
+}
+
+// LastResort reports whether ctx carries WithLastResort.
+func LastResort(ctx context.Context) bool {
+	v, _ := ctx.Value(lastResortKey{}).(bool)
+	return v
+}
+
 type restartUnheardKey struct{}
 
 // WithRestartUnheard marks STR's own recall of a key whose last start the

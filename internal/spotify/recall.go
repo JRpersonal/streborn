@@ -88,7 +88,7 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 	}
 	// Mark a recall in progress so ServeOgg does not resume the OLD (mid) track
 	// when the box attaches; this path drives the chosen track from its start.
-	m.SetRecalling()
+	m.setRecalling(false)
 	// Every Play is a new recall: a background resume check of an older one
 	// stands down (confirmRecallPlaying).
 	m.mu.Lock()
@@ -263,7 +263,7 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 	// race that left a recall silent (ST30 2026-10-10: the late load committed
 	// "paused: true" 3.7 s after the resume, and the shuffle toggle was
 	// superseded).
-	loaded, busy := m.waitContextLoaded(ctx, playAt, 5*time.Second)
+	loaded, busy, lost := m.waitContextLoaded(ctx, playAt, 5*time.Second)
 	// A newer engine accepts the play and then refuses to load the track while
 	// it backs off after a run of refused audio keys (keydenied.go). Nothing is
 	// coming, and replaying from the top or waiting longer only asks again:
@@ -286,7 +286,10 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 	_, withPosition := playReq["position"]
 	if !loaded && busy && (!withPosition || !m.seekFailedSince(playAt)) {
 		m.logger.Info("spotify: the engine is still loading the recalled track, waiting for it", "uri", uri)
-		loaded, _ = m.waitContextLoaded(ctx, playAt, recallSlowLoadWait)
+		loaded, _, lost = m.waitContextLoaded(ctx, playAt, recallSlowLoadWait)
+	}
+	if lost {
+		return m.reclaimLostLoad(ctx, uri, opts, resumeURI, seq, started, stagingGen)
 	}
 	// Belt-and-braces: stay paused even if this go-librespot build ignores the
 	// paused flag in /player/play. Only now that the track has landed: sent
@@ -335,8 +338,12 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 		if err := m.apiPostC(ctx, m.playClient, "/player/play", string(fromTop)); err != nil {
 			m.logger.Debug("spotify: replay-from-top after seek fail failed", "err", err)
 		} else {
-			if ok, busy := m.waitContextLoaded(ctx, topAt, 5*time.Second); !ok && busy {
-				m.waitContextLoaded(ctx, topAt, recallSlowLoadWait)
+			ok, busy, lost := m.waitContextLoaded(ctx, topAt, 5*time.Second)
+			if !ok && busy {
+				_, _, lost = m.waitContextLoaded(ctx, topAt, recallSlowLoadWait)
+			}
+			if lost {
+				return m.reclaimLostLoad(ctx, uri, opts, "", seq, started, stagingGen)
 			}
 			_ = m.apiPost(ctx, "/player/pause", "")
 		}
@@ -543,7 +550,7 @@ func (m *Manager) confirmRecallPlaying(uri string, opts PlayOptions, seq uint64,
 			// This check decides about the transfer; the log hook's own
 			// decision (busyaccount.go) stands down.
 			if m.claimTransfer(m.lastTransferAt()) {
-				m.recallReclaim(uri, opts, seq, since)
+				_ = m.recallReclaim(context.Background(), uri, opts, seq, since)
 			}
 			return
 		}
@@ -732,14 +739,22 @@ func (m *Manager) setRepeat(ctx context.Context, on bool) {
 // buffering must also have logged a committed load after since ("loaded
 // track ..."). An engine that does not report buffering behaves as before:
 // any loaded track counts.
-func (m *Manager) waitContextLoaded(ctx context.Context, since time.Time, max time.Duration) (loaded, busy bool) {
+//
+// lost ends the wait early: Spotify moved the session away after since, and
+// the engine, which drops a running load with the session, now holds no track
+// and loads none. Nothing is coming then, and waiting on cost a key press 13 s
+// (Portable 2026-12-31, the account was last used on another speaker). A load
+// that still runs, or that landed after the transfer (#2534), is not lost.
+func (m *Manager) waitContextLoaded(ctx context.Context, since time.Time, max time.Duration) (loaded, busy, lost bool) {
 	deadline := time.Now().Add(max)
 	for time.Now().Before(deadline) {
 		// The engine refused this load outright (key-denial back-off,
 		// keydenied.go): nothing is coming.
 		if m.engineKeyDeniedSince(since) {
-			return false, false
+			return false, false, false
 		}
+		// Read before the status, so the status is newer than the transfer.
+		moved := m.transferredAwaySince(since) && !m.loadedAfterTransfer()
 		if st, ok := m.readEngineStatus(ctx); ok {
 			m.mu.Lock()
 			committed := m.lastLoadCommitAt.After(since)
@@ -748,21 +763,23 @@ func (m *Manager) waitContextLoaded(ctx context.Context, since time.Time, max ti
 			switch {
 			case st.Buffering == nil:
 				if haveTrack {
-					return true, false
+					return true, false, false
 				}
 			case !*st.Buffering && committed && haveTrack:
-				return true, false
+				return true, false, false
+			case moved && !*st.Buffering && st.Track == nil:
+				return false, false, true
 			default:
 				busy = *st.Buffering || !committed
 			}
 		}
 		select {
 		case <-ctx.Done():
-			return false, busy
+			return false, busy, false
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
-	return false, busy
+	return false, busy, false
 }
 
 // shuffleSkipSettle caps how long a shuffle recall waits for the engine to load
@@ -830,10 +847,75 @@ func (m *Manager) loadedAfterTransfer() bool {
 	return !m.lastTransferAwayAt.IsZero() && m.lastLoadCommitAt.After(m.lastTransferAwayAt)
 }
 
-// recallReclaimSettle gives the engine time to sign back in after Spotify
-// took its session away (about 2 s on a Portable) before the repeat. A var
-// so tests can shorten it.
-var recallReclaimSettle = 3 * time.Second
+// recallReclaimSettle is how long after a transfer a recall takes its session
+// back at the latest, once the engine has a session again (about 2 s on a
+// Portable). An engine that says it is ready (playback_ready) is not kept
+// waiting for the rest of it, unless the engine named the device the session
+// went to: a person who just pressed play there gets the full time to show up
+// as playing. recallReclaimSignIn bounds the wait for an engine that is slow to
+// sign back in. recallReclaimStarting is how long after the transfer another
+// device that holds the session without playing may still be starting: another
+// STR speaker loads for 5 to 8 s before it plays, and its key press is the newer
+// one. Vars so tests can shorten them.
+var (
+	recallReclaimSettle   = 3 * time.Second
+	recallReclaimSignIn   = 12 * time.Second
+	recallReclaimStarting = 10 * time.Second
+)
+
+// waitSessionBack waits after a transfer until the engine can be asked who
+// plays the account and can take a play again. That is its playback_ready; the
+// user name in /status comes seconds before the cluster on a slow sign-in, and
+// deciding then took the session from a phone nobody could see yet. An engine
+// that never sent the event has to show its cluster. False when the recall was
+// stopped or replaced, or the user chose something else (intents) meanwhile.
+func (m *Manager) waitSessionBack(ctx context.Context, seq uint64, since time.Time, intents uint64) bool {
+	for {
+		m.mu.Lock()
+		at, named, ready := m.lastTransferAwayAt, m.lastTransferNamed, m.engineReadyAt
+		chosen := m.busy.intents != intents
+		m.mu.Unlock()
+		if chosen || m.recallStoppedSince(seq, since) {
+			return false
+		}
+		gone := time.Since(at)
+		switch {
+		case ready.After(at) && !named, gone >= recallReclaimSignIn:
+			return true
+		case gone >= recallReclaimSettle:
+			back := ready.After(at)
+			if ready.IsZero() {
+				sctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+				_, back = m.clusterBusy(sctx)
+				cancel()
+			}
+			if back {
+				return true
+			}
+		}
+		time.Sleep(min(100*time.Millisecond, recallReclaimSettle))
+	}
+}
+
+// reclaimLostLoad ends a recall whose load went with the session Spotify moved
+// away: it decides about the transfer at once and, when nobody plays there,
+// repeats the recall. The caller waits for the repeat as it waits for a load,
+// so its own checks on the speaker start when the music can be there. track is
+// the song the lost load was to start on, "" for none.
+func (m *Manager) reclaimLostLoad(ctx context.Context, uri string, opts PlayOptions, track string, seq uint64, started time.Time, stagingGen uint64) error {
+	m.endRecallStaging(stagingGen)
+	at := m.lastTransferAt()
+	m.logger.Info("spotify: Spotify moved the session away while the recalled track was loading, and the load is gone with it",
+		"uri", uri, "sinceRecallMs", time.Since(started).Milliseconds())
+	if !m.claimTransfer(at) {
+		return nil
+	}
+	if opts.startTrack == "" {
+		opts.startTrack = track
+	}
+	// The recall outlives a caller that stops waiting, as its check does.
+	return m.recallReclaim(context.WithoutCancel(ctx), uri, opts, seq, started)
+}
 
 // lastTransferAt is when the engine last reported a transfer away.
 func (m *Manager) lastTransferAt() time.Time {
@@ -848,6 +930,14 @@ func (m *Manager) recallStoppedSince(seq uint64, since time.Time) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.recallSeq != seq || m.userStopAt.After(since)
+}
+
+// recallYielded reports whether the newest recall left its session to another
+// device.
+func (m *Manager) recallYielded() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.busy.yieldedSeq != 0 && m.busy.yieldedSeq == m.recallSeq
 }
 
 // recallReclaim handles a recall whose session Spotify moved to another device
@@ -869,24 +959,35 @@ func (m *Manager) recallStoppedSince(seq uint64, since time.Time) bool {
 // A transfer after the recall played is decided by the log hook instead
 // (busyaccount.go onTransferredAway); this check runs only until it is
 // confirmed.
-func (m *Manager) recallReclaim(uri string, opts PlayOptions, seq uint64, since time.Time) {
+//
+// It returns the error of the repeat, nil when there was none. base carries the
+// start's values (startwanted.go) and no deadline.
+func (m *Manager) recallReclaim(base context.Context, uri string, opts PlayOptions, seq uint64, since time.Time) error {
 	if opts.reclaimed || opts.continued {
 		m.logger.Warn("spotify: the recall lost its session to another device again, giving up",
 			"uri", uri)
-		return
+		return nil
 	}
-	time.Sleep(recallReclaimSettle)
+	// Whatever the user chose since the transfer, a radio key or AUX included, wins
+	// over the take-back and over going on with another account.
 	m.mu.Lock()
-	stale := m.recallSeq != seq || m.userStopAt.After(since)
+	intents := m.lastTransferIntents
+	m.mu.Unlock()
+	back := m.waitSessionBack(base, seq, since, intents)
+	if m.recallStoppedSince(seq, since) || (back && m.loadedAfterTransfer()) {
+		// Stopped, replaced, or something plays here again by now.
+		return nil
+	}
+	if !back {
+		return m.standDown(base, uri)
+	}
+	m.mu.Lock()
 	user, named := m.productUser, m.lastTransferNamed
 	track := m.curTrackURI
 	snap := takeoverSnapshot{account: user, uri: uri, opts: opts, fromRecall: true, playing: true,
-		at: m.lastTransferAwayAt, intents: m.busy.intents}
+		at: m.lastTransferAwayAt, intents: intents}
 	m.mu.Unlock()
-	if stale {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), takeoverBudget)
+	ctx, cancel := context.WithTimeout(base, takeoverBudget)
 	defer cancel()
 	// Asked whether or not the busy-account check is on: not taking a session
 	// back from a device that plays it is a fix of its own. Only going on with
@@ -895,13 +996,23 @@ func (m *Manager) recallReclaim(uri string, opts PlayOptions, seq uint64, since 
 	// engine cannot answer yet; a session that went to nobody is taken back
 	// without that wait, as before.
 	var ans busyAnswer
-	if named {
-		var ok bool
-		if ans, ok = m.whoTookTheSession(ctx, snap); !ok {
-			return
+	for {
+		if named {
+			ans, _ = m.whoTookTheSession(ctx, snap)
+		} else {
+			ans = m.accountBusyElsewhere(patientWebPlayer(ctx), user, user, true)
 		}
-	} else {
-		ans = m.accountBusyElsewhere(patientWebPlayer(ctx), user, user, true)
+		// The questions can take seconds; the newest wish counts.
+		if m.recallStoppedSince(seq, since) {
+			return nil
+		}
+		if m.takeoverOverrun(snap) {
+			return m.standDown(base, uri)
+		}
+		if !ans.loaded || time.Since(snap.at) >= recallReclaimStarting {
+			break
+		}
+		time.Sleep(500 * time.Millisecond)
 	}
 	if !reclaimIsSafe(ans, named) {
 		msg := "spotify: Spotify moved playback to another device that plays it now while this recall started; not taking it back"
@@ -915,8 +1026,11 @@ func (m *Manager) recallReclaim(uri string, opts PlayOptions, seq uint64, since 
 			track = t
 		}
 		snap.track = track
+		m.mu.Lock()
+		m.busy.yieldedSeq = seq
+		m.mu.Unlock()
 		m.continueWithOtherAccount(ctx, snap, ans, 0)
-		return
+		return nil
 	}
 	m.logger.Info("spotify: Spotify moved playback to another device while this recall started, taking it back",
 		"uri", uri, "sinceRecallMs", time.Since(since).Milliseconds(), "verdict", ans.verdict.String(), "deviceNamed", named)
@@ -927,11 +1041,13 @@ func (m *Manager) recallReclaim(uri string, opts PlayOptions, seq uint64, since 
 	if track != "" && opts.startTrack == "" {
 		opts.startTrack, opts.startPosMs = track, 0
 	}
-	pctx, pcancel := context.WithTimeout(recallintent.WithKeepTrack(context.Background()), 30*time.Second)
+	pctx, pcancel := context.WithTimeout(recallintent.WithKeepTrack(base), 30*time.Second)
 	defer pcancel()
-	if err := m.Play(pctx, uri, opts); err != nil {
+	err := m.Play(pctx, uri, opts)
+	if err != nil {
 		m.logger.Warn("spotify: taking the recall back failed", "uri", uri, "err", err)
 	}
+	return err
 }
 
 // loadCommittedSince reports whether the engine logged a finished track load
@@ -1018,6 +1134,7 @@ func (m *Manager) SwitchedAway(ctx context.Context) {
 	m.mu.Lock()
 	m.suppressActivateUntil = at.Add(10 * time.Second)
 	m.noteUserIntentLocked()
+	m.busy.asked++
 	running := m.sink != nil || m.cmd != nil
 	// Whether the box was being fed audio right up to now: the engine played,
 	// so the pause below is STR's and not the listener's (switchAwayPausedAt).
@@ -1301,6 +1418,11 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 	// windows before /player/play was even sent (part of the 20+s same-preset
 	// re-press, live Portable 2026-08-21).
 	began := time.Now()
+	ctx = m.withStartWanted(ctx)
+	if recallintent.LastResort(ctx) && m.recallYielded() {
+		m.logger.Info("spotify: this start left the session to the device that plays the account; not starting it again", "uri", uri)
+		return ErrStartSuperseded
+	}
 	cur := m.currentUsername(ctx)
 	// Diagnostic: log the live session state at the recall boundary so a bundle
 	// disambiguates "never logged in" vs "dead session" vs "playing fine" without
@@ -1324,6 +1446,8 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 	// withoutLogin: the key's account has no login here and the logged-in one
 	// cannot stream (keywithoutlogin.go).
 	withoutLogin := false
+	// busySwitchFailed: the switch away from a busy account did not go through.
+	busySwitchFailed := false
 	if account != "" {
 		// The key's own account, unless that account is known not to stream on
 		// (STR) and another one is known to (keyaccount.go). The same choice
@@ -1368,13 +1492,21 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 		if choice.plays != account {
 			passedOver = keyAccountChoice{} // not played with its own account: no retry
 		}
+		if m.startOvertaken(ctx) {
+			return m.standDown(ctx, uri)
+		}
 		if choice.switchTo != "" {
-			if _, err := m.switchAccountFrom(ctx, cur, choice.switchTo); err != nil {
+			if choice.busy != "" {
+				m.setAccountAside(choice.busy, choice.switchTo, false)
+			}
+			switched, err := m.switchAccountFrom(ctx, cur, choice.switchTo)
+			if err != nil {
 				m.logger.Warn("spotify: account switch failed, playing with current account", "account", anonymise.MaskAccount(choice.switchTo), "err", err)
-				if choice.busy != "" {
-					// The note "played with <other account>" would be wrong.
-					m.forgetBusyKeyChoice()
-				}
+			}
+			busySwitchFailed = choice.busy != "" && (err != nil || !switched)
+			if choice.busy == "" && err == nil && (switched || choice.plays == account) {
+				// The key's account is the one logged in now, by choice.
+				m.dropAccountAside("a key switched the account")
 			}
 		}
 	}
@@ -1395,6 +1527,19 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 		m.clearSkipCut()
 		return err
 	}
+	if busySwitchFailed {
+		m.settleFailedBusySwitch(ctx, choice)
+	}
+	if account == "" {
+		// A start that names no account (an app's, a key saved without one)
+		// asks the same question for the account logged in now.
+		if err := m.avoidBusyLoggedIn(ctx, cur, uri); err != nil {
+			if !errors.Is(err, ErrStartSuperseded) {
+				m.clearSkipCut() // not the newer start's cut
+			}
+			return err
+		}
+	}
 	retry := passedOver.kase != ""
 	// Another account plays the key if Spotify refuses this one: the apps
 	// hear of the refusal only when that fails too (refusalhold.go).
@@ -1410,7 +1555,10 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 	}
 	run := m.engineRunNow()
 	playAt := time.Now()
-	err := m.Play(ctx, uri, opts)
+	err := m.playIfWanted(ctx, uri, opts)
+	if errors.Is(err, ErrStartSuperseded) {
+		return err
+	}
 	if replayed, rerr := m.replayKeyAfterOwnAccountRefused(ctx, uri, account, choice, run, opts, err); replayed {
 		return rerr
 	}
@@ -1468,8 +1616,16 @@ func (m *Manager) noteResume() {
 // ServeOgg does not resume the old (mid-position) track when the box attaches;
 // Play drives the new track from its start instead. Called at the very start of
 // a recall, before the box attaches.
-func (m *Manager) SetRecalling() {
+func (m *Manager) SetRecalling() { m.setRecalling(true) }
+
+// setRecalling is SetRecalling; asked is false for Play's own mark, which is
+// part of a start already asked for (startwanted.go).
+func (m *Manager) setRecalling(asked bool) {
 	m.mu.Lock()
+	if asked {
+		m.busy.asked++
+		m.busy.starts++
+	}
 	// A recall is a new play intent: an earlier user stop no longer stands.
 	m.clearUserStopLocked()
 	m.noteUserIntentLocked()
@@ -1594,15 +1750,6 @@ func (m *Manager) recallRestartedRecently() bool {
 // SetOnActivate wires the callback that points the box at the Spotify stream
 // when the user starts playback from the Spotify app while the box is on
 // another source (#14).
-// SetGroupSlaveIPsFn wires a provider for the LAN IPs of the multiroom
-// followers this box leads, so a Spotify Connect volume change is mirrored to
-// the whole group, not just the master.
-func (m *Manager) SetGroupSlaveIPsFn(fn func() []string) {
-	m.mu.Lock()
-	m.groupSlaveIPsFn = fn
-	m.mu.Unlock()
-}
-
 func (m *Manager) SetOnActivate(f func(context.Context)) {
 	m.mu.Lock()
 	m.onActivate = f

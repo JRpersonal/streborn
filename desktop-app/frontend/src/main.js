@@ -308,6 +308,7 @@ import {
   syncShellPlayer,
   mirrorShellBadges,
 } from './shell2/mount.js';
+import { runningSpeakers } from './libraryrescan.js';
 import { playerOnScreen } from './statusrefreshscope.js';
 import { watchTabs } from './tabfit.js';
 import { mountTitleExpand } from './titleexpand.js';
@@ -330,7 +331,7 @@ import {
 // Library (DLNA MediaServer browse) view, extracted from this monolith, same
 // pattern as the views above. openLibrary is the entry point switchView calls;
 // showSlotPicker is a main.js-local helper it reuses, injected below.
-import { openLibrary, initLibraryView, libraryNowPlaying, libraryOnPlayerFolder, showLibraryFolder } from './views/library.js';
+import { openLibrary, libraryAfterSpeakerSearch, initLibraryView, libraryNowPlaying, libraryOnPlayerFolder, showLibraryFolder } from './views/library.js';
 // USB stick setup / install wizard view (extracted from this monolith, same
 // pattern as the views above). renderSetupTargetPicker is the entry point
 // switchView calls; refreshDrives + loadWifiProfiles are also called from
@@ -1750,6 +1751,7 @@ async function discoverBoxes() {
     const list = await DiscoverBoxes(4);
     state.discovery = { phase: 'done', error: '', at: Date.now(), found: (list || []).length };
     applyBoxList(list || []);
+    libraryAfterSpeakerSearch(runningSpeakers(list));
     // The first search that finds speakers finishes an update the app was
     // stopped in the middle of (update/resume.js, #2694). Once per session,
     // not awaited: the search is done, the speakers are on screen.
@@ -2013,14 +2015,15 @@ function dropSpeakerEntry(host) {
 // Bose port answers before the STR agent is up) and, with no steady-state
 // auto-refresh, stayed labelled "ready for STR" until a manual refresh even
 // though the agent came back seconds later (live: an ST30 right after an OTA
-// reboot). While ANY listed box reads as stock, gently re-probe the known
+// reboot). While ANY listed box reads as stock and is not offline (the minute
+// refresh covers those), gently re-probe the known
 // addresses every 45s (direct probes only - no mDNS, no sweep); the cycle
 // that reaches the agent re-labels the tile and, once no stock box is left,
 // the timer stops. A genuinely stock speaker costs two tiny HTTP probes per
 // cycle, which is negligible next to the regular status polling.
 let _stockReprobeTimer = null;
 function updateStockReprobe() {
-  const anyStock = (state.boxes || []).some(b => b && b.kind === 'stock');
+  const anyStock = (state.boxes || []).some(b => b && b.kind === 'stock' && !b.offline);
   if (!anyStock) {
     if (_stockReprobeTimer) { clearInterval(_stockReprobeTimer); _stockReprobeTimer = null; }
     return;

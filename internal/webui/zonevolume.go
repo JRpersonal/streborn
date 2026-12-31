@@ -22,6 +22,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -371,15 +372,15 @@ func (s *Server) zoneVolumeSet(w http.ResponseWriter, r *http.Request) {
 		wg.Add(1)
 		go func(m zoneMemberVolume) {
 			defer wg.Done()
-			s.noteGroupSliderWrite(m, req.Value)
-			if err := boxapi.New(m.IP).SetVolume(ctx, req.Value); err != nil {
+			took, err := s.writeGroupSlider(ctx, m, req.Value)
+			if err != nil {
 				mu.Lock()
 				failed = append(failed, m.Name)
 				mu.Unlock()
 				s.logger.Info("group volume: member did not take the change", "member", m.Name, "ip", m.IP, "err", err)
 				return
 			}
-			s.noteSingleLevel(m.IP, req.Value)
+			s.noteSingleLevel(m.IP, took)
 		}(m)
 	}
 	wg.Wait()
@@ -661,8 +662,7 @@ func (s *Server) zoneVolumeStep(w http.ResponseWriter, r *http.Request, delta in
 		wg.Add(1)
 		go func(m zoneMemberVolume, want int) {
 			defer wg.Done()
-			s.noteGroupSliderWrite(m, want)
-			if err := boxapi.New(m.IP).SetVolume(ctx, want); err != nil {
+			if _, err := s.writeGroupSlider(ctx, m, want); err != nil {
 				mu.Lock()
 				failed = append(failed, m.Name)
 				mu.Unlock()
@@ -692,6 +692,50 @@ func (s *Server) zoneVolumeStep(w http.ResponseWriter, r *http.Request, delta in
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok": len(failed) == 0, "delta": delta, "members": members,
 		"loudest": loudest, "average": avg, "failed": failed,
+	})
+}
+
+// writeGroupSlider sets one speaker of the group from the phone page and
+// returns the level it went to. A speaker that runs STR is told through its
+// agent: written to its Bose port, the level looked to that agent like the
+// firmware's own, and in the first seconds after a zone join it was undone.
+// Any other speaker is written directly, without first waiting on agent ports
+// that nobody answers.
+func (s *Server) writeGroupSlider(ctx context.Context, m zoneMemberVolume, level int) (took int, err error) {
+	if m.IsSelf || (s.boxHost != "" && m.IP == s.boxHost) {
+		level = s.capVolume(level)
+		s.newPlayLevel.noteClientLevel(level)
+		s.groupWake.forgetMuteLeft()
+		s.noteGroupSliderWrite(m, level)
+		return level, s.writeOwnLevel(ctx, level)
+	}
+	if addr, ok := lanPeerAddr(m.IP); ok && s.runsAgent(m.IP) {
+		return s.writeFollower(ctx, addr, level, followPeerKeys)
+	}
+	return level, s.writeBosePort(ctx, m.IP, level)
+}
+
+// writeBosePort writes a speaker's level on its Bose port, seamed because that
+// port is fixed.
+func (s *Server) writeBosePort(ctx context.Context, ip string, level int) error {
+	if s.writeBosePortFn != nil {
+		return s.writeBosePortFn(ctx, ip, level)
+	}
+	return boxapi.New(ip).SetVolume(ctx, level)
+}
+
+// runsAgent reports whether the speaker at ip is known to run STR: its agent
+// answered before, or the peer list has it.
+func (s *Server) runsAgent(ip string) bool {
+	s.agentPort.mu.Lock()
+	_, ok := s.agentPort.answered[ip]
+	s.agentPort.mu.Unlock()
+	if ok || s.cachedPeersFn == nil {
+		return ok
+	}
+	return slices.ContainsFunc(s.cachedPeersFn(), func(p PeerLink) bool {
+		u, err := url.Parse(strings.TrimSpace(p.URL))
+		return err == nil && u.Hostname() == ip
 	})
 }
 

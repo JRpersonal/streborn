@@ -82,6 +82,9 @@ func TestKeyAccountNoLoginOutcome(t *testing.T) {
 	if isKeyAccountNoLogin(errors.New("spotify: no live device session for recall")) {
 		t.Fatal("a missing session read as a key-account refusal")
 	}
+	if state, code, _ := spotifyPlayOutcome(err, false); state != "failed" || code != "spotify-not-logged-in" {
+		t.Fatalf("a start without a key ends as %q %q", state, code)
+	}
 	s.NoteSpotifyKeyOutcome(11, err, time.Now())
 	o := outcomeOf(s, 11)
 	if o.Code != KeyOutcomeKeyAccountNoLogin || o.Account != "Grace" {

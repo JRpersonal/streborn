@@ -56,6 +56,14 @@ const (
 	// volPushInfoEvery rate-limits the INFO line for box -> Spotify pushes, so
 	// a bundle shows that the direction works without one line per key press.
 	volPushInfoEvery = 10 * time.Second
+	// volDragGap: after this long without a Spotify volume change the next
+	// one starts a new drag, and the speaker is asked for its level first.
+	volDragGap = 4 * time.Second
+	// volStepRead bounds that read: it runs on the engine's event loop.
+	volStepRead = 1500 * time.Millisecond
+	// volChangeInfoEvery rate-limits the INFO line for a Spotify change. A
+	// rise of maxJumpMinRise or more is always logged.
+	volChangeInfoEvery = 2 * time.Second
 )
 
 // errEngineNoSession: go-librespot answered 204, it has no Spotify session
@@ -87,6 +95,34 @@ type volSync struct {
 	// boxPct is the speaker's last known volume (boxKnown false until read).
 	boxPct   int
 	boxKnown bool
+	// mainPct is the level a group step is counted from: the speaker's last
+	// level, without the frames that merely report a Spotify change back.
+	// Those can trail the next change of a drag, and a step counted from one
+	// would move the group's members too far.
+	mainPct   int
+	mainKnown bool
+	// mainMaybe is a level a frame reported that the Spotify app also set in
+	// the last moments. It is either that write, reported late, or somebody
+	// who turned the speaker to the very same level. mainDoubt: not settled.
+	mainMaybe int
+	mainDoubt bool
+	// heldFn says STR holds the speaker's level for a wake of its own
+	// (SetVolumeHeldFn). nil = never.
+	heldFn func() bool
+	// lastApplyAt is when the last Spotify change was written to the speaker.
+	lastApplyAt time.Time
+	// applyMu makes one Spotify change after the other reach the speaker. A
+	// held 100 % is applied from its own goroutine.
+	applyMu sync.Mutex
+	// pushedAt is when each level was last pushed to the engine, for the log.
+	pushedAt map[int]time.Time
+	// lastChangeInfoAt and quietChanges rate-limit the INFO line for Spotify
+	// changes.
+	lastChangeInfoAt time.Time
+	quietChanges     int
+	// groupStep moves the members of a group this speaker leads
+	// (SetGroupVolumeStepFn). nil = no groups.
+	groupStep func(from, to int) (members int)
 	// eventsLive: STR's events socket to go-librespot is connected, i.e. an
 	// engine is up to receive pushes.
 	eventsLive bool
@@ -156,6 +192,10 @@ func (m *Manager) engineSetVolume(ctx context.Context, pct int) error {
 	now := time.Now()
 	m.vs.mu.Lock()
 	m.vs.toEngine = append(pruneMarks(m.vs.toEngine, now), volMark{pct, now})
+	if m.vs.pushedAt == nil {
+		m.vs.pushedAt = map[int]time.Time{}
+	}
+	m.vs.pushedAt[pct] = now
 	set := m.vs.engineSet
 	m.vs.mu.Unlock()
 	if set != nil {
@@ -241,10 +281,12 @@ func (m *Manager) NoteBoxVolume(pct int) {
 		m.vs.boxPct, m.vs.boxKnown = pct, true
 		m.vs.toBox = pruneMarks(m.vs.toBox, now)
 		if hasMark(m.vs.toBox, pct) {
+			m.vs.mainMaybe, m.vs.mainDoubt = pct, m.vs.mainKnown && pct != m.vs.mainPct
 			m.vs.mu.Unlock()
 			m.logger.Debug("spotify: speaker volume change is the echo of a Spotify app change, not pushing it back", "pct", pct)
 			return
 		}
+		m.vs.mainPct, m.vs.mainKnown, m.vs.mainDoubt = pct, true, false
 	}
 	if !m.vs.eventsLive {
 		m.vs.mu.Unlock()
@@ -299,6 +341,7 @@ func (m *Manager) pushBoxVolumeToEngine(v, burst int) {
 		v = clampPct(bv)
 		m.vs.mu.Lock()
 		m.vs.boxPct, m.vs.boxKnown = v, true
+		m.vs.mainPct, m.vs.mainKnown = v, true
 		m.vs.mu.Unlock()
 	}
 	m.vs.mu.Lock()
@@ -353,6 +396,7 @@ func (m *Manager) seedEngineVolume(ctx context.Context, reason string) {
 	}
 	m.vs.mu.Lock()
 	m.vs.boxPct, m.vs.boxKnown = vol, true
+	m.vs.mainPct, m.vs.mainKnown = vol, true
 	already := m.vs.engineKnown && m.vs.enginePct == vol
 	m.vs.mu.Unlock()
 	if already && reason == "active" {
@@ -401,6 +445,13 @@ func (m *Manager) noteEngineSessionReset() {
 	m.vs.mu.Unlock()
 }
 
+// noteEngineReady stamps the engine's playback_ready event.
+func (m *Manager) noteEngineReady() {
+	m.mu.Lock()
+	m.engineReadyAt = time.Now()
+	m.mu.Unlock()
+}
+
 func (m *Manager) setEventsLive(live bool) {
 	m.vs.mu.Lock()
 	m.vs.eventsLive = live
@@ -412,8 +463,8 @@ func (m *Manager) setEventsLive(live bool) {
 
 // handleEngineVolumeEvent is the Spotify -> box direction: a go-librespot
 // "volume" event {value, max}. STR's own pushes come back as echoes and are
-// dropped; a genuine Spotify-app change is written to the speaker and fanned
-// out to a multiroom group.
+// dropped; a genuine Spotify-app change is written to the speaker, and the
+// members of a multiroom group move by the same number of steps.
 func (m *Manager) handleEngineVolumeEvent(value, maxSteps int) {
 	pct := 100
 	if maxSteps > 0 {
@@ -423,6 +474,10 @@ func (m *Manager) handleEngineVolumeEvent(value, maxSteps int) {
 	m.vs.mu.Lock()
 	m.vs.spotifySeq++
 	seq := m.vs.spotifySeq
+	sliderWas := -1
+	if m.vs.engineKnown {
+		sliderWas = m.vs.enginePct
+	}
 	m.vs.enginePct, m.vs.engineKnown = pct, true
 	m.vs.toEngine = pruneMarks(m.vs.toEngine, now)
 	echo := hasMark(m.vs.toEngine, pct)
@@ -439,10 +494,14 @@ func (m *Manager) handleEngineVolumeEvent(value, maxSteps int) {
 	if !m.canMirrorToBox() {
 		return // no box client: metadata only, no volume mirror
 	}
-	if pct >= 100 && boxKnown && pct-boxPct >= maxJumpMinRise {
+	if pct >= 100 && (!boxKnown || pct-boxPct >= maxJumpMinRise) {
 		// Possibly the engine's placeholder 100 % coming back from an app
 		// slider that never saw the real level. Hold it; the drag that follows
-		// supersedes it.
+		// supersedes it. A speaker whose level is not known yet is held too:
+		// that is the very case in which the slider was never set to it.
+		if !boxKnown {
+			boxPct = -1
+		}
 		go func() {
 			time.Sleep(maxJumpHold)
 			m.vs.mu.Lock()
@@ -456,11 +515,62 @@ func (m *Manager) handleEngineVolumeEvent(value, maxSteps int) {
 					"heldPct", pct, "speakerPct", boxPct, "holdMs", maxJumpHold.Milliseconds())
 				return
 			}
-			m.applySpotifyVolumeToBox(pct)
+			m.applySpotifyVolume(pct, "spotify-app, a full volume held first", sliderWas, seq)
 		}()
 		return
 	}
-	m.applySpotifyVolumeToBox(pct)
+	m.applySpotifyVolume(pct, "spotify-app", sliderWas, 0)
+}
+
+// SetGroupVolumeStepFn installs what moves the members of a multiroom group
+// when the Spotify app moves this speaker, the group's main one: go-librespot
+// runs only here. fn is given the level the speaker had and the one it was
+// given (from is -1 when not known, and then to is 0), must not block, and returns how many members it moves (-1 while it is
+// still finding out).
+func (m *Manager) SetGroupVolumeStepFn(fn func(from, to int) int) {
+	m.vs.mu.Lock()
+	m.vs.groupStep = fn
+	m.vs.mu.Unlock()
+}
+
+// SetVolumeHeldFn installs what says that STR holds the speaker at 0 or at a
+// level of its own for a wake.
+func (m *Manager) SetVolumeHeldFn(fn func() bool) {
+	m.vs.mu.Lock()
+	m.vs.heldFn = fn
+	m.vs.mu.Unlock()
+}
+
+// levelBeforeChange is the speaker's level a Spotify change starts from. At
+// the start of a drag the speaker is asked, so that a missed frame or a level
+// from before a restart is no base for a group; within a drag the level is
+// known, unless a frame left it in doubt or it is a 0, which can be a mute of
+// STR's own that has just ended. known=false when neither the speaker nor a
+// frame has said it, and while STR holds the level: asked before and after the
+// read, because the level and the hold have to belong together.
+func (m *Manager) levelBeforeChange(now time.Time) (pct int, known bool) {
+	m.vs.mu.Lock()
+	pct, known = m.vs.mainPct, m.vs.mainKnown
+	if m.vs.mainDoubt {
+		// The higher one makes the step up the smaller one.
+		pct = max(pct, m.vs.mainMaybe)
+	}
+	inDrag := known && !m.vs.mainDoubt && pct != 0 && now.Sub(m.vs.lastApplyAt) < volDragGap
+	heldFn := m.vs.heldFn
+	m.vs.mu.Unlock()
+	held := func() bool { return heldFn != nil && heldFn() }
+	if held() {
+		return pct, false
+	}
+	if inDrag {
+		return pct, true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), volStepRead)
+	defer cancel()
+	if v, err := m.readBoxVolume(ctx); err == nil && v >= 0 && v <= 100 {
+		pct, known = v, true
+	}
+	return pct, known && !held()
 }
 
 // SetVolumeCapFn installs the speaker's volume ceiling (the agent's
@@ -477,31 +587,53 @@ func (m *Manager) SetVolumeCapFn(fn func() (int, bool)) {
 // the frame that reports the Spotify app's volume back is not taken for a key
 // press on the speaker: in a permanent group the main speaker's volume keys
 // move the members (webui groupvolumefollow.go), and the Spotify app's volume
-// already reaches them through mirrorVolumeToGroup.
+// already moves them through SetGroupVolumeStepFn.
 func (m *Manager) SetBoxVolumeWriteHook(fn func(pct int)) {
 	m.vs.mu.Lock()
 	m.vs.boxWriteNote = fn
 	m.vs.mu.Unlock()
 }
 
-func (m *Manager) applySpotifyVolumeToBox(pct int) {
+// applySpotifyVolume writes a Spotify-app volume to the speaker and moves the
+// members of its group by the same number of steps. sliderWas is the Connect
+// volume before this one (-1 unknown). heldSeq is set for a full volume that
+// was held first: it is dropped when a newer one has come in since.
+func (m *Manager) applySpotifyVolume(pct int, origin string, sliderWas int, heldSeq uint64) {
+	m.vs.applyMu.Lock()
+	defer m.vs.applyMu.Unlock()
 	asked := pct
-	now := time.Now()
 	m.vs.mu.Lock()
 	capFn := m.vs.capFn
+	superseded := heldSeq != 0 && m.vs.spotifySeq != heldSeq
 	m.vs.mu.Unlock()
+	if superseded {
+		return
+	}
 	if capFn != nil {
 		if limit, ok := capFn(); ok && pct > limit {
 			pct = limit
 		}
 	}
+	from, fromKnown := m.levelBeforeChange(time.Now())
+	now := time.Now()
 	m.vs.mu.Lock()
 	m.vs.toBox = append(pruneMarks(m.vs.toBox, now), volMark{pct, now})
 	m.vs.boxPct, m.vs.boxKnown = pct, true
+	m.vs.mainPct, m.vs.mainKnown, m.vs.mainDoubt = pct, true, false
+	m.vs.lastApplyAt = now
+	step := m.vs.groupStep
 	m.vs.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-	if err := m.writeBoxVolume(ctx, pct); err != nil {
-		m.logger.Debug("spotify: box SetVolume from Spotify event failed", "err", err, "pct", pct)
+	defer cancel()
+	writeErr := m.writeBoxVolume(ctx, pct)
+	if writeErr != nil {
+		m.logger.Debug("spotify: box SetVolume from Spotify event failed", "err", writeErr, "pct", pct)
+		// The speaker may not have moved, so the members do not either. The
+		// next change asks the speaker where it is and moves them from there.
+		m.vs.mu.Lock()
+		m.vs.lastApplyAt = time.Time{}
+		m.vs.mainPct, m.vs.mainKnown = from, fromKnown
+		m.vs.mu.Unlock()
 	}
 	if pct != asked {
 		// The slider in the Spotify app still shows what was asked for. Move
@@ -512,15 +644,48 @@ func (m *Manager) applySpotifyVolumeToBox(pct int) {
 			m.logger.Debug("spotify: could not move the Spotify slider to the volume ceiling", "err", err, "pct", pct)
 		}
 		m.logger.Info("spotify: volume held at the speaker's ceiling", "asked", asked, "pct", pct)
-	} else {
-		m.logger.Info("spotify: volume mirrored to box", "pct", pct)
 	}
-	cancel()
-	// A group's volume must reach every follower, not just the master
-	// this go-librespot runs on. Handed to a worker so a slow/offline
-	// follower can never stall the event loop. The level asked for goes out,
-	// not this speaker's ceiling: each follower applies its own.
-	m.requestGroupVolume(asked)
+	// The members move by the steps this speaker moved, its ceiling included.
+	// Without a known level there is no number of steps, and a guess could
+	// make a member loud: they keep their level. 0 is for everybody, whatever
+	// the speaker says or does: somebody wants it quiet.
+	if !fromKnown {
+		from = -1
+	}
+	members := 0
+	if step != nil && (pct == 0 || (writeErr == nil && fromKnown)) {
+		members = step(from, pct)
+	}
+	m.logSpotifyChange(from, pct, asked, origin, sliderWas, members, writeErr)
+}
+
+// logSpotifyChange leaves the line that settles "the volume jumped by itself"
+// from a bundle: where the speaker was, where it went, who asked, and whether
+// STR itself had put that value into the engine before (an echo that came back
+// after volEchoWindow looks exactly like the app).
+func (m *Manager) logSpotifyChange(from, to, asked int, origin string, sliderWas, members int, writeErr error) {
+	now := time.Now()
+	pushedAgo := int64(-1)
+	m.vs.mu.Lock()
+	if at, ok := m.vs.pushedAt[asked]; ok {
+		pushedAgo = now.Sub(at).Milliseconds()
+	}
+	jump := from < 0 || to-from >= maxJumpMinRise
+	info := jump || now.Sub(m.vs.lastChangeInfoAt) >= volChangeInfoEvery
+	quiet := m.vs.quietChanges
+	if info {
+		m.vs.lastChangeInfoAt, m.vs.quietChanges = now, 0
+	} else {
+		m.vs.quietChanges++
+	}
+	m.vs.mu.Unlock()
+	log := m.logger.Debug
+	if info {
+		log = m.logger.Info
+	}
+	log("spotify: volume mirrored to box", "from", from, "pct", to, "asked", asked, "origin", origin,
+		"sliderWas", sliderWas, "sameValuePushedAgoMs", pushedAgo, "groupMembers", members,
+		"unloggedChangesBefore", quiet, "writeErr", writeErr)
 }
 
 // VolumeSnapshot is the spotify_volume debug section: what the bridge last

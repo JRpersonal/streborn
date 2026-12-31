@@ -199,6 +199,11 @@ the shared version stamp.
 - Empty stubs mean `agentbin.Available()` correctly returns `false`
   on dev builds, so the desktop app falls back to a configured
   external path instead of writing zero bytes onto the stick.
+- **`usb-stick/str-shim.so`** follows the same tracked-stub pattern. `make
+  shim-embed` (run by the wails and strctl targets) compiles it with zig or
+  downloads the latest release's copy; restore the stub before committing.
+  An unfilled shim counts as "not present" and is never written to a stick
+  or speaker, and every release job fails if its copy is not filled.
 - **`desktop-app/agentbin/go-librespot-armv7l`** is the third
   `go:embed` target: the go-librespot Spotify engine the desktop app
   pushes to the box after an OTA. It follows the same tracked-stub

@@ -28,18 +28,23 @@ Cross-compile to `arm-linux-gnueabihf` against glibc 2.15
 (Bose firmware ships glibc 2.15):
 
 ```bash
-zig cc -target arm-linux-gnueabihf.2.15 -shared -fPIC -O2 \
-       -ldl -lpthread \
-       -o ../str-shim.so shim.c
+make shim-embed                          # fill the embed slot
+sh usb-stick/shim/build.sh out/shim.so   # or build it anywhere else
 ```
 
-Zig 0.16 has been verified. Any cross-toolchain that produces an
+`build.sh` holds the one `zig cc` command the release and local builds share.
+The release uses zig 0.13; 0.16 has been verified too. Any cross-toolchain that produces an
 armhf ELF dynamically-linked against the standard libc / libpthread
 will work; `arm-linux-gnueabihf-gcc` from Linaro is the fallback.
 
-The prebuilt `../str-shim.so` in this repo is the artifact embedded
-in the stick template via `usb-stick/files.go` and deployed to NAND. CI rebuilds it on every release so the
-binary blob stays auditable.
+`../str-shim.so` is tracked as an **empty stub**, so `usb-stick/files.go` can
+embed it on a clean checkout. The release workflow fills it from this source.
+`make shim-embed` does the same locally, and without zig it downloads the
+latest release's `str-shim.so` and checks it against that release's
+`SHA256SUMS`. An empty or broken file counts as "no shim": the app leaves it
+out of sticks and installs (`usbstick.IsShim`), `run.sh` ignores it, and a
+release job that would embed it fails. Restore the stub before committing:
+`git checkout -- usb-stick/str-shim.so`.
 
 ## Hijack target port
 

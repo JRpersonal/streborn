@@ -112,6 +112,46 @@ test.describe('the current layout, the beta open', () => {
   });
 });
 
+test.describe('the iPhone app in the App Store, Android still in beta', () => {
+  test.use({ ui2: true, ...open({ ...BETA, iosStore: 'https://apps.apple.com/app/id6851684276' }) });
+
+  test('a closed beta card gives way to the store news once, the tab shows one way per phone', async ({ app, mock }) => {
+    const { page } = app;
+    await page.evaluate(() => localStorage.setItem('str.mobileAppCardClosed.beta', '1'));
+    await page.reload();
+    await expect(page.locator(UI2_READY)).toBeVisible();
+    await expect(card(page)).toContainText(`${en('mobileApp.iosStoreNow')} ${en('mobileApp.alsoAndroidBeta')}`);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/mixed-desktop-card.png` });
+    const tab = page.locator('#ui2NavMobileApp');
+    await expect(tab).toContainText(en('mobileApp.tabStore'));
+
+    await card(page).getByRole('button', { name: en('mobileApp.cardOpenStore') }).click();
+    const view = page.locator('#view-mobileapp');
+    const ios = view.locator('.mapp-ios'), android = view.locator('.mapp-android');
+    await expect(view.locator('.mapp-lead')).toHaveText(['iosStoreNow', 'alsoAndroidBeta', 'whatItDoes'].map((k) => en(`mobileApp.${k}`)).join(' '));
+    await expect(ios).toContainText('iOS 15+');
+    await expect(ios).toContainText(en('mobileApp.storeIphoneSteps'));
+    await expect(ios.locator('.mapp-btn')).toHaveCount(1);
+    await expect(ios.locator('.mapp-qr svg')).toHaveCount(1);
+    await expect(view).not.toContainText('TestFlight');
+    await expect(android).toContainText(en('mobileApp.androidStay'));
+    await expect(android.locator('.mapp-qr svg')).toHaveCount(2);
+    if (SHOTS) {
+      for (const [w, h] of [[1000, 700], [1240, 740], [1600, 900]]) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.screenshot({ path: `${SHOTS}/mixed-desktop-tab-${w}.png` });
+      }
+    }
+    await ios.getByRole('button', { name: en('mobileApp.appStoreBtn') }).click();
+    await expect.poll(async () => (await mock.calls('runtime.BrowserOpenURL')).map((c) => c.args[0])).toContain('https://apps.apple.com/app/id6851684276');
+
+    await page.reload();
+    await expect(page.locator(UI2_READY)).toBeVisible();
+    await expect(tab).toBeVisible();
+    await expect(card(page)).toBeHidden();
+  });
+});
+
 test.describe('in the stores', () => {
   test.use({ ui2: true, ...open({ state: 'store', iosStore: 'https://apps.apple.com/app/id123456789', androidStore: 'https://play.google.com/store/apps/details?id=de.streborn.app' }) });
 

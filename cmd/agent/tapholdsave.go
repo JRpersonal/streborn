@@ -19,7 +19,11 @@
 //     verdict nor an activation (statsHold). The same holdConfirmAfter safety
 //     applies before anything is written.
 //   - The two belong together when the hold's press line lies within
-//     tapHoldWindow after the tap's frame. The tap's own frame and tap
+//     tapHoldWindow after the tap's frame. On sm2 the analytics line of a
+//     HOLD is no key-down: it was read after the firmware had already sent
+//     its own store to marge, so at least 1.5 s after the key went down
+//     (ST10 field log, 2026-12-30). There the store says when the key was
+//     down at the latest (keyDownBy). The tap's own frame and tap
 //     verdict, which make a plain hold right after a tap a "not saving" for
 //     the hold-to-save, are what this gesture expects; only a tap verdict
 //     after the hold's press, or a second frame of the key (a double press),
@@ -83,6 +87,14 @@ const (
 	tapNowPlayingGuard = 600 * time.Millisecond
 	// tapHoldPlayBudget bounds the save and the play of slot 6+n.
 	tapHoldPlayBudget = 30 * time.Second
+	// firmwareHoldMin is the shortest press the firmware reads as a hold: a
+	// 1.5 s press still activated the key, a 1.75 s one did not (ST10,
+	// presetgesture.go). When the firmware stores what plays on a key, that
+	// key was down at least this long before.
+	firmwareHoldMin = 1500 * time.Millisecond
+	// tapTimingLogWithin bounds the one line that says how a hold lay to an
+	// earlier tap of the same key when the two made no gesture.
+	tapTimingLogWithin = 30 * time.Second
 	// nowPlayingHistoryLen is how many now-playing frames are kept.
 	nowPlayingHistoryLen = 6
 )
@@ -97,6 +109,55 @@ type tapMark struct {
 	frames int
 	// snap is what played before the tap.
 	snap webui.PlayingSnapshot
+	// storeAt is the firmware's newest own store on the key that can be a
+	// hold after the tap (canBeHoldStore).
+	storeAt time.Time
+	// refusedAt is a store refuseStoreOnTappedKey refused whose hold has not
+	// brought its press line yet. The key's next line within holdPairWindow
+	// belongs to that hold and takes the decision over (claimRefusedLocked).
+	// refusedRowTwo: it was refused as a tap+hold, otherwise because the key
+	// was still loading.
+	refusedAt     time.Time
+	refusedRowTwo bool
+}
+
+// canBeHoldStore reports whether a store of the firmware's own at at can come
+// from a key that went down after the tap. One that comes sooner is no hold (a
+// key re-sync) and says nothing about the next one.
+func (t tapMark) canBeHoldStore(at time.Time) bool {
+	return !at.Add(-firmwareHoldMin).Before(t.at.Add(-tapHoldLead))
+}
+
+// noteStoreLocked records a store of the firmware's own on the tapped key.
+// Callers hold h.mu.
+func (h *holdSaver) noteStoreLocked(slot int, at time.Time) {
+	if h.tap.key != slot || !h.tap.canBeHoldStore(at) {
+		return
+	}
+	h.tap.storeAt = at
+	if at.Sub(h.tap.refusedAt) >= firmwareHoldMin {
+		// Far enough apart to be a hold of its own: a line that comes now is
+		// this one's, not the refused one's.
+		h.tap.refusedAt = time.Time{}
+	}
+}
+
+// claimRefusedLocked gives press line p the hold whose store was refused before
+// the line came. On sm2 nothing bounds how far the line trails the store, so
+// the refusal is remembered instead of measured. Callers hold h.mu.
+func (h *holdSaver) claimRefusedLocked(p *holdPress) {
+	t := &h.tap
+	if t.refusedAt.IsZero() || t.key != p.slot || p.origin != boxlog.OriginStats {
+		return
+	}
+	if d := p.at.Sub(t.refusedAt); d >= 0 && d < holdPairWindow {
+		if t.refusedRowTwo {
+			p.downBy, p.downByTap = t.refusedAt.Add(-firmwareHoldMin), t.at
+		} else {
+			p.tapLoading = true
+		}
+	}
+	t.refusedAt = time.Time{}
 }
 
 // tapHoldWiring is what the tap+hold save needs beyond the hold saver. A nil
@@ -111,6 +172,9 @@ type tapHoldWiring struct {
 	grouped func() (grouped, known bool)
 	// tracePresses counts the key trace's physical presses of key since t.
 	tracePresses func(key int, since time.Time) int
+	// loading reports whether the recall the last press of key started is
+	// still loading (presetWsHandler.keyRecallLoading). nil: never.
+	loading func(key int) bool
 }
 
 // NoteTap records a selection frame of key at at. own frames (STR's own
@@ -150,7 +214,7 @@ func (h *holdSaver) tapCandidateLocked(p holdPress) (tapMark, bool) {
 	if t.key == 0 || t.key != p.slot || p.at.IsZero() {
 		return t, false
 	}
-	if d := p.at.Sub(t.at); d < -tapHoldLead || d > tapHoldWindow {
+	if d := keyDownBy(p, t).Sub(t.at); d < -tapHoldLead || d > tapHoldWindow {
 		return t, false
 	}
 	// A tap verdict after the hold's press line: that press was a tap. The
@@ -160,6 +224,142 @@ func (h *holdSaver) tapCandidateLocked(p holdPress) (tapMark, bool) {
 		return t, false
 	}
 	return t, true
+}
+
+// keyDownBy is the latest moment press p can have gone down. That is its
+// press line, except for an analytics line whose hold the firmware has stored
+// itself: the key was then down firmwareHoldMin before that store. A store
+// refused as this tap's hold is known to be p's (claimRefusedLocked); any other
+// has to lie next to the line (tapHoldLineLag), or it belongs to something else
+// (a key re-sync). It is an upper bound, so a hold is never taken for an
+// earlier one than it was.
+func keyDownBy(p holdPress, t tapMark) time.Time {
+	if !p.downBy.IsZero() && p.downByTap.Equal(t.at) {
+		return p.downBy
+	}
+	if p.origin == boxlog.OriginStats && !t.storeAt.IsZero() && p.at.Sub(t.storeAt) <= tapHoldLineLag {
+		if by := t.storeAt.Add(-firmwareHoldMin); by.Before(p.at) {
+			return by
+		}
+	}
+	return p.at
+}
+
+// tapRecallLoading reports whether a press of slot at at follows a tap of the
+// same key whose recall is still loading.
+func (h *holdSaver) tapRecallLoading(slot int, at time.Time) bool {
+	if !h.tapHoldEnabled() || h.tapHold.loading == nil {
+		return false
+	}
+	h.mu.Lock()
+	t := h.tap
+	h.mu.Unlock()
+	return t.key == slot && !at.Before(t.at.Add(-tapHoldLead)) && h.tapHold.loading(slot)
+}
+
+// errTapKeyLoading refuses the firmware's own store on a key a tap has just
+// started and whose recall still loads. It does not wrap
+// marge.ErrHeldStoreHandled: nothing was saved anywhere, and the app says so.
+var errTapKeyLoading = errors.New("the key's own preset is still loading after a tap of the key, so the key keeps it")
+
+// refuseStoreOnTappedKey decides about the firmware's own store of something
+// new on slot at at when a tap of that key came before it. nil lets the store
+// through. The time comes from the caller: NoteFirmwareStore is not told of a
+// store that arrives while STR writes lost keys back (ownKeyStore).
+//
+// The store can be here before the hold's press line (sm2), so tapHoldClaims,
+// which needs that line, has not seen the hold yet. Two cases:
+//
+//   - The key went down within tapHoldWindow of the tap: a tap+hold. Let
+//     through, the store would put the station from before the tap on the
+//     first row, and the second-row save would then find it there and refuse.
+//   - Later, but the tap's recall still loads: the speaker still names what
+//     played before the tap, not the key's own preset, so the store would
+//     replace the preset the user is waiting for.
+func (h *holdSaver) refuseStoreOnTappedKey(slot int, at time.Time) error {
+	if !h.tapHoldEnabled() {
+		return nil
+	}
+	h.mu.Lock()
+	t, p := h.tap, h.press
+	h.mu.Unlock()
+	if t.key != slot || p.slot != slot || p.combo || !t.canBeHoldStore(at) {
+		return nil
+	}
+	if !p.producer.Physical() && (p.origin != boxlog.OriginWeb || !h.appKeysAccepted()) {
+		return nil
+	}
+	grouped := h.tapHold.grouped == nil
+	if !grouped {
+		grouped, _ = h.tapHold.grouped()
+	}
+	// Inside a group the press lines have to show both presses, and the
+	// second one may still be missing here.
+	if p.origin == boxlog.OriginStats && !grouped && t.frames == 1 &&
+		at.Add(-firmwareHoldMin).Sub(t.at) <= tapHoldWindow {
+		h.noteRefusedStore(t, p, at, true)
+		return errTapHoldRowTwo
+	}
+	if h.tapRecallLoading(slot, at) {
+		h.noteRefusedStore(t, p, at, false)
+		return errTapKeyLoading
+	}
+	return nil
+}
+
+// noteRefusedStore remembers a refused store for the press line of its hold,
+// unless that line is there: p, the newest press when the store was judged,
+// lies after the latest key-down and no tap verdict followed it, or a newer
+// press has come in since.
+func (h *holdSaver) noteRefusedStore(t tapMark, p holdPress, at time.Time, rowTwo bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.tap.key != t.key || !h.tap.at.Equal(t.at) {
+		return
+	}
+	h.tap.storeAt = at
+	wasTap := !h.verdictHold && h.verdictAt.After(p.at)
+	if h.press.seq != p.seq || (!wasTap && !p.at.Before(at.Add(-firmwareHoldMin))) {
+		return
+	}
+	h.tap.refusedAt, h.tap.refusedRowTwo = at, rowTwo
+}
+
+// keepsKeyWhileLoading ends a hold that follows a tap of the same key too late
+// for a tap+hold while the tap's recall was still loading. The hold-to-save
+// must not run for it: what it would store is the playlist the Spotify engine
+// names at that moment, which need not be the key's own yet, under the account
+// that happens to be logged in. The second row is not written either: at this
+// distance nothing says the user meant it.
+//
+// Whatever the outcome, it leaves one line with how the hold lay to the tap,
+// unless the tap is long ago (tapTimingLogWithin). How long the recall may take
+// has no such limit.
+func (h *holdSaver) keepsKeyWhileLoading(p holdPress) bool {
+	if !h.tapHoldEnabled() {
+		return false
+	}
+	h.mu.Lock()
+	t := h.tap
+	storeMs := int64(-1)
+	if !t.storeAt.IsZero() {
+		storeMs = t.storeAt.Sub(t.at).Milliseconds()
+	}
+	h.mu.Unlock()
+	if gap := p.at.Sub(t.at); t.key == p.slot && gap >= -tapHoldLead && gap <= tapTimingLogWithin {
+		h.logger.Info("tap+hold: a hold followed a tap of the same key without making the gesture",
+			"key", p.slot, "tapToPressLineMs", gap.Milliseconds(), "lineStamp", p.stamp,
+			"origin", string(p.origin), "tapToFirmwareStoreMs", storeMs,
+			"recallLoading", p.tapLoading, "windowMs", tapHoldWindow.Milliseconds(), "frames", t.frames,
+			"before", t.snap.Source, "beforeKind", t.snap.Kind)
+	}
+	if !p.tapLoading {
+		return false
+	}
+	h.logger.Info("hold-to-save: not saving, the key's own preset is still loading after the tap, the key keeps it",
+		"slot", p.slot)
+	h.notify(oled.NotSaved(p.slot))
+	return true
 }
 
 // tapHoldVerdict decides whether press p is the hold of a tap+hold. ok with

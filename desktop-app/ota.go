@@ -787,8 +787,15 @@ func (p *agentPush) preflightOrSSH() (done bool, err error) {
 
 // uploadOrSSH sends the binary over HTTP and falls back to SSH when that
 // fails in a way SSH can still fix.
-func (p *agentPush) uploadOrSSH() error {
+func (p *agentPush) uploadOrSSH() (err error) {
 	a, host, port, bin := p.a, p.host, p.port, p.bin
+	// The speaker restarts now. The pin set before the push can have run out
+	// during a slow upload, and the list must still know why it goes silent.
+	defer func() {
+		if err == nil {
+			a.noteRestartRequested(host)
+		}
+	}()
 	// The preflight pinned the port that actually answers; that is the port
 	// the upload goes through and the one the verify must ask first.
 	a.rememberOTAPort(host, a.agentPortInUse(host, port))
@@ -2119,6 +2126,7 @@ func (a *App) updateAgentViaSSH(host string, bin []byte) error {
 	// up the binary.
 	a.pushSidecarViaSSH(host)
 	_ = boxReboot(host)
+	a.noteRestartRequested(host)
 	return nil
 }
 

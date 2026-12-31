@@ -13,6 +13,7 @@ package main
 // RestoreBackup writes what the user confirmed and reports every setting.
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -67,8 +68,11 @@ type backupFile struct {
 
 // backupBoxes snapshots the discovery cache: the STR speakers a backup can
 // cover, offline ones included (the caller decides what reaching out to them
-// would mean).
+// would mean). Offline is set here: a cached record never carries it, only the
+// copies discovery serves do, and without it every backup and restore waited
+// out the timeouts of the speakers that are off.
 func (a *App) backupBoxes() []BoxInfo {
+	now := time.Now()
 	a.discMu.Lock()
 	defer a.discMu.Unlock()
 	var out []BoxInfo
@@ -76,9 +80,63 @@ func (a *App) backupBoxes() []BoxInfo {
 		if e.box.Kind == "stock" || e.box.Host == "" {
 			continue
 		}
-		out = append(out, e.box)
+		b := e.box
+		b.Offline = e.offlineAt(now)
+		out = append(out, b)
 	}
 	return out
+}
+
+// backupSearchWait bounds how long a backup waits for the first speaker search.
+// A search takes about 16 seconds (4 for mDNS, 12 for the sweep) and some more
+// to read the names. A variable so a test need not wait it out.
+var backupSearchWait = 30 * time.Second
+
+// currentBackupBoxes is backupBoxes with marks that are true now. A mark comes
+// from the last search or refresh, and those pause while the computer sleeps or
+// an update runs, and miss a speaker now and then: a speaker that is running
+// was then left out of the backup or refused in the restore. So when one is
+// marked as off, the known speakers are asked once more. Speakers that answer
+// lose the mark, and those that are really off cost this one bounded round.
+//
+// The first search puts its speakers on the list when it ends. A backup made
+// before that knew none and held only the favorites, without a word about it,
+// so it waits for that search.
+func (a *App) currentBackupBoxes() []BoxInfo {
+	a.discMu.Lock()
+	first := a.firstSearch
+	a.discMu.Unlock()
+	if first != nil {
+		wait := time.NewTimer(backupSearchWait)
+		defer wait.Stop()
+		select {
+		case <-first:
+		case <-wait.C:
+			a.logger.Warn("backup: the first speaker search is still running, going on with the speakers known so far")
+		case <-a.appCtx().Done():
+		}
+	}
+	boxes := a.backupBoxes()
+	off := countOffline(boxes)
+	if off == 0 {
+		return boxes
+	}
+	if _, err := a.RefreshKnownBoxes(); err != nil {
+		a.logger.Warn("backup: asking the speakers again failed", "err", err)
+	}
+	boxes = a.backupBoxes()
+	a.logger.Info("backup: asked the known speakers again", "markedOff", off, "stillOff", countOffline(boxes))
+	return boxes
+}
+
+func countOffline(boxes []BoxInfo) int {
+	n := 0
+	for _, b := range boxes {
+		if b.Offline {
+			n++
+		}
+	}
+	return n
 }
 
 // backupReader is what building a backup needs from one speaker.
@@ -159,19 +217,7 @@ func buildBackup(favoritesJSON string, boxes []BoxInfo, rd backupReader) (backup
 // them), every reachable speaker's presets and settings, then writes the
 // backup file wherever the user points the save dialog.
 func (a *App) ExportBackup(favoritesJSON string) (map[string]any, error) {
-	rd := backupReader{
-		presets: func(b BoxInfo) ([]Preset, error) {
-			ps, err := a.GetPresets(b.Host, b.Port)
-			if err != nil {
-				a.logger.Warn("backup: reading presets failed", "host", b.Host, "err", err)
-			}
-			return ps, err
-		},
-		settings: func(b BoxInfo, household []BoxInfo) *speakerSettings {
-			return readSpeakerSettings(appSettingsIO{a: a, host: b.Host, port: b.Port}, b, household)
-		},
-	}
-	doc, favCount, skipped, err := buildBackup(favoritesJSON, a.backupBoxes(), rd)
+	doc, favCount, skipped, err := a.gatherBackup(favoritesJSON)
 	if err != nil {
 		return nil, err
 	}
@@ -213,6 +259,24 @@ func (a *App) ExportBackup(favoritesJSON string) (map[string]any, error) {
 		"webhooks":  withWebhooks,
 		"skipped":   skipped,
 	}, nil
+}
+
+// gatherBackup is ExportBackup without the save dialog: the document, how many
+// favorites it holds, and the speakers left out, by name.
+func (a *App) gatherBackup(favoritesJSON string) (backupFile, int, []string, error) {
+	rd := backupReader{
+		presets: func(b BoxInfo) ([]Preset, error) {
+			ps, err := a.GetPresets(b.Host, b.Port)
+			if err != nil {
+				a.logger.Warn("backup: reading presets failed", "host", b.Host, "err", err)
+			}
+			return ps, err
+		},
+		settings: func(b BoxInfo, household []BoxInfo) *speakerSettings {
+			return readSpeakerSettings(appSettingsIO{a: a, host: b.Host, port: b.Port}, b, household)
+		},
+	}
+	return buildBackup(favoritesJSON, a.currentBackupBoxes(), rd)
 }
 
 // backupWebhookSpeakers counts the speakers whose webhooks went into the
@@ -360,6 +424,11 @@ func (a *App) OpenBackup() (map[string]any, error) {
 	if path == "" {
 		return map[string]any{"canceled": true}, nil
 	}
+	return a.openBackupFile(path)
+}
+
+// openBackupFile is OpenBackup without the file dialog.
+func (a *App) openBackupFile(path string) (map[string]any, error) {
 	fi, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -379,14 +448,17 @@ func (a *App) OpenBackup() (map[string]any, error) {
 	openedBackup.doc, openedBackup.path = &doc, path
 	openedBackup.mu.Unlock()
 	a.logger.Info("backup: opened for restore", "path", path, "speakers", len(doc.Speakers), "created", doc.CreatedAt)
-	return backupPreview(doc, a.backupBoxes()), nil
+	return backupPreview(doc, a.currentBackupBoxes()), nil
 }
 
 // restoreRow is one line of the user's restore choice: which backed-up speaker
-// goes onto which speaker, and what of it.
+// goes onto which speaker, and what of it. DeviceID is the id of the speaker
+// the user picked, empty when it has none: the address alone may belong to
+// another speaker by the time the user presses Restore.
 type restoreRow struct {
 	Index    int    `json:"index"`
 	Host     string `json:"host"`
+	DeviceID string `json:"deviceId"`
 	Presets  bool   `json:"presets"`
 	Settings bool   `json:"settings"`
 	Name     bool   `json:"name"`
@@ -414,6 +486,230 @@ type restoreDeps struct {
 	maxSlot      func(b BoxInfo) int
 	writePresets func(b BoxInfo, ps []Preset) (int, error)
 	io           func(b BoxInfo) settingsIO
+	// ask asks the speaker at b's address who it is.
+	ask func(b BoxInfo) whoAnswer
+	// refresh asks the known speakers where they are now.
+	refresh func() []BoxInfo
+}
+
+// The reasons restoreBackup gives when it wrote nothing to a speaker.
+const (
+	restoreNotFound = "not found"
+	restoreOffline  = "offline"
+	// STR answers there, but nothing says which speaker it is.
+	restoreNoAnswer = "no answer"
+)
+
+// readSpeakerID reads the id from the speaker's own firmware, twice when the
+// first try gets no answer. A variable so a test can stand in for it.
+var readSpeakerID = func(ctx context.Context, host string) string {
+	for range 2 {
+		if b, ok := probeStock(ctx, host); ok && b.DeviceID != "" {
+			return b.DeviceID
+		}
+	}
+	return ""
+}
+
+// restoreAskBudget is how long a speaker gets to say who it is. A healthy one
+// needs milliseconds.
+var restoreAskBudget = 3 * time.Second
+
+// whoAnswer is who a speaker says it is: every id it gives (a speaker with
+// two network chips has two), and whether it answered at all.
+type whoAnswer struct {
+	ids      []string
+	answered bool
+	onlyID   bool // firmware and agent agree on one id, so it has no other
+	pi       bool // the Raspberry Pi speaker, whose agent gives no id
+}
+
+func (s whoAnswer) is(id string) bool { return id != "" && overlapIDs(s.ids, []string{id}) }
+
+// askWhoItIs asks the speaker at b's address for its ids: its firmware and
+// STR's agent at the same time, since either may hang and only the agent knows
+// the ids of both chips.
+func (a *App) askWhoItIs(b BoxInfo) whoAnswer {
+	ctx, cancel := context.WithTimeout(a.appCtx(), restoreAskBudget)
+	defer cancel()
+	fw := make(chan string, 1)
+	go func() { fw <- readSpeakerID(ctx, b.Host) }()
+	v := a.agentVersionWithin(ctx, b)
+	id := <-fw
+	ans := whoAnswer{ids: appendIDs(nil, id, v["deviceID"], v["boxDeviceID"]), answered: id != "" || v != nil,
+		onlyID: id != "" && strings.EqualFold(id, v["deviceID"]) && v["boxDeviceID"] == "", pi: v["piSpeaker"] == "true"}
+	if id == "" || v == nil {
+		a.logger.Info("backup: a speaker did not fully say who it is", "host", b.Host, "firmwareAnswered", id != "", "agentAnswered", v != nil, "ids", len(ans.ids))
+	}
+	return ans
+}
+
+// agentVersionWithin reads b's /api/agent/version on every port the agent may
+// be on at once, nil when none answers before ctx ends.
+func (a *App) agentVersionWithin(ctx context.Context, b BoxInfo) map[string]string {
+	ports := a.candidatePorts(b.Host, b.Port)
+	got := make(chan map[string]string, len(ports))
+	for _, p := range ports {
+		go func() {
+			body, err := httpGetSmall(ctx, fmt.Sprintf("http://%s:%d/api/agent/version", b.Host, p), restoreAskBudget, 8192)
+			var v map[string]string
+			if err != nil || !agentVersionAnswered(body) || json.Unmarshal(body, &v) != nil {
+				v = nil
+			}
+			got <- v
+		}()
+	}
+	for range ports {
+		if v := <-got; v != nil {
+			return v
+		}
+	}
+	return nil
+}
+
+// whoMemo remembers what each speaker answered during one restore, so that a
+// silent one costs its wait once and not for every row.
+type whoMemo struct {
+	ask func(b BoxInfo) whoAnswer
+	mu  sync.Mutex
+	got map[string]whoAnswer
+}
+
+func (m *whoMemo) forget() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.got = map[string]whoAnswer{}
+}
+
+// forgetAnswers is called when a write begins: an address can change hands
+// while it runs, so the next row asks again. Silent ones stay remembered.
+func (m *whoMemo) forgetAnswers() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for key, ans := range m.got {
+		if ans.answered {
+			delete(m.got, key)
+		}
+	}
+}
+
+func (m *whoMemo) who(b BoxInfo) whoAnswer {
+	key := fmt.Sprintf("%s:%d", b.Host, b.Port)
+	m.mu.Lock()
+	ans, ok := m.got[key]
+	m.mu.Unlock()
+	if ok {
+		return ans
+	}
+	ans = m.ask(b)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.got[key] = ans
+	return ans
+}
+
+// askAll asks every listed speaker that is not off, all at the same time.
+func (m *whoMemo) askAll(boxes []*BoxInfo) {
+	var wg sync.WaitGroup
+	for _, b := range boxes {
+		if !b.Offline {
+			wg.Go(func() { m.who(*b) })
+		}
+	}
+	wg.Wait()
+}
+
+// restoreTarget finds the speaker a row names among boxes and asks it who it
+// is, so that nothing is written onto the speaker that has its address now. A
+// row without an id, for a speaker that has none, goes by the address alone.
+// The answer is what the speaker said, for a caller that compares ids.
+func restoreTarget(r restoreRow, boxes []BoxInfo, memo *whoMemo) (*BoxInfo, whoAnswer, string) {
+	// The records at the picked address first.
+	order := make([]*BoxInfo, 0, len(boxes))
+	for _, atHost := range []bool{true, false} {
+		for i := range boxes {
+			if (boxes[i].Host == r.Host) == atHost {
+				order = append(order, &boxes[i])
+			}
+		}
+	}
+	if r.DeviceID == "" {
+		if len(order) == 0 || order[0].Host != r.Host {
+			return nil, whoAnswer{}, restoreNotFound
+		}
+		return order[0], whoAnswer{}, ""
+	}
+	var target *BoxInfo
+	var others []*BoxInfo
+	why := restoreNotFound
+	for _, b := range order {
+		if !boxIsDevice(*b, r.DeviceID) {
+			others = append(others, b)
+			continue
+		}
+		ans, no := whoAnswer{}, restoreOffline
+		if !b.Offline {
+			ans = memo.who(*b)
+			no = answerRefusal(*b, r.DeviceID, ans)
+		}
+		if no == "" {
+			return confirmedRecord(*b, r.DeviceID, ans), ans, ""
+		}
+		if target == nil {
+			target, why = b, no
+		}
+	}
+	// A speaker with two ids may be on the list under the one the row does not
+	// have. Its own record must fit the answer too: one that names another
+	// speaker is out of date, and the refresh sorts that out.
+	memo.askAll(others)
+	for _, b := range others {
+		if b.Offline {
+			continue
+		}
+		ans := memo.who(*b)
+		if ans.is(r.DeviceID) && (b.DeviceID == "" || ans.is(b.DeviceID) || ans.is(b.BoxDeviceID)) {
+			return confirmedRecord(*b, r.DeviceID, ans), ans, ""
+		}
+	}
+	return target, whoAnswer{}, why
+}
+
+// answerRefusal is why nothing may be written to b, on the list as the speaker
+// id, after its answer; "" when it is the one. Only the answer counts: the
+// record may mix the ids of two speakers that had this address one after the
+// other.
+func answerRefusal(b BoxInfo, id string, ans whoAnswer) string {
+	switch {
+	case !ans.answered:
+		return restoreOffline
+	case ans.is(id):
+		return ""
+	case len(ans.ids) == 0:
+		if b.PiSpeaker && ans.pi {
+			return "" // it has no id to give
+		}
+		return restoreNoAnswer
+	case len(ans.ids) == 1 && !ans.onlyID && boxIsDevice(b, ans.ids[0]):
+		// The list has both ids for it: one speaker with two chips, or two
+		// speakers mixed up. Only an agent that gives both can tell.
+		return restoreNoAnswer
+	}
+	return restoreNotFound
+}
+
+// confirmedRecord is b without an id its speaker did not confirm, for the
+// settings that name the target by id.
+func confirmedRecord(b BoxInfo, id string, ans whoAnswer) *BoxInfo {
+	if len(ans.ids) > 0 {
+		if !ans.is(b.DeviceID) {
+			b.DeviceID = id
+		}
+		if !ans.is(b.BoxDeviceID) {
+			b.BoxDeviceID = ""
+		}
+	}
+	return &b
 }
 
 // validateRestoreRows refuses a choice that would write two backed-up
@@ -437,35 +733,69 @@ func validateRestoreRows(rows []restoreRow, doc backupFile) error {
 
 // restoreBackup writes the chosen rows. Presets first (alarms need their
 // keys), then the settings; every speaker reports on its own, and one that
-// is offline or gone is reported, not guessed at.
+// is offline or gone is reported, not guessed at. A speaker that does not
+// answer where the list has it is looked for once more after a refresh.
 func restoreBackup(doc backupFile, rows []restoreRow, boxes []BoxInfo, deps restoreDeps) []speakerRestoreResult {
 	var out []speakerRestoreResult
+	refreshed := false
+	used := map[string]bool{}
+	var written []string // the ids of the speakers written to
+	memo := &whoMemo{ask: deps.ask}
+	// Everybody is asked at once, so that however many are silent, waiting for
+	// them takes one round and not one after the other.
+	askEverybody := func() {
+		memo.forget()
+		all := make([]*BoxInfo, len(boxes))
+		for i := range boxes {
+			all[i] = &boxes[i]
+		}
+		memo.askAll(all)
+	}
+	for _, r := range rows {
+		if r.DeviceID != "" {
+			askEverybody()
+			break
+		}
+	}
 	for _, r := range rows {
 		if r.Host == "" || (!r.Presets && !r.Settings && !r.Name) {
 			continue
 		}
 		src := doc.Speakers[r.Index]
 		res := speakerRestoreResult{Source: src.Name, SourceModel: src.Model, Settings: []settingOutcome{}}
-		var target *BoxInfo
-		for i := range boxes {
-			if boxes[i].Host == r.Host {
-				target = &boxes[i]
-				break
-			}
+		target, ans, why := restoreTarget(r, boxes, memo)
+		if why != "" && r.DeviceID != "" && !refreshed {
+			refreshed = true
+			boxes = deps.refresh()
+			askEverybody()
+			target, ans, why = restoreTarget(r, boxes, memo)
 		}
 		if target == nil {
-			res.Target, res.Error = r.Host, "not found"
+			res.Target, res.Error = r.Host, restoreNotFound
 			out = append(out, res)
 			continue
+		}
+		// Two rows never share an address (validateRestoreRows), but one that
+		// moved may have ended up on the address another row went by, and one
+		// speaker may be on the list with two addresses.
+		ids := appendIDs(nil, append([]string{target.DeviceID, target.BoxDeviceID}, ans.ids...)...)
+		if why == "" && (used[target.Host] || overlapIDs(written, ids)) {
+			why = restoreNotFound
 		}
 		res.Target, res.TargetModel = boxLabel(*target), target.Model
-		res.Transfer = src.DeviceID == "" || !strings.EqualFold(src.DeviceID, target.DeviceID)
+		res.Transfer = src.DeviceID == "" || (!boxIsDevice(*target, src.DeviceID) && !ans.is(src.DeviceID))
 		res.ModelDiffers = src.Model != "" && target.Model != "" && !strings.EqualFold(src.Model, target.Model)
-		if target.Offline {
-			res.Error = "offline"
+		if why == "" && target.Offline {
+			why = restoreOffline
+		}
+		if why != "" {
+			res.Error = why
 			out = append(out, res)
 			continue
 		}
+		used[target.Host] = true
+		written = append(written, ids...)
+		memo.forgetAnswers()
 		if r.Presets && len(src.Presets) > 0 {
 			all := presetsUpTo(src.Presets, presetRowSize*2)
 			fit := presetsUpTo(src.Presets, deps.maxSlot(*target))
@@ -528,9 +858,17 @@ func (a *App) RestoreBackup(rowsJSON string) (map[string]any, error) {
 			}
 			return wrote, slotErr
 		},
-		io: func(b BoxInfo) settingsIO { return appSettingsIO{a: a, host: b.Host, port: b.Port} },
+		io:  func(b BoxInfo) settingsIO { return appSettingsIO{a: a, host: b.Host, port: b.Port} },
+		ask: a.askWhoItIs,
+		refresh: func() []BoxInfo {
+			a.logger.Info("backup: a speaker chosen for the restore does not answer at its address, asking the known speakers again")
+			if _, err := a.RefreshKnownBoxes(); err != nil {
+				a.logger.Warn("backup: asking the speakers again failed", "err", err)
+			}
+			return a.backupBoxes()
+		},
 	}
-	results := restoreBackup(*doc, rows, a.backupBoxes(), deps)
+	results := restoreBackup(*doc, rows, a.currentBackupBoxes(), deps)
 	for _, r := range results {
 		counts := map[string]int{}
 		for _, s := range r.Settings {

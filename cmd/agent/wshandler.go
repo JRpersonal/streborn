@@ -25,6 +25,7 @@ import (
 	"github.com/JRpersonal/streborn/internal/keyactions"
 	"github.com/JRpersonal/streborn/internal/oled"
 	"github.com/JRpersonal/streborn/internal/presets"
+	"github.com/JRpersonal/streborn/internal/recallintent"
 	"github.com/JRpersonal/streborn/internal/spotify"
 	"github.com/JRpersonal/streborn/internal/upnp"
 	"github.com/JRpersonal/streborn/internal/webhooks"
@@ -265,6 +266,9 @@ type presetWsHandler struct {
 	// handed to a goroutine, so a stale recall goroutine can recognise that a
 	// newer press exists even before either has reached noteLastPlay.
 	pressSeq atomic.Uint64
+	// keyRecall is the Spotify key recall that is loading right now
+	// (keyrecall.go). Zero value ready.
+	keyRecall keyRecallState
 	// Wedge detection hooks (webui.NoteRecallExhausted / NoteBoxHealthy): the
 	// hardware recall path reports exhausted/successful verifies so the
 	// power-cycle hint also fires when the user only uses the preset keys.
@@ -1547,6 +1551,7 @@ func (h *presetWsHandler) actOnStandbyExit() {
 
 // standbyExit is what a standby exit does, whichever origin reported it.
 func (h *presetWsHandler) standbyExit() {
+	h.resync.noteSourceChange()
 	h.resync.request(h.logger, "standby-exit")
 	// A chassis whose syslog ring is not read still gets the clock check
 	// here; the keeper's rate limit drops the twin of a ring wake.
@@ -1783,6 +1788,7 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 	// manager, no stored account/URI on the preset, or go-librespot not ready.
 	h.logger.Info("spotify preset recall start", "slot", slot,
 		"hasURI", p.URI != "", "account", anonymise.MaskAccount(p.Account), "type", p.Type, "spotifyMgr", h.spotify != nil)
+	defer h.keyRecall.begin(slot, seq)()
 	if h.spotify == nil {
 		h.logger.Warn("spotify preset recall: no Spotify manager on this box", "slot", slot)
 		return
@@ -1884,6 +1890,14 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 	// in the same breath: the fresh attachment must never be fed the OLD
 	// track's audio while the new context loads (the 20+s same-preset
 	// re-press, live Portable 2026-08-21).
+	//
+	// Not for a press a newer one has replaced: the first half of a double
+	// press would count as asked for after row 2's start, and that one would
+	// stand down for it.
+	if h.pressSeq.Load() != seq {
+		h.logger.Info("spotify recall superseded before it began, standing down", "slot", slot)
+		return
+	}
 	h.spotify.SetRecalling()
 	h.spotify.ArmRecallCut()
 	armedAt := time.Now()
@@ -1910,6 +1924,7 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 			return
 		}
 		gen = h.noteLastPlay(slotURL, p.Name, p.Art, "audio/ogg")
+		h.keyRecall.setGen(seq, gen)
 	}
 	// The box answers a Spotify key with its own self-activation, which it
 	// refuses (1036) and tears down to INVALID_SOURCE, taking the push above
@@ -1948,6 +1963,10 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 		retryCtx, retryCancel := context.WithTimeout(ctx, 25*time.Second)
 		err = h.spotify.PlayAccount(retryCtx, p.URI, p.Account, spotify.PlayOptions{Shuffle: p.Shuffle, Repeat: p.Repeat})
 		retryCancel()
+	}
+	if errors.Is(err, spotify.ErrStartSuperseded) {
+		h.logger.Info("spotify recall: something newer was asked for before the context load, standing down", "slot", slot)
+		return
 	}
 	if err != nil {
 		if notReachable := errors.Is(err, spotify.ErrSpotifyNotReachable); notReachable || errors.Is(err, spotify.ErrNoSpotifySession) ||
@@ -2477,7 +2496,10 @@ func (h *presetWsHandler) verifySpotifyPlaying(seq, gen uint64, pressAt time.Tim
 			h.logger.Warn("spotify recall not playing, the engine holds the playlist; re-pointing the box and keeping the loaded song (no re-Play)", "slot", slot)
 		} else if attempt == 3 {
 			h.logger.Warn("spotify recall not playing, full re-Play (last resort)", "slot", slot)
-			_ = h.spotify.PlayAccount(ctx, p.URI, p.Account, spotify.PlayOptions{Shuffle: p.Shuffle, Repeat: p.Repeat})
+			if err := h.spotify.PlayAccount(recallintent.WithLastResort(ctx), p.URI, p.Account, spotify.PlayOptions{Shuffle: p.Shuffle, Repeat: p.Repeat}); errors.Is(err, spotify.ErrStartSuperseded) {
+				cancel()
+				return
+			}
 		} else {
 			h.logger.Warn("spotify recall not playing yet, re-pointing box", "slot", slot, "attempt", attempt)
 		}

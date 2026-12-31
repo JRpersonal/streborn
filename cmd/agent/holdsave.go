@@ -46,7 +46,9 @@
 // A hold that follows a tap of the same key is a different gesture: it saves
 // what played before the tap onto the key's second row (tapholdsave.go). The
 // confirmation (confirmAndSave, statsHold) hands it over before its own
-// veto, which would read the tap's frame as "not a hold".
+// veto, which would read the tap's frame as "not a hold". A hold too late for
+// that, while the tap's own recall still loads, saves nothing on the key
+// (keepsKeyWhileLoading).
 
 package main
 
@@ -158,6 +160,16 @@ type holdPress struct {
 	// dead is set once the press was read as one on a key the speaker lost
 	// (deadkey.go); used is set with it, and it is never a hold.
 	dead bool
+	// tapLoading: when this press or the firmware's store of its hold came
+	// in, the recall a tap of the same key had started was still loading
+	// (tapholdsave.go, keepsKeyWhileLoading).
+	tapLoading bool
+	// downBy is the latest key-down when the firmware's store came before this
+	// line and was refused as the hold of the tap at downByTap (keyDownBy).
+	downBy    time.Time
+	downByTap time.Time
+	// stamp is the ring's own time on the press line (boxlog.KeyEvent.Stamp).
+	stamp string
 }
 
 // holdSaver pairs preset presses with the firmware's hold verdict and saves
@@ -190,7 +202,7 @@ type holdSaver struct {
 	// deadKey reports whether a key STR's store holds is missing from the
 	// speaker's own list (deadKeyOnBox), playDeadKey plays it and asks for
 	// the key re-sync (presetWsHandler.playDeadKey). Either nil: off.
-	deadKey     func(slot int) deadKeyVerdict
+	deadKey     func(slot int, pressed time.Time) deadKeyVerdict
 	playDeadKey func(slot int, v deadKeyVerdict)
 	// masterNear reports whether the main speaker of this speaker's
 	// permanent group reported a remote press near a press here
@@ -265,10 +277,12 @@ func (h *holdSaver) NotePress(ev boxlog.KeyEvent) {
 	if ev.State != boxlog.StatePressed {
 		return
 	}
-	p := holdPress{slot: slot, producer: ev.Producer, origin: ev.Origin, at: ev.At}
+	p := holdPress{slot: slot, producer: ev.Producer, origin: ev.Origin, at: ev.At, stamp: ev.Stamp}
+	p.tapLoading = h.tapRecallLoading(slot, ev.At)
 	h.mu.Lock()
 	h.pressSeq++
 	p.seq = h.pressSeq
+	h.claimRefusedLocked(&p)
 	// Every branch below makes p the newest press.
 	h.prev = h.press
 	if p.producer.Physical() && h.otherDownLocked(p.at) {
@@ -714,6 +728,9 @@ func (h *holdSaver) confirmAndSave(p holdPress, holdAt time.Time) {
 	h.mu.Unlock()
 	if combo {
 		// noteOtherKey logged it and took the held-key screen down.
+		return
+	}
+	if h.keepsKeyWhileLoading(p) {
 		return
 	}
 	if !veto.IsZero() && !veto.Before(from) {

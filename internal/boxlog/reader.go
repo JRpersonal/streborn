@@ -313,6 +313,9 @@ func (r *Reader) handleLine(line string, now time.Time) {
 	if !ok {
 		return
 	}
+	if l, _ := ParseLine(line); len(l.Stamp) == len("Jan _2 15:04:05") {
+		ev.Stamp = l.Stamp[len("Jan _2 "):]
+	}
 	if !r.accept(ev) {
 		return
 	}
@@ -518,6 +521,7 @@ func (r *Reader) Snapshot() map[string]any {
 			"producer": e.Producer.String(),
 			"state":    e.State.String(),
 			"origin":   string(e.Origin),
+			"stamp":    e.Stamp,
 		})
 	}
 	last := ""

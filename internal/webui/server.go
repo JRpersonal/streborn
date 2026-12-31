@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"sync"
 	"sync/atomic"
@@ -310,6 +311,9 @@ type Server struct {
 	// nil when Spotify is not configured. Injected as a func for decoupling.
 	// shuffle selects a fresh random start vs the default resume-where-left-off.
 	spotifyPlay func(ctx context.Context, uri, account string, shuffle, repeat bool) error
+	// recallYielded is the generation of the newest recall whose session was
+	// left to another device: its silence says nothing about the speaker.
+	recallYielded atomic.Uint64
 	// spotifyKeyAccountRefusedSince reports a key account switch Spotify
 	// refused at or after t, after which the key played with the speaker's
 	// current account, with the key account's display name (keyoutcome.go).
@@ -326,6 +330,11 @@ type Server struct {
 	// with another household account because the key's account was playing
 	// elsewhere, with both display names (keyoutcome.go).
 	spotifyKeyAccountBusySince func(t time.Time) (busyName, playsName string, ok bool)
+	// spotifyAccountTakenOverSince reports a start that played with an account
+	// although another device was playing it; spotifyElsewhere whether one is
+	// now (spotifyelsewhere_http.go). nil without Spotify.
+	spotifyAccountTakenOverSince func(t time.Time) (why string, ok bool)
+	spotifyElsewhere             func(ctx context.Context) SpotifyElsewhere
 	// spotifyBusyCheckEnabled / spotifySetBusyCheck read and switch the
 	// busy-account check (/api/debug/spotify-busy-check). nil without Spotify.
 	spotifyBusyCheckEnabled func() bool
@@ -361,8 +370,13 @@ type Server struct {
 	// restored. nil means production (see the method of the same name without
 	// the Fn suffix in zonejoinvolume.go, zones_stereo.go, zoneformwoken.go,
 	// dissolvestragglers.go, dissolvesweep.go and zones_default_group.go).
-	readMemberVolumeFn      func(ctx context.Context, host string) (boxapi.Volume, error)
-	setMemberVolumeFn       setMemberVolumeFunc
+	readMemberVolumeFn func(ctx context.Context, host string) (boxapi.Volume, error)
+	setMemberVolumeFn  setMemberVolumeFunc
+	writeFollowerFn    func(ctx context.Context, addr netip.Addr, pct int, peer string) (int, error)
+	// agentPort and peerVolumeHTTP: see agentport.go.
+	agentPort               agentPortMemory
+	peerVolumeHTTP          *http.Client
+	writeBosePortFn         func(ctx context.Context, ip string, level int) error // zonevolume.go
 	memberNowPlayingFn      func(ctx context.Context, host string) nowPlayingSnapshot
 	groupWakeNowPlayingFn   func(ctx context.Context, host string) nowPlayingSnapshot
 	groupWakeStopFn         func(ctx context.Context, host string) error
@@ -1222,6 +1236,9 @@ type Server struct {
 	maxVolumeBusy    bool
 	maxVolumeLast    int
 	maxVolumeRecheck time.Duration // 0 = maxVolumeRecheck; tests shrink it
+	// wokenLevelTurn makes the turn-down's writes and the restore of a muted
+	// wake (restoreWokenLevel) take turns. Taken before maxVolumeMu.
+	wokenLevelTurn turnLock
 
 	// nowPlayingFn overrides pollNowPlaying for tests. The end detection is a
 	// state machine over what the box reports, so it is only testable if the
@@ -1872,6 +1889,12 @@ func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool, since time.
 	// the release, the speaker's volume frames are STR's own business and are
 	// not taken for its level (NoteBoxVolumeLevel).
 	in := s.wakeLevelInputsNow(ctx)
+	onAgain := false // switched off and on again while the wake still ran
+	defer func() {
+		if onAgain {
+			s.unmuteAfterSwitchOff() // after end(): the wake is over
+		}
+	}()
 	s.groupWake.begin()
 	defer s.groupWake.end()
 	// The mute has to land AFTER the power-on, not before it: a level
@@ -1942,6 +1965,12 @@ func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool, since time.
 	// Always armed, whatever is known: the speaker was muted above, and a
 	// hold that is not armed is one nothing ever releases.
 	s.armQuietWakeRestore(in)
+	if s.groupWake.dropIfWentOff() {
+		s.logger.Info("wake: the speaker was switched off right after the quiet wake, not holding its level")
+		if !quietWakeNeeded(s.quietWakeNowPlaying(ctx, s.boxHost)) {
+			onAgain = true
+		}
+	}
 	s.logger.Info("wake: quiet wake done", "zoneJoinFollows", joinFollows,
 		"wakeMs", wakeTook.Milliseconds(), "resumeWatchMs", time.Since(watchStart).Milliseconds(),
 		"totalMs", time.Since(start).Milliseconds())
@@ -2223,6 +2252,45 @@ func (s *Server) restoreQuietWakeVolume(why string) {
 	s.restoreWokenLevel("quiet wake", why, in, powerOn)
 }
 
+// offMutedLook is how long after the power-on the level is looked at
+// (unmuteAfterSwitchOff): the firmware sets its own about half a second in.
+const offMutedLook = time.Second
+
+// unmuteAfterSwitchOff looks once at the level of a speaker that was switched
+// off while a quiet wake held it muted and is switched on again, however much
+// later. The firmware normally brings its own level, and a start volume is set
+// by its own watch (ownWakeForPlay); only a speaker that came up at the mute
+// STR left in it gets its level back here. Nothing is written while the speaker
+// sleeps: on some chassis that wakes it.
+func (s *Server) unmuteAfterSwitchOff() {
+	in, powerOn, ok := s.groupWake.muteLeftBehind()
+	if !ok || s.boxHost == "" {
+		return
+	}
+	in.forGroup = false // no longer a wake for the group
+	time.AfterFunc(offMutedLook, func() {
+		if why := s.ownWakeForPlay(); s.groupWake.mustStayMuted() || (why != "" && !s.alarmLeavesLevel(why)) {
+			return // a wake of STR's own or an alarm sets the level
+		}
+		ctx, cancel := quietWakeStepCtx()
+		defer cancel()
+		if quietWakeNeeded(s.quietWakeNowPlaying(ctx, s.boxHost)) {
+			return // off again: the next power-on looks
+		}
+		if v, err := s.ownVolume(ctx); err != nil || v.Actual != 0 {
+			return
+		}
+		_, _, left := s.groupWake.muteLeftBehind()
+		if !s.wokenForClip() {
+			// A clip puts back the 0 it found: the next power-on looks again.
+			left = s.groupWake.forgetMuteLeft()
+		}
+		if left {
+			s.restoreWokenLevel("quiet wake", "switched off and on again", in, powerOn)
+		}
+	})
+}
+
 // stopSelfResumeBeforeRestore stops the firmware's own power-on resume when a
 // quiet wake's hold runs out without the zone join it was made for. The
 // member's resume watch takes a single look when the join follows at once
@@ -2425,6 +2493,8 @@ func (s *Server) Run(ctx context.Context) error {
 	// Same rule: an app's start of a Spotify playlist, album or artist
 	// without a key (#2016) gets a 503 spotify-no-engine, never the index.
 	mux.HandleFunc("/api/spotify/play", s.handleSpotifyPlay)
+	// Same rule: 409 without the engine.
+	mux.HandleFunc("/api/spotify/elsewhere", s.handleSpotifyElsewhere)
 	mux.HandleFunc("/api/recent", s.handleRecent)
 	// Radio search/browse moved app-side (the app queries radio-browser
 	// directly; see the app-first direction). The box no longer serves

@@ -506,7 +506,8 @@ real speaker settles it. What is there:
   - debug section `box_syslog_deezer`: every firmware log line this run
     that names Deezer or a music-service account call (up to 80, kept
     apart from the rolling tail so they survive until the bundle is
-    taken), with e-mail addresses masked and token, secret and password
+    taken), with account names, e-mail addresses and the account details
+    of the login answer (`UserLoginInfoCB`) masked and token, secret and password
     values dropped.
 
 Not built: a station list of the account's own playlists in the Find tab

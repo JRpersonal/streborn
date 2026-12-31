@@ -54,6 +54,7 @@ usb-stick/rc.local text eol=lf
 desktop-app/agentbin/streborn-armv7l binary
 desktop-app/agentbin/go-librespot-armv7l binary
 sticksetup/embedded/winformat.exe    binary
+usb-stick/str-shim.so                binary
 *.html text eol=lf
 
 # Golden files pin exact response bytes; never line-ending transform them.

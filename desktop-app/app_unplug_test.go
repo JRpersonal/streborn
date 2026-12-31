@@ -122,7 +122,8 @@ func TestRepairSpeakerNameJournal(t *testing.T) {
 	journal := useTempJournal(t)
 	f := &fakeFlowAgent{name: `{"status":"unplug","name":"Tom and Jerry","battery":false}`}
 	srv := f.server(t)
-	name, err := fastTestApp().RepairSpeakerName("127.0.0.1", listenPort(t, srv), "Tom & Jerry")
+	a := fastTestApp()
+	name, err := a.RepairSpeakerName("127.0.0.1", listenPort(t, srv), "Tom & Jerry")
 	if err != nil || name != "Tom and Jerry" {
 		t.Fatalf("name %q, err %v", name, err)
 	}
@@ -133,12 +134,19 @@ func TestRepairSpeakerNameJournal(t *testing.T) {
 	if f.reboots != 0 {
 		t.Fatalf("the app rebooted the speaker %d time(s)", f.reboots)
 	}
+	if !a.restartRequestedAt("127.0.0.1").IsZero() {
+		t.Error("nothing restarts, but a restart was noted")
+	}
 
 	journal = useTempJournal(t)
 	f = &fakeFlowAgent{name: `{"status":"rebooting","name":"Tom and Jerry"}`}
 	srv = f.server(t)
-	if _, err := fastTestApp().RepairSpeakerName("127.0.0.1", listenPort(t, srv), "Tom & Jerry"); err != nil {
+	a = fastTestApp()
+	if _, err := a.RepairSpeakerName("127.0.0.1", listenPort(t, srv), "Tom & Jerry"); err != nil {
 		t.Fatal(err)
+	}
+	if a.restartRequestedAt("127.0.0.1").IsZero() {
+		t.Error("the restart was not noted: the speaker would show as offline while it starts")
 	}
 	if j := readJournal(t, journal); !strings.Contains(j, "and restarted it") {
 		t.Errorf("journal:\n%s", j)

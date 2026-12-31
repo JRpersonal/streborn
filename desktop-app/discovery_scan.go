@@ -15,6 +15,14 @@ import (
 
 // Speaker discovery, the scan side: DiscoverBoxes (mDNS + /24 sweep + SSDP + known-speaker probe), the :8090 enrichment, the manual add-by-IP path and the LAN sweeps. Split out of app_discovery.go.
 
+// The ways the search looks at the network, variables so a test can run the
+// whole search without one.
+var (
+	browseFn             = discovery.Browse
+	sweepSubnetsFn       = sweepSubnets
+	probeKnownSpeakersFn = probeKnownSpeakers
+)
+
 // DiscoverBoxes scans the LAN for sticks via mDNS. When mDNS
 // finds nothing (e.g. Windows Firewall blocks 5353, or the stock
 // firmware announces under a service name we do not know yet),
@@ -26,6 +34,7 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 	if timeoutSec <= 0 {
 		timeoutSec = 6
 	}
+	defer a.beginSearch()()
 	ctx, cancel := context.WithTimeout(a.appCtx(), time.Duration(timeoutSec)*time.Second)
 	defer cancel()
 
@@ -35,7 +44,7 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 	mdnsCtx, mdnsCancel := context.WithTimeout(ctx, mdnsBudget)
 	defer mdnsCancel()
 
-	results, err := discovery.Browse(mdnsCtx, a.logger)
+	results, err := browseFn(mdnsCtx, a.logger)
 	if err != nil {
 		return nil, fmt.Errorf("browse: %w", err)
 	}
@@ -51,8 +60,9 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 	// directly and in parallel with the whole discovery. A speaker at its
 	// last-known IP then appears on the very first scan even when mDNS is
 	// blind on this host and the subnet sweep runs out of budget.
+	a.loadRememberedSpeakers()
 	knownHits := make(chan BoxInfo, maxKnownSpeakers)
-	go probeKnownSpeakers(ctx, a.logger, knownHits)
+	go probeKnownSpeakersFn(ctx, a.logger, knownHits)
 
 	for inst := range results {
 		host := pickReachableIP(inst.IPv4)
@@ -244,7 +254,9 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 			presenceOnly[key] = true
 		}
 	}
-	a.noteSilentAnnouncements(time.Now(), seen, silent)
+	now := time.Now()
+	a.noteSilentAnnouncements(now, seen, silent)
+	a.joinRememberedSpeakers(now, seen)
 	a.mergeDiscoveryCacheWith(seen, presenceOnly)
 
 	// Collapse any same-device duplicate that survived the IP-keyed upsert and the
@@ -277,6 +289,19 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 		return out[i].Host < out[j].Host
 	})
 	return out, nil
+}
+
+// beginSearch notes that a speaker search runs. The func it returns ends it,
+// which only matters for the first one of this run (firstSearch).
+func (a *App) beginSearch() (end func()) {
+	a.discMu.Lock()
+	defer a.discMu.Unlock()
+	if a.firstSearch != nil {
+		return func() {}
+	}
+	done := make(chan struct{})
+	a.firstSearch = done
+	return func() { close(done) }
 }
 
 // upsertSighting folds one sighting into this cycle's result set, keyed by
@@ -519,7 +544,7 @@ func (a *App) probeLANForStock(ctx context.Context) []BoxInfo {
 	}
 
 	// Per-subnet parallel pools; see probeLANForSTR for why.
-	sweepSubnets(ctx, subnets, probeOne)
+	sweepSubnetsFn(ctx, subnets, probeOne)
 	close(hits)
 	collectWG.Wait()
 	return out
@@ -590,7 +615,7 @@ func (a *App) probeLANForSTR(ctx context.Context) []BoxInfo {
 	// Per-subnet parallel pools (sweepSubnets): a virtual adapter's dead /24
 	// used to starve the real LAN inside the shared discovery budget on a
 	// cold neighbor cache (every probe holds a worker for the full timeout).
-	sweepSubnets(ctx, subnets, func(ip string) {
+	sweepSubnetsFn(ctx, subnets, func(ip string) {
 		if b, ok := probeSTR(ctx, ip); ok {
 			hits <- b
 		}

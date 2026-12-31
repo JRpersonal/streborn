@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -224,17 +225,17 @@ func TestAStaleSourceSwitchIsNotThePressOrigin(t *testing.T) {
 func TestNoRescueForAStartDuringAnAnnouncement(t *testing.T) {
 	for _, held := range []bool{true, false} {
 		synctest.Test(t, func(t *testing.T) {
-			looked := false
+			var looked atomic.Bool
 			h := &presetWsHandler{
 				logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),
 				wokenForClipSince: func(time.Time) bool { return held },
-				playingNow:        func(context.Context) bool { looked = true; return true },
+				playingNow:        func(context.Context) bool { looked.Store(true); return true },
 			}
 			h.firstPress.noteNativeActivation(1, time.Now())
 			h.OnPlayFailure(boxlog.PlayFailure{At: time.Now().Add(time.Second)})
 			time.Sleep(firstPressSettle + time.Second)
-			if looked == held {
-				t.Errorf("clip %v: went on to the press %v", held, looked)
+			if looked.Load() == held {
+				t.Errorf("clip %v: went on to the press %v", held, looked.Load())
 			}
 			if forgotten := h.firstPress.activatedAt().IsZero(); forgotten != held {
 				t.Errorf("clip %v: activation forgotten %v", held, forgotten)

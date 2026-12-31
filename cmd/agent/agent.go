@@ -507,9 +507,9 @@ func (a *agent) buildMarge() error {
 	store, foreignPresets, regionRes := a.store, a.foreignPresets, a.regionRes
 
 	// Initialize subsystems
-	// Every account read the firmware makes during boot drops its key
-	// registrations; check the keys once more after the last one.
-	bootAccountResync := newAccountResync(accountResyncBootWindow, accountResyncDelay,
+	// Every account read the firmware makes drops its key registrations;
+	// check the keys once more after the last one of a burst.
+	accountReads := newAccountResync(accountResyncBootWindow, accountResyncDelay,
 		askPresetRecheckAfterAccountRead(logger))
 	// Keep the Deezer login the speaker already holds (docs/streaming/deezer.md).
 	// Read here, before the stand-in below listens, so the firmware's own
@@ -519,7 +519,7 @@ func (a *agent) buildMarge() error {
 	marge.CaptureKeptDeezerLogin(boxsources.Glob, keptDeezerLoginPath, logger.With("comp", "marge"))
 	margeSrv := marge.New(logger.With("comp", "marge"),
 		marge.WithDeviceID(deviceID),
-		marge.WithAccountFetchHook(bootAccountResync.noteAccountRead),
+		marge.WithAccountFetchHook(accountReads.noteAccountRead),
 		marge.WithReflectSourcesPath(boxsnapshot.ReflectPath()),
 		marge.WithKeptDeezerLogin(keptDeezerLoginPath),
 		marge.WithKeptLogins(keptLoginsPath),
@@ -870,7 +870,7 @@ func (a *agent) buildMarge() error {
 func (a *agent) buildMedia() error {
 	// Local names, so the body reads as it did in run().
 	logger, ctx, deviceID := a.logger, a.ctx, a.deviceID
-	store, webhooksStore, zonesStore := a.store, a.webhooksStore, a.zonesStore
+	store, webhooksStore := a.store, a.webhooksStore
 	margeSrv, regionRes := a.margeSrv, a.regionRes
 
 	bmxSrv := bmx.New(logger.With("comp", "bmx"))
@@ -1013,52 +1013,6 @@ func (a *agent) buildMedia() error {
 	// Answer for this speaker's own mDNS name before the engine advertises it;
 	// see startMDNSHost for why the order matters.
 	a.startMDNSHost(ctx, logger, deviceID, spotifyMgr)
-	// Mirror a Spotify Connect volume change onto the whole multiroom group:
-	// go-librespot runs only on the master, so feed it the current followers'
-	// IPs. LIVE-verified on every use: zones.json deliberately outlives the
-	// firmware zone (a member leaves to play its own source, a reboot drops
-	// it) and its member IPs are stale DHCP hints, so trusting it raw made a
-	// Connect volume change yank speakers that had left the group long ago.
-	// Only the box's own /getZone says who follows RIGHT NOW; the persisted
-	// zone is just the cheap precondition. Cached briefly because Connect
-	// volume events arrive in bursts.
-	if zonesStore != nil {
-		var (
-			gvMu  sync.Mutex
-			gvAt  time.Time
-			gvIPs []string
-		)
-		spotifyMgr.SetGroupSlaveIPsFn(func() []string {
-			gvMu.Lock()
-			defer gvMu.Unlock()
-			if time.Since(gvAt) < 5*time.Second {
-				return gvIPs
-			}
-			gvAt = time.Now()
-			gvIPs = nil
-			persisted, ok := zonesStore.Get()
-			if !ok {
-				return nil
-			}
-			gctx, gcancel := context.WithTimeout(ctx, 3*time.Second)
-			defer gcancel()
-			z, err := boxapi.New(a.flags.boxHost).GetZone(gctx)
-			if err != nil || z.Master == "" || !strings.EqualFold(z.Master, persisted.Master) {
-				// No live zone (or led by someone else): nothing to fan to.
-				return nil
-			}
-			for _, mem := range z.Members {
-				// The member list can include the master itself; volume for
-				// the master is already handled by the box mirror.
-				if mem.IP == "" || strings.EqualFold(mem.DeviceID, z.Master) {
-					continue
-				}
-				gvIPs = append(gvIPs, mem.IP)
-			}
-			return gvIPs
-		})
-	}
-
 	// Restore the sticky speaker-picker list before the webui serves its first
 	// page, so the picker is complete from the very first load after a reboot.
 	a.peers.loadPersistedPeers(logger.With("comp", "peers"))
@@ -1224,6 +1178,17 @@ func (a *agent) buildWebui() error {
 			return false, ""
 		}
 		return webuiSrv.GroupFollower()
+	})
+	// ... and whether it is in a group in any role, before keys are written
+	// into a running station (reassertdrop.go). Unreadable counts as grouped.
+	a.reconciler.setGrouped(func() bool {
+		if _, _, pair := margeSrv.GroupPair(); pair {
+			return true
+		}
+		zctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+		defer cancel()
+		z, err := boxapi.New(a.flags.boxHost).GetZone(zctx)
+		return err != nil || z.Master != "" || len(z.Members) > 0
 	})
 
 	// Re-assert a persisted multiroom group (native or mirror) so it survives
@@ -1394,6 +1359,11 @@ func (a *agent) buildBoxLink() error {
 	// that reports it is not a key press on the speaker and is not passed on
 	// to a permanent group a second time (webui groupvolumefollow.go).
 	spotifyMgr.SetBoxVolumeWriteHook(webuiSrv.NoteOwnVolumeWrite)
+	// The engine runs only on the main speaker of a group. A volume change
+	// from the Spotify app moves the members by the same number of steps
+	// (webui spotifygroupvolume.go).
+	spotifyMgr.SetGroupVolumeStepFn(webuiSrv.SpotifyVolumeStep)
+	spotifyMgr.SetVolumeHeldFn(webuiSrv.VolumeHeld)
 	// publishBoxPresets is the ONE place a box preset list read from the
 	// speaker (a gabbo presetsUpdated frame, the boot seed read, the
 	// reconcile's own /presets read) reaches the webui cache and the
@@ -1830,7 +1800,9 @@ func (a *agent) buildBoxLink() error {
 	}
 	// A press on a key the speaker lost while the store still holds it is
 	// played by STR and re-registers the keys (deadkey.go, #1931).
-	holdSave.deadKey = func(slot int) deadKeyVerdict { return deadKeyOnBox(store, a.flags.boxHost, slot) }
+	holdSave.deadKey = func(slot int, pressed time.Time) deadKeyVerdict {
+		return deadKeyOnBox(store, a.flags.boxHost, slot, pressed)
+	}
 	holdSave.playDeadKey = func(slot int, v deadKeyVerdict) { wsHandler.playDeadKey(context.Background(), slot, v) }
 	// A remote press the group's main speaker reported at the same moment
 	// was meant for that one: no hold-to-save, no dead-key play, no store of
@@ -1851,6 +1823,7 @@ func (a *agent) buildBoxLink() error {
 		tracePresses: func(key int, since time.Time) int {
 			return keyTrace.PhysicalPressesSince(fmt.Sprintf("PRESET_%d", key), since)
 		},
+		loading: wsHandler.keyRecallLoading,
 	}
 	heldGestureSaver.Store(holdSave)
 	keyTrace.SetPresetGestureHandler(holdSave.NoteGesture)

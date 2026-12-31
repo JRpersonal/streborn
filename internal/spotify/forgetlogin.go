@@ -197,6 +197,7 @@ func (m *Manager) forgetAccountFacts(same func(string) bool, active bool) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.busy.aside, m.busy.asideLoaded = accountAside{}, false
 	// nil makes the next reader load the files again.
 	m.accountNames, m.accountPlans, m.refusedAccounts = nil, nil, nil
 	m.keyAcctLast, m.keyAcctLastAt = keyAccountChoice{}, time.Time{}

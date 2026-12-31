@@ -631,6 +631,9 @@ test.describe('UI 2.0 setup wizard', () => {
     });
 
     test('17. stops asking while the user is elsewhere, and after the window offers a way out', async ({ app, mock }) => {
+      // Runs over six minutes of page clock: 16 to 26 s on a CI runner, and more
+      // than the default 30 s on a busy one.
+      test.slow();
       const { page } = app;
       const name = KITCHEN.friendlyName;
       await toInstall(page);

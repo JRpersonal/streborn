@@ -53,7 +53,7 @@ func planIsFree(plan string) bool { return plan == keyAcctFree || plan == keyAcc
 // account it switched away from.
 func (m *Manager) keyAccountFree(ctx context.Context, account, before string, err error) error {
 	account = strings.TrimSpace(account)
-	if err == nil || account == "" {
+	if err == nil || account == "" || errors.Is(err, ErrStartSuperseded) {
 		return err
 	}
 	denied := IsAudioKeyDenied(err)

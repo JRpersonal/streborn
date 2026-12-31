@@ -32,10 +32,32 @@ type discEntry struct {
 	// sighting: on the coprocessor chassis the radio chip sends it while the
 	// main board hangs.
 	announced time.Time
+	// restarting is set once this app knew, during the current run of misses,
+	// that the speaker is restarting or being written to (restartExpectedLocked).
+	// The run then gets discoveryRestartGrace. A genuine sighting clears it.
+	restarting bool
 	// neverAnswered marks an entry that only such an announcement put on the
-	// list. It has no good state to keep through a reboot grace, so it is served
+	// list, or that an earlier run of the app remembers
+	// (discovery_remembered.go). It has no good state to keep through a reboot grace, so it is served
 	// as not reachable from the start. A genuine sighting replaces the entry.
 	neverAnswered bool
+}
+
+// offlineAt reports whether this entry's speaker counts as switched off at
+// now: the rule by which the served list greys a tile out (readdOrEvictLocked).
+// The cached record itself never says so. Its box.Offline and box.Unreachable
+// stay false, since only the served copy is annotated.
+func (e discEntry) offlineAt(now time.Time) bool {
+	if e.neverAnswered {
+		return true
+	}
+	if e.firstMiss.IsZero() {
+		return false
+	}
+	if e.restarting {
+		return now.Sub(e.firstMiss) > discoveryRestartGrace
+	}
+	return now.Sub(e.firstMiss) > discoveryStickyTTL
 }
 
 // strGoneMisses / strGoneMinSpan define when a cached STR box whose agent keeps
@@ -58,19 +80,18 @@ const (
 // a live probe inside the window (a reinstall) lifts the pin at once.
 const stockPinGrace = 15 * time.Minute
 
-// discoveryStickyTTL is how long a box stays in the list after its last
-// genuine sighting. Long enough to cover a box rebooting (~60-120s on a
-// slow BCO box) so it does not disappear mid-reboot, short enough that a
-// truly powered-off box drops out reasonably soon.
+// discoveryStickyTTL is how long a speaker may miss every probe before its
+// tile turns offline. The refresh runs once a minute, so that is the third
+// one in a row it misses. A short Wi-Fi dropout and most restarts end before
+// that, and an unplugged speaker is shown as gone about two minutes after the
+// app first missed it. STR speakers used to get six minutes, and one that was
+// unplugged showed "Standby" for all of them (#1587).
 const discoveryStickyTTL = 100 * time.Second
 
-// discoverySTRStickyTTL is the longer eviction grace for a box already known to
-// run STR. A post-OTA reboot can take longer than discoveryStickyTTL while the
-// agent restarts; without this the STR cache entry is evicted mid-reboot and a
-// transient stock sighting relabels the box as "needs install" until a manual
-// Refresh (#108). A removed STR box lingers at most this long, an acceptable
-// trade for not flickering to a wrong reinstall offer.
-const discoverySTRStickyTTL = 6 * time.Minute
+// discoveryRestartGrace is the longer grace for a speaker this app restarted or
+// is writing to: an install, an update or a firmware update can keep it silent
+// for several minutes, and its tile must not turn offline meanwhile (#108).
+const discoveryRestartGrace = 6 * time.Minute
 
 // otaRebootGrace is how long after STR triggers an agent OTA the target IP is
 // force-classified as STR. It must comfortably cover the box rebooting and the

@@ -13,7 +13,7 @@ package main
 // Such a speaker is listed as not reachable (BoxInfo.Offline), which every
 // view already shows without an install. A speaker that is only starting up
 // looks the same for a minute. Nothing new polls for it: the refreshes that
-// already run (RefreshKnownBoxes, every 45 s while a Bose original is listed)
+// already run (RefreshKnownBoxes, once a minute)
 // ask its ports, and the first answer makes it an ordinary entry.
 
 import (
@@ -100,6 +100,7 @@ func (a *App) noteSilentAnnouncements(now time.Time, seen, silent map[string]Box
 			a.discCache[other] = e
 			continue
 		}
+		b = a.fillFromRememberedLocked(b)
 		a.discCache[key] = discEntry{box: b, seen: now, firstMiss: now, announced: now, neverAnswered: true}
 		if a.logger != nil {
 			a.logger.Info("discovery: speaker announces itself but answers on no port; listed as not reachable",

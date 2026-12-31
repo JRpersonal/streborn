@@ -137,8 +137,8 @@ for (const theme of ['dark', 'light']) {
       await mock.expectCalled('RestoreBackup', { times: 1 });
       const [call] = await mock.calls('RestoreBackup');
       expect(JSON.parse(call.args[0])).toEqual([
-        { index: 0, host: LR.host, presets: true, settings: true, name: true },
-        { index: 1, host: HALL.host, presets: true, settings: true, name: false },
+        { index: 0, host: LR.host, deviceId: LR.deviceID, presets: true, settings: true, name: true },
+        { index: 1, host: HALL.host, deviceId: HALL.deviceID, presets: true, settings: true, name: false },
       ]);
 
       const res = card.locator('#backupResults');
