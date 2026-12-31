@@ -23,7 +23,8 @@ var ErrLocationRefused = errors.New("not an address on the local network")
 // and without following a redirect. A nil allow means private addresses only.
 //
 // The ContentDirectory the description names must be on an allowed address
-// too, a host name being looked up once for that. This is a check at this
+// too. A host name is looked up once for that, and one allowed address among
+// several is enough. This is a check at this
 // moment, not a lasting guarantee: Browse and Search on the returned Server,
 // and a later DescribeServer of its Location, are ordinary requests that look
 // a name up again and follow redirects, as for a server found over SSDP.
@@ -52,8 +53,9 @@ func DescribeLANServer(ctx context.Context, location string, allow func(net.IP) 
 	return acceptDescribed(ctx, client, s)
 }
 
-// checkControlURL returns an error unless every address behind the control URL
-// is one allow accepts. A host name is looked up.
+// checkControlURL returns an error unless the control URL leads to an address
+// allow accepts. A host name is looked up, and one such address is enough: a
+// NAS often has a public IPv6 address under its name next to the private one.
 func checkControlURL(ctx context.Context, control string, allow func(net.IP) bool) error {
 	if !fetchableLocation(control) {
 		return ErrLocationRefused
@@ -67,12 +69,17 @@ func checkControlURL(ctx context.Context, control string, allow func(net.IP) boo
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrLocationRefused, err)
 	}
+	return checkAddresses(addrs, allow)
+}
+
+// checkAddresses returns an error unless allow accepts one of addrs.
+func checkAddresses(addrs []net.IPAddr, allow func(net.IP) bool) error {
 	for _, a := range addrs {
-		if !allow(a.IP) {
-			return fmt.Errorf("%w: %s", ErrLocationRefused, a.IP)
+		if allow(a.IP) {
+			return nil
 		}
 	}
-	return nil
+	return fmt.Errorf("%w: %v", ErrLocationRefused, addrs)
 }
 
 // lanOnlyClient refuses to dial an address allow does not accept, uses no
