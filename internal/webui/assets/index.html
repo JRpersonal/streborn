@@ -885,9 +885,9 @@ a.btn:not(.active), select, .xfsel, .slotpick button { border-color:var(--ctl-ed
 .station.now .sname::before { content:""; display:inline-block; width:14px; height:12px; margin-right:7px; background:linear-gradient(currentColor,currentColor) 0 100% / 3px 45% no-repeat, linear-gradient(currentColor,currentColor) 50% 100% / 3px 100% no-repeat, linear-gradient(currentColor,currentColor) 100% 100% / 3px 70% no-repeat; animation:nowbars .7s ease-in-out 12 alternate; }
 @keyframes nowbars { to { background-size:3px 100%, 3px 40%, 3px 95%; } }
 .station .btn.rec-del { min-width:44px; padding:8px; font-size:18px; line-height:1; color:var(--muted); }
-/* A Recently played row that can play is played with a tap on its name
-   (discussion #1587), like a favourite: the name is a button without a
-   button's frame, as tall as a finger needs, its focus ring visible. */
+/* A Recently played or Pandora row that can play is played with a tap on its
+   name (discussions #1587 and #2796), like a favourite: the name is a button
+   without a button's frame, as tall as a finger needs, its focus ring visible. */
 button.rec-play { font:inherit; color:inherit; }
 .station .sname.rec-play { display:block; min-height:44px; margin:0; padding:4px 0; border:0; background:none; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
 .station .sname.rec-play:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:6px; }
@@ -10925,28 +10925,17 @@ var pandoraStations = [];
 
 // renderPandora paints the Pandora list: each station with its cover (#1409,
 // the speaker lists one; drawn like a key's cover, and a cover that does not
-// load keeps the stand-in), its play button and its star (#1663).
+// load keeps the stand-in), its name, which plays it, and its star (#1663). The
+// heading says Pandora, so the rows do not (discussion #2796).
 function renderPandora() {
   var box = document.getElementById('pandoraResults');
   if (!box) return;
   box.innerHTML = '';
-  pandoraStations.forEach(function (st, idx) {
+  pandoraStations.forEach(function (st) {
     var row = document.createElement('div'); row.className = 'station';
     row.appendChild(presetArtImg(presetArtCands({ art: st.art || '' }), st.name || st.itemName));
-    var nm = document.createElement('div'); nm.className = 'sname';
-    nm.textContent = st.name || st.itemName || st.location;
-    var sub = document.createElement('small');
-    sub.textContent = 'Pandora';
-    nm.appendChild(sub);
-    row.appendChild(nm);
-    var btns = stationBtns(row);
-    var bPlay = document.createElement('button');
-    bPlay.className = 'btn'; bPlay.type = 'button';
-    bPlay.setAttribute('aria-label', T.play + ': ' + (st.name || ''));
-    setPlayIcon(bPlay);
-    bPlay.addEventListener('click', function () { playPandora(idx, bPlay); });
-    btns.appendChild(bPlay);
-    btns.appendChild(pandoraStar(st, row));
+    row.appendChild(rowName(st.name || st.itemName || st.location, function (btn) { startPandora(st, btn); }));
+    stationBtns(row).appendChild(pandoraStar(st, row));
     box.appendChild(row);
   });
 }
@@ -11018,11 +11007,6 @@ async function loadPandora() {
   renderPandora();
 }
 
-async function playPandora(idx, btn) {
-  var st = pandoraStations[idx];
-  if (!st) return;
-  startPandora(st, btn);
-}
 /* Shared by the Pandora list and a Pandora row in Recently played (#1101). */
 async function startPandora(st, btn) {
   press(btn);
@@ -14532,17 +14516,13 @@ async function loadRecent() {
   if (!asking || asking.disabled) renderRecentFoot(false, '');
   card.style.display = cards.length ? '' : 'none';
 }
-// recentRow draws one Recently played row: the name, the line under it and the
-// buttons. acct is what the row may print about the Spotify account, spSlot the
-// key a Spotify card replays from (0: none).
-function recentRow(e, idx, acct, spSlot) {
-  var row = document.createElement('div'); row.className = 'station'; row.dataset.idx = String(idx);
-  var play = recentPlayFor(e, idx, spSlot);
-  /* A row that can play is played with a tap on its name, the way a
-     favourite is (discussion #1587); the name is then a real button, so the
-     keyboard and a screen reader get it too. A row that cannot play keeps a
-     plain name and does not look tappable. A tap that turns into a scroll is
-     no click, so scrolling the list never starts anything. */
+// rowName is the name of a Recently played or Pandora row. A row that can play
+// is played with a tap on its name, the way a favourite is (discussions #1587
+// and #2796); the name is then a real button, so the keyboard and a screen
+// reader get it too. A row that cannot play (play is null) keeps a plain name
+// and does not look tappable. A tap that turns into a scroll is no click, so
+// scrolling the list never starts anything.
+function rowName(text, play) {
   var nm = document.createElement(play ? 'button' : 'div');
   nm.className = play ? 'sname rec-play' : 'sname';
   if (play) {
@@ -14554,11 +14534,21 @@ function recentRow(e, idx, acct, spSlot) {
     nm.appendChild(pw);
     nm.addEventListener('click', function(){ play(nm); });
   }
-  // The name stops after two lines (#1783); the line under it stays whole.
-  var nmT = document.createElement('span'); nmT.className = 'clamp2';
-  nmT.textContent = e.cardName || e.cardURL || '';
-  nmT.title = nmT.textContent;
+  var nmT = document.createElement('span');
+  nmT.textContent = text;
+  nmT.title = text;
   nm.appendChild(nmT);
+  return nm;
+}
+// recentRow draws one Recently played row: the name, the line under it and the
+// buttons. acct is what the row may print about the Spotify account, spSlot the
+// key a Spotify card replays from (0: none).
+function recentRow(e, idx, acct, spSlot) {
+  var row = document.createElement('div'); row.className = 'station'; row.dataset.idx = String(idx);
+  var play = recentPlayFor(e, idx, spSlot);
+  var nm = rowName(e.cardName || e.cardURL || '', play);
+  // The name stops after two lines (#1783); the line under it stays whole.
+  nm.lastChild.className = 'clamp2';
   var sub = document.createElement('small');
   sub.textContent = [e.track, acct].filter(Boolean).join(' \u00b7 ');
   nm.appendChild(sub);
