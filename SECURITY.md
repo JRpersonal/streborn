@@ -106,7 +106,7 @@ The attestation proves:
 - `npm ci` is used (never `npm install`) to ensure the lockfile is honored.
 - Build artifacts are attested using `actions/attest-build-provenance`.
 - SHA256 sums are generated and uploaded alongside artifacts.
-- All shipped binaries are compiled from source by the workflow, including the small speaker shim (built from `usb-stick/shim/shim.c`). One prebuilt copy of that shim, `usb-stick/str-shim.so`, is in the repository for local developer builds; release builds replace it.
+- All shipped binaries are compiled from source by the workflow, including the small speaker shim (built from `usb-stick/shim/shim.c`). The repository tracks only an empty stub, `usb-stick/str-shim.so`; the release workflow fills it.
 
 ### Release
 
@@ -148,7 +148,7 @@ The full breakdown is in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md#telemetry
 
 ## Changelog
 
-- 2026 Dec 30: described how a report is handled, added GitHub's private report form, and corrected two statements: signed commits are not required on `main`, and one prebuilt shim is in the repository.
+- 2026 Dec 30: described how a report is handled, added GitHub's private report form, and corrected one statement: signed commits are not required on `main`.
 - 2026 May 15: initial security policy.
 - 2026 Jun 03: documented the privacy/telemetry posture, added OpenSSF Scorecard, and listed the per-push checks (golangci-lint, govulncheck, CodeQL, Secret Scanning + Push Protection).
 - 2026 Jun 12: corrected the privacy section (app-side radio search, Spotify sidecar), documented the pre-1.0 SSH posture, noted the update-check endpoint, fixed the attestation example to the versioned asset name.
