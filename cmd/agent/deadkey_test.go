@@ -32,7 +32,7 @@ func newDeadRig(t *testing.T, source string, dead ...int) *deadRig {
 	for _, s := range dead {
 		lost[s] = true
 	}
-	r.hs.deadKey = func(slot int) deadKeyVerdict {
+	r.hs.deadKey = func(slot int, _ time.Time) deadKeyVerdict {
 		r.dmu.Lock()
 		r.reads++
 		r.dmu.Unlock()

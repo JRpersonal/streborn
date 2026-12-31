@@ -507,9 +507,9 @@ func (a *agent) buildMarge() error {
 	store, foreignPresets, regionRes := a.store, a.foreignPresets, a.regionRes
 
 	// Initialize subsystems
-	// Every account read the firmware makes during boot drops its key
-	// registrations; check the keys once more after the last one.
-	bootAccountResync := newAccountResync(accountResyncBootWindow, accountResyncDelay,
+	// Every account read the firmware makes drops its key registrations;
+	// check the keys once more after the last one of a burst.
+	accountReads := newAccountResync(accountResyncBootWindow, accountResyncDelay,
 		askPresetRecheckAfterAccountRead(logger))
 	// Keep the Deezer login the speaker already holds (docs/streaming/deezer.md).
 	// Read here, before the stand-in below listens, so the firmware's own
@@ -519,7 +519,7 @@ func (a *agent) buildMarge() error {
 	marge.CaptureKeptDeezerLogin(boxsources.Glob, keptDeezerLoginPath, logger.With("comp", "marge"))
 	margeSrv := marge.New(logger.With("comp", "marge"),
 		marge.WithDeviceID(deviceID),
-		marge.WithAccountFetchHook(bootAccountResync.noteAccountRead),
+		marge.WithAccountFetchHook(accountReads.noteAccountRead),
 		marge.WithReflectSourcesPath(boxsnapshot.ReflectPath()),
 		marge.WithKeptDeezerLogin(keptDeezerLoginPath),
 		marge.WithKeptLogins(keptLoginsPath),
@@ -1800,7 +1800,9 @@ func (a *agent) buildBoxLink() error {
 	}
 	// A press on a key the speaker lost while the store still holds it is
 	// played by STR and re-registers the keys (deadkey.go, #1931).
-	holdSave.deadKey = func(slot int) deadKeyVerdict { return deadKeyOnBox(store, a.flags.boxHost, slot) }
+	holdSave.deadKey = func(slot int, pressed time.Time) deadKeyVerdict {
+		return deadKeyOnBox(store, a.flags.boxHost, slot, pressed)
+	}
 	holdSave.playDeadKey = func(slot int, v deadKeyVerdict) { wsHandler.playDeadKey(context.Background(), slot, v) }
 	// A remote press the group's main speaker reported at the same moment
 	// was meant for that one: no hold-to-save, no dead-key play, no store of

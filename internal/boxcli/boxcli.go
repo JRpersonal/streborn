@@ -685,6 +685,11 @@ type PresetSpec struct {
 var WriteGap = 250 * time.Millisecond
 
 func SyncAllPresets(ctx context.Context, host string, specs []PresetSpec) map[int]error {
+	return SyncPresets(ctx, host, specs, func(int) {})
+}
+
+// SyncPresets is SyncAllPresets with a call after each write the speaker took.
+func SyncPresets(ctx context.Context, host string, specs []PresetSpec, written func(slot int)) map[int]error {
 	errs := map[int]error{}
 	for i, p := range specs {
 		if p.StreamURL == "" || !presets.IsBoxSlot(p.Slot) {
@@ -717,6 +722,8 @@ func SyncAllPresets(ctx context.Context, host string, specs []PresetSpec) map[in
 		}
 		if err != nil {
 			errs[p.Slot] = err
+		} else {
+			written(p.Slot)
 		}
 		cancel()
 	}
