@@ -194,6 +194,7 @@ func TestTheRestoreNamesItsWayAndTime(t *testing.T) {
 				b.latency, b.level, b.reads = 700*time.Millisecond, tc.level, 0
 				b.mu.Unlock()
 				s.restoreWokenLevel("quiet wake", tc.why, wakeLevelInputs{remembered: 4, forGroup: true}, 10)
+				synctest.Wait()
 				if !regexp.MustCompile(tc.want).MatchString(out.String()) {
 					t.Fatalf("no line %s in\n%s", tc.want, out.String())
 				}
@@ -233,7 +234,8 @@ func TestRestoreHit(t *testing.T) {
 		frames []frame
 		settle bool
 		seen   bool // a person was seen changing the volume
-		late   time.Duration
+		late   int  // a level STR wrote before the restore
+		after  time.Duration
 		want   int
 	}{
 		"nobody":                         {frames: []frame{{0, true}, {10, false}, {5, true}}},
@@ -243,19 +245,20 @@ func TestRestoreHit(t *testing.T) {
 		"turned down after the write":    {frames: []frame{{5, true}, {3, false}, {5, true}}},
 		"while any level can come":       {frames: []frame{{3, false}, {5, true}}, settle: true},
 		"while any level can come, seen": {frames: []frame{{3, false}, {5, true}}, settle: true, seen: true, want: 3},
-		"long after":                     {frames: []frame{{3, false}, {5, true}}, late: time.Minute},
+		"STR's own earlier write, late":  {frames: []frame{{4, false}, {5, true}}, late: 4},
+		"long after":                     {frames: []frame{{3, false}, {5, true}}, after: time.Minute},
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				var l newPlayLevelState
 				l.noteRestoreWrite(5, 10, tc.settle)
-				time.Sleep(time.Millisecond + tc.late)
+				time.Sleep(time.Millisecond + tc.after)
 				if tc.seen {
 					l.noteUserVolumeAction()
 				}
 				got := 0
 				for _, f := range tc.frames {
-					if lower, hit := l.restoreHit(f.level, f.own); hit {
+					if lower, hit := l.restoreHit(f.level, f.own, f.level == tc.late); hit {
 						got = lower
 					}
 				}
@@ -339,4 +342,28 @@ func TestGroupWakeWithoutAPowerOnFrameStillKnowsTheFirmwaresLevel(t *testing.T) 
 			})
 		})
 	}
+}
+
+// Which levels STR wrote before a moment, and which it wrote again since.
+func TestWroteBefore(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newLevelServer(t, &wakeLevelBox{})
+		s.noteOwnVolumeWrite(9)
+		time.Sleep(lateFrameWindow)
+		for _, v := range []int{4, 12, 3} {
+			s.noteOwnVolumeWrite(v)
+			time.Sleep(time.Second)
+		}
+		at := time.Now()
+		s.noteOwnVolumeWrite(14)
+		s.noteOwnVolumeWrite(3) // asked for once more: a new wish
+		for level, want := range map[int]bool{4: true, 12: true, 3: false, 14: false, 9: false, 7: false} {
+			if got := s.wroteBefore(level, at); got != want {
+				t.Errorf("wroteBefore(%d) = %v, want %v", level, got, want)
+			}
+		}
+		if l, recent := s.lastOwnWrite(); l != 3 || !recent {
+			t.Errorf("last write %d recent=%v, want 3", l, recent)
+		}
+	})
 }

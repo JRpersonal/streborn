@@ -341,10 +341,17 @@ func (l *newPlayLevelState) noteRestoreWrite(vol, firmware int, settle bool) {
 	l.restore = restoreWrite{at: time.Now(), vol: vol, firmware: firmware, settle: settle}
 }
 
+// restoreAt is when the write restoreHit follows was made.
+func (l *newPlayLevelState) restoreAt() time.Time {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.restore.at
+}
+
 // restoreHit follows the frames for restoreWrite and reports the lower level
 // the write replaced, once its own frame is there. A 0 never counts: it is
-// STR's own mute.
-func (l *newPlayLevelState) restoreHit(level int, own bool) (lower int, hit bool) {
+// STR's own mute. Nor does a late frame of a write from before this one.
+func (l *newPlayLevelState) restoreHit(level int, own, late bool) (lower int, hit bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	r := &l.restore
@@ -359,6 +366,7 @@ func (l *newPlayLevelState) restoreHit(level int, own bool) (lower int, hit bool
 		*r = restoreWrite{}
 		return lower, lower > 0
 	case level == 0 || level == r.firmware:
+	case late:
 	case level > r.vol:
 		r.lower = 0
 	case !r.settle || l.userAt.After(r.at):
@@ -655,7 +663,7 @@ func (s *Server) NoteBoxVolumeLevel(level int) {
 		s.logger.Info("wake: the speaker reported its level", "level", level, "held", groupHeld,
 			"sinceZoneFrameMs", sinceZone)
 	}
-	if lower, hit := l.restoreHit(level, ownPending); hit {
+	if lower, hit := l.restoreHit(level, ownPending, s.wroteBefore(level, l.restoreAt())); hit {
 		go s.giveWayToLower(level, lower)
 	}
 	echo, again := l.echoOf(level, ownPending)

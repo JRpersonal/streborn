@@ -393,8 +393,9 @@ type groupFollowState struct {
 	lastKnown bool
 	writes    []ownVolumeMark
 	again     ownVolumeMark
-	// wrote is the last level STR wrote, whoever it was for (lastOwnWrite).
-	wrote ownVolumeMark
+	// wrote are the levels STR wrote within lateFrameWindow, whoever they were
+	// for, each once and the last one at the end (lastOwnWrite, wroteBefore).
+	wrote []ownVolumeMark
 	// given are the levels STR wrote in the last moments, confirmed or not.
 	given []ownVolumeMark
 	// steady is the last level that was not STR's to hold for a wake.
@@ -459,7 +460,6 @@ func (s *Server) NoteOwnVolumeWrite(level int) {
 func (f *groupFollowState) noteWriteLocked(level int, now time.Time) {
 	// A step that still waits for its key was made before this write.
 	f.pending = nil
-	f.wrote = ownVolumeMark{level: level, at: now}
 	f.given = append(pruneOwnVolumeMarks(f.given, now), ownVolumeMark{level: level, at: now})
 	switch n := len(f.writes); {
 	case n > 0 && f.writes[n-1].level == level:
@@ -473,6 +473,9 @@ func (f *groupFollowState) noteWriteLocked(level int, now time.Time) {
 		}
 		f.writes = append(f.writes, ownVolumeMark{level: level, at: now, times: 1})
 	}
+	f.wrote = append(slices.DeleteFunc(f.wrote, func(w ownVolumeMark) bool {
+		return w.level == level || now.Sub(w.at) >= lateFrameWindow
+	}), ownVolumeMark{level: level, at: now})
 }
 
 func pruneOwnVolumeMarks(list []ownVolumeMark, now time.Time) []ownVolumeMark {
@@ -496,7 +499,24 @@ func (s *Server) lastOwnWrite() (level int, recent bool) {
 	f := &s.groupFollow
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.wrote.level, !f.wrote.at.IsZero() && time.Since(f.wrote.at) < lateFrameWindow
+	if len(f.wrote) == 0 {
+		return 0, false
+	}
+	w := f.wrote[len(f.wrote)-1]
+	return w.level, time.Since(w.at) < lateFrameWindow
+}
+
+// wroteBefore reports whether STR wrote level, for itself or for a client,
+// shortly before t and not again since. A frame with that level is then a late
+// one of that write. The marks of ownVolumeWritePending do not tell: they go
+// when the frames come in another order than the writes.
+func (s *Server) wroteBefore(level int, t time.Time) bool {
+	f := &s.groupFollow
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.ContainsFunc(f.wrote, func(w ownVolumeMark) bool {
+		return w.level == level && w.at.Before(t) && t.Sub(w.at) < lateFrameWindow
+	})
 }
 
 // ownVolumeWritePending reports whether level is the echo of one of STR's own

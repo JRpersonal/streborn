@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -14,6 +15,7 @@ import (
 
 // lateBox is a speaker whose frames tell of the past: only the test sends them.
 type lateBox struct {
+	mu        sync.Mutex // the test reads the fields after synctest.Wait
 	level     int
 	writes    []int
 	failNext  int  // so many writes run into an error
@@ -34,16 +36,23 @@ func newLateBox(t *testing.T, ceiling string) (*Server, *lateBox) {
 	s.maxVolumeRecheck = 20 * time.Millisecond
 	s.ownVolumeFn = func(context.Context) (boxapi.Volume, error) {
 		time.Sleep(50 * time.Millisecond)
-		if f := b.onRead; f != nil {
-			b.onRead = nil
+		b.mu.Lock()
+		f := b.onRead
+		b.onRead = nil
+		b.mu.Unlock()
+		if f != nil {
 			f()
 		}
+		b.mu.Lock()
+		defer b.mu.Unlock()
 		if b.readErr {
 			return boxapi.Volume{}, errors.New("speaker did not answer")
 		}
 		return boxapi.Volume{Target: b.level, Actual: b.level}, nil
 	}
 	s.ownLevelSetFn = func(_ context.Context, v int) error {
+		b.mu.Lock()
+		defer b.mu.Unlock()
 		b.writes = append(b.writes, v)
 		if b.failNext > 0 {
 			b.failNext--
@@ -56,6 +65,12 @@ func newLateBox(t *testing.T, ceiling string) (*Server, *lateBox) {
 		return nil
 	}
 	return s, b
+}
+
+func (b *lateBox) set(level int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.level = level
 }
 
 // restored puts the level back as a zone join does and arms the watch.
@@ -75,6 +90,7 @@ func TestALateFrameAfterARestoreWritesNothingToASpeakerThatHasItsLevel(t *testin
 		b.restored(t, s, 3)
 		s.NoteBoxVolumeLevel(10) // from before the restore
 		time.Sleep(20 * time.Second)
+		synctest.Wait()
 		if b.level != 3 || len(b.writes) != 0 {
 			t.Fatalf("level %d, writes %v: want the 3 left alone", b.level, b.writes)
 		}
@@ -99,13 +115,13 @@ func TestTheRepeatWriteAfterARestore(t *testing.T) {
 			b.readErr, b.failNext = true, 2
 		}, want: 3, writes: []int{3, 3, 3, 3, 3, 3, 3}},
 		"a person changes it meanwhile": {at: 10, setup: func(s *Server, b *lateBox) {
-			b.onRead = func() { s.newPlayLevel.noteClientLevel(8); b.level = 8 }
+			b.onRead = func() { s.newPlayLevel.noteClientLevel(8); b.set(8) }
 		}, want: 8},
 		"a person's 10, too": {at: 10, setup: func(s *Server, b *lateBox) {
 			b.onRead = func() { s.newPlayLevel.noteUserVolumeAction() }
 		}, want: 10},
 		"a key no trace names meanwhile": {at: 10, setup: func(_ *Server, b *lateBox) {
-			b.onRead = func() { b.level = 12 }
+			b.onRead = func() { b.set(12) }
 		}, want: 12},
 		"switched off meanwhile": {at: 10, setup: func(s *Server, b *lateBox) {
 			b.onRead = func() { s.NoteBoxSourceChanged("AUX", "STANDBY") }
@@ -121,6 +137,7 @@ func TestTheRepeatWriteAfterARestore(t *testing.T) {
 				}
 				s.NoteBoxVolumeLevel(10)
 				time.Sleep(30 * time.Second)
+				synctest.Wait()
 				if b.level != tc.want || !slices.Equal(b.writes, tc.writes) {
 					t.Fatalf("level %d writes %v, want %d %v", b.level, b.writes, tc.want, tc.writes)
 				}
@@ -160,6 +177,7 @@ func TestTheCeilingNeverRaisesALevel(t *testing.T) {
 				}
 				s.NoteBoxVolumeLevel(10)
 				time.Sleep(30 * time.Second)
+				synctest.Wait()
 				if b.level != tc.want || !slices.Equal(b.writes, tc.writes) {
 					t.Fatalf("level %d writes %v, want %d %v", b.level, b.writes, tc.want, tc.writes)
 				}
@@ -205,6 +223,7 @@ func TestTheRepeatWriteGivesWay(t *testing.T) {
 				}
 				s.NoteBoxVolumeLevel(10)
 				time.Sleep(30 * time.Second)
+				synctest.Wait()
 				if b.level != tc.want || !slices.Equal(b.writes, tc.writes) {
 					t.Fatalf("level %d writes %v, want %d %v", b.level, b.writes, tc.want, tc.writes)
 				}
