@@ -154,19 +154,6 @@ test.describe('classic layout: alarm clock in Speaker settings', () => {
     expect(spk.puts[1].alarms[2]).toMatchObject({ volume: 30, fadeIn: true });
   });
 
-  test('adds and removes a day without an alarm', async ({ app }) => {
-    const { page } = app;
-    const spk = await speakerWithAlarms(page);
-    const sec = await openAlarms(page);
-    await sec.locator('#alarmsSkipDate').fill('2026-12-31');
-    await sec.locator('#alarmsSkipAdd').click();
-    await expect(sec.locator('.alarms-chip')).toHaveCount(2);
-    expect(spk.puts[0].skipDates).toEqual(['2026-12-24', '2026-12-31']);
-    await sec.locator('.alarms-chip-x').first().click();
-    await expect(sec.locator('.alarms-chip')).toHaveCount(1);
-    expect(spk.puts[1].skipDates).toEqual(['2026-12-31']);
-  });
-
   test('says so when the speaker\'s STR has no alarm clock yet', async ({ app }) => {
     const { page } = app;
     await page.route('**/api/alarms', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>STR</title>' }));
@@ -209,6 +196,19 @@ test.describe('classic layout: alarm clock, German', () => {
 test.describe('classic layout: alarm pause over a range of days', () => {
   // The page clock stands on 2026-10-23, so every day below is still to come.
   test.use({ ui2: false, appLocale: 'en', fakeClock: true, scenario: { bindings: { GetPresets: { value: PRESETS } } } });
+
+  test('adds and removes a day without an alarm', async ({ app }) => {
+    const { page } = app;
+    const spk = await speakerWithAlarms(page);
+    const sec = await openAlarms(page);
+    await sec.locator('#alarmsSkipDate').fill('2026-12-31');
+    await sec.locator('#alarmsSkipAdd').click();
+    await expect(sec.locator('.alarms-chip')).toHaveCount(2);
+    expect(spk.puts[0].skipDates).toEqual(['2026-12-24', '2026-12-31']);
+    await sec.locator('.alarms-chip-x').first().click();
+    await expect(sec.locator('.alarms-chip')).toHaveCount(1);
+    expect(spk.puts[1].skipDates).toEqual(['2026-12-31']);
+  });
 
   test('pauses a range in one step, opens it, and removes it at once', async ({ app }) => {
     const { page } = app;
