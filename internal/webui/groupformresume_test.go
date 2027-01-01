@@ -49,8 +49,8 @@ func TestTheMasterTakesOverAPlayingMembersStation(t *testing.T) {
 	// The loopback address has to become the member's own, or the master
 	// fetches its own empty slot. Verified on hardware that a speaker really
 	// does fetch through another speaker's agent, rhino to rhino included.
-	// :17008 rather than :8888 on purpose: that is the agent entry reachable
-	// from another speaker on every chassis, via the PREROUTING REDIRECT.
+	// :17008 is only the guess for an address that is not asked (a
+	// documentation address here); agentport_lan_test.go covers the choice.
 	if want := "http://192.0.2.60:17008/stream/6"; got.boxURL != want {
 		t.Errorf("boxURL = %q, want %q", got.boxURL, want)
 	}

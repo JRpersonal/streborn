@@ -1,5 +1,8 @@
 # Automating STR from scripts and AI agents
 
+Looking for what STR can do in a smart home? Start with
+[SMART-HOME.md](SMART-HOME.md).
+
 This page comes in two parts. First, installing and updating STR itself
 without the app's window, with `strctl`, starting from a computer that has
 nothing installed yet:
@@ -461,7 +464,7 @@ speaker or in the app) plays it, and a script can trigger the same preset with:
 curl -s -X POST http://192.0.2.66:17008/api/play/3   # preset slot 3
 ```
 
-STR adds the DIDL metadata and resolves HTTPS to HTTP for the speaker (see the
+STR adds the DIDL metadata and passes HTTPS streams on as HTTP (see the
 caveats below), so this is the most robust trigger.
 
 ## Option B: directly via UPnP (no STR)
@@ -493,16 +496,17 @@ curl -s "http://$SPEAKER:8091/AVTransport/Control" \
 ### Caveats (apply to both options)
 
 - **HTTP only.** The SoundTouch UPnP renderer rejects HTTPS streams (TLS / cert
-  issues, often SOAP 402). Serve the file over plain `http://`. STR's `/api/play`
-  falls back from HTTPS to HTTP automatically; a raw UPnP push does not.
+  issues, often SOAP 402). For a raw UPnP push, serve the file over plain `http://`.
+  STR's `/api/play` takes `https` too: the agent fetches the stream and hands it to
+  the speaker as `http`.
 - **DIDL metadata required** for the raw UPnP push (empty -> HTTP 500).
 - **Replaces the current source, no auto-resume.** UPnP playback takes over the
   speaker and does not return to the previous station afterwards. The old
   interrupt-and-resume behaviour belonged to the `:8090/speaker` notification
   endpoint, which is dead. For a resume-aware alternative, STR ships a separate
-  announcement path (`POST :17008/api/announce`) that snapshots the current
-  now-playing and volume, plays the clip, then restores them — see
-  [`docs/announce-tts.md`](announce-tts.md).
+  announcement path (`POST /api/announce`) that remembers what plays and the
+  volume, plays the clip and then restores both. With `"group":true` it plays on
+  the whole group. See [`docs/announce-tts.md`](announce-tts.md).
 - **State.** A raw UPnP push is most reliable when the speaker is idle /
   `INVALID_SOURCE`; from some active sources the firmware can ignore it. STR
   handles the wake/state itself.
@@ -510,7 +514,9 @@ curl -s "http://$SPEAKER:8091/AVTransport/Control" \
 ## Remote and top-panel keys as triggers (webhooks)
 
 A key on the remote or on top of the speaker can fire an outgoing trigger:
-an HTTP webhook, a UDP packet, or a Wake-on-LAN magic packet. The app's
+an HTTP webhook, a UDP packet, or a Wake-on-LAN magic packet. With the
+[Home Assistant integration](HOME-ASSISTANT.md) you do not set these up by hand: it
+links the keys you pick and never overwrites a webhook of your own. The app's
 settings view configures them per key; the agent keeps the config on the
 speaker (`/mnt/nv/streborn/webhooks.json`), so it keeps working without the
 app. Each trigger fires at most once per 2 s.
@@ -910,8 +916,9 @@ trace) and STR answers it, depending on what plays:
 ## Alarm clock (a preset, but timed)
 
 An alarm wakes the speaker at a set time on set weekdays and plays one of the
-twelve STR presets (slots 1-12, the second row included). Set it in the speaker's own web page from a phone
-(`http://<speaker>:17008/`, the Play tab).
+twelve STR presets (slots 1-12, the second row included). Set it in the desktop
+app under **Speakers > Keys and alarms**, or from a phone in the speaker's own web
+page (`http://<speaker>:17008/`, or `:8888`).
 
 **Why it stores a preset and not a station.** The preset store already knows how
 to play radio, Spotify and saved folders, and it heals its own records, so an
@@ -996,8 +1003,11 @@ specific endpoint; use UPnP instead.
 
 All four models (SoundTouch 10, 20, 30, Portable) expose the same `:8090` REST
 API and `:8091` UPnP AVTransport renderer, so the recipes above are identical
-across them. `:8090` and `:8091` are reachable on the LAN on every variant,
-including the Series-I ST10/ST20 whose Bose firewall whitelists them. The
+across them. `:8090` and `:8091` are reachable in the home network on every
+variant. A SoundTouch 10 accepts them only from its own subnet, so from another
+VLAN use STR's API ([VLAN-SETUP.md](VLAN-SETUP.md)). STR's API answers on
+`:17008` or on `:8888`, depending on the speaker
+([which port](CONTROL-API.md#which-port)). The
 `/speaker` notification endpoint is dead on all of them.
 
 ## Related community projects

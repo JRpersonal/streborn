@@ -94,18 +94,10 @@ func (s *Server) mirrorToSlaves(ctx context.Context, z zones.Zone, reconcile boo
 	}
 }
 
-// mirrorStreamPort is the port a SLAVE box uses to reach the master agent's
-// stream proxy. The proxy listens on :8888, but a remote box cannot use that
-// directly: on a BCO/whitelisted chassis (ST20 spotty/scm, Portable) the SMSC
-// chipset drops an external :8888 connection, routing external TCP only to
-// Bose-binary-owned listeners. Every chassis instead REDIRECTs :17008
-// (SoftwareUpdate, whitelisted) to the agent's loopback :8888, which is exactly
-// how the desktop app already reaches every box, so the mirror uses it too.
-const mirrorStreamPort = "17008"
-
 // mirrorURLForSlaves rewrites the master's own loopback stream URL
 // (http://127.0.0.1:8888/...) into one a SLAVE box can fetch over the LAN: the
-// master's LAN IP on the externally reachable :17008 redirect (mirrorStreamPort).
+// master's LAN IP and the port its agent is reached on from there, which the
+// chassis decides (ownAgentPort).
 // masterIP comes from the persisted zone; when it is empty we fall back to the
 // firmware /info IP. If no LAN IP can be resolved we return the URL unchanged
 // (a no-op push beats pointing a slave at the wrong host).
@@ -114,16 +106,34 @@ func (s *Server) mirrorURLForSlaves(ctx context.Context, boxURL, masterIP string
 	if err != nil {
 		return boxURL
 	}
-	if strings.TrimSpace(masterIP) == "" {
-		if info, ierr := boxapi.New(s.boxHost).GetInfo(ctx); ierr == nil {
-			masterIP = strings.TrimSpace(info.IP)
-		}
-	}
-	if masterIP == "" {
+	if masterIP = s.masterLANIP(ctx, masterIP); masterIP == "" {
 		return boxURL
 	}
-	u.Host = net.JoinHostPort(masterIP, mirrorStreamPort)
+	u.Host = net.JoinHostPort(masterIP, s.ownAgentPort(ctx))
 	return u.String()
+}
+
+// masterLANIP returns ip, or the firmware's own address when it is empty.
+func (s *Server) masterLANIP(ctx context.Context, ip string) string {
+	if ip = strings.TrimSpace(ip); ip != "" {
+		return ip
+	}
+	info, err := s.ownInfo(ctx)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(info.IP)
+}
+
+// mirrorHostPort is the address a follower of this speaker's mirror group
+// pulls from, for recognising one by comparison. The comparison takes either
+// agent port (agentAddr), so the chassis does not have to be asked. Empty when
+// this speaker's address is unknown.
+func (s *Server) mirrorHostPort(ctx context.Context, masterIP string) string {
+	if masterIP = s.masterLANIP(ctx, masterIP); masterIP == "" {
+		return ""
+	}
+	return net.JoinHostPort(masterIP, agentPortDirect)
 }
 
 // defaultZoneReconcilePath is the NAND flag file that opts a box INTO the

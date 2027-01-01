@@ -315,9 +315,9 @@ func (s *Server) memberResumeForZone(ctx context.Context, members []boxapi.ZoneM
 		if ip == "" || ip == s.boxHost {
 			continue
 		}
-		if r := partnerResumeForPair(s.memberNowPlaying(ctx, ip), ip); r != nil {
+		if r := s.partnerResumeForPair(ctx, s.memberNowPlaying(ctx, ip), ip); r != nil {
 			s.logger.Info("zone: the master has nothing to play, taking over the stream a member was playing",
-				"member", ip, "title", r.title)
+				"member", ip, "title", r.title, "url", r.boxURL)
 			return r
 		}
 	}

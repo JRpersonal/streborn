@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
@@ -371,7 +372,7 @@ func (s *Server) stereoPairCapture(run *stereoPairRun) {
 		if pnp.Source == "STANDBY" {
 			partnerWasAsleep = true
 		}
-		if pr := partnerResumeForPair(pnp, partner.IP); pr != nil {
+		if pr := s.partnerResumeForPair(ctx, pnp, partner.IP); pr != nil {
 			s.logger.Info("stereo: captured the partner's stream to restart on the pair (the master is not playing)",
 				"partnerIP", partner.IP, "url", pr.boxURL, "title", pr.title)
 			resume = pr
@@ -719,7 +720,7 @@ func boxErrCodeIs(err error, value, name string) bool {
 // takes it down. Returns nil when the partner is not audibly playing or its
 // selection carries no URL this box could push (Bluetooth, AUX, native
 // Spotify); forming the pair without a resume is still better than refusing.
-func partnerResumeForPair(np nowPlayingSnapshot, partnerIP string) *lastPlayInfo {
+func (s *Server) partnerResumeForPair(ctx context.Context, np nowPlayingSnapshot, partnerIP string) *lastPlayInfo {
 	if partnerIP == "" || !isPlayingStatus(np.PlayStatus) {
 		return nil
 	}
@@ -735,11 +736,14 @@ func partnerResumeForPair(np nowPlayingSnapshot, partnerIP string) *lastPlayInfo
 		// A UPnP push carries the stream URL directly in the location.
 		stream = np.Location
 	}
-	stream = lanURLForPeer(stream, partnerIP)
+	// Asked at most once, and only when an address on the partner's loopback
+	// needs it.
+	port := sync.OnceValue(func() string { return s.reachableAgentPort(ctx, partnerIP) })
+	stream = lanURLForPeer(stream, partnerIP, port)
 	if stream == "" {
 		return nil
 	}
-	return &lastPlayInfo{boxURL: stream, title: title, art: lanURLForPeer(art, partnerIP), ts: time.Now()}
+	return &lastPlayInfo{boxURL: stream, title: title, art: lanURLForPeer(art, partnerIP, port), ts: time.Now()}
 }
 
 // decodeOrionStationLocation unpacks the ContentItem location a native
@@ -780,11 +784,11 @@ func decodeOrionStationLocation(loc string) (streamURL, name, imageURL string, o
 
 // lanURLForPeer rewrites a URL that addresses the PEER speaker's own loopback
 // (its agent serves streams and artwork on http://127.0.0.1:8888) into one
-// this box can fetch across the LAN: the peer's IP on the :17008 redirect,
-// the same route mirror slaves already use to pull a master's stream proxy
-// (see mirrorStreamPort). A URL that is already externally reachable is
+// this box can fetch across the LAN: the peer's IP and the port its agent
+// answers on (port, reachableAgentPort in production; between two SoundTouch 10 that is :8888,
+// they drop :17008). A URL that is already externally reachable is
 // returned unchanged; anything unfetchable yields "".
-func lanURLForPeer(raw, peerIP string) string {
+func lanURLForPeer(raw, peerIP string, port func() string) string {
 	if raw == "" || peerIP == "" {
 		return ""
 	}
@@ -795,7 +799,7 @@ func lanURLForPeer(raw, peerIP string) string {
 	host := u.Hostname()
 	ip := net.ParseIP(host)
 	if (ip != nil && ip.IsLoopback()) || strings.EqualFold(host, "localhost") {
-		u.Host = net.JoinHostPort(peerIP, mirrorStreamPort)
+		u.Host = net.JoinHostPort(peerIP, port())
 		return u.String()
 	}
 	return raw
