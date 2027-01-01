@@ -168,12 +168,30 @@ header #devName { min-width:0; hyphens:auto; -webkit-hyphens:auto; }
   html.a11y-scale-l header .devwrap, html.a11y-scale-xl header .devwrap { order:9; flex:1 0 100%; margin-left:0; display:flex; justify-content:center; }
 }
 header .dev .chev, header .dev .spk, header .dev .cnt { flex:none; display:none; }
-header .dev .chev { font-size:10px; color:var(--muted); }
+/* The one arrow for "opens and closes", on the speaker card, the share button
+   and a run of alarm days. Drawn: the text arrow came out as a dot of a few
+   pixels on an iPhone and was taken for dirt (discussion #2796). */
+.chev-ic { flex:none; width:20px; height:20px; vertical-align:middle; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.chev-ic.up { transform:rotate(180deg); }
+/* The speaker with sound waves means "plays right now", as in the desktop
+   app's speaker list: green while it plays, gone otherwise. In the accent
+   colour on a speaker in standby it read as an error (#2796). It stands before
+   the word "Playing", so the name keeps its width and never moves, and after
+   the name in the classic pill, which has no such word. */
+header .dev .dev-line { display:flex; align-items:center; min-width:0; }
+/* In the classic pill it holds only the mark, which a long name must not
+   squeeze: it then lay over the Wi-Fi symbol. */
+html:not(.ui2) header .dev .dev-line { flex:none; }
+html:not(.ui2) header .dev:not(.playing) .dev-line { display:none; }
+header .dev .spk { color:var(--kbgreen); }
+header .dev.playing .spk { display:block; }
 /* With other speakers around the name is a visible switch, not bare text: users
    did not discover that tapping it leads to the other speakers. */
 header .dev.haspeers { cursor:pointer; border:1px solid var(--accent); border-radius:999px; padding:4px 10px; background:var(--card2); }
-header .dev.haspeers .chev, header .dev.haspeers .spk { display:inline; }
-header .dev.haspeers .spk { color:var(--accent); }
+header .dev.haspeers .chev { display:block; }
+/* On a narrow phone the arrow takes its room from the edges, not from the name. */
+@media (max-width:340px) { header .dev .chev { width:16px; height:16px; } }
+@media (max-width:480px) { html:not(.ui2) header .dev .chev { width:16px; height:16px; } html:not(.ui2) header .dev.haspeers { padding-inline:6px; gap:3px; } }
 /* Neutral, not the accent: in red next to the name it read as a group or an
    alert (#1339), and it only counts the speakers a tap can switch to. */
 header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; padding:0 5px; border-radius:9px; border:1px solid var(--line); background:var(--card2); color:var(--muted); font-size:11px; line-height:16px; text-align:center; }
@@ -593,17 +611,17 @@ html.a11y-contrast { --kbgreen:#7CFFB2; }
 html.ui2 #u2List a.peer .wifi-sym { margin-inline-start:auto; }
 /* The speaker card: under the name, at the end of the status line, so the name
    keeps its whole width. In the classic pill the symbol takes the place of the
-   drawn speaker on a narrow phone, for the same reason. */
-html.ui2 header .dev.has-wifi #devName { grid-column:2 / span 2; }
-html.ui2 header .dev.has-wifi { grid-template-columns:auto minmax(0,1fr) auto auto; }
-html.ui2 header #devWifi { grid-column:3; grid-row:2; }
-html.ui2 header .dev.has-wifi .chev { grid-column:4; }
+   playing mark on a narrow phone, for the same reason. */
+html.ui2 header .dev.has-wifi #devName { grid-column:1 / span 2; }
+html.ui2 header .dev.has-wifi { grid-template-columns:minmax(0,1fr) auto auto; }
+html.ui2 header #devWifi { grid-column:2; grid-row:2; }
+html.ui2 header .dev.has-wifi .chev { grid-column:3; }
 /* With room for both, it stands in the middle of the card's height instead. */
 @media (min-width:600px) {
-  html.ui2 header .dev.has-wifi #devName { grid-column:2; }
+  html.ui2 header .dev.has-wifi #devName { grid-column:1; }
   html.ui2 header #devWifi { grid-row:1 / span 2; }
 }
-@media (max-width:440px) { html:not(.ui2) header .dev.has-wifi .spk { display:none; } }
+@media (max-width:460px) { html:not(.ui2) header .dev.has-wifi .dev-line { display:none; } }
 .sponsors { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:340px; margin:0 auto 8px; }
 .sponsors a.btn { min-height:44px; font-size:13px; background:transparent; border-color:var(--ctl-edge); color:var(--muted); font-weight:500; }
 @media (hover:hover) { .sponsors a.btn:hover { background:var(--card2); color:var(--fg); } }
@@ -1106,16 +1124,19 @@ html.ui2 header .devwrap { margin-left:0; flex:1 1 auto; }
    could not be tapped. One row instead, the card's grid wraps the name. */
 html.ui2 header { flex-wrap:nowrap; }
 html.ui2 header .devwrap { order:0; }
-html.ui2 header .dev, html.ui2 header .dev.haspeers { display:grid; grid-template-columns:auto minmax(0,1fr) auto; column-gap:8px; align-items:center; width:100%; min-height:48px; padding:6px 10px; text-align:start; cursor:pointer; border:1px solid var(--ctl-edge); border-radius:10px; background:var(--card); }
-html.ui2 header .dev .spk { display:inline; grid-column:1; grid-row:1 / span 2; color:var(--accent); }
-html.ui2 header #devName { grid-column:2; grid-row:1; }
-html.ui2 header .dev .u2-status { grid-column:2; grid-row:2; font-size:12px; font-weight:400; color:var(--muted); line-height:1.3; }
+html.ui2 header .dev, html.ui2 header .dev.haspeers { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:8px; align-items:center; width:100%; min-height:48px; padding:6px 10px; text-align:start; cursor:pointer; border:1px solid var(--ctl-edge); border-radius:10px; background:var(--card); }
+html.ui2 header #devName { grid-column:1; grid-row:1; }
+html.ui2 header .dev .dev-line { grid-column:1; grid-row:2; }
+html.ui2 header .dev .u2-status { min-width:0; font-size:12px; font-weight:400; color:var(--muted); line-height:1.3; }
 html.ui2 header .dev .u2-status:empty { display:none; }
-html.ui2 header .dev .chev { display:inline; grid-column:3; grid-row:1 / span 2; font-size:12px; transition:transform .15s; }
+/* The space to the word belongs to the mark, so it goes with it. */
+html.ui2 header .dev .spk { width:14px; height:14px; -webkit-margin-end:5px; margin-inline-end:5px; }
+html.ui2 header .dev .chev { display:block; grid-column:2; grid-row:1 / span 2; transition:transform .15s; }
 html.ui2 header .dev.u2-open .chev { transform:rotate(180deg); }
 html.ui2 header .dev .cnt { display:none !important; }
-/* "Playing" beside the Wi-Fi mark broke its last letter off on a 320px phone. */
-@media (max-width:340px) { html.ui2 header .dev, html.ui2 header .dev.haspeers { column-gap:4px; padding-inline:7px; } }
+/* "Playing" beside the Wi-Fi mark broke its last letter off on a 320px phone.
+   The word alone says it there. */
+@media (max-width:340px) { html.ui2 header .dev .spk { display:none; } html.ui2 header .dev, html.ui2 header .dev.haspeers { column-gap:4px; padding-inline:7px; } }
 @media (max-width:400px) { html.ui2.a11y-scale-xl header .dev, html.ui2.a11y-scale-xl header .dev.haspeers { column-gap:4px; padding-inline:7px; } html.ui2.a11y-scale-xl header .dev .spk { display:none; } }
 /* Extra large text on a 320px phone: the two icons give their room to the
    name, which stood there four letters a line, the status one. */
@@ -1123,7 +1144,6 @@ html.ui2 header .dev .cnt { display:none !important; }
   html.ui2.a11y-scale-xl header > img, html.ui2.a11y-scale-xl header .dev .spk { display:none; }
   html.ui2.a11y-scale-xl header .pwr { margin-right:0; }
 }
-html.ui2 header .dev.u2-off .spk { color:var(--muted); }
 #u2List #peersCard { margin-top:0; margin-bottom:0; border-color:var(--accent); }
 html.ui2 header .dev.u2-open { border-color:var(--accent); }
 header .dev .chev { transition:transform .15s; }
@@ -1240,27 +1260,30 @@ html.ss-off #recentList .ss-thumb, html.ss-off #recentList .rec-spsearch { displ
    containers (before 84). old-forms: no accent-color (before 93). */
 /* A <button> could not be a grid container (Chromium before 83), so the parts
    of the speaker card stood one below the other. */
-html.old-css.ui2 header .dev, html.old-css.ui2 header .dev.haspeers { display:block; position:relative; padding:6px 30px 6px 36px; }
+html.old-css.ui2 header .dev, html.old-css.ui2 header .dev.haspeers { display:block; position:relative; padding:6px 36px 6px 10px; }
 html.old-css.ui2 header .dev #devName, html.old-css.ui2 header .dev .u2-status:not(:empty) { display:block; }
-html.old-css.ui2 header .dev .spk, html.old-css.ui2 header .dev .chev, html.old-css.ui2 header .dev #devWifi { position:absolute; top:50%; }
-html.old-css.ui2 header .dev.has-wifi .u2-status { padding-right:28px; }
-html.old-css.ui2 header .dev .spk { left:10px; margin-top:-8px; }
-html.old-css.ui2 header .dev .chev { right:10px; line-height:16px; margin-top:-8px; }
-html.old-css.ui2 header .dev #devWifi { right:26px; top:auto; bottom:6px; }
+html.old-css.ui2 header .dev .chev, html.old-css.ui2 header .dev #devWifi { position:absolute; top:50%; }
+html.old-css.ui2 header .dev.has-wifi .dev-line { padding-right:28px; }
+html.old-css.ui2 header .dev .chev { right:10px; margin-top:-10px; }
+html.old-css.ui2 header .dev #devWifi { right:36px; top:auto; bottom:6px; }
+@media (max-width:340px) { html.old-css.ui2 header .dev #devWifi { right:30px; } }
 @media (min-width:600px) {
-  html.old-css.ui2 header .dev.has-wifi { padding-right:54px; }
-  html.old-css.ui2 header .dev.has-wifi .u2-status { padding-right:0; }
+  html.old-css.ui2 header .dev.has-wifi { padding-right:64px; }
+  html.old-css.ui2 header .dev.has-wifi .dev-line { padding-right:0; }
   html.old-css.ui2 header .dev #devWifi { top:50%; bottom:auto; transform:translateY(-50%); }
 }
 /* The margins of the card and, at the larger text sizes, of Power outrank the
    derived space. */
 html.no-flex-gap.ui2 header .devwrap, html.no-flex-gap.ui2 header .pwr { -webkit-margin-start:10px; }
+/* The status line stands under the name there, not after it. */
+html.no-flex-gap.ui2 header .dev .dev-line { -webkit-margin-start:0; }
 /* Extra large text: the picture of a key stands above its words there, and the
    speaker card has no icon. */
 @media (max-width:400px) {
   html.no-flex-gap.a11y-scale-xl .preset.has-art > .txt { -webkit-margin-start:0; margin-top:10px; }
-  html.old-css.ui2.a11y-scale-xl header .dev, html.old-css.ui2.a11y-scale-xl header .dev.haspeers { padding-left:8px; }
+  html.old-css.ui2.a11y-scale-xl header .dev, html.old-css.ui2.a11y-scale-xl header .dev.haspeers { padding-left:8px; padding-right:36px; }
 }
+@media (max-width:340px) { html.old-css.ui2.a11y-scale-xl header .dev, html.old-css.ui2.a11y-scale-xl header .dev.haspeers { padding-right:30px; } html.old-css.ui2.a11y-scale-xl header .dev.has-wifi .dev-line { padding-right:22px; } }
 /* Without :has() the other keys grew to the height of an open key editor. */
 html.old-css #presets { grid-auto-rows:auto; }
 html.old-css .preset:not(.renaming) { min-height:88px; }
@@ -1516,7 +1539,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <img src="/icon.png" alt="STR">
 <div class="brand">ST <span>Reborn</span></div>
 <div class="devwrap">
-<button type="button" class="dev" id="dev"><svg class="spk" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7"></path></svg><span id="devName"></span><span class="u2-status ui2-only" id="u2Status"></span><span id="devWifi" hidden></span><span class="chev" aria-hidden="true">&#9662;</span><span class="cnt" id="devCnt" aria-hidden="true"></span></button><span id="devWifiWords" hidden></span>
+<button type="button" class="dev" id="dev"><span id="devName"></span><span class="dev-line"><svg class="spk" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg><span class="u2-status ui2-only" id="u2Status"></span></span><span id="devWifi" hidden></span><svg class="chev chev-ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg><span class="cnt" id="devCnt" aria-hidden="true"></span></button><span id="devWifiWords" hidden></span>
 </div>
 <span class="batt" id="batt" role="img" hidden><svg viewBox="0 0 26 14" width="24" height="13" aria-hidden="true"><rect x="1" y="1" width="20" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"></rect><rect x="22.5" y="4.5" width="2.5" height="5" rx="1" fill="currentColor"></rect><rect id="battFill" x="3.5" y="3.5" width="15" height="7" rx="1" fill="currentColor"></rect><path id="battBolt" d="M12.5 2.5 8 7.6h3l-1 4 4.6-5.2h-3z" fill="var(--bg)" stroke="currentColor" stroke-width=".7" hidden></path></svg><span id="battPct"></span></span>
 <button type="button" class="pwr" id="powerBtn" onclick="togglePower()" aria-label="Power" aria-pressed="true" title="Power"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="12"></line><path d="M7.5 6.3a7 7 0 1 0 9 0"></path></svg></button>
@@ -2120,7 +2143,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
      sharing is not tied to donating. Stays hidden until the speaker has
      delivered the buttons (/share.json), then folds open on request. -->
 <div class="card" id="shareCard" hidden>
-<button class="btn" id="shareTrigger" type="button" onclick="toggleShare(this)" aria-expanded="false" aria-controls="shareRow" style="display:flex;width:100%;gap:6px"><span id="lblShareTrigger"></span> <span id="shareChev" aria-hidden="true">&#9662;</span></button>
+<button class="btn" id="shareTrigger" type="button" onclick="toggleShare(this)" aria-expanded="false" aria-controls="shareRow" style="display:flex;width:100%;gap:6px"><span id="lblShareTrigger"></span> <svg class="chev-ic" id="shareChev" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg></button>
 <div id="shareRow" hidden></div>
 </div>
 
@@ -7595,6 +7618,7 @@ async function refreshStatus() {
       var sc = document.getElementById('statusCard');
       if (sc) sc.classList.add('offline');
       if (ui2On) ui2ShowOffline(true);
+      paintPlayingMark(false);
       wifiPaint();
     }
     return;
@@ -7625,6 +7649,7 @@ async function refreshStatus() {
   // it off, which was the whole point of the request).
   boxOn = (state === 'PLAY_STATE' || state === 'PAUSE_STATE' || state === 'BUFFERING_STATE') || (!!src && src.toUpperCase() !== 'STANDBY');
   applyPowerUI();
+  paintPlayingMark(state === 'PLAY_STATE' || state === 'BUFFERING_STATE');
   applyTransportUI(state, src);
   if (ui2On) ui2NoteState(state, src);
   // INVALID_PLAY_STATUS is what a speaker reports while it has no transport at
@@ -8671,6 +8696,12 @@ function ui2NameChanged() {
   if (ui2Mounted) ui2PaintPeers();
 }
 
+// The playing mark on the speaker card, in both layouts. It follows the
+// same states the status line calls "Playing".
+function paintPlayingMark(on) {
+  var dev = document.getElementById('dev');
+  if (dev) dev.classList.toggle('playing', !!on);
+}
 // The speaker card's status line, from what the polls already know.
 function ui2StatusLine() {
   if (ui2State.offline) return T.offlineWord;
@@ -11988,7 +12019,7 @@ function alarmSkipHtml() {
     var toggle = '<button type="button" data-skip-open="' + escapeHtml(run.from) + '" aria-expanded="' + open + '" title="' +
       escapeHtml(fmt(T.alarmSkipRunOpen, { n: run.days.length })) +
       '" style="min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer">' +
-      escapeHtml(label) + (open ? ' ▴' : ' ▾') + '</button>';
+      escapeHtml(label) + ' <svg class="chev-ic' + (open ? ' up' : '') + '" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>';
     var days = open ? run.days.map(function(d) { return alarmSkipChip(alarmSkipLabel(d), d, d, '', 'day'); }).join('') : '';
     return alarmSkipChip(label, run.from, run.to, toggle) + days;
   }).join('');
