@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -81,6 +82,39 @@ func TestBootScriptWithNULBytesIsRefusedByBothWriters(t *testing.T) {
 			syncBootFiles(logger, fstest.MapFS{"run.sh": {Data: script}}, []bootstrapTarget{{"run.sh", nand, "a"}})
 			wantFile(t, nand, old)
 		})
+	}
+}
+
+// Cut off in the middle of a line, a script can still parse. Neither writer may
+// take it, and a refusal is no change, so it costs no reboot.
+func TestBootScriptCutInALineIsRefusedByBothWriters(t *testing.T) {
+	clearRefusals(t)
+	swap(t, &bootScriptRegister, func(string, func() any) {})
+	const old = "#!/bin/sh\necho old\n"
+	none := filepath.Join(t.TempDir(), "none") // no shell is needed for this
+	for _, name := range []string{"run.sh", "rc.local"} {
+		whole, err := fs.ReadFile(usbstick.BootFiles(), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if msg := bootScriptSyntaxError(none, whole); msg != "" {
+			t.Errorf("the shipped %s is refused: %s", name, msg)
+		}
+		cut := whole[:len(whole)-1]
+		if msg := bootScriptSyntaxError(none, cut); !strings.Contains(msg, "middle of a line") {
+			t.Errorf("%s without its last byte: %q", name, msg)
+		}
+		dir := t.TempDir()
+		stick, nand := filepath.Join(dir, "stick.sh"), filepath.Join(dir, "nand.sh")
+		put(t, stick, string(cut), 0o600)
+		put(t, nand, old, 0o600)
+		logger := slog.New(slog.DiscardHandler)
+		syncRunOverride(logger, stick, nand)
+		wantFile(t, nand, old)
+		if syncBootFiles(logger, fstest.MapFS{name: {Data: cut}}, []bootstrapTarget{{name, nand, "a"}}) {
+			t.Errorf("%s: a refused script counts as a change, that would reboot the speaker", name)
+		}
+		wantFile(t, nand, old)
 	}
 }
 
@@ -399,7 +433,11 @@ func TestFailedBootScriptInstallShowsInDebugState(t *testing.T) {
 	writers := map[string]func(){
 		bootScriptFromStick: func() { syncRunOverride(logger, stick, nand) },
 		bootScriptFromAgent: func() {
-			syncBootFiles(logger, fstest.MapFS{"run.sh": {Data: []byte(goodScript)}}, []bootstrapTarget{{"run.sh", nand, "a"}})
+			changed := syncBootFiles(logger, fstest.MapFS{"run.sh": {Data: []byte(goodScript)}}, []bootstrapTarget{{"run.sh", nand, "a"}})
+			b, _ := os.ReadFile(nand)
+			if written := string(b) == goodScript; changed != written {
+				t.Errorf("reports changed=%v, written=%v: a full NAND must not cost a reboot", changed, written)
+			}
 		},
 	}
 	realWrite, realSync := bootScriptWrite, bootScriptSync

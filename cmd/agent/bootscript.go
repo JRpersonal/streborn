@@ -42,6 +42,9 @@ const bootScriptShell = "/bin/sh"
 // A NUL byte is refused before the shell is asked: no script has one, a
 // damaged stick copy often does, and shells disagree on what to do with it.
 //
+// So is one that stops in the middle of a line: a copy cut off there often
+// still parses, and without its end the script never starts the agent.
+//
 // Beyond that only the shell's own verdict on the script counts: "syntax
 // error", "unexpected EOF", or bash's "cannot execute binary file". A shell
 // that is missing, hangs, is killed or fails for any other reason says nothing
@@ -50,6 +53,9 @@ const bootScriptShell = "/bin/sh"
 func bootScriptSyntaxError(shell string, script []byte) string {
 	if i := bytes.IndexByte(script, 0); i >= 0 {
 		return fmt.Sprintf("damaged copy: NUL byte at offset %d", i)
+	}
+	if n := len(script); n > 0 && script[n-1] != '\n' {
+		return fmt.Sprintf("cut off: stops in the middle of a line after %d bytes", n)
 	}
 	f, err := os.CreateTemp("", "str-boot-script-*")
 	if err != nil {

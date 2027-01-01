@@ -748,6 +748,12 @@ func (a *App) installProbeStick(r *installRun) bool {
 	return false
 }
 
+// stickBypassPossible says whether STR can go onto the speaker without the
+// stick. A variable because a test build carries no agent.
+var stickBypassPossible = func(host string) bool {
+	return len(agentbin.Bytes()) > 0 && tcpReachable(host, 22, 4*time.Second)
+}
+
 // installRunScript is step 2: run install.sh from the stick, classify a
 // failure, and bypass an unreadable stick over the network.
 func (a *App) installRunScript(r *installRun) bool {
@@ -826,8 +832,7 @@ func (a *App) installRunScript(r *installRun) bool {
 		// power/faulty-stick message stays as the fallback for when even the
 		// bypass cannot complete (SSH dropped, or a dev build with no embedded
 		// binary). Mirrors the post-reboot auto-repair in the wait-agent step.
-		if (res.Code == "stick-usb-power" || res.Code == "stick-io-error") &&
-			len(agentbin.Bytes()) > 0 && tcpReachable(host, 22, 4*time.Second) {
+		if (res.Code == "stick-usb-power" || res.Code == "stick-io-error") && stickBypassPossible(host) {
 			a.logger.Info("install_str: media read failed but SSH up, auto NAND-install over SSH (bypassing the stick)",
 				"host", host, "code", res.Code)
 			res.Step = "stick-copy-repair"

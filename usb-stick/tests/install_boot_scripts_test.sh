@@ -98,6 +98,82 @@ if [ "$(tail -n 1 "$WORK/nv/rc.local")" = "# old rc" ]; then ok; else fail "a fa
 if grep -q "ERROR while copying" "$WORK/out.txt"; then ok; else fail "a failed copy must say ERROR"; fi
 if [ -e "$WORK/nv/rc.local.new" ]; then fail "rc.local.new left behind after a failure"; else ok; fi
 
+# ---- a damaged stick: refused before the first change to the speaker ---------
+#
+# The whole install.sh runs here, with /mnt/nv moved into the sandbox and the
+# scripts as shipped on the stick.
+
+NV="$WORK/nv2"
+STK="$WORK/stick"
+run_install() {
+    # $1 = shell functions that stand in for the speaker's own tools
+    rm -rf "$NV"
+    mkdir -p "$NV/streborn" "$NV/aftertouch"
+    script "old rc" "$NV/rc.local"
+    script "old run" "$NV/streborn/run-override.sh"
+    { printf '%s\n' "$1"; sed "s#/mnt/nv#$NV#g" "$INSTALL"; } > "$WORK/install.sh"
+    STR_STICK="$STK" sh "$WORK/install.sh" install > "$WORK/out.txt" 2>&1
+    rc=$?
+}
+good_stick() {
+    rm -rf "$STK"
+    mkdir -p "$STK"
+    cp "$HERE/../rc.local" "$HERE/../run.sh" "$STK/"
+}
+installs() {
+    run_install "${2:-}"
+    if [ "$rc" = "0" ]; then ok; else fail "$1: exit $rc: $(cat "$WORK/out.txt")"; fi
+    if cmp -s "$STK/rc.local" "$NV/rc.local" && cmp -s "$STK/run.sh" "$NV/streborn/run-override.sh"; then ok; else fail "$1: the new scripts are not in place"; fi
+}
+refuses() {
+    # $1 = what, $2 = the damaged file, $3 = stand-ins as for run_install
+    run_install "${3:-}"
+    if [ "$rc" = "1" ]; then ok; else fail "$1: want exit 1, got $rc"; fi
+    if grep -q "^ERROR: $STK/$2 is damaged (stick I/O error?)\$" "$WORK/out.txt"; then ok; else fail "$1: the app's words are missing: $(cat "$WORK/out.txt")"; fi
+    if [ "$(tail -n 1 "$NV/rc.local")" = "# old rc" ] && [ "$(tail -n 1 "$NV/streborn/run-override.sh")" = "# old run" ]; then ok; else fail "$1: a working script was replaced"; fi
+    if [ -d "$NV/aftertouch" ] && [ ! -e "$NV/rc.local.new" ]; then ok; else fail "$1: the speaker was changed before the check"; fi
+}
+zero() { dd if=/dev/zero of="$1" bs=512 seek="$2" count="$3" conv=notrunc 2>/dev/null; }
+
+good_stick
+installs "a good stick"
+if [ -d "$NV/aftertouch" ]; then fail "a good stick did not get past the check"; else ok; fi
+
+for s in rc.local run.sh; do
+    size=$(wc -c < "$HERE/../$s" | tr -d " \t")
+    good_stick; zero "$STK/$s" 0 8
+    refuses "$s, first 4 KB zeroed" "$s"
+    good_stick; zero "$STK/$s" $(( size / 1024 )) 1
+    refuses "$s, middle block zeroed" "$s"
+    # The first half of rc.local parses, so only its torn last line shows the
+    # cut. One that falls exactly on a line end is the case nothing here sees.
+    half=$(( size / 2 ))
+    [ -n "$(head -c "$half" "$HERE/../$s" | tail -c 1)" ] || half=$(( half - 1 ))
+    good_stick; head -c "$half" "$HERE/../$s" > "$STK/$s"
+    refuses "$s, cut in half" "$s"
+    # Two that one check alone has to see: NUL bytes inside a comment, which ash
+    # accepts, and a cut at a line end inside a function.
+    good_stick; dd if=/dev/zero of="$STK/$s" bs=1 seek=30 count=8 conv=notrunc 2>/dev/null
+    refuses "$s, NUL bytes in a comment" "$s"
+    good_stick; awk '{ print } /^[a-z_]*\(\) \{$/ { exit }' "$HERE/../$s" > "$STK/$s"
+    refuses "$s, cut inside a function" "$s"
+    good_stick; : > "$STK/$s"
+    refuses "$s, empty" "$s"
+done
+
+# A tool that is missing or fails says nothing about a good script.
+good_stick
+installs "tr is missing" 'tr() { return 127; }'
+installs "tr dies midway" 'tr() { case "$*" in *000*) head -c 700; return 1 ;; esac; command tr "$@"; }'
+installs "wc is missing" 'wc() { return 127; }'
+installs "tail is missing" 'tail() { return 127; }'
+installs "tail ignores -c" 'tail() { command tail -n 10 "$3"; }'
+installs "sh is missing" 'sh() { echo "sh: not found" >&2; return 127; }'
+installs "sh has no -n" 'sh() { echo "illegal option -n" >&2; return 2; }'
+refuses "bash's unexpected EOF" rc.local 'sh() { echo "unexpected EOF while looking for matching" >&2; return 2; }'
+refuses "a shell that speaks German unless told" rc.local 'sh() { [ "${LC_ALL:-}" = C ] && echo "syntax error" >&2 || echo "Syntaxfehler" >&2; return 2; }'
+installs "sh is killed" 'sh() { echo "syntax error" >&2; return 137; }'
+
 cleanup
 
 if [ "$FAILED" -eq 0 ]; then
