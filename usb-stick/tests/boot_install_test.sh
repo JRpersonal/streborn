@@ -201,6 +201,22 @@ for twin in "$RC" "$RUN"; do
     zeroed "$WORK/plain.sh" "$WORK/nul.sh" 1024 512
     if sh -n "$WORK/nul.sh" 2>/dev/null; then ok; else fail "sh -n refuses the zeroed comment block, so this file no longer shows the gap"; fi
 
+    # Cut off in the middle of a line, inside a comment: this parses too.
+    head -c 3000 "$WORK/plain.sh" > "$WORK/cut.sh"
+    if sh -n "$WORK/cut.sh" 2>/dev/null; then ok; else fail "sh -n refuses the cut comment, so this file no longer shows the gap"; fi
+    if [ -n "$(tail -c 1 "$WORK/cut.sh")" ]; then ok; else fail "the cut falls on a line end"; fi
+    nul_refused "$_n twin, plain.sh cut in a line" "$WORK/cut.sh"
+    for src in "$RC" "$RUN"; do
+        # The last line without its end, as short a cut as there is.
+        head -c $(( $(wc -c < "$src") - 1 )) "$src" > "$WORK/cut.sh"
+        nul_refused "$_n twin, $(basename "$src") without its last byte" "$WORK/cut.sh"
+    done
+    tail() { return 127; }
+    good_installed "$_n twin, tail is missing" "$WORK/plain.sh"
+    tail() { command tail -n 10 "$3"; }
+    good_installed "$_n twin, tail ignores -c" "$WORK/plain.sh"
+    unset -f tail
+
     # A tool that fails in the NUL check says nothing about the script. The
     # stand-ins fail there only; the size check before it needs both tools.
     tr() {
@@ -376,6 +392,18 @@ if cmp -s "$RC" "$SANDBOX/nv/rc.local"; then ok; else fail "rc.local did not red
 if cmp -s "$RUN" "$SANDBOX/nv/streborn/run-override.sh"; then ok; else fail "rc.local did not redeploy run-override.sh from the stick"; fi
 if grep -q "nv/rc.local redeployed from stick" "$SANDBOX/nv/streborn/boot.log" 2>/dev/null; then ok; else fail "rc.local did not log the rc.local redeploy as a success"; fi
 if grep -q "run-override.sh redeployed from stick" "$SANDBOX/nv/streborn/boot.log" 2>/dev/null; then ok; else fail "rc.local did not log the run-override.sh redeploy as a success"; fi
+
+# The same boot with a stick that returns both scripts cut off in a line: the
+# speaker keeps the ones it has.
+reset_sandbox
+for f in rc.local run.sh; do
+    head -c $(( $(wc -c < "$HERE/../$f") - 1 )) "$HERE/../$f" > "$SANDBOX/stick/$f"
+done
+cp "$RC" "$SANDBOX/nv/rc.local"
+cp "$RUN" "$SANDBOX/nv/streborn/run-override.sh"
+sh "$WORK/rc_part.sh" >/dev/null 2>&1
+if cmp -s "$RC" "$SANDBOX/nv/rc.local" && cmp -s "$RUN" "$SANDBOX/nv/streborn/run-override.sh"; then ok; else fail "a boot with a cut-off stick replaced a working script"; fi
+if [ "$(grep -c "did not validate, keeping the working one" "$SANDBOX/nv/streborn/boot.log")" = 2 ]; then ok; else fail "the two refusals are not in boot.log"; fi
 
 # ---- rc.local waits for a stick only when one can still appear -------------
 #
