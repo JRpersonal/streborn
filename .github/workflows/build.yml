@@ -403,7 +403,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22  # jsdom 30 (pinned in .github/scripts) needs Node 22+
+          node-version: 22  # jsdom 31 (pinned in tools/mermaid-check) needs Node 22.22.2+
 
       # A mermaid block GitHub cannot parse renders as a grey error box, and
       # nothing in the build ever said so. Eight of the fourteen diagrams in
@@ -414,14 +414,14 @@ jobs:
       - name: Check every mermaid block
         run: |
           set -e
-          # Versions come from .github/scripts/package-lock.json (npm ci).
-          npm ci --prefix .github/scripts --no-audit --no-fund
+          # Versions come from tools/mermaid-check/package-lock.json (npm ci).
+          npm ci --prefix tools/mermaid-check --no-audit --no-fund
           mapfile -t files < <(git ls-files '*.md' | xargs grep -l '```mermaid' || true)
           if [ ${#files[@]} -eq 0 ]; then
             echo "no markdown with mermaid blocks"; exit 0
           fi
           echo "checking: ${files[*]}"
-          node .github/scripts/check-mermaid.mjs "${files[@]}"
+          node tools/mermaid-check/check-mermaid.mjs "${files[@]}"
 
   frontend:
     name: Frontend build
