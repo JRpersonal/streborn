@@ -13,7 +13,7 @@ import (
 
 func TestArmAndRunDeferredResume(t *testing.T) {
 	s := &Server{logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	s.armDeferredResume("http://127.0.0.1:8888/stream/3", "Radio X", "", "", time.Now())
+	s.armDeferredResume(lastPlayInfo{boxURL: "http://127.0.0.1:8888/stream/3", title: "Radio X", ts: time.Now()}, 0, time.Now())
 	s.deferredMu.Lock()
 	armed := s.deferred != nil
 	s.deferredMu.Unlock()
@@ -34,7 +34,7 @@ func TestArmAndRunDeferredResume(t *testing.T) {
 
 func TestDeferredResumeExpires(t *testing.T) {
 	s := &Server{logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	s.armDeferredResume("http://127.0.0.1:8888/stream/3", "Radio X", "", "", time.Now())
+	s.armDeferredResume(lastPlayInfo{boxURL: "http://127.0.0.1:8888/stream/3", title: "Radio X", ts: time.Now()}, 0, time.Now())
 	s.deferredMu.Lock()
 	s.deferred.armedAt = time.Now().Add(-deferredResumeTTL - time.Minute)
 	s.deferredMu.Unlock()

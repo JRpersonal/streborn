@@ -101,6 +101,17 @@ func (p *playSession) snapshot() (lastPlayInfo, bool) {
 	return *p.last, true
 }
 
+// snapshotGen is snapshot plus the recall generation that record holds, read
+// in one go so the two cannot come from different plays.
+func (p *playSession) snapshotGen() (lp lastPlayInfo, gen uint64, ok bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.last == nil {
+		return lastPlayInfo{}, p.recallGen, false
+	}
+	return *p.last, p.recallGen, true
+}
+
 // record is a fresh play (setLastPlay): it replaces the record, bumps the
 // recall generation and re-arms the auto-resume crash-loop guard (#381),
 // because a fresh play is an explicit user "play this" and may well be a

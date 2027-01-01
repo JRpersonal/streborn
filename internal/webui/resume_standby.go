@@ -15,7 +15,6 @@ import (
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
 	"github.com/JRpersonal/streborn/internal/boxcli"
-	"github.com/JRpersonal/streborn/internal/boxwrites"
 	"github.com/JRpersonal/streborn/internal/zones"
 )
 
@@ -1634,8 +1633,10 @@ func (s *Server) handleSpontaneousSourceOff(sinceKey time.Duration) {
 	}
 	var boxURL, title, art, mime string
 	var capturedTS time.Time
-	if lp, ok := s.play.snapshot(); ok {
-		boxURL, title, art, mime, capturedTS = lp.boxURL, lp.title, lp.art, lp.mime, lp.ts
+	dropped, droppedGen, ok := s.play.snapshotGen()
+	droppedAt := time.Now()
+	if ok {
+		boxURL, title, art, mime, capturedTS = dropped.boxURL, dropped.title, dropped.art, dropped.mime, dropped.ts
 	}
 	if boxURL == "" {
 		s.logger.Info("spontaneous-off recovery: no last-play to restore, standing down")
@@ -1671,7 +1672,7 @@ func (s *Server) handleSpontaneousSourceOff(sinceKey time.Duration) {
 		// too: pushing a transport into a box that is actually off can switch
 		// scm firmware back on, which is the same harm by another route.
 		if src := s.boxSourceNow(); src == "STANDBY" || src == "" {
-			s.armDeferredResume(boxURL, title, art, mime, capturedTS)
+			s.armDeferredResume(dropped, droppedGen, droppedAt)
 			s.logger.Info("spontaneous-off recovery: box is in standby, NOT powering it on; resume deferred to the next user wake",
 				"source", src, "url", boxURL)
 			return
@@ -1757,86 +1758,6 @@ func (s *Server) boxSourceNow() string {
 		return ""
 	}
 	return np.Source
-}
-
-// deferredResume is a stream the firmware dropped while the box was (or went)
-// off. STR refuses to power a speaker on by itself, so the recovery waits here
-// until the user switches the box on and the gabbo standby-exit arrives.
-type deferredResume struct {
-	boxURL, title, art, mime string
-	capturedTS               time.Time
-	armedAt                  time.Time
-}
-
-// deferredResumeTTL bounds how long a deferred resume stays armed. Long enough
-// to cover "switched off in the evening, on again next morning" without
-// resurrecting a stream from days ago.
-const deferredResumeTTL = 18 * time.Hour
-
-// armDeferredResume stores the resume for the next user wake. A newer arm
-// replaces an older one: the most recent interrupted stream is what the user
-// expects back.
-func (s *Server) armDeferredResume(boxURL, title, art, mime string, capturedTS time.Time) {
-	s.deferredMu.Lock()
-	s.deferred = &deferredResume{boxURL: boxURL, title: title, art: art, mime: mime, capturedTS: capturedTS, armedAt: time.Now()}
-	s.deferredMu.Unlock()
-}
-
-// RunDeferredResume replays a stream armed by armDeferredResume, if any. Wired
-// to the gabbo standby-exit (the box just left STANDBY, i.e. the user turned it
-// on), so the music the firmware dropped comes back on the user's own action
-// instead of STR waking the speaker. All the usual guards still apply: a
-// deliberate stop, a zone, a newer play, an opt-out or an expired arm cancel it.
-func (s *Server) RunDeferredResume() {
-	// the speaker was switched on: its start level applies once it plays,
-	// also when it resumes its station by itself and nothing below runs
-	s.applyStartVolumeAfterPowerOn()
-	if s.wokenForClip() {
-		s.logger.Debug("deferred resume: STR woke this speaker for a clip, keeping the resume for the user's own wake")
-		return
-	}
-	s.deferredMu.Lock()
-	d := s.deferred
-	s.deferred = nil
-	s.deferredMu.Unlock()
-	if d == nil {
-		return
-	}
-	if time.Since(d.armedAt) > deferredResumeTTL {
-		s.logger.Info("deferred resume: too old, dropping", "ageMin", int(time.Since(d.armedAt).Minutes()))
-		return
-	}
-	if !spontaneousResumeEnabled() || s.autoResumeBlocked() {
-		s.logger.Info("deferred resume: auto-resume disabled or blocked, standing down")
-		return
-	}
-	if s.resumeSuppressedPostOTA() {
-		s.logger.Info("deferred resume: box was just rebooted for an agent update, not resuming (post-OTA suppression)")
-		return
-	}
-	if s.userStoppedRecently() || s.standbyStoppedRecently() || s.boxInZone() {
-		s.logger.Info("deferred resume: a deliberate stop or a zone is in play, standing down")
-		return
-	}
-	cur := s.play.current()
-	if resumeIsStale(d.boxURL, d.capturedTS, cur) {
-		s.logger.Info("deferred resume: a newer play took over, standing down")
-		return
-	}
-	s.boxCmdMu.Lock()
-	defer s.boxCmdMu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	// Ledger: the one autonomous UPnP push the agent performs (all other
-	// pushes are user actions). Source is by definition just-out-of-standby.
-	boxwrites.Note("upnp-resume", "standby-exit")
-	_, err := s.resumePushLocked(ctx, "deferred resume", true, d.boxURL, d.title, d.art, d.mime, d.capturedTS)
-	if err != nil {
-		s.logger.Warn("deferred resume: re-push failed", "err", err, "url", d.boxURL)
-		return
-	}
-	s.logger.Info("deferred resume: restored the stream the firmware had dropped, on the user's own wake (#487)",
-		"url", d.boxURL, "title", d.title)
 }
 
 // HandleStreamDisconnect is called by the stream proxy when the Bose renderer
