@@ -13,11 +13,11 @@ shows them under More.
 
 ## Before you start
 
-- Your speakers need **STR 1.17 or newer**. The desktop app updates them
-  ("Update all speakers").
+- Your speakers need **STR 1.17 or newer**. Start the update in the app under
+  More > Software update. Speakers with STR older than 1.0.13 need the desktop
+  app once for it ("Update all speakers").
 - The phone has to be in the same Wi-Fi as the speakers.
-- The desktop app stays needed: installing STR on a speaker and updating it
-  happen there, not in the app.
+- The desktop app stays needed for the first install of STR on a speaker.
 
 ## iPhone and iPad
 
@@ -69,7 +69,7 @@ too, but only I see those, so other testers cannot add to them.
 ## Known limits of the beta
 
 - Speakers with STR older than 1.17 show a note that they need an update.
-- No install or update of STR from the app: that stays in the desktop app.
+- No first install of STR from the app: that stays in the desktop app.
 
 ## When does it go into the stores
 
