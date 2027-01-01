@@ -197,11 +197,14 @@ export function spotifyOwnRefused(row) {
 // refusal is a fresh refusalFromReply of the same speaker, when the caller
 // has one; it goes before the row's own. The speaker lists a free logged-in
 // account among its blocked ones without recording a refusal (the agent's
-// freeActiveAccountLocked), so the blocked entry's free decides then.
+// freeActiveAccountLocked), so the blocked entry's free decides then. With
+// nobody signed in it is about the login the speaker keeps (savedBlocked): one
+// that cannot play is no "Has an account" (#2737).
 export function spotifyOwnRefusal(row, refusal = null) {
   const ref = refusal || (row && row.refused ? row.refusal : null);
   if (ref) return ref.free ? 'free' : 'refused';
   if (row && row.refused) return 'refused';
+  if (row && row.savedBlocked) return row.savedBlocked;
   const own = ((row && row.blocked) || []).find((b) => b && b.current);
   if (!own) return '';
   return own.free ? 'free' : 'refused';

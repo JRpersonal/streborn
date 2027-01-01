@@ -279,6 +279,11 @@ type SpotifyNow struct {
 	// distinguishable from a real false, or every speaker on an older agent
 	// would silently be treated as unable to recall.
 	CanRecall *bool `json:"canRecall"`
+	// SavedLoginBlocked is "free" or "refused" when nobody is signed in on the
+	// speaker and none of the Spotify logins it keeps can play
+	// (internal/spotify/savedloginblocked.go). "" otherwise and on an older
+	// agent.
+	SavedLoginBlocked string `json:"savedLoginBlocked,omitempty"`
 	// Product is the account plan the speaker read from Spotify ("premium",
 	// "free", "open"), or "" when it could not find out (Spotify answering 429,
 	// a token without the scope, no engine). The save gate shows a soft hint

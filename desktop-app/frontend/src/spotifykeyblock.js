@@ -45,6 +45,12 @@
 // "Not logged in", before the first press (#2722). A key whose own account is
 // blocked keeps that badge, it says more.
 //
+// A key whose own account has no login on the speaker (the agent's noLogin) is
+// amber "Not logged in" when nothing plays it instead: it holds that account's
+// own list, or the logins the speaker does have cannot play either, the one
+// signed in or, with nobody signed in, the ones it keeps (savedLoginBlocked,
+// #2737). While the one signed in is a free account it says "Needs Premium".
+//
 // No answer from the speaker (an older agent without blockedAccounts, an
 // offline speaker, the info not fetched yet) is no badge: never a guess.
 //
@@ -94,15 +100,17 @@ export function blockInfoFromReply(np) {
   }
   const out = { account: String(np.account || '').trim(), blocked };
   // The key accounts without a login here (kind noLogin), only when there
-  // are any: keyBlock reads them for the "Needs Premium" mark.
+  // are any: keyBlock reads them for a key no login here can play.
   if (noLogin.length) out.noLogin = noLogin;
+  // Nobody signed in, and no login the speaker keeps can play (#2737).
+  if (np.savedLoginBlocked && !out.account) out.savedBlocked = true;
   // No login on the speaker at all: it refuses every Spotify key.
   if (np.canRecall === false && !out.account) out.nobody = true;
   return out;
 }
 
 // keyBlock answers for one key: null when it plays (or nobody can tell), else
-// { kind: 'refused' | 'free' | 'login' | 'noAccount' | 'needsPremium' | 'nobody' }, plus premium: true for a refused
+// { kind: 'refused' | 'free' | 'login' | 'noAccount' | 'needsPremium' | 'noLogin' | 'nobody' }, plus premium: true for a refused
 // account whose stored plan reads Premium. info is blockInfoFromReply's
 // answer for the key's speaker.
 export function keyBlock(preset, info) {
@@ -112,7 +120,7 @@ export function keyBlock(preset, info) {
 
 // accountBlock is keyBlock's answer from the blocked accounts alone.
 function accountBlock(preset, info) {
-  if (!info.blocked || !info.blocked.length) return null;
+  if (!info.blocked || !(info.blocked.length || info.noLogin)) return null;
   const own = String(preset.account || '').trim();
   const account = own || info.account;
   if (!account) return null;
@@ -122,12 +130,19 @@ function accountBlock(preset, info) {
     // logged in now (the agent's noLogin). When that one is a free account
     // the speaker lists, the key stays silent until a Premium account is
     // signed in: "Needs Premium", on the app and the phone alike (#1587).
-    // Not for a key holding its account's own list, which never plays with
-    // another account, nor for one the speaker plays with another account.
+    // When Spotify refuses it, or nobody is signed in and no login kept here
+    // can play, the key waits for its own account (#2737). So does a key
+    // holding that account's own list, whoever is signed in: the speaker
+    // never plays it with another account. An account nothing is known
+    // against is not listed, and its key gets no badge.
     const nl = own && own !== info.account ? (info.noLogin || []).find((b) => b.account === own) : null;
-    if (!nl || nl.keysPlay || accountBoundURI(preset.uri)) return null;
+    if (!nl) return null;
+    if (accountBoundURI(preset.uri)) return { kind: 'noLogin' };
+    if (nl.keysPlay) return null;
+    if (!info.account) return info.savedBlocked ? { kind: 'noLogin' } : null;
     const cur = info.blocked.find((b) => b.account === info.account);
-    return cur && cur.kind === 'refused' && cur.free ? { kind: 'needsPremium' } : null;
+    if (!cur) return null;
+    return cur.kind === 'refused' && cur.free ? { kind: 'needsPremium' } : { kind: 'noLogin' };
   }
   // The speaker's fallback holds for a key that names its account; a key
   // without one already plays with the logged-in account and nothing else.
@@ -204,7 +219,7 @@ export function keySaveNotice(f) {
   const block = keyBlock({ type: 'spotify', account, uri: f.uri || '' }, f.info);
   if (block) {
     if (block.kind === 'needsPremium') return 'needs-premium';
-    return block.kind === 'login' || block.kind === 'noAccount' ? 'no-login' : 'cannot-play';
+    return ['login', 'noLogin', 'noAccount'].includes(block.kind) ? 'no-login' : 'cannot-play';
   }
   if (f.premiumRequired === true) {
     const active = String((f.info && f.info.account) || '').trim();
@@ -253,6 +268,9 @@ export function keyBlockTip(block, t) {
     parts.push(t('preset.spotifyBlocked.free'));
   } else if (block.kind === 'needsPremium') {
     parts.push(t('preset.spotifyNeedsPremium.tip'));
+  } else if (block.kind === 'noLogin') {
+    // Signing its account in brings the key back: nothing to reassign.
+    return `${t('play.errSpotifyKeyAccountNoLogin')}\n${t('spotify.blocked.loginFix')}`;
   } else if (block.kind === 'nobody') {
     // The key is fine once somebody signs in: nothing to reassign.
     return t('play.errSpotifyLoginHelp');
@@ -277,13 +295,14 @@ const BLOCKED_ICON = '<svg class="key-blocked-icon" viewBox="0 0 16 16" width="1
 
 // keyBlockWord is the badge's word: "Sign in again" for a rejected login, the
 // step that usually clears it, "No account" for a key saved without one,
+// "Not logged in" when its account or any at all is missing on the speaker,
 // "Blocked" for an account Spotify refuses.
 export function keyBlockWord(block, t) {
   if (!block) return '';
   if (block.kind === 'login') return t('musicServices.tab.signInAgain');
   if (block.kind === 'noAccount') return t('preset.spotifyNoAccount.badge');
   if (block.kind === 'needsPremium') return t('musicServices.tab.needsPremium');
-  if (block.kind === 'nobody') return t('ui2.spotify.acct.pillNone');
+  if (block.kind === 'nobody' || block.kind === 'noLogin') return t('ui2.spotify.acct.pillNone');
   return t('preset.spotifyBlocked.badge');
 }
 

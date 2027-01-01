@@ -25,7 +25,7 @@ export const KEY_BLOCK_MAX_AGE_MS = 5 * 60 * 1000;
 // the Spotify app: the tap happens elsewhere, starts no playback the status
 // poll would see, and the mark stayed until the next press (#2722).
 export const KEY_LOGIN_WAIT_MS = 10 * 1000;
-const LOGIN_KINDS = new Set(['login', 'nobody']);
+const LOGIN_KINDS = new Set(['login', 'noLogin', 'nobody']);
 
 const infoByHost = new Map(); // host -> { info, at, sig }
 const pending = new Set();
@@ -58,7 +58,7 @@ export function noteSpotifyInfo(host, np, now = Date.now()) {
   const before = infoByHost.get(host);
   infoByHost.set(host, { info, at: now, sig });
   if (before && before.sig === sig) return;
-  if (!before && !(info && (info.blocked.length || info.nobody))) return;
+  if (!before && !(info && (info.blocked.length || info.noLogin || info.nobody))) return;
   for (const fn of listeners) {
     try { fn(host); } catch (_) { /* a listener's failure is its own */ }
   }
@@ -111,7 +111,7 @@ export function expireKeyBlocks(host) {
 // can play keys with. False without an answer.
 export function speakerHasLogin(host) {
   const e = host ? infoByHost.get(host) : null;
-  return !!(e && e.info && !e.info.nobody);
+  return !!(e && e.info && !e.info.nobody && !e.info.savedBlocked);
 }
 
 // onKeyBlocksChange registers fn(host), called when a speaker's answer

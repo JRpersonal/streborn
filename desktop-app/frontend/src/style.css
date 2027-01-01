@@ -2486,6 +2486,7 @@ html.a11y-contrast .key-blocked { border-color: var(--signal-red); background: t
    warning colour; red stays for an account Spotify refuses (#2318). "No
    account" too: a key saved without one is fixed by saving it again. */
 .key-blocked[data-kind="nobody"],
+.key-blocked[data-kind="noLogin"],
 .key-blocked[data-kind="noAccount"],
 .key-blocked[data-kind="login"] {
   border-color: color-mix(in srgb, var(--signal-yellow) 55%, transparent);
@@ -2493,6 +2494,7 @@ html.a11y-contrast .key-blocked { border-color: var(--signal-red); background: t
   color: var(--signal-yellow);
 }
 html.a11y-contrast .key-blocked[data-kind="nobody"],
+html.a11y-contrast .key-blocked[data-kind="noLogin"],
 html.a11y-contrast .key-blocked[data-kind="noAccount"],
 html.a11y-contrast .key-blocked[data-kind="login"] { border-color: var(--signal-yellow); background: transparent; }
 .focus-tip,

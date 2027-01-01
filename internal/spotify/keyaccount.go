@@ -357,6 +357,7 @@ func (m *Manager) keyAccountSnapshot() map[string]any {
 	sort.Strings(refusedSince)
 	sort.Strings(plans)
 	out := m.busySnapshot()
+	out["savedLoginBlocked"] = m.savedLoginBlocked(m.activeAccount())
 	for k, v := range map[string]any{
 		"keyAccountChoiceAt":      fmtTime(at),
 		"keyAccountChoiceCase":    last.kase,

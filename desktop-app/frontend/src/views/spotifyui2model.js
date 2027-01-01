@@ -9,7 +9,7 @@
 import { labelOf } from '../boxes.js';
 import { spotifySaveContextURI } from '../utils.js';
 import { spotifyAccountLabel } from '../spotifyaccountlabel.js';
-import { blockedAccountsFromReply, blockedReasonText, refusalFromReply } from '../spotifyrefused.js';
+import { blockedAccountsFromReply, blockedReasonText, blockedReasonsFromReply, refusalFromReply } from '../spotifyrefused.js';
 import { spotifyContextURL } from '../spotifylinks.js';
 
 // A location of this shape is Spotify on the speaker: STR's own engine stream
@@ -70,6 +70,11 @@ export function spotifyPlaying(s) {
 // plan is 'premium', 'free' (a key cannot start a playlist then) or '' when the
 // speaker could not find out.
 //
+// savedBlocked is why a saved login cannot play while nobody is signed in,
+// 'free' or 'refused', as the speaker says (savedLoginBlocked, #2737); ''
+// otherwise. It is about the stored account when the speaker lists that one
+// as blocked, else about the logins it keeps.
+//
 // stored is the id of the account the speaker's stored login belongs to, as
 // the app read it from the speaker (SpotifyStoredLogins), '' when it holds
 // none or did not say. It is what puts a name on a saved login: a speaker
@@ -82,7 +87,7 @@ export function spotifyPlaying(s) {
 // account also says which keys play with it (blockedAccountsFromReply), so
 // one without a known name is named by its keys.
 export function accountRow(box, reply, names, stored, presets) {
-  const row = { host: box.host, port: box.port, name: labelOf(box), state: 'unknown', account: '', plan: '', refused: false, refusal: null, blocked: [] };
+  const row = { host: box.host, port: box.port, name: labelOf(box), state: 'unknown', account: '', plan: '', refused: false, refusal: null, savedBlocked: '', blocked: [] };
   if (box.offline) return { ...row, state: 'offline' };
   const np = reply || null;
   const canRecall = np && np.canRecall !== null && np.canRecall !== undefined ? !!np.canRecall : undefined;
@@ -99,13 +104,14 @@ export function accountRow(box, reply, names, stored, presets) {
   } else {
     row.state = canRecall || kept ? 'saved' : 'none';
     row.account = spotifyAccountLabel(kept, known);
+    if (np.savedLoginBlocked) row.savedBlocked = blockedReasonsFromReply(np)[kept] || np.savedLoginBlocked;
   }
   row.refusal = refusalFromReply(np);
   row.refused = !!row.refusal;
   row.blocked = blockedAccountsFromReply(np, known, presets);
   const product = String(np.product || '').toLowerCase();
   if (product === 'premium') row.plan = 'premium';
-  else if (product === 'free' || product === 'open' || np.premiumRequired) row.plan = 'free';
+  else if (product === 'free' || product === 'open' || np.premiumRequired || row.savedBlocked === 'free') row.plan = 'free';
   return row;
 }
 

@@ -305,6 +305,12 @@ describe('phone remote copy of the key rule', () => {
     reply([{ account: ANNA, kind: 'noLogin' }, { account: CARL, kind: 'noLogin', keysPlay: true }, { account: BEN, kind: 'refused', free: true }], BEN),
     reply([{ account: ANNA, kind: 'noLogin' }, { account: BEN, kind: 'refused', premium: true }], BEN),
     reply([{ account: ANNA, kind: 'noLogin' }], BEN),
+    // #2737: nobody signed in, and what the logins kept there can do.
+    { ...reply([{ account: ANNA, kind: 'noLogin' }, { account: BEN, kind: 'refused', free: true }]), savedLoginBlocked: 'free' },
+    { ...reply([{ account: ANNA, kind: 'noLogin' }]), savedLoginBlocked: 'refused' },
+    reply([{ account: ANNA, kind: 'noLogin', keysPlay: true }]),
+    reply([{ account: ANNA, kind: 'noLogin' }]),
+    { ...reply([{ account: ANNA, kind: 'noLogin' }], BEN), savedLoginBlocked: 'free' },
   ];
   const keys = [
     null, key(1, ANNA), key(2, BEN), key(3, CARL), key(4, ''), key(5, 'someoneelse'),
