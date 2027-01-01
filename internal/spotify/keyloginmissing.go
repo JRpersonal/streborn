@@ -140,11 +140,13 @@ func (m *Manager) SetKeyAccountsFn(fn func() []string) {
 // Spotify key here is saved under that have no usable login on the speaker:
 // not the account logged in now (active), not skip (already listed for
 // another reason), and no stored copy a switch could use. Empty while nobody
-// is logged in: the apps then say the speaker is not signed in at all, and
-// naming each key's account on top of that says nothing new.
+// is logged in and no login is kept: the apps then say the speaker is not
+// signed in at all, and naming each key's account on top of that says nothing
+// new. With a login kept they cannot say that, so the accounts are listed
+// (savedloginblocked.go).
 func (m *Manager) keyAccountsWithoutLogin(active string, skip map[string]bool) []string {
 	active = strings.TrimSpace(active)
-	if active == "" {
+	if active == "" && !m.keepsLoginsSignedOut(active) {
 		return nil
 	}
 	m.keyAccounts.mu.Lock()

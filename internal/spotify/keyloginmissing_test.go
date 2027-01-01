@@ -169,10 +169,12 @@ func TestBlockedAccountsListsKeyAccountsWithoutLogin(t *testing.T) {
 		t.Errorf("blockedAccounts = %v, want %v", got, want)
 	}
 
-	// Nobody logged in: the apps say the speaker is not signed in at all.
+	// Nobody logged in while the speaker keeps a login nothing is known
+	// against: listed, and never as silent (savedloginblocked_test.go has the
+	// speaker that keeps only blocked ones, or none).
 	for _, b := range m.blockedAccounts("") {
-		if b.Kind == blockedNoLogin {
-			t.Errorf("a key account listed without anybody logged in: %+v", b)
+		if b.Kind == blockedNoLogin && !b.KeysPlay {
+			t.Errorf("a key account called silent although a start would sign in with a login kept here: %+v", b)
 		}
 	}
 	// A key account logged in on the speaker has a login.
