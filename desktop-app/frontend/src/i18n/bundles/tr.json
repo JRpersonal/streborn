@@ -192,7 +192,7 @@
   "multiroom.mainNotReachable": "{{name}} hoparlörüne şu anda ulaşılamıyor, bu yüzden bir grubu yönetemez. Başka bir ana hoparlör seç ya da açık ve ağına bağlı olduğunu kontrol et.",
   "multiroom.groupNotReachable": "{{names}} hoparlörüne ulaşılamadığı için grup oluşturulmadı. Hoparlörlerin açık ve ağına bağlı olduğunu kontrol et, sonra tekrar dene.",
   "multiroom.stereoNotReachable": "{{names}} hoparlörüne ulaşılamadığı için stereo çift oluşturulmadı. İki hoparlörün de açık ve ağına bağlı olduğunu kontrol et, sonra tekrar dene.",
-  "multiroom.pickHint": "Ana hoparlörü seçin (yıldız), sonra gruba eklemek için diğerlerine dokunun.",
+  "multiroom.pickHint": "Ana hoparlörü seçin (taç), sonra gruba eklemek için diğerlerine dokunun.",
   "multiroom.pickAtLeastOne": "Gruba eklemek için en az bir hoparlöre daha dokunun.",
   "multiroom.mainBadge": "Ana",
   "multiroom.makeMain": "Ana yap",

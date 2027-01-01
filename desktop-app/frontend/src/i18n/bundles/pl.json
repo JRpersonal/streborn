@@ -192,7 +192,7 @@
   "multiroom.mainNotReachable": "{{name}} jest teraz nieosiągalny, więc nie może prowadzić grupy. Wybierz inny główny głośnik albo sprawdź, czy jest włączony i połączony z Twoją siecią.",
   "multiroom.groupNotReachable": "Grupa nie została utworzona, bo nie udało się połączyć z: {{names}}. Sprawdź, czy głośniki są włączone i połączone z Twoją siecią, i spróbuj ponownie.",
   "multiroom.stereoNotReachable": "Para stereo nie została utworzona, bo nie udało się połączyć z: {{names}}. Sprawdź, czy oba głośniki są włączone i połączone z Twoją siecią, i spróbuj ponownie.",
-  "multiroom.pickHint": "Wybierz główny głośnik (gwiazdka), a potem dotknij pozostałe, aby dodać je do grupy.",
+  "multiroom.pickHint": "Wybierz główny głośnik (korona), a potem dotknij pozostałe, aby dodać je do grupy.",
   "multiroom.pickAtLeastOne": "Dotknij co najmniej jeden inny głośnik, aby dodać go do grupy.",
   "multiroom.mainBadge": "Główny",
   "multiroom.makeMain": "Ustaw jako główny",

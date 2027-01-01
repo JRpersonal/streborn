@@ -192,7 +192,7 @@
   "multiroom.mainNotReachable": "{{name}} is nu niet bereikbaar en kan dus geen groep leiden. Kies een andere hoofdspeaker, of controleer of hij aanstaat en met je netwerk verbonden is.",
   "multiroom.groupNotReachable": "De groep is niet gemaakt, omdat {{names}} niet bereikbaar was. Controleer of de speakers aanstaan en met je netwerk verbonden zijn, en probeer het dan opnieuw.",
   "multiroom.stereoNotReachable": "Het stereopaar is niet gemaakt, omdat {{names}} niet bereikbaar was. Controleer of beide speakers aanstaan en met je netwerk verbonden zijn, en probeer het dan opnieuw.",
-  "multiroom.pickHint": "Kies de hoofdspeaker (de ster) en tik daarna de andere aan om ze aan de groep toe te voegen.",
+  "multiroom.pickHint": "Kies de hoofdspeaker (de kroon) en tik daarna de andere aan om ze aan de groep toe te voegen.",
   "multiroom.pickAtLeastOne": "Tik minstens één andere speaker aan om die aan de groep toe te voegen.",
   "multiroom.mainBadge": "Hoofd",
   "multiroom.makeMain": "Als hoofd instellen",

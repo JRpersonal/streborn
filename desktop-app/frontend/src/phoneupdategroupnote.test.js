@@ -80,6 +80,7 @@ function load({ panels = {} } = {}) {
      function updateTopName() {}
      function applyScopeUI() {}
      function renderMembers() {}
+     function groupHead() {}
      function renderGroupAdd() {}
      function paintConsoleNote() {}
      function renderGrpEach() {}

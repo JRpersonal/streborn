@@ -196,7 +196,7 @@
   "multiroom.mainNotReachable": "{{name}} al momento non è raggiungibile, quindi non può guidare un gruppo. Scegli un altro altoparlante principale, oppure controlla che sia acceso e collegato alla tua rete.",
   "multiroom.groupNotReachable": "Il gruppo non è stato creato perché {{names}} non era/erano raggiungibile/i. Controlla che gli altoparlanti siano accesi e collegati alla tua rete, poi riprova.",
   "multiroom.stereoNotReachable": "La coppia stereo non è stata creata perché {{names}} non era/erano raggiungibile/i. Controlla che entrambi gli altoparlanti siano accesi e collegati alla tua rete, poi riprova.",
-  "multiroom.pickHint": "Scegli l'altoparlante principale (la stella), poi tocca gli altri per aggiungerli al gruppo.",
+  "multiroom.pickHint": "Scegli l'altoparlante principale (la corona), poi tocca gli altri per aggiungerli al gruppo.",
   "multiroom.pickAtLeastOne": "Tocca almeno un altro altoparlante per aggiungerlo al gruppo.",
   "multiroom.mainBadge": "Principale",
   "multiroom.makeMain": "Imposta come principale",

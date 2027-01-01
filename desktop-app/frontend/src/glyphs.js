@@ -47,6 +47,11 @@ export const REFRESH_ICON = svg('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path
 // a group, and nothing saved is lost.
 export const TRASH_ICON = svg('<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>', LINE);
 
+// The marks of a group: the crown is its main speaker, the pin a permanent
+// group. The star is a favourite and the loop is Repeat, nothing else.
+export const CROWN_ICON = svg('<path d="M3.5 7.5l4.3 4.2L12 5l4.2 6.7 4.3-4.2-1.8 11H5.3z"/>', SOLID);
+export const PIN_ICON = svg('<path d="M8 3.5h8M9.5 3.5v6L6 13v2h12v-2l-3.5-3.5v-6"/><path d="M12 15v6"/>', LINE);
+
 // The eye shows a typed password, crossed out it hides it again.
 const EYE = '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
 export const EYE_ICON = svg(EYE, LINE);

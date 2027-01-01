@@ -2,6 +2,7 @@
 // groups, the cards the list builds from the sidebar's rows, and the markup
 // (named actions, words for every state, the offline card's note).
 import { describe, it, expect } from 'vitest';
+import { PIN_ICON } from '../../glyphs.js';
 import {
   LIST_PILL_ORDER, fixedGroupRoles, listPillHTML, listPillKind, listPillLabel,
   speakerListHTML, speakerListModel,
@@ -60,11 +61,11 @@ describe('listPillKind', () => {
     expect(listPillKind({ offline: true, playing: true })).toBe('notReachable');
   });
 
-  it('draws every pill with words, the dot hidden', () => {
+  it('draws every pill with words, the dot or the pin hidden', () => {
     for (const kind of LIST_PILL_ORDER) {
       const html = listPillHTML(kind);
       expect(html, kind).toContain(`data-kind="${kind}"`);
-      expect(html, kind).toContain('<span class="u-pill-dot" aria-hidden="true"></span>');
+      expect(html, kind).toContain(kind === 'fixedGroup' ? PIN_ICON : '<span class="u-pill-dot" aria-hidden="true"></span>');
       expect(listPillLabel(kind), kind).toBeTruthy();
       expect(html, kind).toContain(listPillLabel(kind));
     }

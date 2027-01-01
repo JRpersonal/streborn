@@ -126,7 +126,7 @@ func TestPhoneRemoteHidesUnavailableSources(t *testing.T) {
 // volume scope row already distinguished the two, so only the card was wrong.
 func TestPhoneRemoteNamesAStereoPairAsAPair(t *testing.T) {
 	for _, want := range []string{
-		"lbl.textContent = zone.stereo ? T.scPair : T.grp",
+		"groupHead(lbl, zone.stereo ? T.scPair : z.permanent ? T.permGrp : T.grp, z.permanent && !zone.stereo)",
 		"lblUn.textContent = zone.stereo ? T.unpair : T.ungroup",
 		"sum.textContent = zone.stereo ? (zone.pairName || T.pairSum) : fmt(T.grpSum",
 	} {

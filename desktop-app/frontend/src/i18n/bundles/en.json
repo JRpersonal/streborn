@@ -196,7 +196,7 @@
   "multiroom.mainNotReachable": "{{name}} cannot be reached right now, so it cannot lead a group. Pick another main speaker, or check that it is switched on and connected to your network.",
   "multiroom.groupNotReachable": "The group was not made because {{names}} could not be reached. Check that the speakers are switched on and connected to your network, then try again.",
   "multiroom.stereoNotReachable": "The stereo pair was not made because {{names}} could not be reached. Check that both speakers are switched on and connected to your network, then try again.",
-  "multiroom.pickHint": "Pick the main speaker (the star), then tap the others to add them to the group.",
+  "multiroom.pickHint": "Pick the main speaker (the crown), then tap the others to add them to the group.",
   "multiroom.pickAtLeastOne": "Tap at least one other speaker to add it to the group.",
   "multiroom.mainBadge": "Main",
   "multiroom.makeMain": "Set as main",

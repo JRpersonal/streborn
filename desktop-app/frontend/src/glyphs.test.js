@@ -102,12 +102,10 @@ describe('symbols a Debian desktop has no font for (#1948)', () => {
 describe('one action, one drawing', () => {
   // Thumbs, magnifiers, hearts, wastebasket, star emoji, shuffle, repeat,
   // speakers, the media keys, heavy plus and minus, the other crosses, the
-  // refresh arrows and the eyes of a password field. Not here: the repeat emoji as the mark of a permanent
-  // group (in the two files below), which is no repeat button.
+  // refresh arrows and the eyes of a password field.
   const EMOJI = [0x1F44D, 0x1F44E, 0x1F50D, 0x1F50E, 0x2764, 0x1F90D, 0x1F5D1, 0x2B50, 0x1F500, 0x1F501, 0x1F502,
     0x1F507, 0x1F508, 0x1F509, 0x1F50A, 0x23E9, 0x23EA, 0x23ED, 0x23EE, 0x23EF, 0x23F8, 0x23F9, 0x25B6, 0x2795, 0x2796, 0x2715, 0x2716, 0x274C, 0x21BA, 0x21BB,
     0x27F3, 0x1F503, 0x1F504, 0x25BA, 0x1F440, 0x1F441];
-  const PERMANENT_GROUP = ['views/boxpicker.js', 'views/multiroom.js'];
   // The confetti over the world map (main.js) is decoration.
   const CONFETTI = /const bits = \[/;
   // thumbText draws the thumbs these two texts carry.
@@ -143,7 +141,7 @@ describe('one action, one drawing', () => {
       const rel = relative(SRC, p).replace(/\\/g, '/');
       const text = readFileSync(p, 'utf8');
       if (!uses(text).length) continue;
-      const hits = uses(code(text)).filter((cp) => !(cp === 0x1F501 && PERMANENT_GROUP.includes(rel)));
+      const hits = uses(code(text));
       if (hits.length) bad.push(`${rel}: ${hits.map((cp) => cp.toString(16)).join(', ')}`);
     }
     expect(bad).toEqual([]);
