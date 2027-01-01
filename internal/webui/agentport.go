@@ -10,13 +10,14 @@ package webui
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
@@ -76,20 +77,32 @@ func (s *Server) noteAgentPort(ip, port string) {
 	s.agentPort.answered[ip] = port
 }
 
-// forgetAgentPort drops what is remembered for ip, once its agent answers on
-// neither port.
+// forgetAgentPort drops what is remembered for ip, once neither port leads
+// to its agent.
 func (s *Server) forgetAgentPort(ip string) {
 	s.agentPort.mu.Lock()
 	defer s.agentPort.mu.Unlock()
 	delete(s.agentPort.answered, ip)
 }
 
+// agentPortAnswer is what asking one agent port came to.
+type agentPortAnswer int
+
+const (
+	agentPortDead  agentPortAnswer = iota // no connection, or something else answers
+	agentPortTaken                        // took the request, no answer in time
+	agentPortAgent                        // an STR agent answered
+)
+
 // reachableAgentPort returns the port the agent at ip answers on right now.
 // It is for an address that is handed to a speaker: the speaker fetches it on
 // its own and nobody hears about a dead port, so the port is asked before, not
 // after. The likelier one goes first and the other one joins when that one
-// refuses or stays silent. With no answer on either, the likelier one is as
-// good a guess as there is.
+// refuses or stays silent.
+//
+// An agent that just started can be too busy to answer in time. The port that
+// took the request is the better guess then, and what is remembered stays.
+// With no connection on either, the likelier one is as good a guess as any.
 func (s *Server) reachableAgentPort(ctx context.Context, ip string) string {
 	ports := s.agentPorts(ip)
 	if !isLANPeer(ip) {
@@ -97,25 +110,26 @@ func (s *Server) reachableAgentPort(ctx context.Context, ip string) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, agentPortBudget)
 	defer cancel()
-	answers := make(chan string, len(ports)) // "" is a port without an agent
-	ask := func(port string) {
-		if !s.agentAnswersOn(ctx, ip, port) {
-			port = ""
-		}
-		answers <- port
+	type result struct {
+		port   string
+		answer agentPortAnswer
 	}
+	results := make(chan result, len(ports))
+	ask := func(port string) { results <- result{port, s.askAgentPort(ctx, ip, port)} }
 	headStart := time.NewTimer(agentPortHeadStart)
 	defer headStart.Stop()
 	go ask(ports[0])
 	asked, waiting := 1, 1
+	taken := map[string]bool{}
 	for waiting > 0 {
 		select {
-		case port := <-answers:
+		case r := <-results:
 			waiting--
-			if port != "" {
-				s.noteAgentPort(ip, port)
-				return port
+			if r.answer == agentPortAgent {
+				s.noteAgentPort(ip, r.port)
+				return r.port
 			}
+			taken[r.port] = r.answer == agentPortTaken
 		case <-headStart.C:
 		}
 		if asked < len(ports) {
@@ -124,29 +138,51 @@ func (s *Server) reachableAgentPort(ctx context.Context, ip string) string {
 			waiting++
 		}
 	}
+	for _, port := range ports {
+		if taken[port] {
+			s.logger.Warn("agent port: a port took the question but did not answer in time, using it", "ip", ip, "port", port)
+			return port
+		}
+	}
 	s.forgetAgentPort(ip)
-	s.logger.Warn("agent port: the speaker's agent answers on neither port, guessing", "ip", ip, "port", ports[0])
+	s.logger.Warn("agent port: no agent on either port, guessing", "ip", ip, "port", ports[0])
 	return ports[0]
 }
 
-// agentAnswersOn reports whether an STR agent answers at ip:port. An accepted
-// connection is not enough: Bose's own update page can sit on :17008.
-func (s *Server) agentAnswersOn(ctx context.Context, ip, port string) bool {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		"http://"+net.JoinHostPort(ip, port)+"/api/agent/version", nil)
+// askAgentPort asks ip:port whether an STR agent is there. An accepted
+// connection is not enough, because Bose's own update page can sit on :17008.
+// The question is /healthz: every release answers it with a plain "ok" and no
+// work, while the first /api/agent/version after a start hashes the agent's
+// file on NAND and takes seconds.
+func (s *Server) askAgentPort(ctx context.Context, ip, port string) agentPortAnswer {
+	var sent atomic.Bool
+	trace := &httptrace.ClientTrace{WroteRequest: func(i httptrace.WroteRequestInfo) { sent.Store(i.Err == nil) }}
+	req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, trace), http.MethodGet,
+		"http://"+net.JoinHostPort(ip, port)+"/healthz", nil)
 	if err != nil {
-		return false
+		return agentPortDead
 	}
 	resp, err := s.peerVolumeClient().Do(req)
-	if err != nil {
-		return false
+	var body []byte
+	if err == nil {
+		defer resp.Body.Close()
+		body, err = io.ReadAll(io.LimitReader(resp.Body, 64))
 	}
-	defer resp.Body.Close()
-	var v struct {
-		Version string `json:"version"`
+	switch {
+	case err != nil && ctx.Err() != nil && sent.Load():
+		return agentPortTaken
+	case err == nil && resp.StatusCode == http.StatusOK && strings.TrimSpace(string(body)) == "ok":
+		return agentPortAgent
 	}
-	return resp.StatusCode == http.StatusOK &&
-		json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&v) == nil && v.Version != ""
+	return agentPortDead
+}
+
+// ownInfo reads this speaker's own /info.
+func (s *Server) ownInfo(ctx context.Context) (boxapi.Info, error) {
+	if s.ownInfoFn != nil {
+		return s.ownInfoFn(ctx)
+	}
+	return boxapi.New(s.boxHost).GetInfo(ctx)
 }
 
 // ownAgentPort returns the port OTHER speakers reach this agent on. This
@@ -161,11 +197,7 @@ func (s *Server) ownAgentPort(ctx context.Context) string {
 	if own != "" {
 		return own
 	}
-	readInfo := s.ownInfoFn
-	if readInfo == nil {
-		readInfo = boxapi.New(s.boxHost).GetInfo
-	}
-	info, err := readInfo(ctx)
+	info, err := s.ownInfo(ctx)
 	if err != nil || info.ModuleType == "" {
 		return agentPortRedirect
 	}

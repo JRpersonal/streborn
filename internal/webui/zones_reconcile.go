@@ -106,16 +106,34 @@ func (s *Server) mirrorURLForSlaves(ctx context.Context, boxURL, masterIP string
 	if err != nil {
 		return boxURL
 	}
-	if strings.TrimSpace(masterIP) == "" {
-		if info, ierr := boxapi.New(s.boxHost).GetInfo(ctx); ierr == nil {
-			masterIP = strings.TrimSpace(info.IP)
-		}
-	}
-	if masterIP == "" {
+	if masterIP = s.masterLANIP(ctx, masterIP); masterIP == "" {
 		return boxURL
 	}
 	u.Host = net.JoinHostPort(masterIP, s.ownAgentPort(ctx))
 	return u.String()
+}
+
+// masterLANIP returns ip, or the firmware's own address when it is empty.
+func (s *Server) masterLANIP(ctx context.Context, ip string) string {
+	if ip = strings.TrimSpace(ip); ip != "" {
+		return ip
+	}
+	info, err := s.ownInfo(ctx)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(info.IP)
+}
+
+// mirrorHostPort is the address a follower of this speaker's mirror group
+// pulls from, for recognising one by comparison. The comparison takes either
+// agent port (agentAddr), so the chassis does not have to be asked. Empty when
+// this speaker's address is unknown.
+func (s *Server) mirrorHostPort(ctx context.Context, masterIP string) string {
+	if masterIP = s.masterLANIP(ctx, masterIP); masterIP == "" {
+		return ""
+	}
+	return net.JoinHostPort(masterIP, agentPortDirect)
 }
 
 // defaultZoneReconcilePath is the NAND flag file that opts a box INTO the

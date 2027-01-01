@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strings"
 	"sync/atomic"
@@ -19,28 +20,41 @@ import (
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
 	"github.com/JRpersonal/streborn/internal/boxurl"
+	"github.com/JRpersonal/streborn/internal/zones"
 )
 
 // fakeAgent is a speaker at ip whose agent answers on the ports in answers.
 // Any other port drops the connection, as the SoundTouch 10 does, or serves
-// Bose's page when bosePage is set.
+// Bose's page when bosePage is set. Its /api/agent/version takes seconds, as
+// the first one after an agent start does, and with slow set nothing it is
+// asked gets an answer in time.
 type fakeAgent struct {
 	ip       string
 	answers  map[string]bool
 	bosePage bool
+	slow     bool
 	asked    atomic.Int32
 }
 
 func (a *fakeAgent) client() *http.Client {
 	return &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		a.asked.Add(1)
-		body := `{"version":"1.26.4"}`
+		body := "ok"
 		if r.URL.Hostname() != a.ip || !a.answers[r.URL.Port()] {
 			if !a.bosePage {
 				<-r.Context().Done()
 				return nil, errors.New("no answer")
 			}
 			body = "<html>Software Update</html>"
+		} else if a.slow || r.URL.Path != "/healthz" {
+			if trace := httptrace.ContextClientTrace(r.Context()); trace != nil && trace.WroteRequest != nil {
+				trace.WroteRequest(httptrace.WroteRequestInfo{})
+			}
+			select {
+			case <-r.Context().Done():
+				return nil, r.Context().Err()
+			case <-time.After(5 * time.Second):
+			}
 		}
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})}
@@ -178,7 +192,7 @@ func TestTheMirrorStreamNamesThePortTheMasterAnswersOn(t *testing.T) {
 						t.Fatal(err)
 					}
 					ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-					if u.Path != "/stream/3" || !follower.agentAnswersOn(ctx, u.Hostname(), u.Port()) {
+					if u.Path != "/stream/3" || follower.askAgentPort(ctx, u.Hostname(), u.Port()) != agentPortAgent {
 						t.Errorf("the follower was given %s, which it cannot fetch", u)
 					}
 					cancel()
@@ -245,5 +259,63 @@ func TestAMirrorFollowerOnTheOtherPortIsStopped(t *testing.T) {
 		[]boxapi.ZoneMember{{DeviceID: "DEV-A", IP: "192.0.2.54"}})
 	if got := follower.stops(); got != 1 {
 		t.Errorf("stop keys = %d, want 1", got)
+	}
+}
+
+// An agent that takes the question but is too busy to answer in time still
+// shows which port is its own, and a port that was right stays remembered.
+func TestABusyAgentKeepsItsPort(t *testing.T) {
+	const ip = "192.168.1.60"
+	for _, tc := range []struct {
+		name, open, remembered, peer string
+		page                         bool
+	}{
+		{"remembered", agentPortDirect, agentPortDirect, "", false},
+		{"redirected, the peer list has the other port", agentPortRedirect, "", agentPortDirect, false},
+		{"SoundTouch 10, never reached before", agentPortDirect, "", "", false},
+		{"Bose's page answers on the other port", agentPortDirect, "", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := portServer(&fakeAgent{ip: ip, answers: only(tc.open), slow: true, bosePage: tc.page})
+				if tc.remembered != "" {
+					s.noteAgentPort(ip, tc.remembered)
+				}
+				if tc.peer != "" {
+					s.cachedPeersFn = func() []PeerLink { return []PeerLink{{URL: "http://" + ip + ":" + tc.peer + "/"}} }
+				}
+				if got := s.reachableAgentPort(context.Background(), ip); got != tc.open {
+					t.Errorf("port = %s, want %s, the one that took the question", got, tc.open)
+				}
+				if got := s.agentPort.answered[ip]; got != tc.remembered {
+					t.Errorf("remembered %q, want %q", got, tc.remembered)
+				}
+			})
+		})
+	}
+}
+
+// Taking a group apart compares addresses, and either port counts there, so
+// the speaker is not asked for its chassis. Only a missing address is read.
+func TestTakingAGroupApartDoesNotAskForTheChassis(t *testing.T) {
+	reads := 0
+	s := portServer(&fakeAgent{})
+	s.ownInfoFn = func(context.Context) (boxapi.Info, error) {
+		reads++
+		return boxapi.Info{ModuleType: "scm", IP: "192.168.1.50"}, nil
+	}
+	group := zones.Zone{Master: "DEV-MASTER", MasterIP: deadBoxHost, Mode: "mirror",
+		Slaves: []zones.Member{{DeviceID: "DEV-A", IP: deadMemberA}}}
+	d, _ := staleDocServer(t, deadBoxHost, group, true)
+	d.ownInfoFn = s.ownInfoFn
+	d.dissolveZone(context.Background(), zoneDissolveReq{})
+	if reads != 0 {
+		t.Errorf("taking the group apart read /info %d times for the port", reads)
+	}
+	if got := s.mirrorHostPort(context.Background(), "192.168.1.51"); got != "192.168.1.51:8888" || reads != 0 {
+		t.Errorf("address %q after %d reads of /info, want 192.168.1.51:8888 after none", got, reads)
+	}
+	if got := s.mirrorHostPort(context.Background(), ""); got != "192.168.1.50:8888" || reads != 1 {
+		t.Errorf("address %q after %d reads of /info, want the speaker's own after one", got, reads)
 	}
 }

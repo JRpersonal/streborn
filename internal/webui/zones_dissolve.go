@@ -426,12 +426,10 @@ func (s *Server) zoneDissolveMultiroom(run *zoneDissolveRun) zoneDissolveAnswer 
 	// never registered still got audio and would play on in an empty room, so
 	// silence any that are demonstrably still on the group's stream. A mirror
 	// group has no firmware zone at all, so the loop above did nothing and this
-	// is the ONLY thing that stops the followers: pass the master's mirror-proxy
-	// host:port (stopStragglers takes either agent port), the address every mirror slave pulls from, so a
-	// follower on that stream is recognised even though its URL never equals the
-	// master's own loopback location.
-	mirrorHostPort := hostPortOf(s.mirrorURLForSlaves(ctx, masterLocation, master.IP))
-	s.stopStragglers(ctx, masterLocation, mirrorHostPort, slaves)
+	// is the ONLY thing that stops the followers: pass the address every mirror
+	// slave pulls from, so a follower on that stream is recognised even though
+	// its URL never equals the master's own loopback location.
+	s.stopStragglers(ctx, masterLocation, s.mirrorHostPort(ctx, master.IP), slaves)
 	if s.zones != nil {
 		// A PERMANENT group is a saved arrangement, not the live zone. Taking
 		// the live zone apart has to leave the saved one alone, or "ungroup for
