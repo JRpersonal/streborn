@@ -137,8 +137,12 @@ func TestAnOvertakenCopyStopsWriting(t *testing.T) {
 		}
 		return fi.Size()
 	}
+	// The copy can stop before the newer upload is through with create.
+	var ended atomic.Bool
+	overtaken := make(chan struct{})
 	go func() {
-		for written() < 1<<20 {
+		defer close(overtaken)
+		for written() < 1<<20 && !ended.Load() {
 			runtime.Gosched()
 		}
 		if newer, err := st.takeTemp(temp.path).create(); err != nil {
@@ -147,7 +151,10 @@ func TestAnOvertakenCopyStopsWriting(t *testing.T) {
 			_ = newer.Close()
 		}
 	}()
-	if err := copyStageToNAND(stage, out, make([]byte, 32<<10)); !errors.Is(err, errReceiveSuperseded) {
+	err = copyStageToNAND(stage, out, make([]byte, 32<<10))
+	ended.Store(true)
+	<-overtaken
+	if !errors.Is(err, errReceiveSuperseded) {
 		t.Errorf("err = %v, want errReceiveSuperseded", err)
 	}
 	// The newer upload has emptied the file, and a last step can have followed.
