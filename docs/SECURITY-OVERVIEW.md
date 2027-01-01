@@ -9,15 +9,15 @@ The short overview of what STR does and does not do for security, what a Bose fa
 
 # What I do not do for security yet
 
-- No client authentication on the agent's web UI (`:8888`). Any device on the LAN that can reach the speaker can edit presets and trigger playback.
+- No client authentication on the agent's web UI (`:8888`). Any device on the LAN that can reach the speaker can edit presets and trigger playback. It can also replace the STR agent and the Spotify engine, and switch on SSH. Protecting these maintenance calls is discussed in [#1589](https://github.com/JRpersonal/streborn/discussions/1589).
 - No encryption between the desktop app and the agent. Both sit on the LAN, the LAN is the trust boundary.
 - No verification of the stock speaker firmware integrity.
 - No sandboxing of the desktop application.
 
 # What is inherited from stock Bose firmware (and I do not change)
 
-- HTTP control on `:8090` and UPnP on `:8091` accept any LAN client without authentication. Standard SoundTouch behaviour, not added by me.
-- The speakers ship with `root` having no password set, and SSH (port 22) is enabled by Bose's own init script when a `remote_services` file is present on a mounted USB stick. **STR does not hold that port open.** On a normal, stickless boot the speaker ends up with SSH closed; STR only force-starts `sshd` when you deliberately ask for it, with the SSH switch in the speaker's settings in the desktop app (it places the marker file `/mnt/nv/streborn/enable-ssh` on the speaker). That keeps the repair channel available when an install or update leaves the agent down, without leaving a passwordless root shell on your LAN the rest of the time. While a setup stick is inserted, Bose's own gate opens SSH, which is why the app reminds you to pull the stick after setup. The same switch turns it off again.
+- HTTP control on `:8090`, the WebSocket on `:8080`, UPnP on `:8091` and the service console on `:17000` accept any LAN client without authentication. Standard SoundTouch behaviour, not added by me.
+- The speakers ship with `root` having no password set, and SSH (port 22) is enabled by Bose's own init script when a `remote_services` file is present on a mounted USB stick. **STR does not hold that port open.** On a normal, stickless boot the speaker ends up with SSH closed. STR starts `sshd` only when it is asked to, in one of two ways: with the SSH switch in the speaker's settings in the desktop app (it places the marker file `/mnt/nv/streborn/enable-ssh` on the speaker, and SSH stays open across restarts), or with a request that opens SSH until the next restart (the app sends it, for example, to remove STR). **The agent does not check who asks: any device in the home network can do both**, without a login. That keeps the repair channel available when an install or update leaves the agent down, without leaving a passwordless root shell open on your LAN the rest of the time. While a setup stick is inserted, Bose's own gate opens SSH, which is why the app reminds you to pull the stick after setup. The same switch turns it off again. The firmware's own console on `:17000` can also open SSH, with or without STR; the app uses it to install without a stick.
 
 # Factory reset
 

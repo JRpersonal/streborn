@@ -556,10 +556,10 @@ firmware ports are stock. External reachability splits by chassis:
 | 443 | STR marge HTTPS | TLS cloud stand-in for `streaming.bose.com` after the hosts redirect. Bound directly by the agent (`--listen-marge-tls :443` in `run.sh`). | loopback (firmware) |
 | 3678 | go-librespot local API (started by STR) | The agent's `spotify.Manager` drives playback here (`/player/play`, shuffle, next, volume) and reads track events. | loopback |
 | 7000 | STSCertified (Bose) | TLS endpoint inside the firmware. Untouched. | internal |
-| 8080 | WebServer / gabbo (Bose) | The WebSocket bus, at `ws://127.0.0.1:8080/`: `gabbo` is the WebSocket **subprotocol**, not a path. STR connects as a client and only receives, it subscribes to nothing and sends nothing but protocol pings. The connection is kept genuinely persistent via ping/pong keepalive (a silent ~11 min client-side self-timeout was fixed in v0.9.21; see `FIRMWARE-NOTES.md`). | internal |
+| 8080 | WebServer / gabbo (Bose) | The WebSocket bus, at `ws://127.0.0.1:8080/`: `gabbo` is the WebSocket **subprotocol**, not a path. STR connects as a client and only receives, it subscribes to nothing and sends nothing but protocol pings. The connection is kept genuinely persistent via ping/pong keepalive (a silent ~11 min client-side self-timeout was fixed in v0.9.21; see `FIRMWARE-NOTES.md`). | LAN, no login |
 | 8081 | STR BMX stub | Healthz-only placeholder for `content.api.bose.io`; the `/bmx/registry/v1/services` route is answered by marge via the hosts rewrite. | sm2: direct (INPUT ACCEPT) / whitelisted chassis: loopback |
-| 8090 | BoseApp (Bose) | REST: `/info`, `/now_playing`, `/presets`, `/select`, `/volume`, zones, ... STR reads and writes here. | internal |
-| 8091 | UPnP AVTransport (Bose) | STR sets the stream URL via SetURI; the speaker fetches and decodes. | internal |
+| 8090 | BoseApp (Bose) | REST: `/info`, `/now_playing`, `/presets`, `/select`, `/volume`, zones, ... STR reads and writes here. | LAN, no login |
+| 8091 | UPnP AVTransport (Bose) | STR sets the stream URL via SetURI; the speaker fetches and decodes. | LAN, no login |
 | 5353/udp | STR mDNS | Announces `_streborn._tcp` (`discovery/`) and answers address queries for the speaker's own host label, which the Spotify advert needs (`internal/mdnshost`). | LAN multicast |
 | 8443 | _(nobody)_ | Flag default of `--listen-marge-tls` for a run off the speaker. `run.sh` passes `:443`, so nothing binds 8443 on a speaker; the number only remains in the ACCEPT/REDIRECT port lists. | none |
 | 8888 | STR webui + streamproxy | `/api/*` for the desktop app, the `/stream/<slot>` radio reverse proxy that survives CDN token expiry, and `/spotify/stream.ogg` (the raw Ogg the box pulls for Spotify). HLS playlists are converted to one continuous ADTS/MP3 stream; `/api/stream-status` reports upstream failures. | sm2: direct (INPUT ACCEPT) / whitelisted chassis: via :17008 REDIRECT |
@@ -570,6 +570,9 @@ firmware ports are stock. External reachability splits by chassis:
 | 40020 | scmmond (Bose) | System-control / battery-MCU manager that feeds `BatteryMonitor`. STR does not bind it. | internal |
 
 > **Reading the table:** every row is a port some process *listens on*.
+> The Bose ports 8080, 8090, 8091 and 17000 can be reached from the home
+> network on every chassis, with or without STR. On the SoundTouch 10 the
+> firmware's own firewall limits them to the speaker's own subnet.
 > `usb-stick/iptables-setup.sh`, which once redirected the firmware's outbound
 > :80 and :443, is still copied to the stick but no boot script calls it.
 
