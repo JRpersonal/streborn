@@ -606,12 +606,12 @@ func (s *Server) NoteBoxSourceChanged(from, to string) {
 	// (groupvolumefollow.go) follows every edge.
 	s.noteGroupFollowSource(from, to)
 	s.noteStationVolumeSource(from, to)
+	s.noteDeferredSource(to)
 	if to == "STANDBY" {
 		// Switched off: the next power-on is a new one and gets its start
 		// level, also when it comes within startVolumeOnce of the last.
 		s.forgetStartVolumeOnStandby()
 		s.dropDeferredOnKeyOff()
-		s.noteDeferredStandby()
 		// A speaker that was on and is switched off had its power-on: a
 		// level an update handed over for it is used up or outdated.
 		if from != "" && from != "STANDBY" {
@@ -628,7 +628,6 @@ func (s *Server) NoteBoxSourceChanged(from, to string) {
 			// the speaker came back playing by itself (startvolume.go).
 			s.startVolumeOnWakeEdge(to)
 			s.unmuteAfterSwitchOff()
-			s.deferredOnWakeEdge()
 		}
 		// A power-on watch looks again at once instead of at its next poll.
 		s.kickStartVolumeWatch()

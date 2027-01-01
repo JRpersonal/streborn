@@ -1009,7 +1009,7 @@ func (s *Server) boxStandby(r *http.Request, route string) string {
 	s.NoteUserStop()
 	undo := s.standbyStop.noteSwitchedOff(time.Now())
 	s.tellSpotifyUserStopped("standby")
-	client := &http.Client{Timeout: 6 * time.Second}
+	client := &http.Client{Timeout: 6 * time.Second, Transport: s.standbyTransport}
 	resp, err := client.Get(fmt.Sprintf("http://%s:8090/standby", s.boxHost))
 	if err != nil {
 		undo()

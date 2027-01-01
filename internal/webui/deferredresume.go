@@ -14,19 +14,17 @@ package webui
 // station over UPnP on top of it, 0.3 s after it had started. The firmware
 // dropped both and stayed silent until the drop recovery 13 s later.
 //
-// So the resume asks three times: on entry, whose wake this is; under the
-// command lock, where a recall that held it has recorded its play; and once
-// more right before the push, after the speaker was read.
+// So the resume asks on entry whose wake this is, waits until the speaker has
+// been left alone for some seconds, and asks again what is newer: then, under
+// the command lock, where a recall that held it has recorded its play, and
+// right before the push, after the speaker was read.
 //
 // A resume kept over a wake of STR's own ends when the user switches the
 // speaker off (dropDeferredResume). Known and accepted: a speaker switched off
 // and on again within the settling window of a group wake (30 s) still reads as
 // STR's wake, so the station does not come back at that switch-on.
 
-import (
-	"sync"
-	"time"
-)
+import "time"
 
 // deferredResume is a stream the firmware dropped while the box was (or went)
 // off. STR refuses to power a speaker on by itself, so the recovery waits here
@@ -38,14 +36,6 @@ type deferredResume struct {
 	// before that is the dropped one, not a newer one.
 	droppedAt time.Time
 	armedAt   time.Time
-	// unpushedAt is when the resume last found the speaker in standby or
-	// silent, zero once its report of leaving standby was used. wokeAt is the
-	// switch-on that was for.
-	unpushedAt, wokeAt time.Time
-	// undecided: the speaker went to standby during the push, and a late key
-	// frame may still say that it was switched off (deferredpush.go).
-	// flapped: that wait is over and was for a flap, there is no second one.
-	undecided, flapped bool
 }
 
 const (
@@ -66,11 +56,6 @@ const (
 	// wait for the lock, the second group read (boxInZone, up to 6 s on a
 	// silent speaker) comes on top.
 	deferredResumeReadBudget = 2 * time.Second
-	// deferredResumeLateEdge is how long after the speaker still read STANDBY
-	// its own bus report of leaving it runs the resume again. The syslog ring
-	// can be a second or more ahead of the bus, whose report is then dropped
-	// as the duplicate (cmd/agent/powergate.go, five seconds).
-	deferredResumeLateEdge = 10 * time.Second
 )
 
 // armDeferredResume stores the resume of the dropped play lp for the next user
@@ -108,14 +93,6 @@ func (s *Server) dropDeferredOnKeyOff() {
 		return
 	}
 	at := s.userActivityFn()
-	// While a resume runs, the key that switched the speaker on is close to
-	// every edge; only another one is a switch-off.
-	s.deferredMu.Lock()
-	woke := s.deferredRunWoke
-	s.deferredMu.Unlock()
-	if !woke.IsZero() && !s.secondKeySince(woke) {
-		return
-	}
 	if !at.IsZero() && time.Since(at) <= powerKeyAdjacencyWindow {
 		s.dropDeferredResume("switched off with a key")
 	}
@@ -131,107 +108,26 @@ func (s *Server) keepDeferredResume(d *deferredResume, drops uint64) {
 	}
 }
 
-// keepDeferredUnpushed is keepDeferredResume for a speaker that reads STANDBY
-// or does not answer. It went back without a key, or its wake was reported
-// before it was through: then its own report of leaving standby runs the resume
-// (deferredOnWakeEdge). readAt is when that look at the speaker began; a report
-// from since then is the newer word, and again says to run the resume for it. A
-// second key since the switch-on is the user switching it off: nothing is kept.
-func (s *Server) keepDeferredUnpushed(d *deferredResume, wake deferredWake, readAt time.Time) (kept, again bool) {
-	secondKey := s.deferredKeys.othersSince(wake.at) > 0
-	s.deferredMu.Lock()
-	defer s.deferredMu.Unlock()
-	if secondKey || s.deferred != nil || s.deferredDrops != wake.drops {
-		return false, false
-	}
-	s.deferred = d
-	again = !s.deferredLeftAt.Before(readAt)
-	d.unpushedAt, d.wokeAt = time.Now(), wake.at
-	if again {
-		d.unpushedAt = time.Time{}
-	}
-	return true, again
-}
-
-// deferredOnWakeEdge runs a resume that just found the speaker still in
-// standby, now that the bus reports it out of it. Called on the gabbo read
-// loop, so the resume gets its own goroutine.
-func (s *Server) deferredOnWakeEdge() {
-	s.deferredMu.Lock()
-	s.deferredLeftAt = time.Now()
-	again := false
-	if d := s.deferred; d != nil && !d.undecided {
-		again = time.Since(d.unpushedAt) <= deferredResumeLateEdge
-		d.unpushedAt = time.Time{}
-	}
-	s.deferredMu.Unlock()
-	if again {
-		s.logger.Info("deferred resume: the speaker has left standby now, running the kept resume again")
-		go s.RunDeferredResume()
-	}
-}
-
-// NoteUserActivity takes a key frame, at the time it arrived: the read loop can
-// be seconds behind. Keys STR pressed itself do not come here. Must not block.
-func (s *Server) NoteUserActivity(at time.Time) {
-	s.deferredKeys.note(at)
-	s.dropDeferredOnSecondKey(at)
-}
-
-// dropDeferredOnSecondKey ends a resume that was just kept for a speaker in
-// standby when the user pressed another key after switching it on. There may be
-// no standby edge to tell: the speaker had not reported leaving standby.
-func (s *Server) dropDeferredOnSecondKey(at time.Time) {
-	s.deferredMu.Lock()
-	d := s.deferred
-	recent := d != nil && at.Sub(d.unpushedAt) <= deferredResumeLateEdge
-	var wokeAt time.Time
-	if recent {
-		wokeAt = d.wokeAt
-	}
-	s.deferredMu.Unlock()
-	if recent && s.deferredKeys.othersSince(wokeAt) > 0 {
-		s.dropDeferredResume("another key was pressed right after the switch-on")
-	}
-}
-
-// deferredKeyLog holds when the last presses arrived, oldest first.
-type deferredKeyLog struct {
-	mu      sync.Mutex
-	presses []time.Time
-	last    time.Time
-}
-
-func (k *deferredKeyLog) note(at time.Time) {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	// One press can send more than one frame.
-	if at.Sub(k.last) >= deferredKeyRepeat {
-		if len(k.presses) >= 8 {
-			k.presses = append(k.presses[:0], k.presses[1:]...)
+// waitDeferredQuiet returns once the speaker has been on since wokeAt with no
+// key and no source change for the hold. A speaker switched on and right off
+// again is off by then, and no push of ours can meet it on its way.
+func (s *Server) waitDeferredQuiet(wokeAt time.Time) {
+	for {
+		s.deferredMu.Lock()
+		last := s.deferredStirredAt
+		s.deferredMu.Unlock()
+		if last.Before(wokeAt) {
+			last = wokeAt
 		}
-		k.presses = append(k.presses, at)
-	}
-	k.last = at
-}
-
-// othersSince counts the presses since the switch-on at wokeAt that are not the
-// one behind it. That one's frame arrives within deferredSwitchOnKeyLag of it,
-// on either side.
-func (k *deferredKeyLog) othersSince(wokeAt time.Time) int {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	n, own := 0, false
-	for _, at := range k.presses {
-		switch d := at.Sub(wokeAt); {
-		case d <= -deferredSwitchOnKeyLag:
-		case d < deferredSwitchOnKeyLag && !own:
-			own = true
-		default:
-			n++
+		if s.userActivityFn != nil && s.userActivityFn().After(last) {
+			last = s.userActivityFn()
 		}
+		rest := s.deferredClock().hold - time.Since(last)
+		if rest <= 0 {
+			return
+		}
+		time.Sleep(rest)
 	}
-	return n
 }
 
 // RunDeferredResume replays a stream armed by armDeferredResume, if any. Wired
@@ -251,14 +147,8 @@ func (s *Server) RunDeferredResume() {
 		return
 	}
 	s.deferredMu.Lock()
-	d := s.deferred
-	if d == nil {
+	if s.deferred == nil {
 		s.deferredMu.Unlock()
-		return
-	}
-	if d.undecided {
-		s.deferredMu.Unlock()
-		s.logger.Info("deferred resume: waiting whether the speaker was switched off during the push, not resuming yet")
 		return
 	}
 	// A play, an alarm or a group woke the speaker, nobody switched it on.
@@ -269,15 +159,16 @@ func (s *Server) RunDeferredResume() {
 		s.logger.Info("deferred resume: STR woke this speaker itself, keeping the resume for the user's own switch-on", "wake", why)
 		return
 	}
+	s.deferredMu.Unlock()
+	s.waitDeferredQuiet(wake.at)
+	s.deferredMu.Lock()
+	d := s.deferred
 	s.deferred = nil
 	wake.drops = s.deferredDrops
-	s.deferredRunWoke = wake.at
 	s.deferredMu.Unlock()
-	defer func() {
-		s.deferredMu.Lock()
-		s.deferredRunWoke = time.Time{}
-		s.deferredMu.Unlock()
-	}()
+	if d == nil {
+		return // dropped, or taken by the other report of the same wake
+	}
 	if !s.resumeOnPowerOnEnabled() {
 		s.logger.Info("deferred resume: power-on resume disabled for this box, not resuming")
 		return
@@ -315,15 +206,12 @@ func (s *Server) RunDeferredResume() {
 		return
 	}
 	readAt := time.Now()
-	why, unsure := s.speakerTakenSinceWake(d.boxURL)
+	why, unsure := s.speakerTakenSinceWake(d.boxURL, false)
 	if unsure != "" {
-		// Never power it on (#487): on scm firmware a push does.
-		kept, again := s.keepDeferredUnpushed(d, wake, readAt)
-		s.logger.Info("deferred resume: not pushing, the speaker may be off", "because", unsure, "kept", kept)
-		if again {
-			s.logger.Info("deferred resume: the speaker left standby meanwhile, running the kept resume again")
-			go s.RunDeferredResume()
-		}
+		// Never power it on (#487): on scm firmware a push does. The next
+		// switch-on brings the station.
+		s.keepDeferredResume(d, wake.drops)
+		s.logger.Info("deferred resume: not pushing, the speaker may be off", "because", unsure)
 		return
 	}
 	if why != "" {
@@ -410,8 +298,9 @@ func (s *Server) deferredDropsNow() uint64 {
 // UPnP stream other than ours that is running belongs to whoever sent it. A
 // speaker that does not answer does not lose the resume either.
 // unsure says why nothing may be pushed to it although nothing else was chosen:
-// it is in standby, or did not answer twice and may be.
-func (s *Server) speakerTakenSinceWake(boxURL string) (why, unsure string) {
+// it is in standby, or did not answer twice and may be. pushed: the resume has
+// been pushed, so the dropped stream playing is its own doing.
+func (s *Server) speakerTakenSinceWake(boxURL string, pushed bool) (why, unsure string) {
 	np, err := s.readBoxNowWithin(deferredResumeReadBudget)
 	if err != nil {
 		np, err = s.readBoxNowWithin(deferredResumeReadBudget)
@@ -428,6 +317,9 @@ func (s *Server) speakerTakenSinceWake(boxURL string) (why, unsure string) {
 	}
 	if loc := np.Location(); loc != "" && np.IsBusy() && !sameStream(loc, boxURL) {
 		return "another stream is playing", ""
+	}
+	if !pushed && np.Source == "UPNP" && np.Status() == "PLAY_STATE" {
+		return "it plays the station already", ""
 	}
 	return "", ""
 }

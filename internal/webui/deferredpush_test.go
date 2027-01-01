@@ -37,10 +37,23 @@ type pushRig struct {
 	during   map[string]func()
 	// standbys counts the requests to switch the speaker off.
 	standbys atomic.Int32
-	wokeAt   time.Time
 	// pushed is set once the first push is over. The speaker's hooks are set
 	// before it, so what they say afterwards depends on it.
 	pushed atomic.Bool
+	// keyAt is when the last key frame came.
+	keyAt atomic.Pointer[time.Time]
+}
+
+// whenPushed runs do in the group read that follows the push, which is the one
+// in front of a second push.
+func (r *pushRig) whenPushed(do func()) {
+	alone := r.s.fetchZoneFn
+	r.s.fetchZoneFn = func(ctx context.Context, host string) (boxapi.Zone, error) {
+		if r.pushed.Load() {
+			do()
+		}
+		return alone(ctx, host)
+	}
 }
 
 // joinsAfterPush makes the speaker a group member once the push is over.
@@ -74,11 +87,9 @@ func newPushRig(t *testing.T) *pushRig {
 	r.s.deferredTimes = &testDeferredTiming
 	r.box.item = nowPlayingSnapshot{Source: "INVALID_SOURCE"}
 	r.box.awake = true
-	// The switch-on's own key came just before.
-	r.wokeAt = time.Now()
-	switchOnKey := r.wokeAt.Add(-600 * time.Millisecond)
-	r.s.userActivityFn = func() time.Time { return switchOnKey }
-	r.s.NoteUserActivity(switchOnKey)
+	// The switch-on's own key.
+	r.key(-600 * time.Millisecond)
+	r.s.userActivityFn = func() time.Time { return *r.keyAt.Load() }
 	return r
 }
 
@@ -117,8 +128,11 @@ func (r *pushRig) always(action string, do func()) {
 	r.duringMu.Unlock()
 }
 
-// secondKey is the frame of another key, as late as the measured one.
-func (r *pushRig) secondKey() { r.s.NoteUserActivity(r.wokeAt.Add(2500 * time.Millisecond)) }
+// key is the frame of a key, ahead of now by d.
+func (r *pushRig) key(d time.Duration) {
+	at := time.Now().Add(d)
+	r.keyAt.Store(&at)
+}
 
 func (r *pushRig) plays() int {
 	acts, _ := r.rec.snapshot()
@@ -137,165 +151,16 @@ func (r *pushRig) silenced() bool {
 	return len(acts) >= 2 && slices.Equal(acts[len(acts)-2:], []string{"Stop", "SetAVTransportURI"})
 }
 
-// testDeferredTiming is short enough to wait for.
-var testDeferredTiming = deferredTiming{lateKey: 300 * time.Millisecond, settle: 100 * time.Millisecond, taken: 300 * time.Millisecond}
+// testDeferredTiming has no wait and is short enough to wait for.
+var testDeferredTiming = deferredTiming{taken: 300 * time.Millisecond}
 
-// settled outlasts the decision after a halted push, and a second one.
-func settled() { time.Sleep(testDeferredTiming.lateKey + 200*time.Millisecond) }
+// settled outlasts the look after a push.
+func settled() { time.Sleep(testDeferredTiming.taken + 200*time.Millisecond) }
 
 // eventually waits for cond on a loaded machine.
 func eventually(cond func() bool) {
 	for deadline := time.Now().Add(5 * time.Second); !cond() && time.Now().Before(deadline); {
 		time.Sleep(5 * time.Millisecond)
-	}
-}
-
-// longStandby makes the last standby one that took longer than a flap.
-func (r *pushRig) longStandby() {
-	r.s.deferredMu.Lock()
-	r.s.deferredLeftAt = r.s.deferredLeftAt.Add(2 * time.Second)
-	r.s.deferredMu.Unlock()
-}
-
-// Off and back on by the push, in every order the second key's frame can come
-// in: the speaker ends silent and stays silent. As short as a flap, the standby
-// is not proof enough to switch it off.
-func TestASwitchOffDuringTheDeferredPushEndsSilent(t *testing.T) {
-	t.Parallel()
-	for _, action := range []string{"SetAVTransportURI", "Play"} {
-		for name, order := range map[string]func(r *pushRig) (during, after func()){
-			"key frame during the push": func(r *pushRig) (func(), func()) {
-				return func() { r.goesOff(); r.comesBack(); r.secondKey() }, func() {}
-			},
-			"key frame before the standby": func(r *pushRig) (func(), func()) {
-				return func() { r.secondKey(); r.goesOff(); r.comesBack() }, func() {}
-			},
-			"key frame after the push": func(r *pushRig) (func(), func()) {
-				return func() { r.goesOff(); r.comesBack() }, r.secondKey
-			},
-			"back on after the push, then the key frame": func(r *pushRig) (func(), func()) {
-				return r.goesOff, func() { r.comesBack(); r.s.RunDeferredResume(); r.secondKey() }
-			},
-			"no key frame, back on after two seconds": func(r *pushRig) (func(), func()) {
-				return func() {
-					r.goesOff()
-					r.comesBack()
-					r.longStandby()
-				}, func() {}
-			},
-			"no key frame, stays off": func(r *pushRig) (func(), func()) {
-				return r.goesOff, func() {}
-			},
-		} {
-			r := newPushRig(t)
-			during, after := order(r)
-			r.once(action, during)
-			r.s.RunDeferredResume()
-			plays := r.plays()
-			if action == "SetAVTransportURI" && plays != 0 {
-				t.Errorf("%s, %s: Play was sent", action, name)
-			}
-			after()
-			if strings.HasSuffix(name, "key frame") && r.armed() {
-				t.Errorf("%s, %s: the key did not end the resume at once", action, name)
-			}
-			settled()
-			if !r.silenced() || r.plays() != plays || r.armed() {
-				acts, _ := r.rec.snapshot()
-				t.Errorf("%s, %s: calls %v, armed %v, want it silent for good", action, name, acts, r.armed())
-			}
-			if !r.s.standbyStoppedRecently() || !r.s.userStoppedRecently() {
-				t.Errorf("%s, %s: another recovery may start the station again", action, name)
-			}
-			if r.standbys.Load() != 0 {
-				t.Errorf("%s, %s: STR switched the speaker off", action, name)
-			}
-		}
-	}
-}
-
-// The firmware's own flap during the push, with no key but the one that
-// switched the speaker on: the station comes back, once, and not before a late
-// key frame would have come.
-func TestAFlapDuringTheDeferredPushBringsTheStationBack(t *testing.T) {
-	t.Parallel()
-	r := newPushRig(t)
-	flap := func() { r.goesOff(); r.comesBack() }
-	r.once("SetAVTransportURI", flap)
-	r.s.RunDeferredResume()
-	r.s.RunDeferredResume() // the syslog's report of the same wake
-	if r.plays() != 0 || !r.armed() {
-		t.Fatalf("%d Play, armed %v; want it to wait", r.plays(), r.armed())
-	}
-	r.once("SetAVTransportURI", func() {})
-	for deadline := time.Now().Add(3 * time.Second); r.plays() == 0 && time.Now().Before(deadline); {
-		time.Sleep(5 * time.Millisecond)
-	}
-	if r.plays() != 1 || r.silenced() {
-		acts, _ := r.rec.snapshot()
-		t.Errorf("calls %v, want the station back", acts)
-	}
-
-	// One that flaps every time is let go.
-	r = newPushRig(t)
-	r.always("Play", func() { r.goesOff(); r.comesBack() })
-	r.s.RunDeferredResume()
-	eventually(func() bool { return r.plays() == 2 })
-	settled()
-	if r.plays() != 2 || r.armed() || !r.silenced() {
-		t.Errorf("%d Play, armed %v; want two tries and silence", r.plays(), r.armed())
-	}
-}
-
-// Without any key signal a standby cannot be told from a switch-off.
-func TestAStandbyDuringTheDeferredPushWithoutKeySignalEndsIt(t *testing.T) {
-	t.Parallel()
-	r := newPushRig(t)
-	r.s.userActivityFn = func() time.Time { return time.Time{} }
-	r.once("Play", func() {
-		r.setAwake(false)
-		r.s.NoteBoxSourceChanged("INVALID_SOURCE", "STANDBY")
-		r.comesBack()
-	})
-	r.s.RunDeferredResume()
-	// The power-off handling empties the transport beside it, in any order.
-	if acts, _ := r.rec.snapshot(); r.armed() || !slices.Contains(acts, "Stop") || acts[len(acts)-1] == "Play" {
-		t.Errorf("armed %v, calls %v", r.armed(), acts)
-	}
-}
-
-// A key only the speaker's log named counts as the second one too.
-func TestAKeyOnlyTheLogNamedEndsTheFlapsResume(t *testing.T) {
-	t.Parallel()
-	r := newPushRig(t)
-	var key atomic.Pointer[time.Time]
-	key.Store(&r.wokeAt)
-	r.s.userActivityFn = func() time.Time { return *key.Load() }
-	r.once("Play", func() { r.goesOff(); r.comesBack() })
-	r.s.RunDeferredResume()
-	late := r.wokeAt.Add(2500 * time.Millisecond)
-	key.Store(&late)
-	settled()
-	if r.plays() != 1 || r.armed() {
-		t.Errorf("%d Play, armed %v; want it ended", r.plays(), r.armed())
-	}
-}
-
-// Keys after the push has gone through, and a standby then, are nothing of the
-// resume's: volume, AUX, off and on again.
-func TestTheDeferredPushIsOverWhenItReturns(t *testing.T) {
-	t.Parallel()
-	r := newPushRig(t)
-	r.s.RunDeferredResume()
-	before, _ := r.rec.snapshot()
-	r.secondKey()
-	r.s.NoteBoxSourceChanged("UPNP", "STANDBY")
-	r.secondKey()
-	r.s.NoteBoxSourceChanged("STANDBY", "UPNP")
-	r.secondKey()
-	time.Sleep(200 * time.Millisecond)
-	if after, _ := r.rec.snapshot(); !slices.Equal(before, after) || r.standbys.Load() != 0 {
-		t.Errorf("calls %v, standbys %d; want nothing after %v", after, r.standbys.Load(), before)
 	}
 }
 
@@ -326,6 +191,154 @@ func TestDeferredPushAsksTheSpeakerBeforePlay(t *testing.T) {
 	}
 }
 
+// switchesOffDuring is the measured switch-off: the speaker goes to standby while
+// it answers action, and the push brings it back.
+func (r *pushRig) switchesOffDuring(action string) {
+	r.once(action, func() {
+		time.Sleep(clockTick)
+		r.goesOff()
+		r.comesBack()
+	})
+}
+
+// Switched on and off again, as measured on an ST10 (2027-01-01) with the off
+// key 1.5 s after the on key and STANDBY 0.5 s later: no push is on its way, so
+// the speaker stays off. A standby without a key keeps the station.
+func TestAQuickOffMeetsNoDeferredPush(t *testing.T) {
+	t.Parallel()
+	for _, key := range []bool{true, false} {
+		r := newPushRig(t)
+		r.s.deferredTimes = &deferredTiming{hold: 400 * time.Millisecond, taken: time.Second}
+		if !key {
+			r.key(-time.Minute)
+		}
+		done := make(chan struct{})
+		go func() { defer close(done); r.s.RunDeferredResume() }()
+		time.Sleep(200 * time.Millisecond)
+		r.goesOff()
+		<-done
+		if acts, _ := r.rec.snapshot(); slices.Contains(acts, "SetAVTransportURI") || r.standbys.Load() != 0 {
+			t.Errorf("key %v: calls %v, standbys %d", key, acts, r.standbys.Load())
+		}
+		if key && r.armed() {
+			t.Error("still armed after the off key")
+		}
+	}
+}
+
+// Every key and source change starts the wait again, a second report of the
+// same wake does not add a second push, and then the station comes.
+func TestTheDeferredPushWaitsForQuiet(t *testing.T) {
+	t.Parallel()
+	const hold = 400 * time.Millisecond
+	for name, stir := range map[string]func(r *pushRig){
+		"a key":              func(r *pushRig) { r.key(0) },
+		"a source change":    func(r *pushRig) { r.s.NoteBoxSourceChanged("UPNP", "INVALID_SOURCE") },
+		"off and on, no key": func(r *pushRig) { r.goesOff(); r.comesBack() },
+	} {
+		r := newPushRig(t)
+		r.s.deferredTimes = &deferredTiming{hold: hold, taken: time.Minute}
+		r.key(-time.Minute)
+		done := make(chan struct{})
+		go func() { defer close(done); r.s.RunDeferredResume() }()
+		time.Sleep(hold / 2)
+		var pushedAt atomic.Pointer[time.Time]
+		r.once("SetAVTransportURI", func() { now := time.Now(); pushedAt.Store(&now) })
+		stirred := time.Now()
+		stir(r)
+		r.s.RunDeferredResume()
+		<-done
+		if at := pushedAt.Load(); at == nil || at.Sub(stirred) < hold {
+			t.Errorf("%s: pushed at %v, want %v after %v", name, at, hold, stirred)
+		}
+		if n := r.plays(); n != 1 {
+			t.Errorf("%s: %d Play, want the station once", name, n)
+		}
+	}
+}
+
+// Switched off at the very moment of the push and woken by it: silent for good,
+// whatever keys come, and STR does not touch the power.
+func TestASwitchOffDuringTheDeferredPushEndsSilent(t *testing.T) {
+	t.Parallel()
+	for _, action := range []string{"SetAVTransportURI", "Play"} {
+		for _, backOn := range []bool{true, false} {
+			r := newPushRig(t)
+			r.once(action, func() {
+				time.Sleep(clockTick)
+				r.goesOff()
+				if backOn {
+					r.comesBack()
+				}
+			})
+			r.s.RunDeferredResume()
+			if n := r.plays(); action == "SetAVTransportURI" && n != 0 {
+				t.Errorf("%s: %d Play", action, n)
+			}
+			r.comesBack()
+			r.s.RunDeferredResume()
+			settled()
+			if acts, _ := r.rec.snapshot(); !r.silenced() || r.armed() || r.standbys.Load() != 0 {
+				t.Errorf("%s, back on %v: calls %v, armed %v, standbys %d", action, backOn, acts, r.armed(), r.standbys.Load())
+			}
+			if !r.s.standbyStoppedRecently() || !r.s.userStoppedRecently() {
+				t.Errorf("%s: another recovery may start the station again", action)
+			}
+		}
+	}
+}
+
+// The bus reports the wake 1.1 s after the speaker's log, and the speaker is
+// switched off right after that: the wait started again, nothing is pushed.
+func TestAnOffKeyRightAfterALateWakeReportIsHeard(t *testing.T) {
+	t.Parallel()
+	r := newPushRig(t)
+	r.s.deferredTimes = &deferredTiming{hold: 400 * time.Millisecond, taken: time.Second}
+	r.setAwake(false)
+	r.key(-600 * time.Millisecond)
+	done := make(chan struct{})
+	go func() { defer close(done); r.s.RunDeferredResume() }()
+	time.Sleep(200 * time.Millisecond)
+	r.comesBack()
+	time.Sleep(200 * time.Millisecond)
+	r.goesOff()
+	r.key(0) // its frame is read after the standby
+	<-done
+	if acts, uris := r.rec.snapshot(); slices.Contains(uris, boxurl.StreamSlot(1)) || r.armed() {
+		t.Errorf("calls %v, armed %v", acts, r.armed())
+	}
+}
+
+// A key starts something while the speaker is asked what it is on after a
+// halted push.
+func TestAHaltedDeferredPushLeavesAPlayThatStartsInItsRead(t *testing.T) {
+	t.Parallel()
+	r := newPushRig(t)
+	r.switchesOffDuring("Play")
+	read := r.s.boxNowReadFn
+	r.s.boxNowReadFn = func(ctx context.Context) (*boxapi.NowPlaying, error) {
+		if r.plays() > 0 {
+			r.s.NoteUserPlay()
+		}
+		return read(ctx)
+	}
+	r.s.RunDeferredResume()
+	if acts, _ := r.rec.snapshot(); slices.Contains(acts, "Stop") {
+		t.Errorf("calls %v, stopped the user's play", acts)
+	}
+}
+
+// Another recovery has the station playing by the time the wait is over.
+func TestTheDeferredResumeLeavesItsStationWhenItPlaysAlready(t *testing.T) {
+	t.Parallel()
+	r := newPushRig(t)
+	r.box.play(nowPlayingSnapshot{Source: "UPNP", Location: boxurl.StreamSlot(1), PlayStatus: "PLAY_STATE"})
+	r.s.RunDeferredResume()
+	if acts, _ := r.rec.snapshot(); len(acts) != 0 {
+		t.Errorf("calls %v", acts)
+	}
+}
+
 // A stop asked for in the app while the URI is being set.
 func TestAStopDuringTheDeferredPushHolds(t *testing.T) {
 	t.Parallel()
@@ -335,19 +348,7 @@ func TestAStopDuringTheDeferredPushHolds(t *testing.T) {
 	if r.plays() != 0 || r.armed() {
 		t.Errorf("%d Play, armed %v after the stop", r.plays(), r.armed())
 	}
-}
-
-// A stop in the app is no switch-off, whatever standby came before the push.
-func TestAStopDuringTheDeferredPushSwitchesNothingOff(t *testing.T) {
-	t.Parallel()
-	r := newPushRig(t)
-	r.s.userActivityFn = func() time.Time { return r.wokeAt.Add(-time.Minute) }
-	r.s.NoteBoxSourceChanged("UPNP", "STANDBY")
-	r.s.NoteBoxSourceChanged("STANDBY", "INVALID_SOURCE")
-	r.longStandby()
-	time.Sleep(clockTick)
-	r.once("SetAVTransportURI", func() { r.s.NoteExplicitStop(); r.secondKey() })
-	r.s.RunDeferredResume()
+	r.key(0)
 	settled()
 	if n := r.standbys.Load(); n != 0 {
 		t.Errorf("switched off %d times", n)
@@ -435,75 +436,6 @@ func TestDeferredPushLeavesAPlayThatStartsDuringIt(t *testing.T) {
 	}
 }
 
-// The second measured order: the URI alone woke the speaker 2.5 s after it went
-// to standby, and the second key's frame came with it. It is put back.
-func TestASpeakerTheDeferredPushWokeIsPutBackToStandby(t *testing.T) {
-	t.Parallel()
-	for name, tc := range map[string]struct {
-		hooks func(r *pushRig) // before the push
-		spoil func(r *pushRig) // after the push
-		want  int32
-	}{
-		"the measured order":          {want: 1},
-		"the log names the power key": {hooks: func(r *pushRig) { r.s.keySinceFn = func(time.Time) (string, bool) { return "POWER", true } }, want: 1},
-		"the log names another key":   {hooks: func(r *pushRig) { r.s.keySinceFn = func(time.Time) (string, bool) { return "VOLUME_UP", true } }},
-		"on again, or any third key":  {spoil: func(r *pushRig) { r.s.NoteUserActivity(r.wokeAt.Add(3500 * time.Millisecond)) }},
-		"a frame still waits":         {hooks: func(r *pushRig) { r.s.framesWaitingFn = func(time.Time) bool { return true } }},
-		"a key played something":      {spoil: func(r *pushRig) { r.s.NoteUserPlay() }},
-		"a play was asked for":        {spoil: func(r *pushRig) { r.s.noteRequestedPlay() }},
-		"on AUX":                      {spoil: func(r *pushRig) { r.box.play(nowPlayingSnapshot{Source: "AUX"}) }},
-		"on a station of its own": {spoil: func(r *pushRig) {
-			r.box.play(nowPlayingSnapshot{Source: "LOCAL_INTERNET_RADIO", PlayStatus: "PLAY_STATE"})
-		}},
-		"off again by itself": {spoil: func(r *pushRig) { r.setAwake(false) }},
-		"in a group":          {hooks: (*pushRig).joinsAfterPush},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			r := newPushRig(t)
-			if tc.hooks != nil {
-				tc.hooks(r)
-			}
-			r.once("SetAVTransportURI", func() {
-				r.goesOff()
-				r.comesBack()
-				r.longStandby()
-				r.secondKey()
-			})
-			r.s.RunDeferredResume()
-			time.Sleep(clockTick)
-			r.pushed.Store(true)
-			if tc.spoil != nil {
-				tc.spoil(r)
-			}
-			if tc.want > 0 {
-				eventually(func() bool { return r.standbys.Load() == tc.want })
-			}
-			settled()
-			if n := r.standbys.Load(); n != tc.want {
-				t.Errorf("switched off %d times, want %d", n, tc.want)
-			}
-			if r.plays() != 0 || r.armed() {
-				t.Errorf("%d Play, armed %v", r.plays(), r.armed())
-			}
-		})
-	}
-}
-
-// A key long after the standby is not the one behind it: the decision was made.
-func TestAKeyAfterTheLateKeyWindowSwitchesNothingOff(t *testing.T) {
-	t.Parallel()
-	r := newPushRig(t)
-	r.once("SetAVTransportURI", func() { r.goesOff(); r.comesBack(); r.longStandby() })
-	r.s.RunDeferredResume()
-	settled()
-	r.secondKey()
-	settled()
-	if r.standbys.Load() != 0 || r.plays() != 0 {
-		t.Errorf("standbys %d, %d Play; want it left silent", r.standbys.Load(), r.plays())
-	}
-}
-
 // A standby the bus reports after the last look, before the URI: nothing is sent.
 func TestDeferredPushSendsNothingToASpeakerThatJustWentOff(t *testing.T) {
 	t.Parallel()
@@ -512,7 +444,7 @@ func TestDeferredPushSendsNothingToASpeakerThatJustWentOff(t *testing.T) {
 	r.s.NoteBoxSourceChanged("INVALID_SOURCE", "STANDBY")
 	r.s.boxCmdMu.Lock()
 	lp, _ := r.s.play.snapshot()
-	r.s.pushDeferredLocked(&deferredResume{boxURL: lp.boxURL}, deferredWake{at: r.wokeAt, drops: r.s.deferredDropsNow()}, readAt, false)
+	r.s.pushDeferredLocked(&deferredResume{boxURL: lp.boxURL}, deferredWake{at: time.Now(), drops: r.s.deferredDropsNow()}, readAt, false)
 	r.s.boxCmdMu.Unlock()
 	if acts, _ := r.rec.snapshot(); len(acts) != 0 {
 		t.Errorf("sent %v", acts)
@@ -534,15 +466,33 @@ func TestAStreamTheSpeakerNeverTookIsHandedOverOnceMore(t *testing.T) {
 		"playing":              {after: func(r *pushRig) { r.box.play(playing) }, want: 1},
 		"AUX chosen":           {after: func(r *pushRig) { r.box.play(nowPlayingSnapshot{Source: "AUX"}) }, want: 1},
 		"no answer":            {after: func(r *pushRig) { r.box.play(nowPlayingSnapshot{}) }, want: 1},
-		"a key was pressed":    {after: (*pushRig).secondKey, want: 1},
+		"a key was pressed":    {after: func(r *pushRig) { r.key(0) }, want: 1},
 		"a play was asked for": {after: func(r *pushRig) { r.s.noteRequestedPlay() }, want: 1},
 		"stopped":              {after: func(r *pushRig) { r.s.NoteExplicitStop() }, want: 1},
 		"went to standby":      {after: func(r *pushRig) { r.goesOff() }, want: 1},
 		"paused by a group":    {after: func(r *pushRig) { r.s.NoteUserStop() }, want: 1},
-		"flapped": {func(r *pushRig) {
-			// Its key is long ago: nothing but the standby itself speaks.
-			r.s.userActivityFn = func() time.Time { return r.wokeAt.Add(-time.Minute) }
-		}, func(r *pushRig) { r.goesOff(); r.comesBack() }, 1},
+		"flapped":              {hooks: func(r *pushRig) { r.key(-time.Minute) }, after: func(r *pushRig) { r.goesOff(); r.comesBack() }, want: 1},
+		"a start was claimed":  {after: func(r *pushRig) { r.s.bumpRecallGen() }, want: 1},
+		"another station is on record": {after: func(r *pushRig) {
+			r.s.play.mu.Lock()
+			lp := *r.s.play.last
+			lp.ts = time.Now()
+			r.s.play.last = &lp
+			r.s.play.mu.Unlock()
+		}, want: 1},
+		"it starts while the group is read": {hooks: func(r *pushRig) {
+			r.whenPushed(func() { r.box.play(playing) })
+		}, want: 1},
+		"it fetches while the group is read": {hooks: func(r *pushRig) {
+			var fetched atomic.Pointer[time.Time]
+			r.s.streamActivityFn = func() (time.Time, time.Time) {
+				if at := fetched.Load(); at != nil {
+					return *at, *at
+				}
+				return time.Time{}, time.Time{}
+			}
+			r.whenPushed(func() { now := time.Now(); fetched.Store(&now) })
+		}, want: 1},
 		"taken and dropped again": {hooks: func(r *pushRig) {
 			r.s.streamActivityFn = func() (time.Time, time.Time) {
 				if !r.pushed.Load() {

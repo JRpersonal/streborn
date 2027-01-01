@@ -73,13 +73,6 @@ func (st *standbyStopState) noteStop() {
 	st.lastStop = time.Now()
 }
 
-// forgetStop takes a power-off stamp back that turned out to be none.
-func (st *standbyStopState) forgetStop() {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	st.lastStop = time.Time{}
-}
-
 // noteUserPlay stamps a user play and clears the power-off stamps in the same
 // section: the press is newer intent than any prior stop.
 func (st *standbyStopState) noteUserPlay() {
