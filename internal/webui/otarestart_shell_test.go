@@ -207,7 +207,8 @@ func TestSwapHelperScriptRestartOnlyRunsInShell(t *testing.T) {
 		rescueBin: filepath.Join(r.dir, "rescue", "streborn-armv7l"), args: []string{"--tls=true"},
 		paths: r.paths,
 	}.script()
-	r.run(t, script, true)
+	// A real killall would end every program of that name on this machine.
+	r.run(t, "killall() { :; }\n"+script, true)
 	pid, args := r.agentRan(t)
 	if args != "--tls=true" {
 		t.Errorf("swapped agent got flags %q (old binary started?)", args)

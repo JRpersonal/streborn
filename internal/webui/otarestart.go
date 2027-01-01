@@ -275,7 +275,7 @@ type otaEffects struct {
 	// NAND temp file (ota_ramfirst.go).
 	ramStageAvail  func(dir string) (int64, bool)
 	memAvailableKB func() int64
-	stageToNAND    func(stage, tmp string, buf []byte) error
+	stageToNAND    func(stage string, out *os.File, buf []byte) error
 	// rescueShell runs the rescue agent's retry script; rescueSum is the hash
 	// of the running build, taken at agent start (ota_rescue.go).
 	rescueShell func(ctx context.Context, script string) ([]byte, error)

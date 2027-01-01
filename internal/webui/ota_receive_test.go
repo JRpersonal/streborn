@@ -151,7 +151,23 @@ func TestSpillToRAMStageReassemblesTheWholeUpload(t *testing.T) {
 	pending := append([]byte(nil), body[written:written+pendingLen]...)
 	rest := bytes.NewReader(body[written+pendingLen:])
 
-	got, err := s.spillToRAMStage(tmp, written, pending, rest, h, make([]byte, 32<<10), int64(len(body)), 30<<20, errInsufficientNAND)
+	part, err := os.Open(tmp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = part.Close() }()
+	if runtime.GOOS != "windows" {
+		// A newer upload has its own file at the name by now.
+		if err := os.Remove(tmp); err != nil {
+			t.Fatal(err)
+		}
+		mustWrite(t, tmp, make([]byte, written), 0o755)
+	}
+	// The handle stands where the write ended.
+	if _, err := part.Seek(written, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.spillToRAMStage(s.ota.takeTemp(""), part, written, pending, rest, h, make([]byte, 32<<10), int64(len(body)), 30<<20, errInsufficientNAND)
 	if err != nil {
 		t.Fatalf("spill: %v", err)
 	}
@@ -173,7 +189,7 @@ func TestSpillLeavesAStageInUseAlone(t *testing.T) {
 	t.Parallel()
 	body := patternBytes(64 << 10)
 	spill := func(s *Server) (receivedAgent, error) {
-		return s.spillToRAMStage("", 0, nil, bytes.NewReader(body), sha256.New(), make([]byte, 4<<10), int64(len(body)), 30<<20, errInsufficientNAND)
+		return s.spillToRAMStage(s.ota.takeTemp(""), nil, 0, nil, bytes.NewReader(body), sha256.New(), make([]byte, 4<<10), int64(len(body)), 30<<20, errInsufficientNAND)
 	}
 	for name, take := range map[string]func(*otaState){
 		"swap armed":     func(st *otaState) { st.swapArmed.Store(true) },
@@ -194,7 +210,7 @@ func TestSpillLeavesAStageInUseAlone(t *testing.T) {
 	}
 	// A receive that failed gives the stage back.
 	s := newDeferredRouteServer(t)
-	if _, err := s.spillToRAMStage("", 0, nil, bytes.NewReader(body[:10]), sha256.New(), make([]byte, 64), 10, 30<<20, errInsufficientNAND); err == nil {
+	if _, err := s.spillToRAMStage(s.ota.takeTemp(""), nil, 0, nil, bytes.NewReader(body[:10]), sha256.New(), make([]byte, 64), 10, 30<<20, errInsufficientNAND); err == nil {
 		t.Fatal("precondition: a tiny upload must fail")
 	}
 	if got, err := spill(s); err != nil || !got.ramStaged {
