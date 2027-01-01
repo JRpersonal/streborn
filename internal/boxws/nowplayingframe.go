@@ -47,9 +47,9 @@ func nowPlayingElement(data []byte) []byte {
 	return bytes.Clone(data[start:end])
 }
 
-// noteNowPlayingFrame hands a frame's <nowPlaying> to the handler when it
+// noteNowPlayingFrame hands the <nowPlaying> of a frame that arrived at at to the handler when it
 // wants it (optional hook). Must not block.
-func (c *Client) noteNowPlayingFrame(data []byte) {
+func (c *Client) noteNowPlayingFrame(data []byte, at time.Time) {
 	if c.handler == nil {
 		return
 	}
@@ -61,5 +61,5 @@ func (c *Client) noteNowPlayingFrame(data []byte) {
 	if raw == nil {
 		return
 	}
-	h.OnNowPlayingFrame(NowPlayingFrame{At: time.Now(), Raw: raw})
+	h.OnNowPlayingFrame(NowPlayingFrame{At: at, Raw: raw})
 }

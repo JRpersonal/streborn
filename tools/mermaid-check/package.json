@@ -1,0 +1,9 @@
+{
+  "name": "str-mermaid-check",
+  "private": true,
+  "description": "Pinned dependencies for check-mermaid.mjs in this folder. CI installs them with npm ci, so the exact versions come from package-lock.json.",
+  "dependencies": {
+    "jsdom": "31.3.0",
+    "mermaid": "13.0.0"
+  }
+}

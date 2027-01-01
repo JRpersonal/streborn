@@ -199,6 +199,11 @@ func NotSaved(key int) Notice {
 	return keyNotice(NoticeNotSaved, iconKeyX, key, "NOT SAVED", "Source not supported", 3*time.Second, 2)
 }
 
+// NotSavedNow: what plays could be kept, but this hold was not.
+func NotSavedNow(key int) Notice {
+	return keyNotice(NoticeNotSaved, iconKeyX, key, "NOT SAVED", "Please try again", 3*time.Second, 2)
+}
+
 // EmptyKey: a hardware press on a key that holds nothing.
 func EmptyKey(key int) Notice {
 	return keyNotice(NoticeEmptyKey, iconKeyEmpty, key, "KEY "+strconv.Itoa(key), "Empty. Set in STR app", 2500*time.Millisecond, 1)

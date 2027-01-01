@@ -64,6 +64,10 @@ func (s *Server) switchedOffSince(since time.Time) bool {
 	return st.lastSwitchOff.After(since)
 }
 
+// SwitchedOffSince is switchedOffSince for the hardware preset keys: a press
+// that waited behind a slow frame must not switch the speaker back on.
+func (s *Server) SwitchedOffSince(t time.Time) bool { return s.switchedOffSince(t) }
+
 // switchedOffText is what the clients show for a form that ended this way.
 const switchedOffText = "the main speaker was switched off while the group was being formed, so the group was not formed"
 

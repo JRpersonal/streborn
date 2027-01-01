@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/JRpersonal/streborn/internal/boxwrites"
 )
 
 // guardServer is a speaker that plays its own Bose Spotify until PAUSE.
@@ -118,5 +120,29 @@ func TestPlayPausesTheBoseSpotifyFirst(t *testing.T) {
 	s.pauseNativeSpotifyFirst(context.Background(), nowPlayingSnapshot{Source: nativeSpotifySource})
 	if p, _ := g.counts(); p != 1 {
 		t.Fatalf("pauses %d, want 1", p)
+	}
+}
+
+// A frame handled late is still the echo of STR's own command when it came in
+// right after it, and a person's key when it came in later. The press itself
+// counts from when it is handled: the play it starts comes after that.
+func TestALateKeyFrameIsReadByItsArrival(t *testing.T) {
+	boxwrites.NoteSlot("presetkey", 5)
+	sent := time.Now()
+	for _, tc := range []struct {
+		arrived time.Duration
+		played  bool
+	}{
+		{300 * time.Millisecond, false},
+		{5 * time.Second, true},
+		{-5 * time.Second, true},
+	} {
+		s := &Server{}
+		s.NoteKeyPressAt(5, sent.Add(tc.arrived))
+		time.Sleep(20 * time.Millisecond)
+		s.standbyStop.noteUserPlay()
+		if got := s.keyPlayedSince(sent.Add(-time.Second)); got != tc.played {
+			t.Errorf("arrived %v after the command: read as a person's key = %v, want %v", tc.arrived, got, tc.played)
+		}
 	}
 }
