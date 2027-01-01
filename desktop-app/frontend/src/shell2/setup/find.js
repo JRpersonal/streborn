@@ -20,7 +20,7 @@
 
 import { t } from '../../i18n/index.js';
 import { escapeHtml, escapeAttr, boxModelSupport, modelNoteKey } from '../../utils.js';
-import { connectBusy, connectFocus, connectHTML, restoreConnectFocus } from '../state.js';
+import { connectBusy, connectFocus, connectHTML, macPermissionHTML, restoreConnectFocus } from '../state.js';
 import { isStrStarting } from '../../strstarting.js';
 
 // FACTORY is the radio value of "not on the network yet".
@@ -60,6 +60,8 @@ export function findModel(boxes, { label, selected = '' } = {}) {
         // ... or it is only starting up again after a restart (#2096): no
         // repair yet, it may answer in a moment (strstarting.js).
         starting: !!b.strNotRunning && !b.offline && isStrStarting(b),
+        // The Check step brings the firmware up to date first.
+        firmwareTooOld: !!b.firmwareTooOld,
         selected: selected === b.host && !b.offline,
       });
     } else {
@@ -88,7 +90,8 @@ function candidateHTML(c) {
   const pill = c.offline ? pillOf('danger', 'ui2.pill.offline')
     : c.starting ? pillOf('muted', 'speaker.strStartingBadge')
       : c.strNotRunning ? pillOf('warn', 'speaker.strNotRunningBadge')
-        : pillOf('accent', 'speaker.needsInstallBadge');
+        : c.firmwareTooOld ? pillOf('warn', 'speaker.needsFirmwareBadge')
+          : pillOf('accent', 'speaker.needsInstallBadge');
   const meta = [c.model, c.host].filter(Boolean).join(' · ');
   const notes = [];
   if (c.offline) notes.push(t('ui2.setup.wizard.find.offlineNote', { name: c.name }));
@@ -146,7 +149,8 @@ export function findHTML(model, opts = {}) {
       + (opts.searching
         ? `<p>${escapeHtml(t('ui2.state.searchingTitle'))}</p>`
         : `<p>${escapeHtml(t('ui2.setup.wizard.find.empty'))}</p>`
-          + `<p class="w2-muted">${escapeHtml(t('setup.targetEmptyBoseApp'))}</p>`)
+          + `<p class="w2-muted">${escapeHtml(t('setup.targetEmptyBoseApp'))}</p>`
+          + macPermissionHTML())
       + '</div>'
       + connectHTML('w2Connect')
       + '</div>';

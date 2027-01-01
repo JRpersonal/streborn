@@ -17,7 +17,7 @@ import { escapeAttr, escapeHtml } from '../utils.js';
 // until the setup wizard of phase 4). startingUp ("STR starting") is a speaker
 // STR ran on whose agent is not up yet after a restart (#2096).
 export const PILL_KINDS = Object.freeze([
-  'playing', 'standby', 'updateRunning', 'updateFinishing', 'strNotRunning', 'boseOriginal',
+  'playing', 'standby', 'updateRunning', 'updateFinishing', 'strNotRunning', 'firmwareFirst', 'boseOriginal',
   'notReachable', 'stereoPair', 'startingUp', 'installFailed',
 ]);
 
@@ -29,6 +29,7 @@ export const PILL_LABEL_KEYS = Object.freeze({
   updateRunning: 'speaker.updateRunningBadge',
   updateFinishing: 'speaker.updateFinishingBadge',
   strNotRunning: 'speaker.strNotRunningBadge',
+  firmwareFirst: 'speaker.needsFirmwareBadge',
   boseOriginal: 'speaker.needsInstallBadge',
   notReachable: 'ui2.pill.offline',
   stereoPair: 'ui2.pill.stereoPair',
@@ -45,6 +46,7 @@ const PILL_TONE = Object.freeze({
   updateRunning: 'accent',
   updateFinishing: 'accent',
   strNotRunning: 'warn',
+  firmwareFirst: 'warn',
   boseOriginal: 'accent',
   notReachable: 'danger',
   stereoPair: 'accent',
@@ -77,7 +79,9 @@ export function speakerPillKind(tile) {
     if (tile.updateFinishing) return 'updateFinishing';
     // STR ran on it and is only starting up again (#2096).
     if (tile.strStarting) return 'startingUp';
-    return tile.strNotRunning ? 'strNotRunning' : 'boseOriginal';
+    if (tile.strNotRunning) return 'strNotRunning';
+    // "Ready for STR" would be wrong: the install needs a newer firmware.
+    return tile.firmwareTooOld ? 'firmwareFirst' : 'boseOriginal';
   }
   if (tile.strStarting) return 'startingUp';
   if (tile.playing) return 'playing';
@@ -108,6 +112,7 @@ export function pillLabel(kind) {
 // not reachable or busy with an update depend on the speaker (how long it has
 // been gone), so their callers pass them as opts.title.
 export const PILL_TITLE_KEYS = Object.freeze({
+  firmwareFirst: 'speaker.stockTooltip',
   boseOriginal: 'speaker.stockTooltip',
 });
 

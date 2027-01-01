@@ -337,17 +337,22 @@ func probeStockDetail(ctx context.Context, ip string) (BoxInfo, bool, error) {
 	name := toValidUTF8(extractTag(s, "name"))
 	model := extractTag(s, "type")
 	serial := extractPackagedProductSerial(s)
+	// An /info that does not parse leaves the firmware unknown, which is not
+	// "too old".
+	fw := FirmwareInfo{Latest: latestBoseFirmware}
+	_ = parseBoxFirmware(body, &fw)
 	return BoxInfo{
-		Name:          "stock-" + discovery.LastN(deviceID, 6),
-		Host:          ip,
-		Port:          8090,
-		DeviceID:      deviceID,
-		BoxDeviceID:   deviceID, // straight from the firmware: by definition the box id
-		FriendlyName:  name,
-		Model:         model,
-		SerialNumber:  serial,
-		RivalCloudURL: rivalCloudURL(extractTag(s, "margeURL")),
-		Kind:          "stock",
+		Name:           "stock-" + discovery.LastN(deviceID, 6),
+		Host:           ip,
+		Port:           8090,
+		DeviceID:       deviceID,
+		BoxDeviceID:    deviceID, // straight from the firmware: by definition the box id
+		FriendlyName:   name,
+		Model:          model,
+		SerialNumber:   serial,
+		RivalCloudURL:  rivalCloudURL(extractTag(s, "margeURL")),
+		FirmwareTooOld: firmwareTooOldForInstall(fw),
+		Kind:           "stock",
 	}, true, nil
 }
 

@@ -14,11 +14,11 @@ import { noteStrStarting } from '../../strstarting.js';
 setLocale('en');
 
 const ALL = {
-  updateRunning: true, updateFinishing: true, offline: true, startingUp: true, strNotRunning: true, stock: true, playing: true,
+  updateRunning: true, updateFinishing: true, offline: true, startingUp: true, strNotRunning: true, firmwareFirst: true, stock: true, playing: true,
   standby: true, updateReady: true, stereoPair: true, fixedGroup: true,
 };
 const FLAG = {
-  updateRunning: 'updateRunning', updateFinishing: 'updateFinishing', notReachable: 'offline', startingUp: 'startingUp', strNotRunning: 'strNotRunning', boseOriginal: 'stock',
+  updateRunning: 'updateRunning', updateFinishing: 'updateFinishing', notReachable: 'offline', startingUp: 'startingUp', strNotRunning: 'strNotRunning', firmwareFirst: 'firmwareFirst', boseOriginal: 'stock',
   playing: 'playing', standby: 'standby', updateReady: 'updateReady', stereoPair: 'stereoPair', fixedGroup: 'fixedGroup',
 };
 
@@ -35,7 +35,7 @@ describe('listPillKind', () => {
   });
 
   it('keeps the precedence: an update running, not reachable, starting up, kind, doing, needs, belongs', () => {
-    expect(LIST_PILL_ORDER).toEqual(['updateRunning', 'updateFinishing', 'notReachable', 'startingUp', 'strNotRunning', 'boseOriginal',
+    expect(LIST_PILL_ORDER).toEqual(['updateRunning', 'updateFinishing', 'notReachable', 'startingUp', 'strNotRunning', 'firmwareFirst', 'boseOriginal',
       'playing', 'standby', 'updateReady', 'stereoPair', 'fixedGroup']);
     // Take the winner away one by one: the next in line shows.
     const f = { ...ALL };

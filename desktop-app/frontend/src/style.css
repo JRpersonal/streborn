@@ -3449,6 +3449,10 @@ code { background: var(--c-bg); padding: 1px 4px; border-radius: 3px; font-size:
    calmer tone: one long amber paragraph was hard to read (#2096). */
 .setup-ap-push-warn b { display: block; font-weight: 600; margin-bottom: 4px; }
 .setup-ap-push-warn span { display: block; color: #e5d4b8; }
+/* The light theme gets the light amber box of .fw-update-banner: the dark one
+   stood alone on a white page. */
+html.a11y-light .setup-ap-push-warn { background: #fbf4dc; border-left-color: #b07a00; color: #6b4700; }
+html.a11y-light .setup-ap-push-warn span { color: #3b3317; }
 /* Intro and steps of the Wi-Fi-only path in one size: a 12 px intro over a
    list in the page's body size read as two different documents (#2096). */
 .setup-ap-push-intro, .setup-ap-push-steps { font-size: 13px; line-height: 1.5; }

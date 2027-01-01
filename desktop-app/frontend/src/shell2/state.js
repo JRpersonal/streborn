@@ -32,6 +32,7 @@ import { labelVia } from '../boxes.js';
 import { escapeAttr, escapeHtml, showError, showToast } from '../utils.js';
 import { fadeOk } from './feedback.js';
 import { manualIpErrorKey } from '../manualipmsg.js';
+import { isMacOS } from '../views/setup/shared.js';
 
 // ---- the library helpers (moved from shell2/library.js) ---------------------
 
@@ -220,6 +221,13 @@ function stateActionHTML(act, ctx, i) {
   return '';
 }
 
+// macPermissionHTML is the line for a Mac that finds no speaker: macOS keeps an
+// app off the home network until its Local Network permission is on, and
+// nothing else on screen would say so. '' on every other system.
+export function macPermissionHTML(mac = isMacOS) {
+  return mac ? `<p class="u-state-body u-state-mac">${escapeHtml(t('ui2.state.noneMac'))}</p>` : '';
+}
+
 // noSpeakersState is the card of one phase (NO_SPEAKER_PHASES).
 //   ctx.id           a unique prefix for the ids inside (default ui2State)
 //   ctx.error        the search's error, folded under Details (failed)
@@ -227,6 +235,8 @@ function stateActionHTML(act, ctx, i) {
 //   ctx.connectOpen  the Connect by address block is open
 //   ctx.actions      replaces the phase's actions (same names)
 //   ctx.level        the heading level (default 3)
+//   ctx.brief        leave out the Mac line (the sidebar, next to a card that
+//                    has it)
 //   ctx.title/body   replace the words of the phase
 //   ctx.connectTarget  the id of a Connect by address block elsewhere on the
 //                    page: Connect by address focuses it, no second block
@@ -255,6 +265,7 @@ export function noSpeakersState(phase, ctx = {}) {
     + `<p class="u-state-word">${escapeHtml(t(PHASE_WORD[p]))}</p>`
     + `<h${level} class="u-state-title" tabindex="-1">${escapeHtml(title)}</h${level}>`
     + (body ? `<p class="u-state-body">${escapeHtml(body)}</p>` : '')
+    + (p === 'none' && !c.brief ? macPermissionHTML(c.mac) : '')
     + detail
     + (acts ? `<div class="u-state-acts">${acts}</div>` : '')
     + connect

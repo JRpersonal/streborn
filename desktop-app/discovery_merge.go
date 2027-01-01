@@ -287,6 +287,9 @@ var boxFieldPolicy = []fieldPolicy{
 	// the install has healed the address; within a cycle a thin mDNS sighting
 	// does not erase what the probe saw.
 	{"RivalCloudURL", keepBase, preferNonEmpty},
+	// From the same /info probe: gone with the next cycle after the firmware
+	// update, and a thin sighting in the same cycle does not erase it.
+	{"FirmwareTooOld", keepBase, preferNonEmpty},
 	{"GroupKeyError", keepBase, verifiedReading},
 	{"GroupKeyErrorKind", keepBase, follows("GroupKeyError")},
 	// The weak-signal dropout marker is a recent-event reading like the key

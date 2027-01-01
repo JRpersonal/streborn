@@ -167,6 +167,9 @@ html.ui2 .w2 .setup-target-empty-reset { display: none; }
 html.ui2 .w2 .w2-onboard { display: none; margin-top: var(--u-space-4); }
 html.ui2 .w2.is-onboarding .w2-onboard { display: block; }
 html.ui2 .w2.is-missing #setupPrimaryAction { display: none; }
+/* While the install runs the form has nothing left to say; without it the
+   progress stands right under the steps. */
+html.ui2 .w2.is-installing #setupPrimaryAction { display: none; }
 
 /* Notes inside a step: what happened and what comes next. Calm notes are not
    failures; a failure says so in its words and its mark. */
@@ -249,6 +252,25 @@ html.ui2 .w2-foot:empty { display: none; }
 html.ui2 .w2-foot-left,
 html.ui2 .w2-foot-right { display: flex; flex-wrap: wrap; align-items: center; gap: var(--u-space-2) var(--u-space-3); }
 html.ui2 .w2-foot-right { margin-inline-start: auto; justify-content: flex-end; }
+/* The classic Install button in the footer, drawn like the wizard's own. */
+html.ui2 .w2-foot-right > #setupHeroInstall {
+  min-height: var(--u-target);
+  padding: 0 var(--u-space-4);
+  border: 1px solid var(--u-raised-edge);
+  border-radius: var(--u-radius);
+  background: var(--u-raised);
+  color: var(--u-text);
+  font-family: var(--u-font);
+  font-size: var(--u-fs-md);
+  font-weight: var(--u-fw-semibold);
+  line-height: 1.2;
+}
+html.ui2 .w2-foot-right > #setupHeroInstall.btn-primary { border-color: transparent; background: var(--u-action); color: var(--u-on-action); }
+html.ui2 .w2-foot-right > #setupHeroInstall:disabled {
+  border: 1px dashed var(--u-border);
+  background: var(--u-surface);
+  color: var(--u-muted);
+}
 html.ui2 .w2-hint { color: var(--u-muted); font-size: var(--u-fs-md); }
 
 html.ui2 .w2 :focus-visible {

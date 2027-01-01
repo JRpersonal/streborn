@@ -1300,7 +1300,7 @@ function fillUi2RadioState() {
   const boxes = (state.boxes || []).filter((b) => b && b.host);
   let html = '';
   if (boxes.some((b) => !b.offline) && boxes.every((b) => b.kind === 'stock')) {
-    html = noSpeakersState('none', {
+    html = noSpeakersState('noStr', {
       id: 'ui2RadioStateCard', title: t('speaker.stockConfirmTitle'), body: t('speaker.stockTooltip'), actions: ['setup'], level: 2,
     });
   } else {

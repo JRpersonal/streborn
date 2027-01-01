@@ -400,7 +400,8 @@ export function renderBoxSelect() {
       const gone = tile.strNotRunning && !starting;
       const finishing = tile.updateFinishing;
       const badgeKey = finishing ? 'speaker.updateFinishingBadge' : starting ? 'speaker.strStartingBadge'
-        : gone ? 'speaker.strNotRunningBadge' : 'speaker.needsInstallBadge';
+        : gone ? 'speaker.strNotRunningBadge'
+          : tile.firmwareTooOld ? 'speaker.needsFirmwareBadge' : 'speaker.needsInstallBadge';
       // A speaker an update is running or finishing on is marked so nobody
       // uses it meanwhile: bold, the accent colour, a turning ring (#1764).
       // While the update runs its agent is silent, so it looks stock here.

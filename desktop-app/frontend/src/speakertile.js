@@ -56,6 +56,9 @@ export function speakerTileState(b, ctx = {}) {
     // still answers: a repair, not a first install. Not while an update is
     // finishing on it, which is neither.
     strNotRunning: stock && !updateFinishing && !!box.strNotRunning,
+    // A speaker without STR whose firmware is too old for the install
+    // (discovery_probe.go): the firmware update comes first.
+    firmwareTooOld: stock && !!box.firmwareTooOld,
     // A speaker STR ran on whose Bose side answers again while its agent is
     // not up yet, inside the start-up window (strstarting.js, #2096): it says
     // "STR starting", not "STR not running", and offers no install.
