@@ -178,7 +178,10 @@ header .dev .chev, header .dev .spk, header .dev .cnt { flex:none; display:none;
    colour on a speaker in standby it read as an error (#2796). It stands before
    the word "Playing", so the name keeps its width and never moves, and after
    the name in the classic pill, which has no such word. */
-header .dev .dev-line { display:flex; align-items:center; gap:5px; min-width:0; }
+header .dev .dev-line { display:flex; align-items:center; min-width:0; }
+/* In the classic pill it holds only the mark, which a long name must not
+   squeeze: it then lay over the Wi-Fi symbol. */
+html:not(.ui2) header .dev .dev-line { flex:none; }
 html:not(.ui2) header .dev:not(.playing) .dev-line { display:none; }
 header .dev .spk { color:var(--kbgreen); }
 header .dev.playing .spk { display:block; }
@@ -186,8 +189,10 @@ header .dev.playing .spk { display:block; }
    did not discover that tapping it leads to the other speakers. */
 header .dev.haspeers { cursor:pointer; border:1px solid var(--accent); border-radius:999px; padding:4px 10px; background:var(--card2); }
 header .dev.haspeers .chev { display:block; }
-/* On a 320px phone the arrow takes its room from the edges, not from the name. */
-@media (max-width:340px) { header .dev .chev { width:16px; height:16px; } html:not(.ui2) header .dev.haspeers { padding-inline:6px; gap:3px; } }
+/* On a narrow phone the arrow takes its room from the edges, not from the name. */
+@media (max-width:340px) { header .dev .chev { width:16px; height:16px; } }
+/* The classic pill is as tight again where the wordmark comes back. */
+@media (max-width:380px), (min-width:441px) and (max-width:480px) { html:not(.ui2) header .dev .chev { width:16px; height:16px; } html:not(.ui2) header .dev.haspeers { padding-inline:6px; gap:3px; } }
 /* Neutral, not the accent: in red next to the name it read as a group or an
    alert (#1339), and it only counts the speakers a tap can switch to. */
 header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; padding:0 5px; border-radius:9px; border:1px solid var(--line); background:var(--card2); color:var(--muted); font-size:11px; line-height:16px; text-align:center; }
@@ -617,7 +622,7 @@ html.ui2 header .dev.has-wifi .chev { grid-column:3; }
   html.ui2 header .dev.has-wifi #devName { grid-column:1; }
   html.ui2 header #devWifi { grid-row:1 / span 2; }
 }
-@media (max-width:440px) { html:not(.ui2) header .dev.has-wifi .dev-line { display:none; } }
+@media (max-width:460px) { html:not(.ui2) header .dev.has-wifi .dev-line { display:none; } }
 .sponsors { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:340px; margin:0 auto 8px; }
 .sponsors a.btn { min-height:44px; font-size:13px; background:transparent; border-color:var(--ctl-edge); color:var(--muted); font-weight:500; }
 @media (hover:hover) { .sponsors a.btn:hover { background:var(--card2); color:var(--fg); } }
@@ -1125,7 +1130,8 @@ html.ui2 header #devName { grid-column:1; grid-row:1; }
 html.ui2 header .dev .dev-line { grid-column:1; grid-row:2; }
 html.ui2 header .dev .u2-status { min-width:0; font-size:12px; font-weight:400; color:var(--muted); line-height:1.3; }
 html.ui2 header .dev .u2-status:empty { display:none; }
-html.ui2 header .dev .spk { width:14px; height:14px; }
+/* The space to the word belongs to the mark, so it goes with it. */
+html.ui2 header .dev .spk { width:14px; height:14px; -webkit-margin-end:5px; margin-inline-end:5px; }
 html.ui2 header .dev .chev { display:block; grid-column:2; grid-row:1 / span 2; transition:transform .15s; }
 html.ui2 header .dev.u2-open .chev { transform:rotate(180deg); }
 html.ui2 header .dev .cnt { display:none !important; }
@@ -1261,6 +1267,7 @@ html.old-css.ui2 header .dev .chev, html.old-css.ui2 header .dev #devWifi { posi
 html.old-css.ui2 header .dev.has-wifi .dev-line { padding-right:28px; }
 html.old-css.ui2 header .dev .chev { right:10px; margin-top:-10px; }
 html.old-css.ui2 header .dev #devWifi { right:36px; top:auto; bottom:6px; }
+@media (max-width:340px) { html.old-css.ui2 header .dev #devWifi { right:30px; } }
 @media (min-width:600px) {
   html.old-css.ui2 header .dev.has-wifi { padding-right:64px; }
   html.old-css.ui2 header .dev.has-wifi .dev-line { padding-right:0; }
@@ -1275,8 +1282,9 @@ html.no-flex-gap.ui2 header .dev .dev-line { -webkit-margin-start:0; }
    speaker card has no icon. */
 @media (max-width:400px) {
   html.no-flex-gap.a11y-scale-xl .preset.has-art > .txt { -webkit-margin-start:0; margin-top:10px; }
-  html.old-css.ui2.a11y-scale-xl header .dev, html.old-css.ui2.a11y-scale-xl header .dev.haspeers { padding-left:8px; }
+  html.old-css.ui2.a11y-scale-xl header .dev, html.old-css.ui2.a11y-scale-xl header .dev.haspeers { padding-left:8px; padding-right:36px; }
 }
+@media (max-width:340px) { html.old-css.ui2.a11y-scale-xl header .dev, html.old-css.ui2.a11y-scale-xl header .dev.haspeers { padding-right:30px; } html.old-css.ui2.a11y-scale-xl header .dev.has-wifi .dev-line { padding-right:22px; } }
 /* Without :has() the other keys grew to the height of an open key editor. */
 html.old-css #presets { grid-auto-rows:auto; }
 html.old-css .preset:not(.renaming) { min-height:88px; }

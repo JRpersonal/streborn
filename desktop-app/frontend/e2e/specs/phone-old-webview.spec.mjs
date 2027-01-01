@@ -65,6 +65,37 @@ test('an engine without a flex gap and inset still gets a tidy page', async ({ p
   }
 });
 
+// The mark before the status word leaves no space behind where it is not shown:
+// in standby, on a 320 px phone and at the largest text size.
+const STANDBY = '<?xml version="1.0" encoding="UTF-8"?><nowPlaying deviceID="A1B2C3D4E5F6" source="STANDBY">'
+  + '<ContentItem source="STANDBY" isPresetable="false"/></nowPlaying>';
+for (const [what, width, scale, standby] of [['standby', 390, '', true], ['playing, 320 px', 320, '', false], ['playing, largest text', 390, '3', false], ['playing, largest text, 320 px', 320, '3', false]]) {
+  test(`an engine without a flex gap starts the status word under the name: ${what}`, async ({ phone }) => {
+    const { page, handler } = phone;
+    await page.setViewportSize({ width, height: 844 });
+    handler.options.wifi = { self: { signal: 'EXCELLENT_SIGNAL', link: 'wifi' } };
+    if (standby) handler.options.overrides = { '/api/status': { contentType: 'application/xml', body: STANDBY } };
+    if (scale) await page.addInitScript((v) => { try { localStorage.setItem('a11yScale', v); } catch (e) { /* none */ } }, scale);
+    await openOld(page);
+    await expect(page.locator('#dev')).toHaveClass(/has-wifi/);
+    await expect(page.locator('#u2Status')).toHaveText(standby ? 'Standby' : 'Playing');
+    if (scale) await expect(page.locator('html')).toHaveClass(/a11y-scale-xl/);
+    await expect(page.locator('#dev .spk')).toBeHidden();
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/old-${what.replace(/\W+/g, '-')}.png` });
+    const at = await page.evaluate(() => {
+      const r = document.createRange(); r.selectNodeContents(document.getElementById('u2Status'));
+      const n = document.createRange(); n.selectNodeContents(document.getElementById('devName'));
+      const nameEnd = n.getBoundingClientRect().right;
+      const w = document.querySelector('#devWifi .wifi-sym').getBoundingClientRect(), t = r.getBoundingClientRect();
+      return { lines: r.getClientRects().length, word: t.left, end: t.right, name: document.getElementById('devName').getBoundingClientRect().left, wifi: w.left, nameEnd, arrow: document.querySelector('#dev .chev').getBoundingClientRect().left };
+    });
+    expect(at.lines).toBe(1);
+    expect(at.word).toBeCloseTo(at.name, 0);
+    expect(at.end).toBeLessThanOrEqual(at.wifi);
+    expect(at.nameEnd).toBeLessThanOrEqual(at.arrow);
+  });
+}
+
 test('a current browser gets none of it', async ({ phone }) => {
   await expect(phone.page.locator('html')).not.toHaveClass(/old-|no-flex-gap/);
   expect(await phone.page.locator('head style').count()).toBe(1);

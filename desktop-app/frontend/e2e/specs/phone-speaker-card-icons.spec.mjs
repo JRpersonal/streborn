@@ -12,18 +12,21 @@ const STANDBY = '<?xml version="1.0" encoding="UTF-8"?><nowPlaying deviceID="A1B
   + '<ContentItem source="STANDBY" isPresetable="false"/></nowPlaying>';
 const PAUSED = PHONE.STATUS_PLAYING.replace('PLAY_STATE', 'PAUSE_STATE');
 
-async function boot(phone, { ui2, theme, width, status = PHONE.STATUS_PLAYING }) {
+async function boot(phone, { ui2, theme, width, status = PHONE.STATUS_PLAYING, wifi = true, name = '' }) {
   const { page, handler } = phone;
   await page.setViewportSize({ width, height: 844 });
-  handler.options.wifi = { self: { signal: 'EXCELLENT_SIGNAL', link: 'wifi' } };
+  handler.options.wifi = { self: wifi ? { signal: 'EXCELLENT_SIGNAL', link: 'wifi' } : {}, peers: {} };
   handler.options.overrides = { '/api/status': { contentType: 'application/xml', body: status } };
+  if (name) handler.options.overrides['/api/box/settings'] = { body: { ...PHONE.SETTINGS, info: { ...PHONE.SETTINGS.info, name } } };
   await page.addInitScript(([on, th]) => {
     try { localStorage.setItem('str.ui2Preview', on ? '1' : '0'); localStorage.setItem('a11yTheme', th); } catch (e) { /* none */ }
   }, [ui2, theme]);
   await page.reload();
   await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
   await expect(page.locator('#dev')).toHaveClass(/haspeers/);
-  await expect(page.locator('#dev')).toHaveClass(/has-wifi/);
+  if (wifi) await expect(page.locator('#dev')).toHaveClass(/has-wifi/);
+  else await expect(page.locator('#dev')).not.toHaveClass(/has-wifi/);
+  if (name) await expect(page.locator('#devName')).toHaveText(name);
   return page;
 }
 
@@ -78,6 +81,42 @@ for (const ui2 of [true, false]) {
         await expect(page.locator('#u2List')).toBeVisible();
       });
     }
+  }
+}
+
+// A long name takes all the room there is; the icons after it keep theirs.
+const LONG = 'Wohnzimmer Obergeschoss SoundTouch 30 Stereo';
+for (const ui2 of [true, false]) {
+  for (const [width, wifi] of [[480, true], [461, true], [441, true], [390, true], [390, false], [360, false], [320, false]]) {
+    test(`${ui2 ? 'current' : 'classic'} layout, ${width} px ${wifi ? 'with' : 'without'} Wi-Fi: a long name pushes no icon onto another`, async ({ phone }) => {
+      const page = await boot(phone, { ui2, theme: 'light', width, wifi, name: LONG });
+      if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/long-${ui2 ? 'current' : 'classic'}-${width}-${wifi ? 'wifi' : 'nowifi'}.png` });
+      const boxes = await page.evaluate(() => ['#dev .spk', '#devWifi .wifi-sym', '#dev .chev', '#devCnt'].map((q) => {
+        const e = document.querySelector(q), b = e && e.getBoundingClientRect();
+        return b && b.width ? { q, l: b.left, r: b.right, t: b.top, b: b.bottom } : null;
+      }).filter(Boolean));
+      const shown = boxes.map((b) => b.q);
+      expect(shown).toContain('#dev .chev');
+      // The classic pill leaves the mark out beside the Wi-Fi symbol up to 460 px,
+      // the current layout on a 320 px phone.
+      if (ui2 ? width > 340 : !wifi || width > 460) expect(shown).toContain('#dev .spk');
+      if (wifi) expect(shown).toContain('#devWifi .wifi-sym');
+      for (const a of boxes) {
+        for (const b of boxes) {
+          if (a === b) continue;
+          expect(a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b, `${a.q} over ${b.q}`).toBe(false);
+        }
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      // No word of the name is broken, except where a 320px phone has no room.
+      if (width > 340) {
+        const broken = await page.evaluate(() => {
+          const t = document.getElementById('devName').firstChild, r = document.createRange();
+          return [...t.data.matchAll(/\S+/g)].filter((m) => { r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); return r.getClientRects().length > 1; }).map((m) => m[0]);
+        });
+        expect(broken).toEqual([]);
+      }
+    });
   }
 }
 
