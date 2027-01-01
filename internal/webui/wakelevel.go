@@ -321,7 +321,13 @@ readLevel:
 	// 3 s for each of the two.
 	writeCtx, writeCancel := quietWakeStepCtx()
 	defer writeCancel()
-	if err := s.writeRestoredLevel(writeCtx, vol, firmware, settle); err != nil {
+	write := func() error { return s.writeRestoredLevel(writeCtx, vol, firmware, settle) }
+	if _, ok := s.newPlayLevel.clientLevelSince(asked); ok {
+		// A client set this level while STR was at it. The key frames that
+		// still wait behind this run are older.
+		write = func() error { return s.setOwnLevel(writeCtx, vol) }
+	}
+	if err := write(); err != nil {
 		s.logger.Warn("wake: could not restore the level after a "+kind, "vol", vol, "from", from, "why", why, "err", err)
 		return
 	}
@@ -352,7 +358,8 @@ func (r restoreRun) attrs(args ...any) []any {
 // (restoreWrite).
 func (s *Server) writeRestoredLevel(ctx context.Context, vol, firmware int, settle bool) error {
 	s.newPlayLevel.noteRestoreWrite(vol, firmware, settle)
-	return s.setOwnLevel(ctx, vol)
+	s.noteOwnVolumeWrite(vol)
+	return s.writeOwnLevel(ctx, vol)
 }
 
 // wokenLevelSet notes that the level of a wake was put back. watch undoes the

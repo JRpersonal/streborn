@@ -343,6 +343,21 @@ func (l *newPlayLevelState) noteRestoreWrite(vol, firmware int, settle bool) {
 	l.restore = restoreWrite{at: time.Now(), vol: vol, firmware: firmware, settle: settle}
 }
 
+// endRestoreWatch: what the frames show from here on is not about that write.
+func (l *newPlayLevelState) endRestoreWatch() {
+	l.mu.Lock()
+	l.restore = restoreWrite{}
+	l.mu.Unlock()
+}
+
+// noteKeyUp: a volume up key the trace named takes back the lower level from
+// before it.
+func (l *newPlayLevelState) noteKeyUp() {
+	l.mu.Lock()
+	l.restore.lower = 0
+	l.mu.Unlock()
+}
+
 // restoreAt is when the write restoreHit follows was made.
 func (l *newPlayLevelState) restoreAt() time.Time {
 	l.mu.Lock()
@@ -822,6 +837,10 @@ func (s *Server) restoreAfterNewPlay(in wakeLevelInputs, resumed nowPlayingSnaps
 		}
 		time.Sleep(t.poll)
 	}
+	// Ahead of the read, so that it sees what was set during the wait, and until
+	// the watch is armed, so that giveWayToLower comes after it.
+	s.wokenLevelTurn.lock()
+	defer s.wokenLevelTurn.unlock()
 	powerOn := s.newPlayLevel.powerOnLevel()
 	vol, from := s.wakeRestoreTarget(in, powerOn)
 	ctx, cancel := quietWakeStepCtx()
@@ -855,10 +874,7 @@ func (s *Server) restoreAfterNewPlay(in wakeLevelInputs, resumed nowPlayingSnaps
 	if _, startSet := s.startVolume(); startSet && in.forPlay {
 		settle = t.settle
 	}
-	// Until the watch is armed, so that giveWayToLower comes after it.
-	s.wokenLevelTurn.lock()
-	defer s.wokenLevelTurn.unlock()
-	writeCtx, writeCancel := quietWakeStepCtx() // the turn can have taken a while
+	writeCtx, writeCancel := quietWakeStepCtx() // not what the read left of its own
 	defer writeCancel()
 	if err := s.writeRestoredLevel(writeCtx, vol, firmware, settle > 0); err != nil {
 		s.logger.Warn("wake: could not restore the level after the new play", "vol", vol, "from", from, "err", err)
@@ -966,14 +982,15 @@ func (s *Server) giveWayToClient(since time.Time, vol int) (int, error) {
 
 // giveWayToLower sets the lower level again that somebody had set while a
 // restore wrote vol over it (restoreHit). It looks first: whoever changed the
-// level since is newer still.
+// level since is newer still, and a client's write may still be on its way.
 func (s *Server) giveWayToLower(vol, lower int) {
+	began := time.Now()
 	s.wokenLevelTurn.lock()
 	defer s.wokenLevelTurn.unlock()
 	ctx, cancel := quietWakeStepCtx()
 	v, err := s.ownVolume(ctx)
 	cancel()
-	if err == nil && v.Actual != vol {
+	if _, set := s.newPlayLevel.clientLevelSince(began); set || (err == nil && v.Actual != vol) {
 		return
 	}
 	// From here on the watch after the restore guards the lower level.
@@ -1067,9 +1084,17 @@ func (s *Server) ownVolume(ctx context.Context) (boxapi.Volume, error) {
 	return boxapi.New(s.boxHost).GetVolume(ctx)
 }
 
+// noteStrLevelWrite is noteOwnVolumeWrite for a level STR sets of its own
+// accord (an announcement, an alarm, a station's offset, a mute), not for a
+// client. A quieter one is nobody turning the speaker down (restoreWrite).
+func (s *Server) noteStrLevelWrite(vol int) {
+	s.newPlayLevel.endRestoreWatch()
+	s.noteOwnVolumeWrite(vol)
+}
+
 // setOwnLevel writes this speaker's level.
 func (s *Server) setOwnLevel(ctx context.Context, vol int) error {
-	s.noteOwnVolumeWrite(vol)
+	s.noteStrLevelWrite(vol)
 	return s.writeOwnLevel(ctx, vol)
 }
 

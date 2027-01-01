@@ -650,3 +650,131 @@ func TestWroteBefore(t *testing.T) {
 		}
 	})
 }
+
+// The app's level that comes while STR waits to give way to a key, or looks
+// first, is the newest.
+func TestGivingWayToAKeyLeavesTheAppsNewerLevel(t *testing.T) {
+	for _, app := range []int{2, 8} {
+		for _, at := range []time.Duration{710, 1000, 1390} { // the speaker is read from 700 to 1400
+			t.Run(fmt.Sprintf("app%d_at%d", app, at), func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					s, b := newJoinLevelBox(t, "")
+					b.mu.Lock()
+					b.awake, b.latency = true, 700*time.Millisecond
+					b.mu.Unlock()
+					b.set(5)
+					time.Sleep(10 * time.Millisecond)
+					s.wokenLevelTurn.lock()
+					go s.giveWayToLower(5, 3)
+					time.Sleep(700 * time.Millisecond)
+					s.wokenLevelTurn.unlock()
+					time.Sleep((at - 700) * time.Millisecond)
+					_, before, _ := b.now()
+					putBoxVolume(t, s, app)
+					time.Sleep(20 * time.Second)
+					if lvl, writes, _ := b.now(); lvl != app || slices.Contains(writes[len(before):], 3) {
+						t.Fatalf("ends at %d, want the app's %d and no 3 (writes %v)", lvl, app, writes)
+					}
+				})
+			})
+		}
+	}
+}
+
+// A quieter level STR sets of its own right after a new play, and the old one
+// back: nobody turned the speaker down.
+func TestStrsOwnQuieterLevelIsNoTurnDown(t *testing.T) {
+	ctx := context.Background()
+	for name, set := range map[string]func(*Server, int) error{
+		"station offset": func(s *Server, v int) error { return s.setOwnLevel(ctx, v) },
+		"announcement":   func(s *Server, v int) error { return s.announceSetVolume(ctx, v) },
+		"start volume":   func(s *Server, v int) error { return s.writeStartVolume(ctx, v) },
+		"every other":    func(s *Server, v int) error { s.noteStrLevelWrite(v); return s.writeOwnLevel(ctx, v) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s, b := newJoinLevelBox(t, "")
+				s.announceSetVolumeFn = s.ownLevelSetFn
+				b.mu.Lock()
+				b.awake = true
+				b.mu.Unlock()
+				s.restoreAfterNewPlay(wakeLevelInputs{remembered: 30, forPlay: true}, nowPlayingSnapshot{})
+				time.Sleep(3 * time.Second)
+				for _, v := range []int{25, 30} {
+					if err := set(s, v); err != nil {
+						t.Fatal(err)
+					}
+					time.Sleep(2 * time.Second)
+				}
+				time.Sleep(20 * time.Second)
+				if lvl, writes, _ := b.now(); lvl != 30 {
+					t.Fatalf("ends at %d, want 30 (writes %v)", lvl, writes)
+				}
+			})
+		})
+	}
+}
+
+// Keys during the join's write, then the app: the frames of the keys come
+// after both and are older than the app's level.
+func TestTheAppAfterAKeyDuringTheJoinWriteWins(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newJoinLevelBox(t, "")
+		b.wakeForGroupSetTo(t, 5)
+		b.join()
+		time.Sleep(200 * time.Millisecond)
+		for _, v := range []int{8, 6, 3} {
+			b.set(v)
+			time.Sleep(10 * time.Millisecond)
+		}
+		b.mu.Lock()
+		b.latency = 50 * time.Millisecond
+		b.mu.Unlock()
+		putBoxVolume(t, s, 8)
+		time.Sleep(40 * time.Second)
+		if lvl, writes, _ := b.now(); lvl != 8 {
+			t.Fatalf("ends at %d, want the app's 8 (writes %v)", lvl, writes)
+		}
+	})
+}
+
+// A person turns the speaker down while the new play's restore waits for its
+// turn.
+func TestTheNewPlayRestoreSeesWhatWasSetWhileItWaited(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newJoinLevelBox(t, "")
+		b.mu.Lock()
+		b.awake = true
+		b.mu.Unlock()
+		b.set(0)
+		s.wokenLevelTurn.lock()
+		go s.restoreAfterNewPlay(wakeLevelInputs{remembered: 30, forPlay: true}, nowPlayingSnapshot{})
+		time.Sleep(3 * time.Second)
+		b.set(8)
+		time.Sleep(time.Second)
+		s.wokenLevelTurn.unlock()
+		time.Sleep(20 * time.Second)
+		if lvl, writes, _ := b.now(); lvl != 8 || slices.Contains(writes, 30) {
+			t.Fatalf("ends at %d, want 8 and never 30 (writes %v)", lvl, writes)
+		}
+	})
+}
+
+// Down and up again with named keys, back to the restored level.
+func TestANamedKeyUpKeepsTheRestoredLevel(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newJoinLevelBox(t, "")
+		b.wakeForGroupSetTo(t, 5)
+		b.join()
+		time.Sleep(3 * time.Second)
+		s.NoteBoxVolumeKey("VOLUME_DOWN", false, true, time.Now())
+		b.set(4)
+		time.Sleep(time.Second)
+		s.NoteBoxVolumeKey("VOLUME_UP", false, true, time.Now())
+		b.set(5)
+		time.Sleep(20 * time.Second)
+		if lvl, writes, _ := b.now(); lvl != 5 {
+			t.Fatalf("ends at %d, want 5 (writes %v)", lvl, writes)
+		}
+	})
+}

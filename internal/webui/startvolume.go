@@ -118,7 +118,7 @@ func (s *Server) writeStartVolume(ctx context.Context, vol int) error {
 	if set == nil {
 		set = func(ctx context.Context, v int) error { return levelsClient(s.boxHost).SetVolume(ctx, v) }
 	}
-	s.noteOwnVolumeWrite(vol)
+	s.noteStrLevelWrite(vol)
 	if err := set(ctx, vol); err != nil {
 		return err
 	}
