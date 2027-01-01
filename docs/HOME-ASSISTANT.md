@@ -1,9 +1,11 @@
 # Home Assistant and STR
 
+An overview with scenarios is in [`SMART-HOME.md`](./SMART-HOME.md).
+
 STR has its own Home Assistant integration:
 [`JRpersonal/streborn-homeassistant`](https://github.com/JRpersonal/streborn-homeassistant).
-Install it through HACS (add the repository as a custom repository of type
-"Integration"), restart Home Assistant, then add "ST Reborn" under Settings,
+Install it through HACS (search for "ST Reborn"), restart Home Assistant, then
+add "ST Reborn" under Settings,
 Devices and services, with the address of one speaker. Every STR speaker in
 the home is found from that one address, and each becomes a media player:
 
