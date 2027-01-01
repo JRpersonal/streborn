@@ -495,7 +495,7 @@ func TestSilenceAtTheEndOfTheBudgetIsWaitedOut(t *testing.T) {
 		{"silence running", 0, 3 * time.Second, 500 * ms, true, 1},
 		{"first look running", 300 * ms, 3 * time.Second, 500 * ms, true, 1},
 		// A gap is no restart, so that one is sent again. It also ends.
-		{"only a gap", 0, 300 * ms, 5 * time.Second, false, 2},
+		{"only a gap", 0, 400 * ms, 5 * time.Second, false, 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			const host = "fake-silence"
@@ -503,7 +503,7 @@ func TestSilenceAtTheEndOfTheBudgetIsWaitedOut(t *testing.T) {
 			s := &fakeUnlockSpeaker{downFor: c.downFor}
 			a := revApp(s)
 			env := a.unlockSeams
-			env.restartDownWait, env.downHold = 50*ms, c.hold
+			env.restartDownWait, env.downHold = 200*ms, c.hold
 			reach := env.reach
 			env.reach = func(h string, port int) bool {
 				if !s.liveNow() {
