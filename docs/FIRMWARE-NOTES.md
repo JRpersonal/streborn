@@ -735,7 +735,8 @@ has not been tried. Since both ways in end the same, no other command is known
 that gives the TV sound back without that risk.
 
 STR therefore only logs such a switch (`tv wake:` lines,
-`internal/webui/tvwake.go`). What works meanwhile: leave the radio on, switch
+`internal/webui/tvwake.go`), and Stop does not hand the speaker back to the TV
+after one. What works meanwhile: leave the radio on, switch
 the television on, then select TV.
 
 ## No battery-backed clock: TLS breaks after a cold boot

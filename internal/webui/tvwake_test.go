@@ -352,6 +352,34 @@ func TestTVWakeNamesTheDoubt(t *testing.T) {
 	}
 }
 
+// Stop hands back the input STR's playback took the speaker away from. The
+// speaker's own switch is not that: Stop would select the TV, unasked.
+func TestTVWakeLeavesStopNoInputToHandBack(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := newSoundbar()
+		b.tvWakes(5*time.Second, 2400*time.Millisecond)
+		b.s.handBackConsoleInput()
+		time.Sleep(time.Minute)
+		b.s.handBackConsoleInput()
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		if len(b.selected) != 0 {
+			t.Fatalf("Stop selected %q", b.selected)
+		}
+	})
+	// A station somebody starts later on the TV still is.
+	synctest.Test(t, func(t *testing.T) {
+		b := newSoundbar()
+		b.tvWakes(5*time.Second, time.Minute)
+		b.s.handBackConsoleInput()
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		if len(b.selected) != 1 {
+			t.Fatalf("selected %q, want the TV handed back once", b.selected)
+		}
+	})
+}
+
 // One wake, one line: a speaker that goes to the TV and the radio again after it
 // is somebody at the keys.
 func TestTVWakeJudgedOncePerWake(t *testing.T) {

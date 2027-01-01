@@ -196,6 +196,10 @@ func (s *Server) noteTVWakeSource(from, account, to string) {
 		s.logTVLeftAlone(b, why)
 		return
 	}
+	// STR did not take the speaker off the TV, so Stop has no input to hand
+	// back: that would be the same selection, with nobody asking for the TV.
+	// Done here, so a Stop before the judgement finds it gone too.
+	s.consoleIn.forget()
 	go s.judgeTVReturn(b)
 }
 
