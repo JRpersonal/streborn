@@ -149,6 +149,25 @@ header.has-upd, html.ui2 header.has-upd { flex-wrap:wrap; }
 header .devwrap { margin-left:auto; position:relative; min-width:0; }
 header .batt { display:inline-flex; align-items:center; gap:4px; font-size:13px; font-weight:600; color:var(--accent); white-space:nowrap; }
 header .batt[hidden] { display:none; }
+/* A Portable about to run out. The battery stands on a line of its own, in the
+   speaker card under the status and in the classic layout under the name, so
+   it takes no width from either. It lies over that line, and a tap on it goes
+   to the card. A wide window has room for it beside the card. */
+@media (max-width:759px) {
+  header .batt { position:absolute; left:0; right:0; bottom:0; z-index:1; height:18px; justify-content:center; pointer-events:none; }
+  header .batt:not([hidden]) + .dev { margin-bottom:20px; }
+  html.ui2 header .batt { bottom:7px; padding:0 11px; justify-content:flex-start; }
+  html.ui2 header .devwrap .batt:not([hidden]) + .dev { margin-bottom:0; padding-bottom:28px; }
+  html.ui2:not(.old-css) header .batt:not([hidden]) + .dev .chev { position:relative; top:11px; }
+}
+@media (max-width:599px) { html.old-css.ui2 header .devwrap .batt:not([hidden]) + .dev #devWifi { bottom:28px; } }
+@media (min-width:600px) and (max-width:759px) { html.ui2:not(.old-css) header .batt:not([hidden]) + .dev #devWifi { position:relative; top:11px; } }
+@media (max-width:340px) { html.ui2 header .batt { padding:0 8px; } }
+@media (max-width:400px) { html.ui2.a11y-scale-xl header .batt { padding:0 8px; } }
+@media (min-width:760px) {
+  header .devwrap { display:flex; align-items:center; }
+  header .batt { order:1; flex:none; -webkit-margin-start:10px; margin-inline-start:10px; }
+}
 .battline { margin-top:8px; }
 header .dev { min-width:0; min-height:44px; font-size:15px; font-weight:600; color:var(--fg); text-align:right; overflow-wrap:break-word; line-height:1.25; background:none; border:0; padding:4px 2px; font-family:inherit; cursor:default; display:flex; align-items:center; gap:5px; }
 /* break-word, not anywhere: "anywhere" lets the name shrink to one letter per
@@ -159,9 +178,9 @@ header .dev { min-width:0; min-height:44px; font-size:15px; font-weight:600; col
 @media (max-width:440px) { header .brand { display:none; } }
 header .dev { max-width:100%; }
 header #devName { min-width:0; hyphens:auto; -webkit-hyphens:auto; }
-/* At the larger text sizes a narrow phone has no room for the name beside the
+/* At the larger text sizes a phone has no room for the name beside the
    buttons at all, so the pill gets the header's second row to itself. */
-@media (max-width:440px) {
+@media (max-width:599px) {
   html.a11y-scale-l header, html.a11y-scale-xl header { flex-wrap:wrap; row-gap:4px; }
   html.a11y-scale-l header .brand, html.a11y-scale-xl header .brand { display:block; }
   html.a11y-scale-l header .pwr, html.a11y-scale-xl header .pwr { margin-left:auto; }
@@ -1115,7 +1134,7 @@ html.inapp #lblTip, html.inapp #donateCard { display:none !important; }
 #appBetaCard .ab-fine { font-size:13px; color:var(--muted); margin:10px 0 0; line-height:1.35; }
 html.ui2 header .devwrap { margin-left:0; flex:1 1 auto; }
 /* The speaker card stays first and Power and Aa stay at the right edge at every
-   text size. The current layout's larger-size rules (max-width:440px above)
+   text size. The classic layout's larger-size rules (max-width:599px above)
    move the name pill to a row of its own with order:9 and flex-basis 100%; the
    card's flex here overrode the basis but not the order, so at Large the card
    stayed on row one AFTER the buttons and pushed them to the left edge. The Aa
@@ -1138,6 +1157,9 @@ html.ui2 header .dev .cnt { display:none !important; }
    The word alone says it there. */
 @media (max-width:340px) { html.ui2 header .dev .spk { display:none; } html.ui2 header .dev, html.ui2 header .dev.haspeers { column-gap:4px; padding-inline:7px; } }
 @media (max-width:400px) { html.ui2.a11y-scale-xl header .dev, html.ui2.a11y-scale-xl header .dev.haspeers { column-gap:4px; padding-inline:7px; } html.ui2.a11y-scale-xl header .dev .spk { display:none; } }
+/* The same for large text: "Playing" stood there one letter group a line. */
+@media (max-width:375px) { html.ui2.a11y-scale-l:not(.old-css) header .dev, html.ui2.a11y-scale-l:not(.old-css) header .dev.haspeers { column-gap:4px; padding-inline:7px; } html.ui2.a11y-scale-l header .dev .spk { display:none; } html.ui2.a11y-scale-l header .batt { padding:0 8px; } }
+@media (max-width:340px) { html.ui2.a11y-scale-l header .pwr { margin-right:0; } }
 /* Extra large text on a 320px phone: the two icons give their room to the
    name, which stood there four letters a line, the status one. */
 @media (max-width:360px) {
@@ -1263,7 +1285,7 @@ html.ss-off #recentList .ss-thumb, html.ss-off #recentList .rec-spsearch { displ
 html.old-css.ui2 header .dev, html.old-css.ui2 header .dev.haspeers { display:block; position:relative; padding:6px 36px 6px 10px; }
 html.old-css.ui2 header .dev #devName, html.old-css.ui2 header .dev .u2-status:not(:empty) { display:block; }
 html.old-css.ui2 header .dev .chev, html.old-css.ui2 header .dev #devWifi { position:absolute; top:50%; }
-html.old-css.ui2 header .dev.has-wifi .dev-line { padding-right:28px; }
+html.old-css.ui2 header .dev.has-wifi .dev-line { padding-right:28px; min-height:20px; }
 html.old-css.ui2 header .dev .chev { right:10px; margin-top:-10px; }
 html.old-css.ui2 header .dev #devWifi { right:36px; top:auto; bottom:6px; }
 @media (max-width:340px) { html.old-css.ui2 header .dev #devWifi { right:30px; } }
@@ -1539,9 +1561,9 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <img src="/icon.png" alt="STR">
 <div class="brand">ST <span>Reborn</span></div>
 <div class="devwrap">
+<span class="batt" id="batt" role="img" hidden><svg viewBox="0 0 26 14" width="24" height="13" aria-hidden="true"><rect x="1" y="1" width="20" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"></rect><rect x="22.5" y="4.5" width="2.5" height="5" rx="1" fill="currentColor"></rect><rect id="battFill" x="3.5" y="3.5" width="15" height="7" rx="1" fill="currentColor"></rect><path id="battBolt" d="M12.5 2.5 8 7.6h3l-1 4 4.6-5.2h-3z" fill="var(--bg)" stroke="currentColor" stroke-width=".7" hidden></path></svg><span id="battPct"></span></span>
 <button type="button" class="dev" id="dev"><span id="devName"></span><span class="dev-line"><svg class="spk" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg><span class="u2-status ui2-only" id="u2Status"></span></span><span id="devWifi" hidden></span><svg class="chev chev-ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg><span class="cnt" id="devCnt" aria-hidden="true"></span></button><span id="devWifiWords" hidden></span>
 </div>
-<span class="batt" id="batt" role="img" hidden><svg viewBox="0 0 26 14" width="24" height="13" aria-hidden="true"><rect x="1" y="1" width="20" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"></rect><rect x="22.5" y="4.5" width="2.5" height="5" rx="1" fill="currentColor"></rect><rect id="battFill" x="3.5" y="3.5" width="15" height="7" rx="1" fill="currentColor"></rect><path id="battBolt" d="M12.5 2.5 8 7.6h3l-1 4 4.6-5.2h-3z" fill="var(--bg)" stroke="currentColor" stroke-width=".7" hidden></path></svg><span id="battPct"></span></span>
 <button type="button" class="pwr" id="powerBtn" onclick="togglePower()" aria-label="Power" aria-pressed="true" title="Power"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="12"></line><path d="M7.5 6.3a7 7 0 1 0 9 0"></path></svg></button>
 <div class="a11y">
 <button type="button" class="a11y-trigger" id="a11yTrigger" aria-haspopup="dialog" aria-expanded="false" aria-label="Display &amp; accessibility" title="Display &amp; accessibility">Aa</button>
