@@ -130,6 +130,10 @@ var (
 		c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 		return c
 	}
+	// fleetCheckWaitFor and fleetCheckWaitEvery bound the wait for a check that
+	// keeps an older peer from taking a request (fleetPostPastCheck).
+	fleetCheckWaitFor   = 50 * time.Second
+	fleetCheckWaitEvery = 3 * time.Second
 	// fleetPollEvery is how often a peer is asked how its update is going.
 	fleetPollEvery = 5 * time.Second
 	// fleetPeerBudget bounds one peer's update, download through reboot. The
@@ -297,6 +301,19 @@ func fleetPostAction(ctx context.Context, base, action string, timeout time.Dura
 		st = selfUpdateStatus{}
 	}
 	return resp.StatusCode, st, strings.TrimSpace(string(b)), nil
+}
+
+// fleetPostPastCheck is fleetPostAction for a peer that may be looking for a
+// new version just now: older agents answer 409 to everything while a
+// check runs. That ends by itself, so it is waited out; a 409 for an update
+// that runs is returned at once.
+func fleetPostPastCheck(ctx context.Context, base, action string, timeout time.Duration) (int, selfUpdateStatus, string, error) {
+	for until := time.Now().Add(fleetCheckWaitFor); ; {
+		code, st, raw, err := fleetPostAction(ctx, base, action, timeout)
+		if err != nil || code != http.StatusConflict || st.State != "checking" || time.Now().After(until) || !sleepCtx(ctx, fleetCheckWaitEvery) {
+			return code, st, raw, err
+		}
+	}
 }
 
 // probeFleetPeer finds a peer's agent and asks what it runs. The agent is
@@ -679,7 +696,7 @@ func (s *Server) updateFleetPeerOnce(ctx context.Context, sp fleetSpeaker, base 
 	s.logger.Info("self-update fleet: peer check", "peer", sp.Name, "ip", sp.IP, "port", sp.Port, "running", sp.Version)
 
 	// The peer checks the release itself: its own keys, its own source.
-	code, st, raw, err := fleetPostAction(ctx, base, "check", 75*time.Second)
+	code, st, raw, err := fleetPostPastCheck(ctx, base, "check", 75*time.Second)
 	switch {
 	case err != nil:
 		r := res("check", "no answer: "+err.Error())
@@ -706,7 +723,7 @@ func (s *Server) updateFleetPeerOnce(ctx context.Context, sp fleetSpeaker, base 
 	res = func(step, msg string) fleetPeerResult { return fleetPeerResult{step: step, msg: msg, target: target} }
 	edit(func(r *fleetSpeaker) { r.Target, r.Phase = target, "downloading" })
 
-	code, st, raw, err = fleetPostAction(ctx, base, "install", 30*time.Second)
+	code, st, raw, err = fleetPostPastCheck(ctx, base, "install", 30*time.Second)
 	switch {
 	case err != nil:
 		r := res("install", "no answer: "+err.Error())

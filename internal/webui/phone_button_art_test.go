@@ -116,7 +116,7 @@ func TestPhoneHasNoEmojiForAButton(t *testing.T) {
 // speaker out of a group. Whatever removes a saved entry shows TRASH_ICON.
 func TestPhoneCrossOnlyClosesOrLeavesAGroup(t *testing.T) {
 	cross := regexp.MustCompile(`>\x{00D7}</|["']\x{00D7}["']`)
-	want := map[string]int{`class="ab-close"`: 1, `class="rh-x"`: 1, "leavebtn": 2, "x.textContent": 1}
+	want := map[string]int{`class="ab-close"`: 2, `class="rh-x"`: 1, "leavebtn": 2, "x.textContent": 1}
 	got := map[string]int{}
 	for _, line := range strings.Split(indexHTML, "\n") {
 		// "2×" on the switch of the second row of keys is a number, not a cross.

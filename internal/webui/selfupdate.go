@@ -144,6 +144,7 @@ type selfUpdater struct {
 	base      string
 	checkedAt time.Time
 	busy      bool
+	check     *selfUpdateCheckRun // the "check" action running now, nil when none
 }
 
 func (u *selfUpdater) set(state, phase string) {
@@ -203,7 +204,6 @@ func (u *selfUpdater) endCheck(err error) {
 	u.state, u.phase, u.done, u.total, u.err = "idle", "", 0, 0, ""
 }
 
-// claim marks the updater busy; false when another check or install runs.
 // failIfRebooting turns a self-update that is waiting for its restart into a
 // failed one with msg. For the restart that never happened (otarestart.go);
 // any other state is left alone, a desktop push has no self-update to fail.
@@ -222,6 +222,9 @@ func (u *selfUpdater) isRebooting() bool {
 	return u.state == "rebooting"
 }
 
+// claim marks the updater busy; false while an install or an engine fetch
+// runs. A check does not hold it (selfupdate_check.go): an install the owner
+// asks for is never refused because a phone is looking for a new version.
 func (u *selfUpdater) claim() bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -232,7 +235,7 @@ func (u *selfUpdater) claim() bool {
 	return true
 }
 
-// isBusy reports whether a check or install holds the updater.
+// isBusy reports whether an install or an engine fetch holds the updater.
 func (u *selfUpdater) isBusy() bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -284,7 +287,9 @@ func (s *Server) selfUpdateStatus() selfUpdateStatus {
 // handleSelfUpdate serves /api/agent/self-update.
 //
 //	GET                       the status the phone polls
-//	POST {"action":"check"}   ask GitHub for the latest release (waits for it)
+//	POST {"action":"check"}   ask GitHub for the latest release (waits for it);
+//	                          with "quiet":true nobody asked for it: the status
+//	                          stays as it is and a failure answers 502
 //	POST {"action":"install"} install it; returns at once, poll GET for progress
 //	POST {"action":"engine"}  fetch the Spotify engine of the running version
 //	POST {"action":"plan"}    list the other STR speakers and what they run
@@ -316,6 +321,7 @@ func (s *Server) handleSelfUpdate(w http.ResponseWriter, r *http.Request) {
 		Action string   `json:"action"`
 		Token  string   `json:"token,omitempty"`
 		Peers  []string `json:"peers,omitempty"`
+		Quiet  bool     `json:"quiet,omitempty"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&req); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
@@ -355,18 +361,19 @@ func (s *Server) handleSelfUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	switch req.Action {
 	case "check":
-		if !s.selfUpd.claim() {
+		ran, err := s.sharedCheck(r.Context(), req.Quiet)
+		if !ran {
 			writeJSON(w, http.StatusConflict, s.selfUpdateStatus())
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
-		_, err := s.selfUpdateCheck(ctx)
-		cancel()
-		s.selfUpd.release()
+		code := http.StatusOK
 		if err != nil {
-			s.logger.Warn("self-update: check failed", "err", err)
+			s.logger.Warn("self-update: check failed", "err", err, "quiet", req.Quiet)
+			if req.Quiet {
+				code = http.StatusBadGateway
+			}
 		}
-		writeJSON(w, http.StatusOK, s.selfUpdateStatus())
+		writeJSON(w, code, s.selfUpdateStatus())
 	case "plan":
 		ctx, cancel := context.WithTimeout(r.Context(), 75*time.Second)
 		err := s.fleetPlan(ctx)
@@ -451,7 +458,13 @@ func selfUpdateSourceNow() (base string, keys []string) {
 
 // selfUpdateCheck fetches and verifies the latest release index.
 func (s *Server) selfUpdateCheck(ctx context.Context) (updatesig.Index, error) {
-	own := s.selfUpd.beginCheck()
+	return s.selfUpdateCheckAs(ctx, false)
+}
+
+// selfUpdateCheckAs is selfUpdateCheck; a quiet one keeps its result but never
+// touches the state the update card shows.
+func (s *Server) selfUpdateCheckAs(ctx context.Context, quiet bool) (updatesig.Index, error) {
+	own := !quiet && s.selfUpd.beginCheck()
 	base, keys := selfUpdateSourceNow()
 	ix, err := s.fetchSignedIndex(ctx, base, base+"latest/download/", keys)
 	// A network that is only just back (DNS answers late after a router
