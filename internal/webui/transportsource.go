@@ -46,6 +46,9 @@ func boxOwnedSource(src string) bool {
 // key first so its userActivityUpdate echo is not read as a thumbs key.
 func (s *Server) ownBoxKey(ctx context.Context, key string) error {
 	s.noteOwnKeyEcho()
+	if s.ownBoxKeyFn != nil {
+		return s.ownBoxKeyFn(ctx, key)
+	}
 	return boxapi.New(s.boxHost).Key(ctx, key)
 }
 
