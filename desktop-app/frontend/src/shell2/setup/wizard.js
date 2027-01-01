@@ -342,7 +342,9 @@ function mount(view) {
   W.strAtStart = strHosts();
   // Before every other click listener of the wizard.
   const ask = document.getElementById('warnModal');
-  pressChanged = guardPresses([root, ask].filter(Boolean), footMeaning);
+  pressChanged = guardPresses([root, ask].filter(Boolean), {
+    meaning: footMeaning, placeOf: footPlace, active: () => state.view === 'setup' && !!state.ui2Shell,
+  });
   wire(root);
   observeInstall(nodes.result, nodes.awaitPanel);
   // The classic card is drawn anew for another speaker, with a new button.
@@ -366,6 +368,12 @@ function footMeaning() {
   // The dialog that asks before a firmware update can open under the pointer.
   const ask = document.getElementById('warnModal');
   return [W.step, W.installKind, ask && !ask.classList.contains('hidden') ? 'ask' : '', W.confirm.status, acts.join(), hero && hero.classList.contains('btn-primary') ? 'install' : ''].join('|');
+}
+
+// footPlace: each end of the footer is one place, however wide its button is.
+function footPlace(el) {
+  const end = el && el.closest ? el.closest('#w2Foot .w2-foot-left, #w2Foot .w2-foot-right') : null;
+  return end ? end.className : '';
 }
 
 function wire(root) {

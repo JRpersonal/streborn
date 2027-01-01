@@ -52,9 +52,6 @@ for (const viewport of SIZES) {
         await page.mouse.click(x, y);
         await runFor(page, gap);
         await page.mouse.click(x, y);
-        await runFor(page, gap);
-        // A third one of the same burst.
-        await page.mouse.click(x, y);
         await runFor(page, 2000);
         await expect(page.locator('#w2PanelInstall')).toBeVisible();
         await installs(mock, 0);
@@ -64,6 +61,52 @@ for (const viewport of SIZES) {
         // Meant this time.
         await page.mouse.click(...await at(install(page)));
         await installs(mock, 1);
+      });
+    }
+
+    test('a burst of five clicks opens the form only', async ({ app, mock }) => {
+      const { page } = app;
+      await toCheck(page);
+      await settle(page, 100);
+      await page.mouse.move(...await at(foot(page, 'install')));
+      for (let clickCount = 1; clickCount <= 5; clickCount++) {
+        await page.mouse.down({ clickCount });
+        await page.mouse.up({ clickCount });
+        await runFor(page, 300);
+      }
+      await expect(page.locator('#w2PanelInstall')).toBeVisible();
+      await installs(mock, 0);
+    });
+
+    test('steady presses every 800 ms do install, once', async ({ app, mock }) => {
+      const { page } = app;
+      await toCheck(page);
+      await settle(page, 100);
+      const [x, y] = await at(foot(page, 'install'));
+      for (let i = 0; i < 9; i++) {
+        await page.mouse.click(x, y);
+        await runFor(page, 800);
+      }
+      await installs(mock, 1);
+    });
+
+    for (const off of [60, 90]) {
+      test(`a second click ${off} px further on the same button opens the form only`, async ({ app, mock }) => {
+        const { page } = app;
+        await toCheck(page);
+        await settle(page, 100);
+        const first = await foot(page, 'install').boundingBox();
+        const y = first.y + first.height / 2;
+        // Both on the button that installs, which ends at the same edge.
+        const x = first.x + first.width - 5;
+        await page.mouse.click(x - off, y);
+        await runFor(page, 120);
+        const now = await install(page).boundingBox();
+        expect(x - 1).toBeLessThan(now.x + now.width);
+        await page.mouse.click(x - 1, y);
+        await runFor(page, 2000);
+        await expect(page.locator('#w2PanelInstall')).toBeVisible();
+        await installs(mock, 0);
       });
     }
 
