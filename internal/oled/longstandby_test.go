@@ -249,6 +249,37 @@ func TestLongStandbyAnswerGivesWayToNewerReports(t *testing.T) {
 	}
 }
 
+// A wake reported once more while the speaker is being asked plans no question
+// of its own, so the overtaken answer has to, or no look follows until somebody
+// uses the speaker (#841).
+func TestLongStandbyOvertakenAnswerAsksAgain(t *testing.T) {
+	at := minutes()
+	var s longStandbyState
+	s.note(true, at(0))
+	s.note(false, at(1))
+	gen := wantAsk(t, &s, at(31), true, "after the wake")
+	s.note(false, at(32))
+	s.answer(gen, true, nil, at(32))
+	if s.inStandby {
+		t.Fatal("an overtaken answer was taken")
+	}
+	wantAsk(t, &s, at(61), false, "29 min after the overtaken answer")
+	gen = wantAsk(t, &s, at(62), true, "30 min after the overtaken answer")
+	s.answer(gen, true, nil, at(62))
+	if !s.due(at(92)) {
+		t.Fatal("the looks did not go on")
+	}
+
+	// A standby reported meanwhile needs no question.
+	s = longStandbyState{}
+	s.note(true, at(0))
+	s.note(false, at(1))
+	gen = wantAsk(t, &s, at(31), true, "after the wake")
+	s.note(true, at(32))
+	s.answer(gen, false, nil, at(32))
+	wantAsk(t, &s, at(90), false, "in a reported standby")
+}
+
 // A stuck clock that only had to wait (an alarm, an update) is looked at again
 // half an hour later, but not for ever.
 func TestLongStandbyHeldLooksAgainBounded(t *testing.T) {

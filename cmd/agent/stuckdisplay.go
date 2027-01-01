@@ -7,9 +7,10 @@ package main
 // power-off, but nothing reaches the panel any more (a stuck ST20 read out on
 // 2026-11-08: flip thread asleep in its wait, CPU time standing still,
 // framebuffer one uniform 0x01). Switching off and on, the clock switch in
-// the app and the standby nudge all leave it dark; owners report that only
-// pulling the plug brings the clock back. A software restart clears it the
-// same way, because it starts BoseApp afresh.
+// the app and the standby nudge all leave it dark, and a clock frozen on its
+// last time only goes dark with the nudge. A software restart starts BoseApp
+// afresh and clears it like pulling the plug: measured on an ST20 whose clock
+// had stood still for 18 hours (2027-01-01, docs/FIRMWARE-NOTES.md).
 //
 // The dark-panel check (internal/oled/darkwatch.go) asks for this only after
 // the nudge did not help and the speaker then stayed in standby, stuck, for
@@ -17,8 +18,9 @@ package main
 // surprise: the speaker must be in standby right now, up for at least 15
 // minutes, and not restarted for this reason in the last 24 hours (a stamp on
 // NAND, written before the restart; a stamp that cannot be written means no
-// restart). Every way out is logged. An alarm that is snoozed or about to ring, and an update
-// this speaker takes part in, only put it off (stuckDisplayHold).
+// restart). Every way out is logged. An alarm that is snoozed or about to
+// ring, and an update this speaker takes part in, only put it off
+// (stuckDisplayHold).
 
 import (
 	"context"
