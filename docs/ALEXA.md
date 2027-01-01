@@ -1,7 +1,8 @@
 # Voice control: Alexa, Google and Home Assistant
 
 STR does not talk to Alexa by itself, and it will not. This page explains why,
-and how to get voice control anyway with a local server you run at home.
+and how to get voice control anyway with a local server you run at home. What else
+STR can do in a smart home is in [`SMART-HOME.md`](./SMART-HOME.md).
 
 ## Why the old Alexa control is gone
 
@@ -34,7 +35,31 @@ This is a project for someone comfortable setting up a small server. If that is
 not you, nothing is broken: the ST Reborn app and the phone remote control
 everything without any of this.
 
-## What Home Assistant needs to know
+## The speakers in Home Assistant
+
+Install the STR integration from the HACS store
+([`HOME-ASSISTANT.md`](./HOME-ASSISTANT.md)). Every speaker is then a media player
+with on and off, volume and its twelve presets. You do not need any YAML for that.
+
+For "turn on kitchen preset 2", make a script that selects the preset. The name is
+the one from the speaker's source list:
+
+```yaml
+script:
+  kitchen_preset_2:
+    alias: Kitchen preset 2
+    sequence:
+      - action: media_player.select_source
+        target:
+          entity_id: media_player.kitchen
+        data:
+          source: "2: Radio Example"
+```
+
+Then offer the media players and the scripts to Alexa, see
+[below](#getting-it-to-alexa).
+
+## Without the integration: the calls themselves
 
 Every speaker answers on its own address. Replace `192.0.2.10` with the address
 of your speaker, which the ST Reborn app shows in the speaker list, and use port
@@ -52,8 +77,8 @@ then `8888`, and keep the one where `GET .../api/agent/version` answers with a
 | Set the volume (0 to 100) | `PUT .../api/box/volume` with body `{"value":25}` |
 | Read the volume | `GET .../api/box/volume` |
 
-In Home Assistant these become `rest_command` entries, and each one can then be
-exposed to Alexa. A `rest_command` for preset 2 looks like this:
+In Home Assistant these become `rest_command` entries. Put each one into a script,
+and expose the script to Alexa. A `rest_command` for preset 2 looks like this:
 
 ```yaml
 rest_command:
@@ -61,11 +86,6 @@ rest_command:
     url: "http://192.0.2.10:17008/api/play/2"
     method: post
 ```
-
-Home Assistant also ships a Bose SoundTouch integration that finds the speakers
-on its own and gives you volume, power and play/pause as a normal media player.
-Use that for the basics, and the calls above for the ST Reborn presets, which
-the old integration knows nothing about.
 
 ## Getting it to Alexa
 
