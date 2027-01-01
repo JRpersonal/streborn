@@ -1,5 +1,5 @@
 // helpers/speakers.mjs: speakers with a volume of their own. The mock answers
-// BoxSettings with a fixed reply; these keep the level they were sent or turned
+// BoxVolume with a fixed reply; these keep the level they were sent or turned
 // to by hand, and can answer late, not at all, or not take a level.
 //
 //   const box = await speakers(page, { [LR.host]: 40, [BR.host]: 36 });
@@ -17,7 +17,7 @@ export async function speakers(page, levels) {
     const s = window.__speakers = { level, muted: {}, readMs: {}, readFails: {}, writeMs: {}, writeFails: {}, sent: [], asked: [], out: 0, last: 0 };
     const late = (ms) => new Promise((r) => { if (ms) setTimeout(r, ms); else r(); });
     const own = {
-      BoxSettings: async (h) => {
+      BoxVolume: async (h) => {
         s.asked.push(h);
         s.last = Date.now();
         const fails = s.readFails[h];
@@ -26,6 +26,9 @@ export async function speakers(page, levels) {
         s.out--;
         s.last = Date.now();
         if (fails) throw 'timeout'; // as Wails rejects
+        return { value: s.level[h], target: s.level[h], muted: !!s.muted[h] };
+      },
+      BoxSettings: async (h) => {
         const o = structuredClone(settings);
         Object.assign(o.volume, { actual: s.level[h], target: s.level[h], muted: !!s.muted[h] });
         return o;

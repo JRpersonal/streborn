@@ -5,6 +5,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -31,6 +32,39 @@ func (a *App) BoxSettings(host string, port int) (map[string]any, error) {
 		return nil, err
 	}
 	return out, nil
+}
+
+// BoxVolume reads the speaker's level and mute alone: {value, target, muted}.
+//
+// BoxSettings asks the speaker for its name, bass, network and sources as well,
+// one after the other. A press on minus waits for this answer, so it takes the
+// short way. An agent that does not know the route (before 2026-07) answers with
+// something else, and its settings say the level then.
+func (a *App) BoxVolume(host string, port int) (map[string]any, error) {
+	resp, err := a.boxDo(host, port, http.MethodGet, "/api/box/volume", "", "")
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	// The agent is there but could not read the level from the speaker.
+	if resp.StatusCode >= http.StatusInternalServerError {
+		return nil, readHTTPError(resp)
+	}
+	var out map[string]any
+	if resp.StatusCode == http.StatusOK && json.NewDecoder(resp.Body).Decode(&out) == nil {
+		if _, ok := out["value"].(float64); ok {
+			return out, nil
+		}
+	}
+	all, err := a.BoxSettings(host, port)
+	if err != nil {
+		return nil, err
+	}
+	vol, ok := all["volume"].(map[string]any)
+	if !ok {
+		return nil, errors.New("the speaker did not say its volume")
+	}
+	return map[string]any{"value": vol["actual"], "target": vol["target"], "muted": vol["muted"]}, nil
 }
 
 // SetBoxName changes the display name of the Bose box. The name is sanitised

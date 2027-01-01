@@ -8,11 +8,15 @@
 // at the speaker, one press on - sent 35. Here every speaker has one level, and
 // the rules are the same for all controls:
 //
-//   - A step or a relative move starts from a level read from this speaker, or
-//     sent to it, within the last seconds (isFresh). An older one is read first.
-//   - Down waits for that read as long as it takes. Up waits STEP_READ_MS and
-//     turns up by STEP_PILE_UP at most, because music that gets louder long after
-//     the press, or by twelve presses at once, is the jump nobody asked for.
+//   - Down never makes a speaker louder. Every move down, by a press or by a
+//     slider, starts from a level read from the speaker AFTER it, however fresh
+//     the one known is: it may have been turned down by hand in between. The
+//     read comes after the levels still on their way to it. Moves made meanwhile
+//     go out together. Down waits for this as long as it takes.
+//   - Up starts from a level read or sent within the last seconds (isFresh), an
+//     older one is read first. It waits STEP_READ_MS and turns up by STEP_PILE_UP
+//     at most, because music that gets louder long after the press, or by twelve
+//     presses at once, is the jump nobody asked for.
 //   - Every speaker waits for itself only: one that is slow does not hold up a
 //     group, and its own steps are applied to it when it answers.
 //   - While a level is still on its way and the speaker does not take it, up goes
@@ -44,7 +48,7 @@ const LOOK_MS = 50;
 const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
 
 // createSpeakerLevels(read, write):
-//   read(host, port)  the speaker's settings, as BoxSettings answers
+//   read(host, port)  the speaker's level and mute, as BoxVolume answers
 //   write             the per-speaker throttle (pairVolume.js makePerHostThrottle)
 export function createSpeakerLevels({ read, write }) {
   const speakers = new Map();
@@ -59,11 +63,14 @@ export function createSpeakerLevels({ read, write }) {
   // at     when it was read or sent
   // want   the level without the ends of the scale: a speaker of a group that
   //        ran into 0 gets its distance back when the group is turned up again
+  // sent   the last level sent to it, null when it was not taken
+  // reads  how many times it was asked
+  // refused  a level of the drag going on was not taken
   // held   a drag is moving it: a level it did not take is made up for by the
   //        next one
   // wait   the moves that wait for the read that is out
   const of = (host) => {
-    if (!speakers.has(host)) speakers.set(host, { level: null, shown: null, at: 0, want: 0, held: false, missedAt: 0, port: 0, reading: null, askedAt: 0, wait: null });
+    if (!speakers.has(host)) speakers.set(host, { level: null, shown: null, at: 0, want: 0, held: false, missedAt: 0, port: 0, reading: null, askedAt: 0, reads: 0, sent: null, refused: false, wait: null });
     return speakers.get(host);
   };
   const tell = (host, cause) => { for (const fn of changed) fn(host, cause); };
@@ -93,6 +100,8 @@ export function createSpeakerLevels({ read, write }) {
   function heard(host, level, port) {
     const s = of(host);
     s.port = port;
+    s.sent = level;
+    s.refused = level === null;
     if (level !== null) {
       if (sending !== host) {
         setLevel(s, level);
@@ -124,6 +133,11 @@ export function createSpeakerLevels({ read, write }) {
     // Out of a group, a speaker at the end of the scale has no way to go back.
     let want = (group ? s.want : s.level) + d;
     let v = clamp(want);
+    // want can be ahead of the speaker, and down is never louder than it is.
+    if (d < 0 && v > s.level) {
+      v = s.level;
+      if (!s.held) want = v;
+    }
     if (d > 0 && !drag) {
       const open = write.open(box.host);
       if (open && v > s.level) {
@@ -142,60 +156,65 @@ export function createSpeakerLevels({ read, write }) {
     send(box, v, group ? want : v);
   }
 
-  // answered takes the waiting moves up once the level is known. A read that was
-  // on its way well before the press is asked again.
-  function answered(box, askedAt = 0) {
-    const s = of(box.host);
-    const w = s.wait;
-    if (!w) return;
-    if (s.level === null) {
+  // serve takes the waiting moves of a speaker to it once its level is known.
+  async function serve(box, s, w) {
+    const over = () => s.wait !== w;
+    for (;;) {
+      if (w.down) await write.idle(box.host);
+      if (over()) return;
+      const r = await readLevel(box);
+      if (over()) return;
+      // A level was sent meanwhile: down asks where that brought it.
+      if (w.down ? r.passed || r.no <= w.after : !r.passed && r.askedAt < w.from - STEP_READ_MS) continue;
+      if (s.level === null) {
+        endWait(box.host, s);
+        if (w.steps) say(box.host);
+        return;
+      }
+      // Just taken, the speaker may still report the level from before.
+      if (w.down && s.sent !== null && s.sent < s.level && write.touchedSince(Date.now() - JUST_SENT_MS, box.host)) setLevel(s, s.sent);
+      const by = w.opts.drag ? w.by : Math.min(w.by, STEP_PILE_UP);
       endWait(box.host, s);
-      if (w.steps) say(box.host);
+      if (by && w.opts.still()) apply(box, by, w.opts);
       return;
     }
-    if (askedAt < w.from - STEP_READ_MS && !write.touchedSince(Date.now() - JUST_SENT_MS, box.host)) { readLevel(box); return; }
-    const by = w.opts.drag ? w.by : Math.min(w.by, STEP_PILE_UP);
-    endWait(box.host, s);
-    if (by && w.opts.still()) apply(box, by, w.opts);
   }
 
   // readLevel asks a speaker for its level. A read that is still out is waited
-  // for, not repeated. It answers { data, level }: level is null when there is
-  // none, or when the speaker was sent another one since.
+  // for, not repeated. It answers { data, level, no, askedAt, passed }: level is
+  // null when there is none, or when the speaker was sent another one since
+  // (passed), no counts the reads of this speaker.
   function readLevel(box) {
     const s = of(box.host);
     s.port = box.port;
     if (s.reading) return s.reading;
     const askedAt = Date.now();
     s.askedAt = askedAt;
+    const no = ++s.reads;
+    const mark = write.mark(box.host);
+    const busy = !!write.open(box.host);
     s.reading = (async () => {
       let data = null;
       try { data = await read(box.host, box.port); } catch {}
       s.reading = null;
-      const v = data && data.volume && data.volume.actual;
-      if (write.touchedSince(askedAt, box.host)) {
+      const v = data && data.value;
+      if (busy || write.mark(box.host) !== mark) {
         // It did not take what it was sent meanwhile: where it is now is not known.
-        // Not in the same moment, or that answer would count as older as well.
-        if (s.level === null && !write.open(box.host)) {
-          await new Promise((next) => { setTimeout(next, LOOK_MS); });
-          return readLevel(box);
-        }
-        answered(box);
-        return { data, level: null };
+        if (s.level === null && !write.open(box.host)) return readLevel(box);
+        return { data, level: null, no, askedAt, passed: true };
       }
       const known = typeof v === 'number' && v >= 0;
       if (known) {
-        setLevel(s, v, (s.held || isFresh(box.host)) && clamp(s.want) === v ? s.want : v);
+        const keep = s.refused && s.held ? true : (s.held || isFresh(box.host)) && clamp(s.want) === v;
+        setLevel(s, v, keep ? s.want : v);
         // An answer that took long may be as old as the question.
         if (Date.now() - askedAt > STEP_FRESH_MS) s.at = askedAt;
       } else {
         s.level = null;
         s.missedAt = Date.now();
       }
-      // The moves first, so nobody paints the level in between.
-      answered(box, askedAt);
       tell(box.host, 'read');
-      return { data, level: known ? v : null };
+      return { data, level: known ? v : null, no, askedAt, passed: false };
     })();
     return s.reading;
   }
@@ -210,16 +229,17 @@ export function createSpeakerLevels({ read, write }) {
     if (!d) return;
     const s = of(box.host);
     if (opts.drag) s.held = true;
-    if (isFresh(box.host)) {
+    if (d > 0 && !s.wait && isFresh(box.host)) {
       apply(box, d, opts);
       return;
     }
     const now = Date.now();
     // A slider asks a speaker that does not answer now and then, not at every
     // pixel. It stays where it is and comes along from there.
-    if (opts.drag && !s.reading && s.level === null && now - s.missedAt <= STEP_FRESH_MS) return;
-    if (!s.wait) {
-      const w = { by: 0, from: now, upAt: 0, steps: false, opts };
+    if (opts.drag && !s.wait && !s.reading && s.level === null && now - s.missedAt <= STEP_FRESH_MS) return;
+    const first = !s.wait;
+    if (first) {
+      const w = { by: 0, from: now, upAt: 0, steps: false, down: false, after: 0, opts };
       s.wait = w;
       w.look = setInterval(() => {
         if (!w.opts.still()) { endWait(box.host, s); return; }
@@ -231,13 +251,35 @@ export function createSpeakerLevels({ read, write }) {
     }
     const w = s.wait;
     w.opts = opts;
+    if (d < 0 && !w.down) {
+      w.down = true;
+      w.after = s.reads;
+    }
     if (w.by <= 0 && w.by + d > 0) w.upAt = now;
     w.by += d;
     if (!opts.drag && !w.steps) {
       w.steps = true;
       for (const fn of waiting) fn(box.host, true);
     }
-    readLevel(box);
+    if (first) serve(box, s, w);
+  }
+
+  // slide is a slider that says a level outright, one speaker's own, moved from
+  // one value to another. Under the pointer that level is what the user wants. A
+  // key or a wheel notch down is a press on minus: the number on the slider may
+  // be older than the speaker's.
+  function slide(box, from, to, { pointer, ...opts }) {
+    if (pointer || to >= from || to === 0) {
+      if (opts.moved) opts.moved(to);
+      setOutright(box, to);
+    } else {
+      shift(box, to - from, opts);
+    }
+  }
+
+  function setOutright(box, v) {
+    of(box.host).port = box.port;
+    write(box.host, box.port, clamp(v));
   }
 
   const waits = (host) => {
@@ -254,7 +296,7 @@ export function createSpeakerLevels({ read, write }) {
       const levels = list.map((h) => of(h).level).filter((v) => v !== null);
       return levels.length ? Math.max(...levels) : null;
     };
-    const late = (h) => waits(h) || (!!of(h).reading && !isFresh(h) && Date.now() - of(h).askedAt > STEP_READ_MS);
+    const late = (h) => (waits(h) && !isFresh(h)) || (!!of(h).reading && !isFresh(h) && Date.now() - of(h).askedAt > STEP_READ_MS);
     const here = max(hosts.filter((h) => !late(h)));
     return here === null ? max(hosts) : here;
   }
@@ -266,7 +308,8 @@ export function createSpeakerLevels({ read, write }) {
     read: readLevel,
     shift,
     // set sends a level outright.
-    set: (box, v) => { of(box.host).port = box.port; write(box.host, box.port, clamp(v)); },
+    set: setOutright,
+    slide,
     // zero is the bottom of a relative slider: every speaker goes there, also one
     // whose level is not known.
     zero: (box, d) => {
@@ -284,6 +327,9 @@ export function createSpeakerLevels({ read, write }) {
       for (const [host, s] of speakers) {
         if (!s.held) continue;
         s.held = false;
+        s.refused = false;
+        // What it did not take in the drag is over with it.
+        if (s.level !== null && clamp(s.want) !== s.level) s.want = s.level;
         if (s.missedAt >= s.at && s.level !== null) {
           s.level = null;
           say(host);

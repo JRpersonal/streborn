@@ -6,7 +6,7 @@
 // to have a throttle of its own, so a level waiting in one could land after a
 // newer one from another and turn the speaker back up (#2929).
 
-import { BoxSettings, SetBoxVolume } from './api.js';
+import { BoxVolume, SetBoxVolume } from './api.js';
 import { makePerHostThrottle } from './pairVolume.js';
 import { createSpeakerLevels } from './speakerlevels.js';
 
@@ -16,6 +16,6 @@ export const setSpeakerVolume = makePerHostThrottle(
 );
 
 export const speakerLevels = createSpeakerLevels({
-  read: (...args) => BoxSettings(...args),
+  read: (...args) => BoxVolume(...args),
   write: setSpeakerVolume,
 });

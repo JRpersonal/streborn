@@ -102,6 +102,8 @@ const groupVol = { muted: {} };
 // groupVolumeBoxes are the speakers the group slider moves, groupDragBoxes
 // those of the drag that is going on (beginGroupDrag), or null.
 let groupDragBoxes = null;
+// groupPointer is a drag by the pointer, not by the wheel.
+let groupPointer = false;
 function groupVolumeBoxes() {
   const box = groupControlBox();
   return box ? [box, ...currentGroupSlaves()] : [];
@@ -126,6 +128,7 @@ function paintGroupLevels() {
   document.querySelectorAll('.group-member-vol input[type=range]').forEach((el) => {
     const v = speakerLevels.shown(el.dataset.host);
     if (v === null || state.groupVolBusy === el.id) return;
+    el.dataset.at = String(v);
     if (el.value !== String(v)) el.value = String(v);
     const lbl = document.getElementById('memberVolVal-' + cssId(el.dataset.host));
     if (lbl && lbl.textContent !== String(v)) lbl.textContent = String(v);
@@ -189,12 +192,20 @@ function groupSliderMoved(vol) {
 function memberSliderMoved(el) {
   const { host } = el.dataset;
   const port = parseInt(el.dataset.port, 10);
+  const from = Number(el.dataset.at);
+  const to = parseInt(el.value, 10);
+  el.dataset.at = String(to);
   noteGroupPanelWrite();
   const lbl = document.getElementById('memberVolVal-' + cssId(host));
   if (lbl) lbl.textContent = el.value;
   // A muted speaker's level moved: its own mute goes, once per gesture.
   if (groupVol.muted[host] === true) setMemberMute(host, port, false);
-  speakerLevels.set({ host, port }, parseInt(el.value, 10));
+  const cur = state.currentBox;
+  speakerLevels.slide({ host, port }, from, to, {
+    pointer: groupPointer,
+    still: () => sameBoxIdentity(state.currentBox, cur) && groupVolumeBoxes().some((b) => b.host === host),
+    moved: noteGroupPanelWrite,
+  });
 }
 
 // stepGroup is a press on - or + beside the group slider.
@@ -341,7 +352,7 @@ function cssId(host) { return String(host).replace(/[^a-zA-Z0-9]/g, '_'); }
 async function loadGroupMemberVolumes(members) {
   await Promise.all(members.map(async (b) => {
     const { data } = await speakerLevels.read(b);
-    const muted = data && data.volume && data.volume.muted;
+    const muted = data && data.muted;
     if (typeof muted === 'boolean' && Date.now() >= groupMuteUntil) groupVol.muted[b.host] = muted;
   }));
   paintGroupMute();
@@ -808,8 +819,9 @@ function groupPanelBusy() {
 function noteGroupPanelWrite() { groupPanelState.wroteAt = Date.now(); }
 
 // beginGroupDrag is a press on the group slider or a speaker's own.
-function beginGroupDrag(el) {
+function beginGroupDrag(el, pointer = false) {
   state.groupVolBusy = el.id;
+  groupPointer = pointer;
   groupDragBoxes = groupVolumeBoxes();
   if (el.id !== GROUP_VOLUME_ID) return;
   groupAt = parseInt(el.value, 10) || 0;
@@ -822,6 +834,7 @@ function beginGroupDrag(el) {
 function endGroupDrag(el) {
   if (state.groupVolBusy !== el.id) return;
   state.groupVolBusy = '';
+  groupPointer = false;
   groupDragBoxes = null;
   noteGroupPanelWrite();
   speakerLevels.release();
@@ -961,7 +974,7 @@ export function renderGroupControl() {
   paintGroupLevels();
   paintGroupWaits();
   if (vol) {
-    vol.onpointerdown = () => beginGroupDrag(vol);
+    vol.onpointerdown = () => beginGroupDrag(vol, true);
     const endDrag = () => endGroupDrag(vol);
     vol.onpointerup = endDrag;
     vol.onpointercancel = endDrag;
@@ -982,7 +995,8 @@ export function renderGroupControl() {
     el.onclick = () => setMemberMute(el.dataset.host, parseInt(el.dataset.port, 10), groupVol.muted[el.dataset.host] !== true);
   });
   cont.querySelectorAll('.group-member-vol input[type=range]').forEach(el => {
-    el.onpointerdown = () => beginGroupDrag(el);
+    el.dataset.at = el.value;
+    el.onpointerdown = () => beginGroupDrag(el, true);
     el.onpointerup = () => endGroupDrag(el);
     el.onpointercancel = () => endGroupDrag(el);
     el.onblur = () => endGroupDrag(el);

@@ -63,6 +63,11 @@ export function pairShownLevel(levels) {
 // one the user has already moved past. With a host it says so for that speaker
 // alone: a level just sent to one says nothing about the others.
 //
+// mark(host) changes with every level sent to that speaker: a read that had
+// another mark when it was asked may be older.
+//
+// idle(host) resolves once nothing is on its way to that speaker.
+//
 // open(host) is the level that is on its way to that speaker and since when, or
 // null.
 //
@@ -88,6 +93,8 @@ export function makePerHostThrottle(fn, note = () => {}) {
         const next = slot.pending;
         slot.pending = null;
         fire(host, next);
+      } else {
+        slot.idle.splice(0).forEach((done) => done());
       }
     }
   };
@@ -95,9 +102,10 @@ export function makePerHostThrottle(fn, note = () => {}) {
     const host = args[0];
     lastAt = Date.now();
     note(host, args[2], args[1]);
-    if (!slots.has(host)) slots.set(host, { inFlight: false, pending: null, at: 0, open: null });
+    if (!slots.has(host)) slots.set(host, { inFlight: false, pending: null, at: 0, open: null, mark: 0, idle: [] });
     const slot = slots.get(host);
     slot.at = lastAt;
+    slot.mark++;
     if (slot.inFlight) { slot.pending = args; return; }
     fire(host, args);
   };
@@ -106,6 +114,12 @@ export function makePerHostThrottle(fn, note = () => {}) {
     const slot = slots.get(host);
     return !!slot && (slot.at >= at || slot.inFlight);
   };
+  send.mark = (host) => (slots.has(host) ? slots.get(host).mark : 0);
+  send.idle = (host) => new Promise((done) => {
+    const slot = slots.get(host);
+    if (slot && slot.inFlight) slot.idle.push(done);
+    else done();
+  });
   send.open = (host) => (slots.has(host) && slots.get(host).inFlight ? slots.get(host).open : null);
   return send;
 }

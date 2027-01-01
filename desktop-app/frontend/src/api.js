@@ -87,6 +87,7 @@ export {
   ExportBackup,
   ResolveStationLogo,
   BoxSettings,
+  BoxVolume,
   SetBoxName,
   SetBoxVolume,
   SetBoxBass,

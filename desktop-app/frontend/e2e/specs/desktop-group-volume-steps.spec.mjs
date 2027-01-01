@@ -39,6 +39,14 @@ const noAnswer = (page, b) => expect(page.locator('#toast')).toContainText(`${b.
 const hold = (page, sel, type = 'pointerdown') => page.locator(sel).evaluate((el, ty) => { el.dispatchEvent(new PointerEvent(ty, { bubbles: true })); }, type);
 const slide = (page, sel, to) => page.locator(sel).evaluate((el, v) => { el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); }, to);
 
+// pull drags a speaker's own slider to a level.
+const pull = async (page, b, to) => {
+  const sel = `.group-member-vol input[data-host="${b.host}"]`;
+  await hold(page, sel);
+  await slide(page, sel, to);
+  await hold(page, sel, 'pointerup');
+};
+
 for (const ui2 of [true, false]) {
   test.describe(ui2 ? 'UI 2.0' : 'classic', () => {
     test.use({ ui2, fakeClock: true });
@@ -141,7 +149,7 @@ for (const ui2 of [true, false]) {
         await box.set({ level: { [LR.host]: 5, [BR.host]: 4, [HL.host]: 3 }, readMs: all(ALL, 800) });
         await page.locator('#groupVolUp').click();
         await openLevels(page, ui2);
-        await row(page, HL).fill('7');
+        await pull(page, HL, 7);
         await runFor(page, 1_500);
         expect(await box.at()).toEqual([6, 5, 7]);
         await press(page, '#groupVolUp');
@@ -267,7 +275,7 @@ for (const ui2 of [true, false]) {
         await page.locator('#groupVolDown').click();
         await runFor(page, 300);
         await openLevels(page, ui2);
-        await row(page, HL).fill('7');
+        await pull(page, HL, 7);
         await runFor(page, 1_000);
         expect(await box.at()).toEqual([4, 3, 7]);
       });
@@ -288,6 +296,53 @@ for (const ui2 of [true, false]) {
           await runFor(page, 300);
           expect((await box.at())[0], how).toBe(24);
         }
+      });
+
+      test('minus right after a speaker was turned down by hand never makes it louder', async ({ app }) => {
+        const { page } = app;
+        const box = await start(page, ALL, [40, 40, 40]);
+        await openLevels(page, ui2);
+        const rowDown = `.group-member-vol .vol-step[data-host="${LR.host}"][data-by="-1"]`;
+        const wheelDown = (sel) => page.locator(sel).evaluate((el) => { el.dispatchEvent(new WheelEvent('wheel', { deltaY: 1, deltaMode: 1, bubbles: true, cancelable: true })); });
+        const keyDown = (sel) => page.locator(sel).evaluate((el) => { el.focus(); el.value = String(Number(el.value) - 1); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+        const click = (sel) => page.locator(sel).evaluate((el) => el.click());
+        const own = `.group-member-vol input[data-host="${LR.host}"]`;
+        const ways = [
+          ['group minus', () => click('#groupVolDown')], ['row minus', () => click(rowDown)], ['own minus', () => click('#volDown')],
+          ['group key', () => keyDown('#groupVolume')], ['row key', () => keyDown(own)], ['own key', () => keyDown('#musicVolume')],
+          ['group drag', async () => { await hold(page, '#groupVolume'); await slide(page, '#groupVolume', 39); await hold(page, '#groupVolume', 'pointerup'); }],
+          ...(ui2 ? [['group wheel', () => wheelDown('#groupVolume')], ['row wheel', () => wheelDown(own)], ['own wheel', () => wheelDown('#musicVolume')]] : []),
+        ];
+        for (const [name, press] of ways) {
+          for (const ago of [0, 1_000]) {
+            // The app sent 40 itself just now.
+            await box.set({ level: all(ALL, 39) });
+            await runFor(page, 2_500);
+            await pull(page, LR, 40);
+            await runFor(page, 1_500);
+            await box.set({ level: { [LR.host]: 5 } });
+            await runFor(page, ago);
+            await box.forget();
+            await press();
+            await runFor(page, 700);
+            expect((await box.sent()).filter((s) => s.startsWith('0:')), `${name}, ${ago} ms after`).toEqual(['0:5>4']);
+          }
+        }
+      });
+
+      test('a press on minus waits for one short read, and a quick series keeps its steps', async ({ app }) => {
+        const { page } = app;
+        const box = await start(page, ALL, [40, 40, 40]);
+        await box.set({ readMs: all(ALL, 50), writeMs: all(ALL, 50) });
+        await box.old();
+        await page.locator('#groupVolDown').click();
+        await runFor(page, 45);
+        expect(await box.sent()).toEqual([]);
+        await runFor(page, 10);
+        expect(await box.sent()).toEqual(['0:40>39', '1:40>39', '2:40>39']);
+        await press(page, '#groupVolDown', 9, 60);
+        await runFor(page, 300);
+        expect(await box.at()).toEqual([30, 30, 30]);
       });
 
       test('a group drawn anew starts from the speakers, not from an old number', async ({ app }) => {
@@ -402,6 +457,21 @@ for (const ui2 of [true, false]) {
         await hold(page, '#musicVolume', 'pointerup');
         await runFor(page, 200);
         expect(await box.at()).toEqual([0, 0]);
+      });
+    });
+
+    test.describe('a stereo pair turned down by hand', () => {
+      test.use({ scenario: PAIRED });
+      test('a half never gets louder by minus right after it', async ({ app }) => {
+        const { page } = app;
+        const box = await start(page, [LR, BR], [40, 36]);
+        await press(page, '#volUp');
+        await runFor(page, 1_500);
+        await box.set({ level: { [LR.host]: 5, [BR.host]: 5 } });
+        await box.forget();
+        await press(page, '#volDown', 2, 40);
+        await runFor(page, 300);
+        expect(await box.sent()).toEqual(['0:5>4', '1:5>4', '0:4>3', '1:4>3']);
       });
     });
 
@@ -525,6 +595,20 @@ test.describe('the speaker settings', () => {
     await page.locator('#volDown').evaluate((el) => el.click());
     await runFor(page, 300);
     expect((await box.at())[0]).toBe(9);
+    // A key or the wheel down right after it was turned down by hand.
+    for (const how of ['key', 'wheel']) {
+      await box.set({ level: { [LR.host]: 20 } });
+      await runFor(page, 16_000);
+      await expect(slider).toHaveValue('20');
+      await slider.evaluate((el) => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); el.value = '40'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); });
+      await runFor(page, 1_500);
+      await box.set({ level: { [LR.host]: 5 } });
+      if (how === 'key') await slider.press('ArrowLeft');
+      else await slider.evaluate((el) => { el.dispatchEvent(new WheelEvent('wheel', { deltaY: 1, deltaMode: 1, bubbles: true, cancelable: true })); });
+      await runFor(page, 1_000);
+      expect((await box.at())[0], how).toBe(4);
+      await expect(slider).toHaveValue('4');
+    }
   });
 });
 

@@ -126,7 +126,7 @@ for (const ui2 of [true, false]) {
     });
 
     test.describe('grouped, one speaker\'s level cannot be read', () => {
-      test.use({ scenario: { ...GROUPED, bindings: { BoxSettings: { byHost: { [BR.host]: { error: 'timeout' } } } } } });
+      test.use({ scenario: { ...GROUPED, bindings: { BoxVolume: { byHost: { [BR.host]: { error: 'timeout' } } } } } });
 
       test('the group slider leaves that speaker where it is', async ({ app, mock }) => {
         const { page } = app;
@@ -160,11 +160,11 @@ for (const ui2 of [true, false]) {
         if (ui2) await page.locator('#ui2LevelsBtn').click();
         const row = page.locator(MEMBER);
         await expect(row).toBeVisible();
-        await mock.set('BoxSettings', { delayMs: 4000, value: { ...SETTINGS, volume: { ...SETTINGS.volume, actual: 7 } } });
+        await mock.set('BoxVolume', { delayMs: 4000, value: { value: 7, target: 7, muted: false } });
         await mock.resetCalls();
         // Up to the read the next zone poll starts.
-        for (let i = 0; i < 40 && !await mock.count('BoxSettings', onHost(BR.host)); i++) await runFor(page, 500);
-        expect(await mock.count('BoxSettings', onHost(BR.host))).toBe(1);
+        for (let i = 0; i < 40 && !await mock.count('BoxVolume', onHost(BR.host)); i++) await runFor(page, 500);
+        expect(await mock.count('BoxVolume', onHost(BR.host))).toBe(1);
         const { drag } = await grab(page, MEMBER);
         await drag(60);
         await page.mouse.up();

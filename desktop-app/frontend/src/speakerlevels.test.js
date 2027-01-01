@@ -28,7 +28,7 @@ function world(at) {
       const fails = w.readFails[host];
       await late(w.readMs[host]);
       if (fails) throw new Error('timeout');
-      return { volume: { actual: w.at[host] } };
+      return { value: w.at[host] };
     },
     write: throttle,
   });
@@ -46,9 +46,8 @@ describe('a step from a level just read', () => {
     await w.know(A);
     w.step(A, 1);
     w.step(A, 1);
-    w.step(A, -1);
     await run(10);
-    expect(w.at.a).toBe(21);
+    expect(w.at.a).toBe(22);
     expect(w.reads).toEqual([]);
   });
 
@@ -73,7 +72,8 @@ describe('a step from a level just read', () => {
     w.step(A, -1);
     await run(10_000);
     expect(w.sent).toEqual(['a20', 'a19']);
-    expect(w.reads).toEqual([]);
+    // Asked once the 20 had arrived, not before.
+    expect(w.reads).toEqual(['a']);
   });
 
   it('starts from a level any other slider sent', async () => {
@@ -85,6 +85,211 @@ describe('a step from a level just read', () => {
     await run(10);
     expect(w.sent).toEqual(['a25', 'a24']);
   });
+});
+
+describe('down never makes a speaker louder', () => {
+  // By hand, any time before the press and however fresh the level known is.
+  for (const ago of [0, 10, 500, 2_900, 10_000]) {
+    it(`turned down by hand ${ago} ms before the press`, async () => {
+      const w = world({ a: 40, b: 30 });
+      await w.know(A, B);
+      w.levels.set(A, 41);
+      await run(1_500);
+      Object.assign(w.at, { a: 5, b: 3 });
+      await run(ago);
+      w.step(A, -1);
+      w.step(B, -1, { group: true });
+      await run(10);
+      expect(w.at).toEqual({ a: 4, b: 2 });
+      expect(w.sent).toEqual(['a41', 'a4', 'b2']);
+    });
+  }
+
+  it('turned down by hand in the middle of a series', async () => {
+    const w = world({ a: 40 });
+    w.readMs.a = 30;
+    w.writeMs.a = 30;
+    for (let i = 0; i < 12; i++) {
+      if (i === 6) w.at.a = 5;
+      w.step(A, -1);
+      await run(100);
+    }
+    // 40 to 34, then from 5 on, every press counted.
+    expect(w.sent).toEqual(['a39', 'a38', 'a37', 'a36', 'a35', 'a34', 'a4', 'a3', 'a2', 'a1', 'a0']);
+  });
+
+  it('an answer asked for before the press does not count', async () => {
+    const w = world({ a: 40 });
+    const first = new Promise((r) => { w.answer = r; });
+    let n = 0;
+    const slow = createSpeakerLevels({
+      read: () => (++n === 1 ? first : Promise.resolve({ value: w.at.a })),
+      write: makePerHostThrottle(async (_h, _p, v) => { w.sent.push(v); w.at.a = v; }),
+    });
+    slow.read(A);
+    w.at.a = 5;
+    slow.shift(A, -1, { still: () => true });
+    w.answer({ value: 40 });
+    await run(10);
+    expect(w.sent).toEqual([4]);
+  });
+
+  it('a speaker that still reports the level from before is not turned back up', async () => {
+    const w = world({ a: 60 });
+    const levels = createSpeakerLevels({
+      read: async () => ({ value: 45 }),
+      write: makePerHostThrottle(async (_h, _p, v) => { w.sent.push(v); }, (...args) => levels.heard(...args)),
+    });
+    levels.set(A, 20);
+    await run(50);
+    levels.shift(A, -1, { still: () => true });
+    await run(10);
+    expect(w.sent).toEqual([20, 19]);
+  });
+
+  it('down joins a press on + that waits for an earlier answer: asked again', async () => {
+    const w = world({ a: 40 });
+    const levels = createSpeakerLevels({
+      read: async () => { const v = w.at.a; await new Promise((r) => { setTimeout(r, 300); }); return { value: v }; },
+      write: makePerHostThrottle(async (_h, _p, v) => { w.sent.push(v); }, (...args) => levels.heard(...args)),
+    });
+    levels.shift(A, 1, { still: () => true });
+    await run(100);
+    w.at.a = 5;
+    levels.shift(A, -2, { still: () => true });
+    await run(1_000);
+    expect(w.sent).toEqual([4]);
+  });
+
+  // An answer from before a level was sent, or while it was on its way, says
+  // where the speaker was, not where it is.
+  for (const [name, writeMs, first] of [['still on its way', 5_000, 'write'], ['sent and taken meanwhile', 0, 'read']]) {
+    it(`an answer does not replace a level ${name}`, async () => {
+      const w = world({ a: 60 });
+      const levels = createSpeakerLevels({
+        read: async () => { await new Promise((r) => { setTimeout(r, 100); }); return { value: 60 }; },
+        write: makePerHostThrottle(async () => { await new Promise((r) => { setTimeout(r, writeMs); }); }, (...args) => levels.heard(...args)),
+      });
+      if (first === 'write') levels.set(A, 20);
+      levels.read(A);
+      if (first === 'read') levels.set(A, 20);
+      await run(300);
+      expect(levels.level('a')).toBe(20);
+      await run(10_000);
+      expect(w.sent).toEqual([]);
+    });
+  }
+
+  it('down and up together, down for the most part, count as down', async () => {
+    const w = world({ a: 40 });
+    await w.know(A);
+    w.at.a = 5;
+    w.step(A, -3, { drag: true, group: true });
+    w.step(A, 2, { drag: true, group: true });
+    await run(10);
+    expect(w.sent).toEqual(['a4']);
+  });
+
+  it('presses made during the read go out together, with one read', async () => {
+    const w = world({ a: 40 });
+    await w.know(A);
+    w.readMs.a = 60;
+    for (let i = 0; i < 4; i++) w.step(A, -1);
+    await run(100);
+    expect(w.sent).toEqual(['a36']);
+    expect(w.reads).toEqual(['a']);
+  });
+
+  it('a slider that says a level outright: a key or the wheel down is a press, the pointer is not', async () => {
+    const w = world({ a: 40, b: 40 });
+    await w.know(A, B);
+    Object.assign(w.at, { a: 5, b: 5 });
+    w.levels.slide(A, 40, 39, { pointer: false, still: () => true });
+    w.levels.slide(B, 40, 39, { pointer: true, still: () => true });
+    await run(10);
+    expect(w.at).toEqual({ a: 4, b: 39 });
+    w.levels.slide(A, 4, 5, { pointer: false, still: () => true });
+    await run(10);
+    expect(w.at.a).toBe(5);
+    w.levels.slide(A, 5, 0, { pointer: false, still: () => true });
+    await run(10);
+    expect(w.at.a).toBe(0);
+  });
+});
+
+// Random presses, drags, changes by hand, slow and silent speakers. A level that
+// goes out without a move up since the one before must not be above where the
+// speaker is, as far as its last answer after the press could say.
+describe('down never makes a speaker louder, at random', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    it(`seed ${seed}`, async () => {
+      let x = seed * 7919;
+      const r = () => { x = (x * 48271) % 2147483647; return x / 2147483647; };
+      const pick = (list) => list[Math.floor(r() * list.length)];
+      const at = { a: 40, b: 30, c: 20 };
+      const net = { a: {}, b: {}, c: {} };
+      const ups = { a: 0, b: 0, c: 0 };
+      const answered = { a: 100, b: 100, c: 100 };
+      const way = { a: null, b: null, c: null };
+      const bad = [];
+      let down = 0;
+      const wait = (ms) => new Promise((done) => { setTimeout(done, ms || 0); });
+      const read = async (h) => {
+        const { readMs, early, silent } = net[h];
+        const before = at[h];
+        await wait(readMs);
+        if (silent) throw new Error('timeout');
+        // The speaker may have been asked at any time of the way.
+        answered[h] = early ? before : at[h];
+        return { value: answered[h] };
+      };
+      const throttle = makePerHostThrottle(async (h, _p, v) => {
+        way[h] = v;
+        const { writeMs, refuses } = net[h];
+        await wait(writeMs);
+        way[h] = null;
+        if (refuses) throw new Error('timeout');
+        at[h] = v;
+        answered[h] = v;
+      }, (...args) => levels.heard(...args));
+      const write = Object.assign((h, p, v) => {
+        if (!ups[h]) {
+          down++;
+          // By hand while the answer or a level is on its way: nobody can know.
+          if (v > Math.max(at[h], answered[h], way[h] ?? 0)) bad.push(`${h} ${at[h]} to ${v}`);
+        }
+        ups[h] = 0;
+        throttle(h, p, v);
+      }, throttle);
+      const levels = createSpeakerLevels({ read, write });
+      const boxes = ['a', 'b', 'c'].map((host) => ({ host, port: 8888 }));
+      const move = (b, d, opts) => {
+        if (d > 0) ups[b.host]++;
+        levels.shift(b, d, { still: () => true, ...opts });
+      };
+      for (let i = 0; i < 400; i++) {
+        const b = pick(boxes);
+        const what = r();
+        if (what < 0.2) {
+          at[b.host] = Math.floor(r() * (r() < 0.7 ? 10 : 70));
+          answered[b.host] = Math.min(answered[b.host], at[b.host]);
+        } else if (what < 0.25) {
+          net[b.host] = { readMs: pick([0, 30, 300, 2500]), early: r() < 0.5, silent: r() < 0.1, writeMs: pick([0, 30, 600]), refuses: r() < 0.1 };
+        } else if (what < 0.35) {
+          const drag = { drag: true, group: true };
+          for (let k = 0; k < 4; k++) { const d = pick([-3, -1, 2]); boxes.forEach((o) => move(o, d, drag)); await run(pick([0, 40])); }
+          levels.release();
+        } else {
+          const d = r() < 0.3 ? 1 : -1;
+          const list = r() < 0.5 ? boxes : [b];
+          for (let k = pick([1, 1, 4]); k > 0; k--) { list.forEach((o) => move(o, d, { group: list === boxes })); await run(pick([20, 120])); }
+        }
+        await run(pick([0, 50, 1000, 4000]));
+      }
+      expect(bad).toEqual([]);
+      expect(down).toBeGreaterThan(100);
+    });
+  }
 });
 
 describe('presses while the level is read', () => {
@@ -309,6 +514,7 @@ describe('several speakers at once', () => {
     const w = world({ a: 20, b: 3 });
     await w.know(A, B);
     for (let i = 0; i < 9; i++) w.group(-1);
+    await run(10);
     w.step(B, 1);
     await run(10);
     expect(w.at).toEqual({ a: 11, b: 1 });
@@ -326,7 +532,7 @@ describe('several speakers at once', () => {
 });
 
 describe('a drag', () => {
-  const drag = { drag: true };
+  const drag = { drag: true, group: true };
   it('takes an old level from the speaker, and down counts whenever it answers', async () => {
     const w = world({ a: 40, b: 40 });
     await w.know(A, B);

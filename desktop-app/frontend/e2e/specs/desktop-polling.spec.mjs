@@ -13,7 +13,7 @@
 //   - the status loop (nextStatusDelayMs, STATUS_FAST_MS 5000 on the Music
 //     tab while playing, STATUS_PLAYER_MS 15000 for the UI 2.0 player off that
 //     tab, STATUS_IDLE_MS 15000 otherwise): Status on the current speaker, and
-//     GetQueue + BoxSettings (volume) while the player is on screen;
+//     GetQueue + BoxVolume while the player is on screen;
 //   - the every-speaker poll (15 s): one round of refreshMusicZones (one
 //     GetZoneState per STR speaker, offline ones included) and refreshBoxPlaying
 //     (one Status per online STR speaker), both behind an 8 s debounce. It runs

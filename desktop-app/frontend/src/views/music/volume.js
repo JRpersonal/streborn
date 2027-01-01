@@ -37,6 +37,9 @@ let musicAt = 0;
 // musicHeld is a pointer or a wheel gesture on the slider, from its start to its
 // end. (state.musicVolBusy ends already when the pointer leaves the slider.)
 let musicHeld = false;
+// musicPointer is the pointer alone: then the slider says a level outright, while
+// a key or a wheel notch is a press on - or +.
+let musicPointer = false;
 
 // musicVolUserAt is when the user last sent a level with the slider, its +/-
 // buttons or the wheel (sendMusicVolume). The re-reads after a wake leave a
@@ -138,14 +141,18 @@ function noteMoved(target, host, v) {
 // moves by as much as the slider did, so its balance stays as the user set it.
 function moveMusicVolume(box, pct) {
   const target = currentPairTarget();
+  const from = musicAt;
+  const by = pct - from;
+  musicAt = pct;
+  if (!by && (target || !musicPointer)) return;
   if (!target) {
-    noteMoved(null, box.host, pct);
-    speakerLevels.set(box, pct);
+    speakerLevels.slide(box, from, pct, {
+      pointer: musicPointer,
+      still: () => sameBoxIdentity(state.currentBox, box),
+      moved: (v) => noteMoved(null, box.host, v),
+    });
     return;
   }
-  const by = pct - musicAt;
-  musicAt = pct;
-  if (!by) return;
   for (const b of target.halves) {
     if (pct === 0) {
       noteMoved(target, b.host, 0);
@@ -284,7 +291,7 @@ export async function syncMusicTabVolumeFromBox() {
     // buttons, and it must still update on a speaker whose volume the poll is
     // holding off or whose level has not changed.
     if (data && Date.now() >= (state.muteUntil || 0) && !mainMuteIsGroups()) {
-      renderMuteState(data.volume && data.volume.muted);
+      renderMuteState(data.muted);
     }
   } catch {}
 }
@@ -320,7 +327,7 @@ export async function loadMusicTabVolume() {
       showVolumeValue(musicVolValEl, '--', t);
     }
     paintMusicVolume();
-    if (data && !mainMuteIsGroups()) renderMuteState(data.volume && data.volume.muted);
+    if (data && !mainMuteIsGroups()) renderMuteState(data.muted);
   } catch {}
 }
 
@@ -412,11 +419,14 @@ export function mountVolume() {
       }
       state.musicVolBusy = false;
       state.musicVolUntil = Date.now() + 1200;
+      if (!musicBoxes().some((b) => speakerLevels.waits(b.host))) paintMusicVolume();
     };
     // Let go beside the slider, only the window hears it.
     musicVolEl.addEventListener('pointerdown', () => {
       beginBusy();
+      musicPointer = true;
       const letGo = () => {
+        musicPointer = false;
         window.removeEventListener('pointerup', letGo);
         window.removeEventListener('pointercancel', letGo);
         endBusy();
