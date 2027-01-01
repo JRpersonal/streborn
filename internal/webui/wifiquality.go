@@ -191,6 +191,23 @@ func (s *Server) wifiUploadBusy() (done func()) {
 	return s.wifiQ.beginUpload(time.Now)
 }
 
+// uploadWithin reports whether an upload runs or ended less than d ago.
+func (q *wifiQuality) uploadWithin(d time.Duration, now time.Time) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.uploads > 0 || (!q.uploadEnd.IsZero() && now.Sub(q.uploadEnd) < d)
+}
+
+// UpdateBusy reports whether this speaker takes part in an update right now: it
+// receives one (STR, its Spotify engine, the speaker's own firmware) or did so
+// less than settle ago, it updates itself, or it drives an "update all" run for
+// the other speakers. A restart the agent starts on its own stays away from
+// all of them.
+func (s *Server) UpdateBusy(settle time.Duration) bool {
+	return s.wifiQ.uploadWithin(settle, time.Now()) ||
+		s.otaSt().updating() || s.selfUpd.isBusy() || s.fleet.running()
+}
+
 func (q *wifiQuality) beginUpload(clock func() time.Time) func() {
 	q.mu.Lock()
 	q.uploads++

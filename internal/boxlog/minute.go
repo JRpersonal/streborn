@@ -6,37 +6,39 @@ import (
 	"time"
 )
 
-// The firmware's own minute.
+// A minute without a timer.
 //
-// BoseApp logs the Wi-Fi signal quality once a minute, in standby too
-// ("WiFiSignalStrengthDBMToQuality - RSSI Level dbm=-50 quality=Excellent").
-// A diagnostic bundle from an ST20 whose standby clock froze in the night
-// (#841, 2026-11-13) has the line every minute right up to the morning. The
-// agent reads every one of those lines already, so a check that has to run
-// now and then in a long standby can ride on it instead of a timer of its
-// own: nothing extra wakes up, and the line stops when the firmware stops.
+// The firmware writes its syslog in standby too, several lines a second, and
+// the agent reads every one of them already. So a check that has to run now
+// and then in a long standby can ride on them instead of a timer of its own:
+// nothing extra wakes up, and it stops when the firmware stops logging.
+//
+// Any line counts, whatever it says. The hook first rode on BoseApp's
+// once-a-minute Wi-Fi signal line, which a speaker on a network cable never
+// writes: an ST20 on a cable logged 6.4 million lines in 79 hours and not one
+// of those, so its frozen standby clock was never looked at (#841,
+// 2027-01-01).
 
-// SetMinuteHandler installs the hook for the firmware's once-a-minute line.
-// It runs on the reader's goroutine, so it must return at once. Set before
-// Run; nil disables it.
+// minuteGap is the least time between two calls of the minute hook.
+const minuteGap = time.Minute
+
+// SetMinuteHandler installs the hook that is called about once a minute while
+// the firmware logs. It runs on the reader's goroutine, so it must return at
+// once. Set before Run; nil disables it.
 func (r *Reader) SetMinuteHandler(h func(at time.Time)) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.minuteHandler = h
 }
 
-// fireMinute hands the Wi-Fi quality line to the minute hook.
-func (r *Reader) fireMinute(ev Event) {
-	if ev.Class != ClassWiFiQuality {
-		return
+// minuteDueLocked returns the minute hook when this line is the one to call it
+// for, nil otherwise. r.mu is held.
+func (r *Reader) minuteDueLocked(now time.Time) func(at time.Time) {
+	if r.minuteHandler == nil || (!r.lastMinute.IsZero() && now.Sub(r.lastMinute) < minuteGap) {
+		return nil
 	}
-	r.mu.Lock()
-	h := r.minuteHandler
-	r.mu.Unlock()
-	if h != nil {
-		h(ev.At)
-	}
-	r.fireWiFiQuality(ev)
+	r.lastMinute = now
+	return r.minuteHandler
 }
 
 // WiFiQuality is one of the firmware's once-a-minute Wi-Fi readings with its
@@ -80,6 +82,9 @@ func ParseWiFiQualityDBM(msg string) (int, bool) {
 
 // fireWiFiQuality hands the line's reading to the quality hook.
 func (r *Reader) fireWiFiQuality(ev Event) {
+	if ev.Class != ClassWiFiQuality {
+		return
+	}
 	r.mu.Lock()
 	h := r.wifiQualityHandler
 	r.mu.Unlock()

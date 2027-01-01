@@ -31,6 +31,8 @@ type darkCase struct {
 	noHooks   bool
 	noRestart bool
 	restartOK bool
+	// holdNudge and holdRestart make that step wait
+	holdNudge, holdRestart bool
 }
 
 type darkRun struct {
@@ -54,6 +56,12 @@ func runDarkWatch(c darkCase) darkRun {
 		},
 		Recover: func(context.Context) bool { r.nudges++; return true },
 		Restart: func(context.Context) bool { r.restarts++; return c.restartOK },
+	}
+	hooks.Hold = func(restart bool) string {
+		if restart && c.holdRestart || !restart && c.holdNudge {
+			return "an alarm"
+		}
+		return ""
 	}
 	if c.noRestart {
 		hooks.Restart = nil
@@ -124,6 +132,12 @@ func TestDarkWatchSteps(t *testing.T) {
 		{"stuck, the restart hook declines",
 			darkCase{frames: []panelSample{sampleBose01, sampleBose01, sampleBose01, sampleBose01}, expected: on},
 			darkRun{verdict: darkStuck, nudges: 1, restarts: 1, looks: 4}},
+		{"stuck, a snoozed alarm holds the nudge",
+			darkCase{frames: []panelSample{sampleClock1, sampleClock1}, expected: on, holdNudge: true},
+			darkRun{verdict: darkHeld, looks: 2}},
+		{"stuck, an update holds the restart",
+			darkCase{frames: []panelSample{sampleClock1, sampleClock1, sampleClock1, sampleClock1}, expected: on, holdRestart: true},
+			darkRun{verdict: darkHeld, nudges: 1, looks: 4}},
 		{"stuck, no restart hook wired",
 			darkCase{frames: []panelSample{sampleBose01, sampleBose01, sampleBose01}, expected: on, noRestart: true},
 			darkRun{verdict: darkStuck, nudges: 1, looks: 3}},

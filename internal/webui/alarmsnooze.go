@@ -769,6 +769,14 @@ type alarmRingView struct {
 	Snoozes      int    `json:"snoozes,omitempty"`
 }
 
+// AlarmWaiting reports whether an alarm is snoozed or just starting. Both live
+// in RAM only: a restart would lose the alarm, and a standby ends it.
+func (s *Server) AlarmWaiting() bool {
+	s.ring.mu.Lock()
+	defer s.ring.mu.Unlock()
+	return s.ring.active && (!s.ring.armed || !s.ring.snoozeUntil.IsZero())
+}
+
 // ringView is nil when no alarm rings.
 func (s *Server) ringView() *alarmRingView {
 	s.ring.mu.Lock()

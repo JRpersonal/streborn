@@ -17,7 +17,8 @@ package main
 // surprise: the speaker must be in standby right now, up for at least 15
 // minutes, and not restarted for this reason in the last 24 hours (a stamp on
 // NAND, written before the restart; a stamp that cannot be written means no
-// restart). Every way out is logged.
+// restart). Every way out is logged. An alarm that is snoozed or about to ring, and an update
+// this speaker takes part in, only put it off (stuckDisplayHold).
 
 import (
 	"context"
@@ -29,6 +30,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/JRpersonal/streborn/internal/alarm"
 	"github.com/JRpersonal/streborn/internal/webui"
 )
 
@@ -41,6 +43,12 @@ const (
 	// stuckDisplayMinUptime keeps a speaker that just booted from being
 	// restarted again (the same boot-loop guard as the memory guard).
 	stuckDisplayMinUptime = 15 * time.Minute
+	// stuckDisplayAlarmGap keeps the restart away from an alarm that is about
+	// to ring: a speaker needs a few minutes until it can play again.
+	stuckDisplayAlarmGap = 20 * time.Minute
+	// stuckDisplayUploadGap keeps it away from an upload, and from the
+	// firmware installing one it just received.
+	stuckDisplayUploadGap = 30 * time.Minute
 )
 
 // stuckDisplayRestart is what the restart needs. Fields, so the rules are
@@ -90,6 +98,38 @@ func (r stuckDisplayRestart) run(ctx context.Context) bool {
 		return false
 	}
 	return true
+}
+
+// stuckDisplayBusy is what the hold asks the web server.
+type stuckDisplayBusy interface {
+	// AlarmWaiting: an alarm is snoozed or just starting. It lives in RAM
+	// only, and a speaker going to standby ends it.
+	AlarmWaiting() bool
+	// UpdateBusy: this speaker receives, fetches or hands out an update, or
+	// received something less than settle ago.
+	UpdateBusy(settle time.Duration) bool
+}
+
+// stuckDisplayHold names what the nudge (restart false) or the restart (true)
+// of a stuck display has to wait for, "" for nothing. The nudge is a standby,
+// which the speaker may report like a switch-off, so it waits for a snoozed
+// alarm too; an update or a later alarm is no trouble for it.
+func stuckDisplayHold(busy stuckDisplayBusy, alarms *alarm.Store, restart bool, now time.Time) string {
+	if busy != nil && busy.AlarmWaiting() {
+		return "an alarm is snoozed or just starting"
+	}
+	if !restart {
+		return ""
+	}
+	if busy != nil && busy.UpdateBusy(stuckDisplayUploadGap) {
+		return "an update is running or ended a moment ago"
+	}
+	if alarms != nil {
+		if at, _, ok := alarms.Get().NextFire(now); ok && at.Sub(now) < stuckDisplayAlarmGap {
+			return "an alarm is about to ring"
+		}
+	}
+	return ""
 }
 
 // readStuckDisplayStamp reads the time of the last restart for a stuck

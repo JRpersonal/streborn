@@ -126,10 +126,12 @@ type Reader struct {
 	webKeyHandler  Handler
 	// comboHandler hears the firmware's key combination countdown.
 	comboHandler func(at time.Time)
-	// minuteHandler hears the firmware's once-a-minute Wi-Fi quality line
-	// (minute.go).
+	// minuteHandler is called about once a minute while the firmware logs,
+	// lastMinute is its last call (minute.go).
 	minuteHandler func(at time.Time)
-	// wifiQualityHandler hears the same line with its dBm read (minute.go).
+	lastMinute    time.Time
+	// wifiQualityHandler hears the firmware's Wi-Fi quality line with its dBm
+	// read (minute.go).
 	wifiQualityHandler WiFiQualityHandler
 	// usbDiskHandler hears the kernel's USB disk lines (usbdisk.go).
 	usbDiskHandler USBDiskHandler
@@ -292,7 +294,11 @@ func (r *Reader) handleLine(line string, now time.Time) {
 	r.mu.Lock()
 	r.lastLine = now
 	r.linesSeen++
+	minute := r.minuteDueLocked(now)
 	r.mu.Unlock()
+	if minute != nil {
+		minute(now)
+	}
 	r.noteDisplayLine(line)
 	r.noteBoseAppPID(line)
 	r.noteSysCtlrLine(line, now)
@@ -309,7 +315,7 @@ func (r *Reader) handleLine(line string, now time.Time) {
 		r.firePower(fev)
 		r.firePlayFailure(fev)
 		r.fireUnderrun(fev)
-		r.fireMinute(fev)
+		r.fireWiFiQuality(fev)
 		r.fireUSBDisk(fev)
 		r.noteWiFiDrop(fev)
 	}

@@ -761,7 +761,10 @@ func (a *agent) buildMarge() error {
 	// go of the panel or after a power-off is logged and nudged once, and a
 	// display the nudge does not bring back gets one restart while the
 	// speaker sleeps (#841, #1784; clocknudge.go, stuckdisplay.go).
-	oled.SetDarkPanelHooks(darkPanelHooks(boxapi.New(a.flags.boxHost), logger.With("comp", "standbyclock")))
+	oled.SetDarkPanelHooks(darkPanelHooks(boxapi.New(a.flags.boxHost), a.alarmStore, logger.With("comp", "standbyclock")))
+	// standby_clock_watch: whether those looks ran and what they found. A look
+	// that finds a working clock writes no log line (#841).
+	webui.RegisterDebugSection("standby_clock_watch", func() any { return oled.PanelWatchSnapshot() })
 	if strings.HasPrefix(bootReason, "box-boot") {
 		armRestoreNotice(time.Now())
 	}
@@ -1769,10 +1772,10 @@ func (a *agent) buildBoxLink() error {
 	// the two origins (cmd/agent/powergate.go); the standby gate is the
 	// dispatcher's own (STR's source was the active one).
 	keyTrace.SetPowerHandler(wsHandler.OnBoxPowerEvent)
-	// The firmware's once-a-minute line carries the look at the standby
-	// clock in a long standby, so it needs no timer of its own (#841).
+	// The firmware's log lines carry the look at the standby clock in a long
+	// standby, about once a minute, so it needs no timer of its own (#841).
 	keyTrace.SetMinuteHandler(oled.StandbyMinute)
-	// The same line carries the firmware's dBm reading: the Wi-Fi signal
+	// The once-a-minute Wi-Fi line carries the firmware's dBm reading: the Wi-Fi signal
 	// history files it with what the speaker was doing then, so the app's
 	// Wi-Fi symbol no longer turns red on a speaker that merely plays (#1587).
 	keyTrace.SetWiFiQualityHandler(func(q boxlog.WiFiQuality) {
