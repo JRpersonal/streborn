@@ -32,6 +32,16 @@ func (c *consoleInputState) forget() {
 	c.mu.Unlock()
 }
 
+// forgetLeft drops the remembered input and the one the speaker left last: it
+// left that one by itself (tvwake.go). With only the first gone, a moment of
+// INVALID_SOURCE within consoleInputViaInvalid of the switch would have note
+// take the radio for STR's takeover after all.
+func (c *consoleInputState) forgetLeft() {
+	c.mu.Lock()
+	c.back, c.left = consoleInput{}, consoleInput{}
+	c.mu.Unlock()
+}
+
 // take hands out the remembered input once, if it is not older than
 // consoleInputBackTTL.
 func (c *consoleInputState) take(now time.Time) (consoleInput, bool) {

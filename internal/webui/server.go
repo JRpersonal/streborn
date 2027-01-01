@@ -120,12 +120,10 @@ type Server struct {
 	// tvWake follows a soundbar the TV wakes right after the radio was
 	// switched off (tvwake.go). keySinceFn is the key trace's word on a
 	// person at the keys, activitySinceFn the bus's userActivityUpdate frames,
-	// tvReturnHook what the agent drops when STR selects the TV again,
 	// ownWriteFn a test seam (nil = ownBoxWriteSince).
 	tvWake          tvWake
 	keySinceFn      func(since time.Time) (key string, known bool)
 	activitySinceFn func(since time.Time) []time.Time
-	tvReturnHook    func()
 	ownWriteFn      func(offAt, since time.Time) string
 	// stationVol learns and applies a per-station volume offset
 	// (stationvolume.go, own mutex). stationVolumePath overrides its NAND
