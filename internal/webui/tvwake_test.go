@@ -30,12 +30,10 @@ type soundbar struct {
 	source   string
 	station  string
 	selected []string
-	refuses  bool
 	key      string    // the newest key the trace reported
 	keyAt    time.Time // when it reported it
 	noTrace  bool
 	frames   []time.Time // the bus's userActivityUpdate frames
-	rescues  int         // how often the first-press rescue was dropped
 	zone     boxapi.Zone
 	zoneErr  error
 	// reads counts the requests to the speaker.
@@ -57,10 +55,6 @@ func newSoundbar() *soundbar {
 	}
 	b.s.consoleIn.selectFn = func(_ context.Context, item string) error {
 		b.selected = append(b.selected, item)
-		if b.refuses {
-			return errors.New("box /select: 1005 UNKNOWN_SOURCE_ERROR")
-		}
-		b.to("PRODUCT")
 		return nil
 	}
 	b.s.SetKeySinceFn(func(since time.Time) (string, bool) {
@@ -82,7 +76,6 @@ func newSoundbar() *soundbar {
 		}
 		return out
 	})
-	b.s.SetTVReturnHook(func() { b.rescues++ })
 	// The ledger of STR's box writes is shared by the package's tests and runs
 	// on the real clock; TestOwnBoxWriteSince covers it.
 	b.s.ownWriteFn = func(time.Time, time.Time) string { return "" }
@@ -155,7 +148,7 @@ func (b *soundbar) tvWakes(gap, back time.Duration) {
 	}
 }
 
-// The fourteen wakes of the two bundles that followed a radio switched off, as
+// The 24 wakes of the three bundles that followed a radio switched off, as
 // logged. For the one at 9.1 s the wake line was gone from the log: both values
 // come from the firmware's own lines and are good to about 0.1 s.
 func TestTVWakeMeasuredCases(t *testing.T) {
@@ -167,6 +160,16 @@ func TestTVWakeMeasuredCases(t *testing.T) {
 		{8910 * time.Millisecond, 2398 * time.Millisecond},
 		{9100 * time.Millisecond, 2400 * time.Millisecond},
 		{10923 * time.Millisecond, 2390 * time.Millisecond},
+		{4911 * time.Millisecond, 2380 * time.Millisecond},
+		{7608 * time.Millisecond, 2409 * time.Millisecond},
+		{8481 * time.Millisecond, 2403 * time.Millisecond},
+		{13762 * time.Millisecond, 2416 * time.Millisecond},
+		{3695 * time.Millisecond, 0},
+		{5933 * time.Millisecond, 0},
+		{6392 * time.Millisecond, 0},
+		{6644 * time.Millisecond, 0},
+		{7722 * time.Millisecond, 0},
+		{29762 * time.Millisecond, 0},
 		{4141 * time.Millisecond, 0},
 		{4596 * time.Millisecond, 0},
 		{9138 * time.Millisecond, 0},
@@ -189,25 +192,27 @@ func TestTVWakeMeasuredCases(t *testing.T) {
 					}
 					return
 				}
-				want := `<ContentItem source="PRODUCT" sourceAccount="TV"></ContentItem>`
-				if len(b.selected) != 1 || b.selected[0] != want {
-					t.Fatalf("selected %q, want the TV once; log:\n%s", b.selected, b.logs.String())
+				// It takes a picture away that is there (see tvwake.go).
+				if len(b.selected) != 0 {
+					t.Fatalf("selected %q, want nothing", b.selected)
 				}
-				if got := b.logs.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, "reached=true") {
-					t.Fatalf("want one line saying it is back on the TV:\n%s", got)
+				if got := b.logs.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, "by itself") || !strings.Contains(got, "account=TV") {
+					t.Fatalf("want one line saying it went by itself and from which input:\n%s", got)
 				}
-				if b.rescues != 1 || !b.s.userStoppedAfter(time.Now().Add(-2*time.Minute)) {
-					t.Fatal("the recoveries would bring the station back")
+				// Nobody stopped anything: what brings a dropped station back
+				// must not be told so.
+				if b.s.userStoppedAfter(time.Now().Add(-2 * time.Minute)) {
+					t.Fatal("noted a stop nobody asked for")
 				}
 			})
 		})
 	}
 }
 
-// Anything a person or STR may be behind leaves the radio playing, with one
-// line saying why.
-func TestTVWakeLeavesTheRadioAlone(t *testing.T) {
-	// fits is the sequence that is stepped in on, with one thing that happens
+// Anything a person or STR may be behind is not taken for the speaker's own
+// switch, with one line saying why.
+func TestTVWakeNamesTheDoubt(t *testing.T) {
+	// fits is the speaker's own sequence, with one thing that happens
 	// while the speaker is on the TV.
 	fits := func(onTV func(t *testing.T, b *soundbar)) func(*testing.T, *soundbar) {
 		return func(t *testing.T, b *soundbar) {
@@ -304,7 +309,6 @@ func TestTVWakeLeavesTheRadioAlone(t *testing.T) {
 		{"a group wake", fits(func(_ *testing.T, b *soundbar) { b.s.groupWake.episodeUntil = time.Now().Add(time.Minute) }), "STR is waking"},
 		{"a muted wake", fits(func(_ *testing.T, b *soundbar) { b.s.newPlayLevel.muting = true }), "STR is waking"},
 		{"a folder", fits(func(_ *testing.T, b *soundbar) { b.s.queue = &playQueue{active: true} }), "a folder plays"},
-		{"a command in progress", fits(func(_ *testing.T, b *soundbar) { b.s.boxCmdMu.Lock() }), "STR is starting"},
 		{"a stored group", fits(func(t *testing.T, b *soundbar) {
 			store, err := zones.Load(t.TempDir() + "/zone.json")
 			if err != nil {
@@ -330,8 +334,8 @@ func TestTVWakeLeavesTheRadioAlone(t *testing.T) {
 				tc.run(t, b)
 				time.Sleep(time.Minute)
 				synctest.Wait()
-				if len(b.selected) != 0 || b.rescues != 0 {
-					t.Fatalf("stepped in: selected %q; log:\n%s", b.selected, b.logs.String())
+				if len(b.selected) != 0 {
+					t.Fatalf("selected %q; log:\n%s", b.selected, b.logs.String())
 				}
 				got := b.logs.String()
 				if tc.want == "" {
@@ -340,7 +344,7 @@ func TestTVWakeLeavesTheRadioAlone(t *testing.T) {
 					}
 					return
 				}
-				if strings.Count(got, "\n") != 1 || !strings.Contains(got, "leaving it there") || !strings.Contains(got, tc.want) {
+				if strings.Count(got, "\n") != 1 || strings.Contains(got, "by itself") || !strings.Contains(got, tc.want) {
 					t.Fatalf("want one line with %q:\n%s", tc.want, got)
 				}
 			})
@@ -348,29 +352,20 @@ func TestTVWakeLeavesTheRadioAlone(t *testing.T) {
 	}
 }
 
-// One wake, one try: a speaker that goes to the radio again, or that refuses
-// the input, is not asked a second time.
-func TestTVWakeStepsInOncePerWake(t *testing.T) {
+// One wake, one line: a speaker that goes to the TV and the radio again after it
+// is somebody at the keys.
+func TestTVWakeJudgedOncePerWake(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		b := newSoundbar()
 		b.tvWakes(5*time.Second, 2400*time.Millisecond)
 		time.Sleep(2 * time.Second)
-		synctest.Wait()
+		b.to("PRODUCT")
+		time.Sleep(time.Second)
 		b.radio(tvTestStation)
 		time.Sleep(time.Minute)
 		synctest.Wait()
-		if len(b.selected) != 1 {
-			t.Fatalf("selected %q, want once", b.selected)
-		}
-	})
-	synctest.Test(t, func(t *testing.T) {
-		b := newSoundbar()
-		b.refuses = true
-		b.tvWakes(5*time.Second, 2400*time.Millisecond)
-		time.Sleep(time.Minute)
-		synctest.Wait()
-		if len(b.selected) != 1 || !strings.Contains(b.logs.String(), "refused the TV input") {
-			t.Fatalf("selected %q, want one try and a line:\n%s", b.selected, b.logs.String())
+		if got := b.logs.String(); strings.Count(got, "\n") != 1 || len(b.selected) != 0 {
+			t.Fatalf("selected %q, want one line and nothing selected:\n%s", b.selected, got)
 		}
 	})
 }
@@ -384,13 +379,12 @@ func TestTVWakeWithTheRealKeyTrace(t *testing.T) {
 		webKey = `Oct 10 12:59:32 ginger local0.info BoseApp[1943]: [(002170):WebClientTO:INFO]ProcessKey: key = 12 state = 0`
 	)
 	for _, tc := range []struct {
-		name     string
-		web      bool
-		selected int
-		want     string
+		name string
+		web  bool
+		want string
 	}{
-		{"nobody pressed", false, 1, "selected the TV input again"},
-		{"a key over /key", true, 0, "a key was reported: PRESET_1"},
+		{"nobody pressed", false, "by itself"},
+		{"a key over /key", true, "a key was reported: PRESET_1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -412,8 +406,8 @@ func TestTVWakeWithTheRealKeyTrace(t *testing.T) {
 				b.radio(tvTestStation)
 				time.Sleep(time.Minute)
 				synctest.Wait()
-				if len(b.selected) != tc.selected || !strings.Contains(b.logs.String(), tc.want) {
-					t.Fatalf("selected %q, want %d; log:\n%s", b.selected, tc.selected, b.logs.String())
+				if len(b.selected) != 0 || !strings.Contains(b.logs.String(), tc.want) {
+					t.Fatalf("selected %q, want nothing and %q:\n%s", b.selected, tc.want, b.logs.String())
 				}
 			})
 		})

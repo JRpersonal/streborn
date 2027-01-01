@@ -712,6 +712,32 @@ made and for five minutes after (`desktop-app/frontend/src/consolehint.js`,
 diagnostic file, `software_update_events` carries `sinceZoneChangeMs`, the time
 from the last zone update to the failure.
 
+## A SoundTouch 300 the TV wakes can go back to the radio, and selecting TV then can cost the picture
+
+Radio plays, the soundbar is switched off, the television wakes it (#3004,
+three bundles of one owner, 27.0.6). In 9 of 24 such wakes the bus showed
+`STANDBY -> PRODUCT` and 2.38 to 2.45 s later
+`PRODUCT -> LOCAL_INTERNET_RADIO` with the station from before. STR had sent
+nothing and no key was logged. How long the soundbar was off does not decide
+it: 3.9 to 13.8 s in the nine, 3.7 to 30.4 s in the others. All five wakes that
+followed a TV session instead of the radio stayed on the TV, too few to prove
+that the last source decides.
+
+**Selecting TV is not a safe repair.** The owner selected TV after such a
+switch, with STR's page (`/select` `PRODUCT`, `sourceAccount="TV"`) and with the
+Bose remote. The soundbar showed TV, and the television dropped its picture and
+reported no signal on the HDMI port the soundbar hangs on. The same selection
+was fine when the radio had been playing since before the television came on. So
+the television seems to take the selection for a request to show the soundbar's
+own port (HDMI-CEC). That is an inference: the speaker's log has no line about
+HDMI or CEC. The selections after a switch came 10 to 43 s later; an earlier one
+has not been tried. Since both ways in end the same, no other command is known
+that gives the TV sound back without that risk.
+
+STR therefore only logs such a switch (`tv wake:` lines,
+`internal/webui/tvwake.go`). What works meanwhile: leave the radio on, switch
+the television on, then select TV.
+
 ## No battery-backed clock: TLS breaks after a cold boot
 
 SoundTouch speakers have no battery-backed RTC. On a cold boot the kernel
