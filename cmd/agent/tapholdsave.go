@@ -552,7 +552,7 @@ func (h *presetWsHandler) noteTap(key int, at time.Time) {
 	if h.holdSaver == nil || !h.holdSaver.tapHoldEnabled() {
 		return
 	}
-	h.holdSaver.NoteTap(key, at, h.isOwnSelection(key), func() webui.PlayingSnapshot {
+	h.holdSaver.NoteTap(key, at, h.isOwnSelection(key, at), func() webui.PlayingSnapshot {
 		doc := h.nowPlaying.before(at.Add(-tapNowPlayingGuard))
 		if h.snapshotFn == nil {
 			return webui.PlayingSnapshot{Code: "no-web-server"}
@@ -562,11 +562,11 @@ func (h *presetWsHandler) noteTap(key int, at time.Time) {
 }
 
 // isOwnSelection is ownSelection with the test seam.
-func (h *presetWsHandler) isOwnSelection(key int) bool {
+func (h *presetWsHandler) isOwnSelection(key int, at time.Time) bool {
 	if h.ownSelectionFn != nil {
 		return h.ownSelectionFn(key)
 	}
-	return ownSelection(key)
+	return ownSelection(key, at)
 }
 
 // playTapHoldSlot plays slot after a tap+hold of key, superseding the tap's

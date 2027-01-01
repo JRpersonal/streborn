@@ -40,7 +40,7 @@ func (c *Client) handleMessage(ctx context.Context, data []byte) {
 		c.logger.Debug("box ws xml parse error", "err", err)
 	}
 	if f.NowPlaying != nil {
-		c.noteNowPlayingFrame(data)
+		c.noteNowPlayingFrame(data, FrameTime(ctx, time.Now()))
 	}
 
 	c.trackSource(ctx, s, &f)
@@ -76,14 +76,14 @@ func (c *Client) sniffSkipFailure(ctx context.Context, s string) bool {
 		// press. Without this the remote's skip keys fired the thumb webhook as
 		// well: reported on 2026-08-06, "my ST20s do skip through songs using
 		// the remote, but doing so also triggers the webhook" (#536).
-		c.noteExplainedActivity()
+		c.noteExplainedActivity(FrameTime(ctx, time.Now()))
 		c.noteSkipFailure()
 		if c.handler != nil {
 			c.handler.OnRemoteSkip(ctx, true)
 		}
 		return true
 	case strings.Contains(s, "QPLAY_SKIP_PREV_FAILED"):
-		c.noteExplainedActivity()
+		c.noteExplainedActivity(FrameTime(ctx, time.Now()))
 		c.noteSkipFailure()
 		if c.handler != nil {
 			c.handler.OnRemoteSkip(ctx, false)
@@ -404,13 +404,13 @@ func (c *Client) handleTypedFrame(ctx context.Context, f *gabboFrame, s string, 
 		// it explains the userActivity ping that arrives with it and must not be
 		// mistaken for a thumb press.
 		known = true
-		c.noteExplainedActivity()
+		c.noteExplainedActivity(FrameTime(ctx, time.Now()))
 	case f.VolumeUpdated != nil:
 		// A volume change is identifiable activity: the box emits a
 		// userActivityUpdate alongside it, so mark this as "explained" and the
 		// thumb heuristic will not treat that ping as a thumb press.
 		known = true
-		c.noteExplainedActivity()
+		c.noteExplainedActivity(FrameTime(ctx, time.Now()))
 		c.handleVolumeUpdated(ctx, f)
 	case f.UserActivity != nil:
 		// The remote thumbs keys surface ONLY as this generic ping (no up/down
@@ -480,7 +480,7 @@ func (c *Client) handleTypedFrame(ctx context.Context, f *gabboFrame, s string, 
 
 // handlePowerState is the powerState case of handleTypedFrame.
 func (c *Client) handlePowerState(ctx context.Context, f *gabboFrame, data []byte) {
-	c.noteExplainedActivity()
+	c.noteExplainedActivity(FrameTime(ctx, time.Now()))
 	standby := strings.Contains(f.PowerState.Inner, "STANDBY")
 	// INFO with the resolved direction: a real power press surfaces here, while
 	// a self-wake (zone / stereo pair) surfaces instead as the DO_NOT_RESUME
@@ -534,7 +534,7 @@ func (c *Client) handleVolumeUpdated(ctx context.Context, f *gabboFrame) {
 // handleNowPlayingUpdate is the case of handleTypedFrame for a nowPlaying
 // frame that carries no now-selection.
 func (c *Client) handleNowPlayingUpdate(ctx context.Context, f *gabboFrame, data []byte) {
-	c.noteExplainedActivity()
+	c.noteExplainedActivity(FrameTime(ctx, time.Now()))
 	c.logger.Debug("box ws phase: nowPlaying event", "preview", preview(data, 200))
 	// STOP_STATE in a nowPlaying update is the box reporting that playback
 	// was stopped (the user pressed stop on the remote/box). Read from the
@@ -542,7 +542,7 @@ func (c *Client) handleNowPlayingUpdate(ctx context.Context, f *gabboFrame, data
 	// longer trip it. INFO, not DEBUG: stops are rare and this is the signal
 	// the re-push decision hinges on, so it must be visible in a bundle.
 	if f.NowPlaying.playStatus() == "STOP_STATE" && c.handler != nil {
-		if teardown, why := c.stopStateIsTeardown(f.NowPlaying); teardown {
+		if teardown, why := c.stopStateIsTeardown(f.NowPlaying, FrameTime(ctx, time.Now())); teardown {
 			// Not a user stop: the box tore its own UPNP source down (a preset
 			// switch or an involuntary stream drop). Firing OnUserStop here
 			// latched a phantom user-stop that killed the drop recovery and the
@@ -817,7 +817,7 @@ func (c *Client) handleSelection(ctx context.Context, pe *wsPreset, data []byte)
 	// A preset / now-selection change is identifiable activity (the user
 	// recalled a preset); it explains any accompanying userActivity, so the
 	// thumb heuristic must not fire on a preset press.
-	c.noteExplainedActivity()
+	c.noteExplainedActivity(FrameTime(ctx, time.Now()))
 
 	var slot int
 	_, _ = fmt.Sscanf(pe.ID, "%d", &slot)
@@ -838,7 +838,9 @@ func (c *Client) handleSelection(ctx context.Context, pe *wsPreset, data []byte)
 	// for those sent the analysis of #1339 looking for a person at the keys
 	// when the app had started the preset 13 ms earlier.
 	msg := "preset selected on the speaker (keys, remote or another app)"
-	if boxwrites.OwnSelectionWithin(slot, ownSelectionEchoWindow) {
+	now := time.Now()
+	at := FrameTime(ctx, now)
+	if boxwrites.OwnSelectionAt(slot, at, ownSelectionEchoWindow) {
 		msg = "preset selected by STR's own command (the speaker echoing it)"
 	}
 	c.logger.Info(msg,
@@ -846,6 +848,7 @@ func (c *Client) handleSelection(ctx context.Context, pe *wsPreset, data []byte)
 		"location", pe.ContentItem.Location,
 		"source", pe.ContentItem.Source,
 		"title", pe.ContentItem.ItemName,
+		"waitedMs", now.Sub(at).Milliseconds(),
 	)
 	// Remember what the box is acting on, so an error frame arriving a moment
 	// later is recorded against this selection instead of standing alone (#600).
@@ -853,7 +856,7 @@ func (c *Client) handleSelection(ctx context.Context, pe *wsPreset, data []byte)
 	// Stamp the press so the STOP_STATE this switch teardown emits a moment later
 	// is recognised as teardown, not a user stop (see stopStateIsTeardown).
 	c.mu.Lock()
-	c.lastPresetPressAt = time.Now()
+	c.lastPresetPressAt = at
 	c.mu.Unlock()
 	if c.handler != nil {
 		c.handler.OnPresetSelected(ctx, slot,

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxwrites"
@@ -102,6 +103,10 @@ type Client struct {
 	// read timeout, so the next "connected" phase marker logs at Debug instead
 	// of churning the NAND log. Only touched from the Run loop goroutine.
 	prevEndedIdle bool
+	// unhandled counts the frames read from the socket whose handlers have
+	// not finished (frametime.go). The thumb heuristic waits for them: the
+	// frame that explains a key frame may be among them.
+	unhandled atomic.Int32
 	// connected is true while runOnce holds a live socket. Read by Connected
 	// so a consumer with a second origin for a bus signal (cmd/agent's syslog
 	// ring) can tell whether the bus's own report may still arrive. Guarded
@@ -235,6 +240,7 @@ type Client struct {
 	// OnThumbActivity once, debounced. See noteExplainedActivity / noteUserActivity.
 	thumbMu        sync.Mutex
 	thumbPending   *time.Timer
+	thumbPendingAt time.Time // when the frame behind thumbPending arrived
 	thumbExplained time.Time
 	thumbLastFire  time.Time
 	// lastUserActivityLog debounces the INFO log of an incoming userActivity
@@ -977,30 +983,41 @@ func (c *Client) runOnce(ctx context.Context) error {
 		}
 	}()
 
-	// Reader Loop
+	// The socket is read on its own goroutine so that every frame gets its
+	// arrival time even while an earlier one is still being handled
+	// (frametime.go). The handlers stay on this goroutine, one frame at a time
+	// and in order.
+	frames := make(chan arrivedFrame, frameQueueLen)
+	stopReading := make(chan struct{})
+	var readErr error // written before frames closes, read after
+	go func() {
+		defer close(frames)
+		readErr = c.readFrames(conn, frames, stopReading)
+	}()
+	defer func() {
+		// Returning only once the reader is gone: nothing of this connection
+		// can reach a handler after the next one is up.
+		close(stopReading)
+		_ = conn.Close()
+		for range frames {
+		}
+		c.unhandled.Store(0)
+	}()
+
 	for {
-		if ctx.Err() != nil {
+		select {
+		case <-ctx.Done():
 			return ctx.Err()
-		}
-		// Read deadline sits above two keepalive intervals; the pong handler
-		// above refreshes it on every keepalive answer, so it only fires on a
-		// genuinely dead peer (no pong, no data). Reconnect stays clean:
-		// OnConnected resyncs box state on every reconnect.
-		_ = conn.SetReadDeadline(time.Now().Add(wsReadDeadline))
-		mt, data, err := conn.ReadMessage()
-		if err != nil {
-			return fmt.Errorf("read: %w", err)
-		}
-		if mt != websocket.TextMessage && mt != websocket.BinaryMessage {
-			continue
-		}
-		began := time.Now()
-		c.handleMessage(ctx, data)
-		if took := time.Since(began); took >= slowFrame {
-			// The frames behind this one waited that long: without the line, a
-			// late frame reads like a late speaker.
-			c.logger.Info("box ws: handling one frame took long, the ones behind it waited",
-				"tookMs", took.Milliseconds(), "frame", preview(data, 80))
+		case f, ok := <-frames:
+			if !ok {
+				// What arrived before the connection dropped has been handled
+				// by now, each frame with its own time.
+				return fmt.Errorf("read: %w", readErr)
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			c.handleArrived(ctx, f, len(frames))
 		}
 	}
 }

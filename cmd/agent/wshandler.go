@@ -691,24 +691,30 @@ func (h *presetWsHandler) OnPresetSelected(ctx context.Context, slot int, locati
 	if h.holdSaver != nil {
 		h.holdSaver.NoteSelection()
 	}
-	// Press time is taken while still on the gabbo read loop, so every
-	// stand-down check anchors to when the user actually pressed, not to when
-	// STR got around to the recall.
+	// Two times, and they must not be mixed up. arrivedAt is when the speaker's
+	// frame came in: whatever reads the key gesture (double press, tap+hold,
+	// the same press seen by the main speaker) measures with it, because on a
+	// speaker short of memory the frame can wait seconds behind another one
+	// (#3016). pressAt is now, when the press takes its turn: the recall's
+	// stand-down checks compare it with stops, power-offs and rejections that
+	// are stamped when THEY are handled. Anchored to arrivedAt, a stop from
+	// before the press but handled after it came in would end its recall.
 	pressAt := time.Now()
+	arrivedAt := boxws.FrameTime(ctx, pressAt)
 	// A remote press the group's main speaker got at the same moment was
 	// meant for it: STR starts nothing here, and the main speaker's re-form
 	// takes this speaker over from whatever its firmware activated
 	// (groupoverride.go).
-	if h.holdSaver.masterOverridesSelection(pressAt) {
+	if h.holdSaver.masterOverridesSelection(arrivedAt) {
 		return
 	}
 	// The frame may be the tap of a tap+hold: note it with what played before
 	// it, before this press's recall changes anything (tapholdsave.go).
-	h.noteTap(slot, pressAt)
+	h.noteTap(slot, arrivedAt)
 	// A second press of the same key moments after the first plays the key's
 	// second-row preset (#1110, doublepress.go). The first press has already
 	// started row 1 by now; it is never held back waiting for a second one.
-	plan, row2, first := h.planPress(slot, pressAt)
+	plan, row2, first := h.planPress(slot, arrivedAt)
 	// Row 2 notes its own slot when it starts (playRow2).
 	if h.noteKeyPress != nil && plan != planRow2 {
 		h.noteKeyPress(slot)
@@ -719,7 +725,7 @@ func (h *presetWsHandler) OnPresetSelected(ctx context.Context, slot int, locati
 		// buffering station off and restart it; the webhook stays with the
 		// first press as on every double press.
 		h.logger.Info("double press on key "+strconv.Itoa(slot)+": row 2 already starting from the first press (nothing on row 1)",
-			"key", slot, "slot", row2.Slot, "gapMs", pressAt.Sub(first).Milliseconds())
+			"key", slot, "slot", row2.Slot, "gapMs", arrivedAt.Sub(first).Milliseconds())
 		return
 	}
 	switch plan {
@@ -727,7 +733,7 @@ func (h *presetWsHandler) OnPresetSelected(ctx context.Context, slot int, locati
 		// Bumped here on the read loop, so the first press's recall stands
 		// down from this instant on. The webhook stays with the first press.
 		seq := h.pressSeq.Add(1)
-		go h.playRow2(row2PressContext(ctx, first), seq, slot, row2, pressAt.Sub(first), true, "second press within the window")
+		go h.playRow2(row2PressContext(ctx, first), seq, slot, row2, arrivedAt.Sub(first), true, "second press within the window")
 		return
 	case planConfirm:
 		// Inside a group one press can arrive as two frames. The first press's
@@ -796,7 +802,7 @@ func (h *presetWsHandler) ordinaryPress(ctx context.Context, pressAt time.Time, 
 			return
 		}
 		seq := h.pressSeq.Add(1)
-		h.row2Single.note(slot, pressAt)
+		h.row2Single.note(slot, boxws.FrameTime(ctx, pressAt))
 		go h.playRow2(ctx, seq, slot, *row2, 0, false, "nothing on row 1, the key plays its second row")
 		return
 	}
@@ -956,14 +962,21 @@ func (h *presetWsHandler) presetOutcomeStandDown(ctx context.Context, pressAt ti
 }
 
 // slotPress describes a selection frame of slot for the webui's folder-key
-// recall: when it arrived, and the key trace's word on whether a person
-// pressed the key behind it.
-func (h *presetWsHandler) slotPress(slot int, pressAt time.Time) webui.SlotPress {
+// recall: when it took its turn, and the key trace's word on whether a person
+// pressed the key behind it. waited is how long the frame had been in by then:
+// the trace is searched that much further back, or the press of a frame that
+// waited behind a slow one would read as nobody's.
+func (h *presetWsHandler) slotPress(slot int, pressAt time.Time, waited time.Duration) webui.SlotPress {
 	press := webui.SlotPress{At: pressAt}
 	if h.keyTrace != nil && presets.IsBoxSlot(slot) {
-		press.KeyTrace = folderKeyPress(h.keyTrace, slot, keyTraceWait)
+		press.KeyTrace = searchedEarlier(folderKeyPress(h.keyTrace, slot, keyTraceWait), waited)
 	}
 	return press
+}
+
+// searchedEarlier is ask with its search starting by earlier.
+func searchedEarlier(ask func(time.Time) (time.Time, bool, bool), by time.Duration) func(time.Time) (time.Time, bool, bool) {
+	return func(since time.Time) (time.Time, bool, bool) { return ask(since.Add(-by)) }
 }
 
 // recallPreset is the slow half of a hardware preset press: the queue-preset
@@ -986,7 +999,7 @@ func (h *presetWsHandler) recallPreset(ctx context.Context, seq uint64, pressAt 
 	// not the single-track UPnP play below. Let it claim the press; it returns
 	// true (and starts the queue) only for a queue preset, so every other preset
 	// type falls through to the existing behaviour unchanged.
-	if h.recallSlot != nil && h.recallSlot(ctx, slot, h.slotPress(slot, pressAt)) {
+	if h.recallSlot != nil && h.recallSlot(ctx, slot, h.slotPress(slot, pressAt, pressAt.Sub(boxws.FrameTime(ctx, pressAt)))) {
 		if h.noteRecentPreset != nil {
 			if p, ok := h.store.Get(slot); ok {
 				h.noteRecentPreset(p)

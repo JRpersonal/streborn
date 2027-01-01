@@ -142,6 +142,20 @@ func OwnSelectionWithin(key int, d time.Duration) bool {
 	return SlotNotedWithin("presetkey", key, d) || SlotNotedWithin("select", 0, d)
 }
 
+// OwnSelectionAt is OwnSelectionWithin for a selection frame that arrived at at
+// and is looked at later. Both commands are noted before they are sent, so a
+// frame from before one is not its echo.
+func OwnSelectionAt(key int, at time.Time, d time.Duration) bool {
+	mu.Lock()
+	defer mu.Unlock()
+	for _, k := range []slotKey{{"presetkey", key}, {"select", 0}} {
+		if t, ok := slotAt[k]; ok && !at.Before(t) && at.Sub(t) < d {
+			return true
+		}
+	}
+	return false
+}
+
 // SnapshotReset returns the writes since the last call and starts a fresh
 // window. Empty map = a write-free window (the healthy overnight state).
 func SnapshotReset() map[string]int {

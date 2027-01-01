@@ -77,8 +77,10 @@ const (
 // of which flap the source through INVALID_SOURCE) rather than a deliberate user
 // stop. Only a genuine stop must fire OnUserStop; a teardown must not, or the
 // latched user-stop suppresses the drop recovery and the recall retry and the
-// preset buttons look dead (#ST30 2026-07-11). Returns the reason for the log.
-func (c *Client) stopStateIsTeardown(np *wsNowPlaying) (bool, string) {
+// preset buttons look dead (#ST30 2026-07-11). at is when the frame arrived: the
+// preset press it may belong to is stamped the same way, so a slow handler in
+// between cannot push the two apart. Returns the reason for the log.
+func (c *Client) stopStateIsTeardown(np *wsNowPlaying, at time.Time) (bool, string) {
 	// The frame itself admits the box could not hold STR's source: either the
 	// nowPlaying source attribute or its nested ContentItem reads INVALID_SOURCE
 	// (the failed self-activation) or STANDBY (a power-off teardown, already
@@ -91,7 +93,7 @@ func (c *Client) stopStateIsTeardown(np *wsNowPlaying) (bool, string) {
 		}
 	}
 	c.mu.Lock()
-	sincePress := time.Since(c.lastPresetPressAt)
+	sincePress := at.Sub(c.lastPresetPressAt)
 	sinceInvalid := time.Since(c.lastInvalidSourceAt)
 	sinceStandbyFlap := time.Since(c.lastStandbyFlapAt)
 	sinceOwnCmd := time.Since(c.lastOwnCmdAt)
@@ -190,12 +192,13 @@ func (c *Client) NoteOwnKeyEcho() {
 	c.mu.Unlock()
 }
 
-// ownKeyEcho reports whether a userActivityUpdate arriving now is the echo of
-// one of STR's own key presses.
-func (c *Client) ownKeyEcho() bool {
+// ownKeyEcho reports whether a userActivityUpdate that arrived at at is the echo
+// of one of STR's own key presses. The stamp is set before the key is sent, so a
+// frame from before it is a person's.
+func (c *Client) ownKeyEcho(at time.Time) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return !c.lastOwnKeyAt.IsZero() && time.Since(c.lastOwnKeyAt) < ownKeyEchoWindow
+	return !c.lastOwnKeyAt.IsZero() && !at.Before(c.lastOwnKeyAt) && at.Sub(c.lastOwnKeyAt) < ownKeyEchoWindow
 }
 
 // LastOwnTransportCommand returns when STR last issued a transport-mutating

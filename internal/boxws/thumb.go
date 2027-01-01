@@ -16,6 +16,9 @@ const (
 	thumbExplainWindow = 600 * time.Millisecond
 	thumbSettle        = 500 * time.Millisecond
 	thumbDebounce      = 2 * time.Second
+	// thumbBacklogMax bounds how long a lone userActivity waits for frames
+	// that have arrived but are not handled yet.
+	thumbBacklogMax = 30 * time.Second
 	// userActivityLogDedup is the minimum gap between INFO log lines for an
 	// incoming userActivity frame. A thumb press emits a single frame, so an
 	// isolated press is always logged; a volume ramp emits many, which collapse
@@ -26,11 +29,13 @@ const (
 // noteExplainedActivity records that a concrete, identifiable action just
 // happened (volume change, preset/now-selection, now-playing change, power).
 // It cancels any pending thumb fire, because that activity explains the
-// userActivity ping and it is therefore not a thumb press.
-func (c *Client) noteExplainedActivity() {
+// userActivity ping and it is therefore not a thumb press. at is when the
+// action's frame arrived; one that came after the settle window of a pending
+// ping explains nothing about it, however late both are handled.
+func (c *Client) noteExplainedActivity(at time.Time) {
 	c.thumbMu.Lock()
-	c.thumbExplained = time.Now()
-	if c.thumbPending != nil {
+	c.thumbExplained = at
+	if c.thumbPending != nil && at.Sub(c.thumbPendingAt) <= thumbSettle {
 		c.thumbPending.Stop()
 		c.thumbPending = nil
 	}
@@ -45,14 +50,16 @@ func (c *Client) noteExplainedActivity() {
 // misfire. A frame that is the echo of one of STR's own key presses
 // (NoteOwnKeyPress, NoteOwnKeyEcho) never arms the fire.
 func (c *Client) noteUserActivity(ctx context.Context, raw []byte) {
+	at := FrameTime(ctx, time.Now())
 	// Read before taking thumbMu: c.mu and thumbMu are never held together.
-	own := c.ownKeyEcho()
+	own := c.ownKeyEcho(at)
 	c.thumbMu.Lock()
 	defer c.thumbMu.Unlock()
 	c.lastUserActivityOwn = own
 	// Every userActivityUpdate is a physical key press (box or IR remote),
 	// whether or not it is later explained by a sibling event. Stamp it for
-	// LastUserActivity's spontaneous-power-off discriminator (#419).
+	// LastUserActivity's spontaneous-power-off discriminator (#419). Handling
+	// time on purpose: the standby it is compared with is stamped that way too.
 	c.lastUserActivityAt = time.Now()
 	// Record that a userActivity frame arrived at INFO (deduped), independent of
 	// whether the heuristic ends up firing. A "the thumb key does nothing" report
@@ -64,7 +71,7 @@ func (c *Client) noteUserActivity(ctx context.Context, raw []byte) {
 		c.lastUserActivityLog = time.Now()
 		c.logger.Info("box ws: user-activity frame received", "frame", preview(raw, 400))
 	}
-	if time.Since(c.thumbExplained) < thumbExplainWindow {
+	if at.Sub(c.thumbExplained) < thumbExplainWindow {
 		return // explained by a recent volume/preset/now-playing event
 	}
 	// The firmware answers every key, including the ones STR itself presses
@@ -83,33 +90,40 @@ func (c *Client) noteUserActivity(ctx context.Context, raw []byte) {
 		return // already waiting to fire
 	}
 	framePrev := preview(raw, 400) // captured for the fire log below
-	c.thumbPending = time.AfterFunc(thumbSettle, func() {
+	deadline := time.Now().Add(thumbBacklogMax)
+	c.thumbPendingAt = at
+	var t *time.Timer
+	t = time.AfterFunc(thumbSettle, func() {
 		c.thumbMu.Lock()
-		c.thumbPending = nil
-		explained := time.Since(c.thumbExplained) < thumbExplainWindow
-		debounced := !c.thumbLastFire.IsZero() && time.Since(c.thumbLastFire) < thumbDebounce
-		if explained || debounced {
+		if c.thumbPending != t {
+			// An explained event came in while this fire was on its way.
 			c.thumbMu.Unlock()
-			// A lone user-activity reached the settle timer but was then
-			// suppressed. Both outcomes are otherwise invisible, which makes a
-			// "the thumb key does nothing" report (#187) impossible to diagnose
-			// from a bundle: we cannot tell a missing frame from a suppressed
-			// one. Log it at INFO. This path only runs for activity that was NOT
-			// already explained at arrival (volume ramps return earlier), so it
-			// stays rare and does not churn the NAND log.
-			switch {
-			case explained:
-				c.logger.Info("box ws: user-activity settled as explained, not firing thumb")
-			default:
-				c.logger.Info("box ws: user-activity debounced, thumb already fired recently")
-			}
 			return
 		}
-		c.thumbLastFire = time.Now()
+		// The frame that explains this one may have arrived and still wait
+		// behind a slow one. Deciding now read every preset key pressed on a
+		// speaker short of memory as a thumbs key too (#3016).
+		if c.unhandled.Load() > 0 && time.Now().Before(deadline) {
+			t.Reset(thumbSettle)
+			c.thumbMu.Unlock()
+			return
+		}
+		c.thumbPending = nil
+		if !c.thumbLastFire.IsZero() && at.Sub(c.thumbLastFire) < thumbDebounce {
+			c.thumbMu.Unlock()
+			// Otherwise invisible, which makes a "the thumb key does nothing"
+			// report (#187) impossible to diagnose from a bundle: a missing
+			// frame and a suppressed one look the same. Only activity that was
+			// not explained at arrival gets here, so it stays rare.
+			c.logger.Info("box ws: user-activity debounced, thumb already fired recently")
+			return
+		}
+		c.thumbLastFire = at
 		c.thumbMu.Unlock()
 		c.logger.Info("box ws: lone user-activity -> thumb trigger", "frame", framePrev)
 		if c.handler != nil {
 			c.handler.OnThumbActivity(ctx)
 		}
 	})
+	c.thumbPending = t
 }

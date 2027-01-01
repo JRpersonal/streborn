@@ -27,6 +27,12 @@
 // A selection STR caused itself (its own `sys presetkey`, an item it handed to
 // /select) never counts, neither as a first nor as a second press.
 //
+// The frames are measured by when they ARRIVED (boxws.FrameTime), never by when
+// they are handled: on a speaker short of memory the second frame can wait
+// seconds behind the first (#3016). The key trace is no stand-in for that time:
+// its lines carry whole seconds only, so two lines one second apart can be two
+// presses 0.1 s or 1.9 s apart.
+//
 // A single press is never delayed: row 1 starts on the first frame as it
 // always has, and row 2 supersedes it on the second.
 
@@ -42,6 +48,7 @@ import (
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
 	"github.com/JRpersonal/streborn/internal/boxwrites"
+	"github.com/JRpersonal/streborn/internal/boxws"
 	"github.com/JRpersonal/streborn/internal/oled"
 	"github.com/JRpersonal/streborn/internal/presets"
 	"github.com/JRpersonal/streborn/internal/recallintent"
@@ -136,12 +143,12 @@ func membership(in bool) int32 {
 	return groupAlone
 }
 
-// ownSelection reports whether a selection of key arriving now is the echo of
+// ownSelection reports whether a selection of key that arrived at at is the echo of
 // STR's own doing: a key it pressed over the CLI (the first-press rescue, the
 // box-preset play) or an item it handed to the speaker's /select (a native
 // station or service recall).
-func ownSelection(key int) bool {
-	return boxwrites.OwnSelectionWithin(key, ownSelectionWindow)
+func ownSelection(key int, at time.Time) bool {
+	return boxwrites.OwnSelectionAt(key, at, ownSelectionWindow)
 }
 
 // doublePressPlan is what OnPresetSelected does with a frame.
@@ -157,18 +164,14 @@ const (
 	planConfirm
 )
 
-// planPress classifies a selection frame of key at t. row2 is the preset on
+// planPress classifies a selection frame of key that arrived at t. row2 is the preset on
 // the key's second-row slot when the frame is a second press and that slot is
 // set; first is when the first half arrived.
 func (h *presetWsHandler) planPress(key int, t time.Time) (plan doublePressPlan, row2 presets.Preset, first time.Time) {
 	if !presets.IsBoxSlot(key) {
 		return planSingle, presets.Preset{}, time.Time{}
 	}
-	own := h.ownSelectionFn
-	if own == nil {
-		own = ownSelection
-	}
-	second, first := h.doublePress.observe(key, t, own(key))
+	second, first := h.doublePress.observe(key, t, h.isOwnSelection(key, t))
 	if !second {
 		return planSingle, presets.Preset{}, time.Time{}
 	}
@@ -220,7 +223,7 @@ func (h *presetWsHandler) confirmDoublePress(ctx context.Context, key int, first
 	}
 	if n >= 2 {
 		seq := h.pressSeq.Add(1)
-		h.playRow2(row2PressContext(ctx, first), seq, key, row2, pressAt.Sub(first), true, "key trace confirms two presses")
+		h.playRow2(row2PressContext(ctx, first), seq, key, row2, boxws.FrameTime(ctx, pressAt).Sub(first), true, "key trace confirms two presses")
 		return
 	}
 	if n == 1 {

@@ -315,3 +315,28 @@ func TestPresetWrittenWithin(t *testing.T) {
 		t.Fatal("an hour-old single-slot write still seen")
 	}
 }
+
+// OwnSelectionAt judges a frame by when it arrived: an echo looked at late is
+// still the echo, and a frame from before the command never is.
+func TestOwnSelectionAt(t *testing.T) {
+	resetLedger()
+	sent := time.Now().Add(-10 * time.Second)
+	mu.Lock()
+	slotAt[slotKey{"presetkey", 2}] = sent
+	mu.Unlock()
+	for _, tc := range []struct {
+		name string
+		key  int
+		at   time.Time
+		want bool
+	}{
+		{"echo, looked at ten seconds later", 2, sent.Add(300 * time.Millisecond), true},
+		{"before the command", 2, sent.Add(-300 * time.Millisecond), false},
+		{"long after it", 2, sent.Add(3 * time.Second), false},
+		{"another key", 4, sent.Add(300 * time.Millisecond), false},
+	} {
+		if got := OwnSelectionAt(tc.key, tc.at, 2*time.Second); got != tc.want {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

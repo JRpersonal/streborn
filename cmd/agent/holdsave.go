@@ -655,7 +655,10 @@ func (h *holdSaver) NoteGesture(g boxlog.PresetGesture) {
 }
 
 // NoteSelection records a preset activation the speaker announced (a tap's
-// consequence), which cancels any hold being confirmed.
+// consequence), which cancels any hold being confirmed. Stamped when it is
+// handled, not when its frame arrived: it is compared with key trace lines,
+// which a busy speaker delivers late as well, and the later stamp errs towards
+// not saving over a key.
 func (h *holdSaver) NoteSelection() {
 	h.mu.Lock()
 	h.vetoAt = h.now()
