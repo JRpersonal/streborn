@@ -427,7 +427,7 @@ func (s *Server) zoneDissolveMultiroom(run *zoneDissolveRun) zoneDissolveAnswer 
 	// silence any that are demonstrably still on the group's stream. A mirror
 	// group has no firmware zone at all, so the loop above did nothing and this
 	// is the ONLY thing that stops the followers: pass the master's mirror-proxy
-	// host:port (masterIP:17008), the address every mirror slave pulls from, so a
+	// host:port (stopStragglers takes either agent port), the address every mirror slave pulls from, so a
 	// follower on that stream is recognised even though its URL never equals the
 	// master's own loopback location.
 	mirrorHostPort := hostPortOf(s.mirrorURLForSlaves(ctx, masterLocation, master.IP))

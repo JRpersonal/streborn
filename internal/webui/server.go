@@ -381,8 +381,9 @@ type Server struct {
 	readMemberVolumeFn func(ctx context.Context, host string) (boxapi.Volume, error)
 	setMemberVolumeFn  setMemberVolumeFunc
 	writeFollowerFn    func(ctx context.Context, addr netip.Addr, pct int, peer string) (int, error)
-	// agentPort and peerVolumeHTTP: see agentport.go.
+	// agentPort, ownInfoFn and peerVolumeHTTP: see agentport.go.
 	agentPort               agentPortMemory
+	ownInfoFn               func(ctx context.Context) (boxapi.Info, error)
 	peerVolumeHTTP          *http.Client
 	writeBosePortFn         func(ctx context.Context, ip string, level int) error // zonevolume.go
 	memberNowPlayingFn      func(ctx context.Context, host string) nowPlayingSnapshot
