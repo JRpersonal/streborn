@@ -50,7 +50,7 @@ describe('phone page, a key whose account has no login here', () => {
 
   it('has both sentences in every language of the page', () => {
     const langs = page.match(/^ {2}'?[a-zA-Z-]+'?:\{.*knRefused:".*$/gm) || [];
-    expect(langs.length).toBe(20);
+    expect(langs.length).toBe(21);
     for (const line of langs) {
       expect(line).toMatch(/knNoAcctLoginNamed:"[^"]*\{account\}[^"]*"/);
       expect(line).toMatch(/knNoAcctLogin:"[^"]+"/);

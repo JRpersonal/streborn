@@ -11,8 +11,8 @@ import (
 // desktop-app/frontend/e2e/specs/phone-cinemate-group-hint.spec.mjs.
 func TestPhoneConsoleGroupHint(t *testing.T) {
 	vals := regexp.MustCompile(`cmGrpHint:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1)
-	if len(vals) != 20 {
-		t.Fatalf("cmGrpHint in %d locales, want 20", len(vals))
+	if len(vals) != 21 {
+		t.Fatalf("cmGrpHint in %d locales, want 21", len(vals))
 	}
 	seen := map[string]bool{}
 	for _, v := range vals {

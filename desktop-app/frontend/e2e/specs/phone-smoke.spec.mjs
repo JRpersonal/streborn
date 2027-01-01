@@ -343,7 +343,7 @@ for (const lang of ['en', 'de']) {
 // load each: a language switch in the page leaves the values already shown.
 // Then the same with extra large text, where - and + of the two volume
 // settings also stay in place when the value goes from "off" to a number.
-for (const lang of ['en', 'de', 'nl', 'fr', 'es', 'pl', 'tr', 'ar', 'ja', 'lt', 'lv', 'uk', 'zh', 'pt', 'sv', 'da', 'nb', 'fi', 'it', 'zh-Hant']) {
+for (const lang of ['en', 'de', 'nl', 'fr', 'es', 'pl', 'cs', 'tr', 'ar', 'ja', 'lt', 'lv', 'uk', 'zh', 'pt', 'sv', 'da', 'nb', 'fi', 'it', 'zh-Hant']) {
   test.describe(`320px, ${lang}`, () => {
     test.use({ phoneLang: lang, phoneFont: 'arial', viewport: { width: 320, height: 700 } });
 
