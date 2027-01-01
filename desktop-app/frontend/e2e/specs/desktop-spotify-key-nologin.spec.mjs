@@ -15,7 +15,7 @@ const FREE = 'free00account00id000001';
 const GONE = 'gone00account00id000002';
 const LIKED = 'spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ';
 const spotify = (slot, name, account, uri = 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M') => ({ slot, name, type: 'spotify', stream_url: '', uri, account, art: PRESETS[0].art });
-const KEYS = [PRESETS[0], spotify(2, 'Free Picks', FREE), spotify(3, 'Liked Songs', GONE, LIKED), spotify(4, 'Punch Mix', GONE), PRESETS[3], PRESETS[4]];
+const KEYS = [PRESETS[0], spotify(2, 'Free Picks', FREE), spotify(3, 'Liked Songs', GONE, LIKED), spotify(4, 'Punch Mix', GONE), PRESETS[3], PRESETS[4], spotify(6, 'No Account Mix', '')];
 const INFO = {
   account: '', canRecall: true, product: '', savedLoginBlocked: 'free',
   blockedAccounts: [{ account: GONE, kind: 'noLogin' }, { account: FREE, kind: 'refused', free: true }],
@@ -37,6 +37,8 @@ for (const ui2 of [true, false]) {
         await expect(badge(page, s).locator('.key-blocked-word')).toHaveText(en('ui2.spotify.acct.pillNone'));
       }
       await expect(badge(page, 2)).toHaveAttribute('data-kind', 'free');
+      // A key saved without an account plays with whoever is signed in: nobody.
+      await expect(badge(page, 6)).toHaveAttribute('data-kind', 'nobody');
       await expect(badge(page, 1)).toHaveCount(0);
       await badge(page, 4).hover();
       await expect(page.locator('#keyBlockedTip strong')).toHaveText(en('play.errSpotifyKeyAccountNoLogin'));
@@ -50,6 +52,7 @@ for (const ui2 of [true, false]) {
       await mock.set('SpotifyNowPlaying', { value: { account: GONE, canRecall: true, product: 'premium' } });
       await expect(badge(page, 4)).toHaveCount(0, { timeout: 25_000 });
       await expect(badge(page, 3)).toHaveCount(0);
+      await expect(badge(page, 6)).toHaveCount(0);
     });
   });
 }

@@ -16,6 +16,7 @@ const PRESETS = [
   { slot: 2, name: 'Free Picks', type: 'spotify', uri: list('aaaa'), account: FREE },
   { slot: 3, name: 'Liked Songs', type: 'spotify', uri: 'spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ', account: GONE },
   { slot: 4, name: 'Punch Mix', type: 'spotify', uri: list('bbbb'), account: GONE },
+  { slot: 5, name: 'No Account Mix', type: 'spotify', uri: list('cccc') },
 ];
 const INFO = {
   account: '', canRecall: true, savedLoginBlocked: 'free',
@@ -35,6 +36,7 @@ test('the removed account\'s keys are marked, with what brings them back', async
     await expect(tile(page, s).locator('.num .vh')).toHaveText(', Not logged in,');
   }
   await expect(mark(page, 2)).toHaveAttribute('data-kind', 'free');
+  await expect(mark(page, 5)).toHaveAttribute('data-kind', 'nobody');
   await expect(mark(page, 1)).toHaveCount(0);
   if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/key-nologin-phone.png`, animations: 'disabled' });
   await tile(page, 4).locator('.ren').click();

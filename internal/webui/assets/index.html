@@ -5364,8 +5364,9 @@ function spKeyBlock(preset, info) {
   return spAccountBlock(preset, info) || (info.nobody ? { kind: 'nobody' } : null);
 }
 function spAccountBlock(preset, info) {
-  if (!info.blocked || !(info.blocked.length || info.noLogin)) return null;
   var own = String(preset.account || '').trim();
+  if (!own && info.savedBlocked) return { kind: 'nobody' };
+  if (!info.blocked || !(info.blocked.length || info.noLogin)) return null;
   var account = own || info.account;
   if (!account) return null;
   var entry = null;
@@ -5391,6 +5392,13 @@ function spAccountBlock(preset, info) {
   if (!own) return { kind: 'noAccount' };
   if (entry.free) return { kind: 'free' };
   return entry.premium ? { kind: 'refused', premium: true } : { kind: 'refused' };
+}
+// spLoginWaits: a login mark that a tap in the Spotify app is likely to clear
+// soon. Not while an account that plays is signed in: a key of somebody else's
+// Liked Songs may keep its mark for good (the app's loginWaits).
+function spLoginWaits(list, info) {
+  if (!info || (info.account && !info.blocked.some(function (b) { return b.account === info.account; }))) return false;
+  return (list || []).some(function (p) { var b = spKeyBlock(p, info); return !!b && (b.kind === 'login' || b.kind === 'noLogin' || b.kind === 'nobody'); });
 }
 // spKeyBlockSig is every mark on a key list as one string, so an answer
 // repaints the keys only when a mark comes, goes or changes its words.
@@ -5418,7 +5426,7 @@ async function askKeyBlocks(force) {
   if (!(lastPresetList || []).some(function (p) { return p && p.type === 'spotify'; })) return;
   // A mark that waits for a tap in the Spotify app asks with every re-read of
   // the keys, or it would stay long after the tap (#2722).
-  var waits = (lastPresetList || []).some(function (p) { var b = spKeyBlock(p, spBlockInfo); return b && (b.kind === 'login' || b.kind === 'noLogin' || b.kind === 'nobody'); });
+  var waits = spLoginWaits(lastPresetList, spBlockInfo);
   if (!force && spBlockAt && Date.now() - spBlockAt < (waits ? 10000 : SP_BLOCK_MAX_AGE_MS)) return;
   spBlockAsking = true;
   spBlockAt = Date.now();

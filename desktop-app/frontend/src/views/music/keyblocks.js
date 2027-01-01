@@ -13,7 +13,7 @@
 // badge may come or go), never on every reply.
 
 import { SpotifyNowPlaying } from '../../api.js';
-import { blockInfoFromReply, keyBlock, keyBlockSignature } from '../../spotifykeyblock.js';
+import { blockInfoFromReply, keyBlock, keyBlockSignature, loginWaits } from '../../spotifykeyblock.js';
 
 // KEY_BLOCK_MAX_AGE_MS is how old a speaker's answer may be before its drawn
 // keys ask again. Long on purpose: a refusal is a state that lasts days, and
@@ -22,10 +22,9 @@ import { blockInfoFromReply, keyBlock, keyBlockSignature } from '../../spotifyke
 export const KEY_BLOCK_MAX_AGE_MS = 5 * 60 * 1000;
 
 // KEY_LOGIN_WAIT_MS is how old it may be while a drawn key waits for a tap in
-// the Spotify app: the tap happens elsewhere, starts no playback the status
+// the Spotify app (loginWaits): the tap happens elsewhere, starts no playback the status
 // poll would see, and the mark stayed until the next press (#2722).
 export const KEY_LOGIN_WAIT_MS = 10 * 1000;
-const LOGIN_KINDS = new Set(['login', 'noLogin', 'nobody']);
 
 const infoByHost = new Map(); // host -> { info, at, sig }
 const pending = new Set();
@@ -84,7 +83,7 @@ export function askKeyBlocks(box, presets, now = Date.now(), ask = SpotifyNowPla
   if (!box || !box.host || box.offline) return false;
   if (!(presets || []).some((p) => p && p.type === 'spotify')) return false;
   const e = infoByHost.get(box.host);
-  const waits = !!e && presets.some((p) => LOGIN_KINDS.has((keyBlock(p, e.info) || {}).kind));
+  const waits = !!e && loginWaits(presets, e.info);
   if (e && now - e.at < (waits ? KEY_LOGIN_WAIT_MS : KEY_BLOCK_MAX_AGE_MS)) return false;
   if (pending.has(box.host)) return false;
   pending.add(box.host);

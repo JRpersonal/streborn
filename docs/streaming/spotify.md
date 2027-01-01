@@ -189,7 +189,11 @@ A key whose account is listed as `noLogin` is badged amber "Not logged in" when
 nothing plays it instead: `savedLoginBlocked` with nobody signed in, a refused
 account signed in, or a key with the account's own Liked Songs, which never
 plays with another account. With a free account signed in it stays "Needs
-Premium". The phone page marks the same keys.
+Premium". A key saved without an account wears the same word under
+`savedLoginBlocked`. The phone page marks the same keys. A login mark is read
+again every few seconds only while nobody is signed in or the account signed in
+is blocked (`loginWaits`); with a playing account signed in, somebody else's
+Liked Songs may keep the mark for good, and the usual five minutes apply.
 
 A key saved without an account (saved while the phone played to the speaker's
 native entry, not the "(STR)" one) plays with the account logged in now. When

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blockInfoFromReply, keyBlock, keyBlockBadgeHTML, keyBlockTip, keyBlockWord, keySaveNotice } from './spotifykeyblock.js';
-import { KEY_LOGIN_WAIT_MS, askKeyBlocks, keyBlockOn, noteSpotifyInfo, onKeyBlocksChange, resetKeyBlocks, speakerHasLogin } from './views/music/keyblocks.js';
+import { KEY_BLOCK_MAX_AGE_MS, KEY_LOGIN_WAIT_MS, askKeyBlocks, keyBlockOn, noteSpotifyInfo, onKeyBlocksChange, resetKeyBlocks, speakerHasLogin } from './views/music/keyblocks.js';
 import { accountRow } from './views/spotifyui2model.js';
 import { spotifyOwnRefusal, spotifyStateLine, spotifyTabStatus } from './views/musicservices.js';
 import { setLocale, t } from './i18n/index.js';
@@ -76,8 +76,33 @@ describe('the keys of a speaker whose kept logins cannot play', () => {
     expect(speakerHasLogin('h')).toBe(true);
   });
 
+  it('a key saved without an account says that nobody is logged in', () => {
+    expect(keyBlock(key(5, ''), blockInfoFromReply(REPLY))).toEqual({ kind: 'nobody' });
+    expect(keyBlock(key(5, ''), blockInfoFromReply({ account: '', canRecall: true, savedLoginBlocked: 'refused' }))).toEqual({ kind: 'nobody' });
+    // A kept login may still play it, or somebody is signed in.
+    expect(keyBlock(key(5, ''), blockInfoFromReply({ ...REPLY, savedLoginBlocked: undefined }))).toBeNull();
+    expect(keyBlock(key(5, ''), blockInfoFromReply({ ...REPLY, account: 'x' }))).toBeNull();
+  });
+
+  it('reads again soon only while nobody, or a blocked account, is signed in', () => {
+    const ask = vi.fn().mockResolvedValue(null);
+    const soon = (h, r) => {
+      noteSpotifyInfo(h, r, 1000);
+      return askKeyBlocks({ host: h, port: 1 }, [key(9, GONE, LIKED)], 1000 + KEY_LOGIN_WAIT_MS, ask);
+    };
+    const noLogin = { account: GONE, kind: 'noLogin', keysPlay: true };
+    // A playing account signed in, and somebody else's Liked Songs on a key:
+    // the mark stays, the short re-read does not.
+    expect(soon('plays', { account: 'x', canRecall: true, product: 'premium', blockedAccounts: [noLogin] })).toBe(false);
+    expect(keyBlockOn('plays', key(9, GONE, LIKED))).toEqual({ kind: 'noLogin' });
+    expect(askKeyBlocks({ host: 'plays', port: 1 }, [key(9, GONE, LIKED)], 1000 + KEY_BLOCK_MAX_AGE_MS, ask)).toBe(true);
+    expect(soon('blocked', { account: FREE, canRecall: true, blockedAccounts: [noLogin, { account: FREE, kind: 'refused', free: true }] })).toBe(true);
+    expect(soon('nobody', REPLY)).toBe(true);
+  });
+
   it('a save on an older agent takes it for a missing login', () => {
     expect(keySaveNotice({ canRecall: true, info: blockInfoFromReply(REPLY), account: GONE, uri: LIST })).toBe('no-login');
+    expect(keySaveNotice({ canRecall: true, info: blockInfoFromReply(REPLY), account: '', uri: LIST })).toBe('needs-login');
   });
 });
 

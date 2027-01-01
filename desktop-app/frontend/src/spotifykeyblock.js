@@ -120,8 +120,11 @@ export function keyBlock(preset, info) {
 
 // accountBlock is keyBlock's answer from the blocked accounts alone.
 function accountBlock(preset, info) {
-  if (!info.blocked || !(info.blocked.length || info.noLogin)) return null;
   const own = String(preset.account || '').trim();
+  // A key without an account plays with whoever is signed in: nobody is, and
+  // no login kept here can (#2737).
+  if (!own && info.savedBlocked) return { kind: 'nobody' };
+  if (!info.blocked || !(info.blocked.length || info.noLogin)) return null;
   const account = own || info.account;
   if (!account) return null;
   const entry = info.blocked.find((b) => b.account === account);
@@ -154,6 +157,17 @@ function accountBlock(preset, info) {
   if (!own) return { kind: 'noAccount' };
   if (entry.free) return { kind: 'free' };
   return entry.premium ? { kind: 'refused', premium: true } : { kind: 'refused' };
+}
+
+// loginWaits reports whether a key waits for a tap in the Spotify app that is
+// likely to come soon: one of its login marks, while nobody is signed in or
+// the account signed in is blocked. With a playing account signed in, a key of
+// somebody else's Liked Songs may keep its mark for good, and must not keep
+// the speaker on the short re-read.
+const LOGIN_KINDS = ['login', 'noLogin', 'nobody'];
+export function loginWaits(presets, info) {
+  if (!info || (info.account && !info.blocked.some((b) => b.account === info.account))) return false;
+  return (presets || []).some((p) => LOGIN_KINDS.includes((keyBlock(p, info) || {}).kind));
 }
 
 // The notices a Spotify save adds after "saved" (keySaveNotice), and the
@@ -219,6 +233,7 @@ export function keySaveNotice(f) {
   const block = keyBlock({ type: 'spotify', account, uri: f.uri || '' }, f.info);
   if (block) {
     if (block.kind === 'needsPremium') return 'needs-premium';
+    if (block.kind === 'nobody') return 'needs-login';
     return ['login', 'noLogin', 'noAccount'].includes(block.kind) ? 'no-login' : 'cannot-play';
   }
   if (f.premiumRequired === true) {
