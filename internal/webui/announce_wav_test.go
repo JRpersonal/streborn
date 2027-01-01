@@ -166,6 +166,15 @@ func TestWAVHeaderOddities(t *testing.T) {
 		"LIST before data":       with(insert(36, "LIST\x04\x00\x00\x00INFO")),
 		"chunk after the data":   append(append([]byte{}, good...), "LIST\x04\x00\x00\x00INFO"...),
 		"ID3 tag in front":       append(id3Tag(20), good...),
+		"two ID3 tags":           append(append(id3Tag(20), id3Tag(7)...), good...),
+		"many ID3 tags":          append(bytes.Repeat(id3Tag(0), 50), good...),
+		"NUL in front":           append([]byte{0}, good...),
+		"line break in front":    append([]byte("\r\n"), good...),
+		"tag, padding, tag":      append(append(id3Tag(3), append(make([]byte, 40), id3Tag(3)...)...), good...),
+		"other bytes in front":   append([]byte("\xef\xbb\xbfjunk"), good...),
+		"tag longer than itself": append([]byte("ID3\x04\x00\x00\x7f\x7f\x7f\x7f"), good...),
+		"odd chunk without pad":  with(insert(36, "JUNK\x03\x00\x00\x00abc")),
+		"two of them":            with(insert(12, "JUNK\x03\x00\x00\x00abcLIST\x05\x00\x00\x00INFOx")),
 		"extensible, same audio": extensibleWAV(1, 44100, 1, 16, data),
 	} {
 		out, _, err := playableAnnounceClip(quietLogger(), in, "audio/mpeg")
@@ -205,6 +214,8 @@ func TestUnplayableWAVIsRefused(t *testing.T) {
 		"not WAVE":          edit(8, "AVI "),
 		"RIFX":              edit(0, "RIFX"),
 		"RF64":              edit(0, "RF64"),
+		"BW64":              edit(0, "BW64"),
+		"RF64 behind a NUL": append([]byte{0}, edit(0, "RF64")...),
 		"not RIFF at all":   []byte("CLIP that says it is a WAV"),
 	} {
 		if out, _, err := playableAnnounceClip(quietLogger(), in, "audio/wav"); !errors.Is(err, errAnnounceWAVFormat) || out != nil {
@@ -214,6 +225,34 @@ func TestUnplayableWAVIsRefused(t *testing.T) {
 	// A WAV type on something else that is clearly audio is corrected.
 	if _, mime, err := playableAnnounceClip(quietLogger(), fakeMP3(t, ttsHeader, 5), "audio/wav"); err != nil || mime != "audio/mpeg" {
 		t.Errorf("MP3 called WAV: %q, %v", mime, err)
+	}
+}
+
+// An unplayable relative of RIFF is refused also when it is called MP3, and an
+// MP3 is never taken for a WAV, whatever its tag holds or stands before it.
+func TestWAVIsToldFromMP3ByItsBytes(t *testing.T) {
+	t.Parallel()
+	wav := pcmWAV(1, 22050, 1, 16, make([]byte, 400))
+	bw64 := append([]byte("BW64"), wav[4:]...)
+	if _, _, err := playableAnnounceClip(quietLogger(), bw64, "audio/mpeg"); !errors.Is(err, errAnnounceWAVFormat) {
+		t.Errorf("BW64 called MP3: %v, want it refused", err)
+	}
+	mp3 := fakeMP3(t, ttsHeader, 20)
+	tag := id3Tag(len(wav))
+	copy(tag[10:], wav)
+	inFrame := append([]byte{}, mp3...)
+	copy(inFrame[40:], wav[:44])
+	for name, in := range map[string][]byte{
+		"plain":                 mp3,
+		"a WAV inside its tag":  append(tag, mp3...),
+		"two tags":              append(append(id3Tag(9), id3Tag(9)...), mp3...),
+		"padding in front":      append(make([]byte, 30), mp3...),
+		"RIFF inside its frame": inFrame,
+	} {
+		out, mime, err := playableAnnounceClip(quietLogger(), append([]byte{}, in...), "audio/mpeg")
+		if err != nil || mime != "audio/mpeg" || !bytes.Equal(out, in) {
+			t.Errorf("MP3, %s: %d bytes as %q, err %v; want it unchanged", name, len(out), mime, err)
+		}
 	}
 }
 

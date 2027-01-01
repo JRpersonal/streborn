@@ -115,17 +115,42 @@ func float32ToPCM16(u uint32) int32 {
 	return v
 }
 
-// isWAVClip reports whether b is a RIFF file (or one of its rare relatives),
-// past an ID3v2 tag somebody put in front.
-func isWAVClip(b []byte) bool {
-	b = b[id3v2Len(b):]
-	for _, magic := range []string{"RIFF", "RIFX", "RF64"} {
+// wavJunkMax is how far into a clip, past tags and padding, a WAV is looked for.
+const wavJunkMax = 16
+
+// wavStart is b from where its audio file starts: past ID3v2 tags and the NULs
+// or line breaks a careless writer put in front, and past up to wavJunkMax
+// other bytes when a WAV starts behind them. What is skipped in front of any
+// other audio is of no interest, its clip is passed on whole.
+func wavStart(b []byte) []byte {
+	for {
+		b = bytes.TrimLeft(b, "\x00 \t\r\n")
+		n := id3v2Len(b)
+		if n == 0 {
+			break
+		}
+		b = b[n:]
+	}
+	for i := 1; i <= wavJunkMax && i+12 <= len(b); i++ {
+		if hasRIFFMagic(b[i:]) && string(b[i+8:i+12]) == "WAVE" {
+			return b[i:]
+		}
+	}
+	return b
+}
+
+// hasRIFFMagic reports whether b starts as a RIFF file or one of its relatives.
+func hasRIFFMagic(b []byte) bool {
+	for _, magic := range []string{"RIFF", "RIFX", "RF64", "BW64"} {
 		if bytes.HasPrefix(b, []byte(magic)) {
 			return true
 		}
 	}
 	return false
 }
+
+// isWAVClip reports whether b holds a RIFF file, whatever stands before it.
+func isWAVClip(b []byte) bool { return hasRIFFMagic(wavStart(b)) }
 
 func isWAVMime(mt string) bool {
 	switch mt {
@@ -139,12 +164,21 @@ func isWAVMime(mt string) bool {
 // least one. ok is false for everything that is not uncompressed audio in the
 // supported range.
 func parseWAV(b []byte) (f wavFormat, data []byte, ok bool) {
-	b = b[id3v2Len(b):]
+	b = wavStart(b)
 	if len(b) < 12 || string(b[:4]) != "RIFF" || string(b[8:12]) != "WAVE" {
 		return f, nil, false
 	}
+	// A chunk of odd size is followed by a pad byte; some writers leave it out.
+	if f, data, ok = walkWAV(b[12:], true); !ok {
+		f, data, ok = walkWAV(b[12:], false)
+	}
+	return f, data, ok
+}
+
+// walkWAV is parseWAV over the chunks in rest, with or without pad bytes.
+func walkWAV(rest []byte, padded bool) (f wavFormat, data []byte, ok bool) {
 	haveFormat := false
-	for rest := b[12:]; len(rest) >= 8; {
+	for len(rest) >= 8 {
 		id, size := string(rest[:4]), int64(binary.LittleEndian.Uint32(rest[4:]))
 		rest = rest[8:]
 		if id == "data" {
@@ -162,17 +196,15 @@ func parseWAV(b []byte) (f wavFormat, data []byte, ok bool) {
 		if size > int64(len(rest)) {
 			return f, nil, false
 		}
-		// Chunks are padded to an even size.
-		next := size + size%2
-		if next > int64(len(rest)) {
-			next = size
-		}
 		if id == "fmt " {
 			if f, haveFormat = parseWAVFormat(rest[:size]); !haveFormat {
 				return f, nil, false
 			}
 		}
-		rest = rest[next:]
+		rest = rest[size:]
+		if padded && size%2 == 1 && len(rest) > 0 {
+			rest = rest[1:]
+		}
 	}
 	return f, nil, false
 }

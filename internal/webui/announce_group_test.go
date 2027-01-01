@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
@@ -410,5 +411,82 @@ func TestAnnounceClipOnALiveFollowerIsRefused(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	if got := b.seen(); got != "" {
 		t.Fatalf("the follower played: %q", got)
+	}
+}
+
+// slowPeer is a member agent that takes a clip at rate bytes a second, or never
+// accepts a connection when rate is 0: each try then costs the connect limit.
+type slowPeer struct{ rate int }
+
+func (p slowPeer) RoundTrip(r *http.Request) (*http.Response, error) {
+	wait := announcePushAttempt
+	if p.rate > 0 {
+		wait = time.Duration(r.ContentLength) * time.Second / time.Duration(p.rate)
+	}
+	select {
+	case <-time.After(wait):
+	case <-r.Context().Done():
+		return nil, r.Context().Err()
+	}
+	if p.rate == 0 {
+		return nil, errors.New("connect timed out")
+	}
+	w := httptest.NewRecorder()
+	_, _ = w.WriteString(`{"ok":true}`)
+	return w.Result(), nil
+}
+
+// A long clip gets the time it needs to travel, up to a cap, and a speaker
+// that is off is given up on as fast as with a short one.
+func TestAnnouncePushTimeGrowsWithTheClip(t *testing.T) {
+	for _, c := range []struct {
+		name       string
+		size, rate int
+		ok         bool
+		within     time.Duration
+	}{
+		{"20 s of converted speech", 1764044, 600 << 10, true, 4 * time.Second},
+		{"the same to three members at once", 1764044, 250 << 10, true, 8 * time.Second},
+		{"the longest clip", maxAnnounceBytes, 600 << 10, true, 15 * time.Second},
+		{"the longest clip, a stuck transfer", maxAnnounceBytes, 1, false, 60 * time.Second},
+		{"a short clip, a stuck transfer", 1000, 1, false, 2*announcePushAttempt + 100*time.Millisecond},
+		{"the longest clip, speaker off", maxAnnounceBytes, 0, false, 2 * announcePushAttempt},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			s := &Server{announcePeerHTTP: &http.Client{Transport: slowPeer{c.rate}}}
+			ctx, cancel := context.WithTimeout(context.Background(), groupAnnounceLimit(c.size))
+			defer cancel()
+			began := time.Now()
+			res := s.pushAnnounceClip(ctx, "192.168.1.12", announceClip{audio: make([]byte, c.size), mime: "audio/wav"}, false)
+			if ok := res.err == nil && res.status == http.StatusOK; ok != c.ok {
+				t.Errorf("%s: %+v, want ok=%v", c.name, res, c.ok)
+			}
+			if took := time.Since(began); took > c.within {
+				t.Errorf("%s: took %v, want at most %v", c.name, took, c.within)
+			}
+		})
+	}
+}
+
+func TestAnnouncePushLimits(t *testing.T) {
+	t.Parallel()
+	if got := announcePushLimit(0, false); got != announcePushAttempt {
+		t.Errorf("empty clip: %v, want today's %v", got, announcePushAttempt)
+	}
+	if got := groupAnnounceLimit(0); got != groupAnnounceBudget {
+		t.Errorf("empty clip: budget %v, want today's %v", got, groupAnnounceBudget)
+	}
+	for _, size := range []int{50_000, 1764044, maxAnnounceBytes, 1 << 30} {
+		one, handover, budget := announcePushLimit(size, false), announcePushLimit(size, true), groupAnnounceLimit(size)
+		if one > 30*time.Second || budget > time.Minute {
+			t.Errorf("%d bytes: push %v, budget %v, above the cap", size, one, budget)
+		}
+		if handover <= one || handover >= budget {
+			t.Errorf("%d bytes: push %v, hand-over %v, budget %v; want them in this order", size, one, handover, budget)
+		}
+	}
+	// The client itself may not cut a transfer short.
+	if announcePeerClient.Timeout != 0 {
+		t.Errorf("the client still ends every push after %v", announcePeerClient.Timeout)
 	}
 }

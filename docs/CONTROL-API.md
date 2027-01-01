@@ -107,7 +107,7 @@ How each speaker gets it:
 - A speaker that plays along with the main speaker right now (a group in the firmware's own multiroom, or the other half of a stereo pair) hears the main speaker's clip through the group. With `volume` it is set to that level for the clip and put back after; the halves of a stereo pair keep their own balance.
 - Every other speaker of the saved group (asleep, playing something of its own, or in a group of the mirror kind) gets the clip from the main speaker and plays it on its own: it wakes if it has to, and goes back to what it did.
 
-The speakers start within moments of each other, not on the same sample; one that has to wake first starts a few seconds later. The answer comes once every speaker was reached or given up on (a few seconds at most) and adds a `group` part to the usual one:
+The speakers start within moments of each other, not on the same sample; one that has to wake first starts a few seconds later. The answer comes once every speaker was reached or given up on (a few seconds, longer when a long clip has to be sent) and adds a `group` part to the usual one:
 
 ```json
 {"ok":true,"queued":true,"bytes":48213,"durationMs":2840,
