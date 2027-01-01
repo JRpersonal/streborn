@@ -839,6 +839,8 @@ type Server struct {
 	// another speaker's agent (announce_group.go), for the tests. nil = the
 	// real POST /api/announce/clip on either agent port.
 	announcePushFn func(ctx context.Context, ip string, clip announceClip, group bool) announcePushResult
+	// announcePeerHTTP replaces announcePeerClient, for the tests; nil = production.
+	announcePeerHTTP *http.Client
 	// announceTiming is the announcement clock; nil = production (see
 	// announceTimes).
 	announceTiming *announceTiming

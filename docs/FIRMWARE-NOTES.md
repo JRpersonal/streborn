@@ -1522,6 +1522,33 @@ ran at ~600 KB/s to the Portable, and the speaker abandons a ranged request
 after 10 s, headers sent or not. So the relay marks such a server as one
 that cannot jump (the state a failed jump leaves, `seekfail.go`).
 
+## A 22050 Hz mono WAV hangs APServer
+
+**Symptom.** A WAV announcement from a home speech engine, and the speaker
+stops answering: STR's agent, DNS, `:8090` and Spotify starve. Only a restart
+helps.
+
+**Measured (2027-01-01, SoundTouch Portable taigan, FW 27.0.6, uncompressed
+16 bit WAV over UPnP):** APServer loops at 95 % CPU and logs
+`APServer Decoder: Could not obtain first-frame 1` and `ERROR_NO_DECODED_DATA`.
+
+| Rate and channels | Length | Result |
+|---|---|---|
+| 22050 Hz mono | 2 s, 10 s | hangs |
+| 22050 Hz stereo | 2 s | plays |
+| 44100 Hz mono | 2 s | plays |
+| 44100 Hz stereo | 0.4 s, 1 s, 2 s | plays |
+
+Not measured: 16000, 24000 and 48000 Hz, 8 and 24 bit, float. 16000, 22050 and
+24000 Hz mono are what speech engines such as Piper write.
+
+**What STR does.** An announcement reaches the speaker only as 16 bit PCM at
+44100 Hz, mono or stereo, behind a plain 44 byte header. Any other uncompressed
+WAV is converted to that, and a compressed or damaged one is refused
+(`internal/webui/announce_wav.go`, log line "announce: WAV ready for the
+speaker"). This covers announcements only: a WAV played from a media server, a
+music stick or by address still goes to the speaker as it is.
+
 ## NetManager owns wpa_supplicant, and the conf file holds no credential
 
 Measured on a SoundTouch 10 (rhino/sm2, FW 27.0.6) on 2026-09-30.
