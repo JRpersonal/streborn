@@ -9430,6 +9430,7 @@ async function loadZone() {
   var card = document.getElementById('groupCard');
   var tab = document.getElementById('tabSpeakers'), dot = document.getElementById('tabDot');
   if (!z || !z.grouped) {
+    if (zone.grouped) loadRemembered().catch(function(){}); // the group that just ended can be started again
     zone = { grouped:false, stereo:false, pairName:'', members:[], master:false, masterName:'' };
     grpVol.shown = -1; grpVol.pending = null; // the next group starts from its own level
     if (card) card.style.display = 'none';
@@ -9443,6 +9444,9 @@ async function loadZone() {
   }
   zone.grouped = true;
   zone.stereo = !!z.stereo;
+  // The live card takes the place of the one that offers to start this group.
+  var rc = document.getElementById('rememberCard');
+  if (rc) rc.style.display = 'none';
   zone.pairName = z.stereoName || '';
   updateTopName();
   var had = {};
@@ -9474,7 +9478,7 @@ async function loadZone() {
   // the group hangs off, and "play here" on a follower's page read as if a
   // play there would form it (Jens, 2026-09-07).
   if (z.permanent && !zone.stereo) {
-    if (sum && zone.master) sum.textContent += ' ' + fmt(T.permGrpSum, { master: zone.masterName || lastBoxName || '' });
+    if (sum && zone.master) sum.textContent += ' \u00b7 ' + fmt(T.permGrpSum, { master: zone.masterName || lastBoxName || '' });
   }
   var lblUn = document.getElementById('lblUngroup');
   if (lblUn) lblUn.textContent = zone.stereo ? T.unpair : T.ungroup;
@@ -9487,7 +9491,7 @@ async function loadZone() {
   var btn = document.getElementById('btnUngroup');
   if (btn) {
     btn.style.display = zone.master ? '' : 'none';
-    if (!zone.master && sum) sum.textContent += ' ' + fmt(T.grpFollow, { name: zone.masterName });
+    if (!zone.master && sum) sum.textContent += ' \u00b7 ' + fmt(T.grpFollow, { name: zone.masterName });
   }
   // Settle the scope BEFORE the slider adopts the group level. On the first
   // read after the page opens the scope is still 'one' (nothing was known to
@@ -15393,7 +15397,8 @@ async function loadRemembered() {
   if (!card || !sum) return;
   var z = await api('/api/box/zone');
   rememberedMembers = (z && !((z.members || []).length) && Array.isArray(z.remembered)) ? z.remembered : [];
-  if (!rememberedMembers.length) { card.style.display = 'none'; return; }
+  // zone.grouped: the group formed while this answer was on its way.
+  if (!rememberedMembers.length || zone.grouped) { card.style.display = 'none'; return; }
   // The main speaker (this one: the document lives on the master) leads the
   // list with the same crown the desktop uses, so the remembered card says
   // which speaker the group forms from (Jens, 2026-09-07).

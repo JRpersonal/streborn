@@ -89,3 +89,28 @@ test('a refused delete keeps the group and says so', async ({ phone }) => {
   await expect(page.locator('#savedGroupsMsg')).toHaveText('That did not work. Try again in a moment.');
   await expect(card(page).locator('.sgrow')).toHaveCount(2);
 });
+
+// The group forms while the page is open: one card for it, not a second one that offers to start it.
+test('a permanent group that plays has one card, and the other comes back when it ends', async ({ phone }) => {
+  const { page, handler } = phone;
+  const live = page.locator('#groupCard'), idle = page.locator('#rememberCard');
+  const poll = () => page.evaluate(() => window.loadZone());
+  handler.options.permanent = true;
+  await page.locator('#tabSpeakers').click();
+  await page.evaluate(() => window.loadRemembered());
+  await expect(idle.locator('#lblRemember')).toHaveText(/Permanent group/);
+  await expect(live).toBeHidden();
+
+  handler.options.grouped = true;
+  await poll();
+  await expect(live.locator('#lblGroup')).toHaveText(/Permanent group/);
+  await expect(live.locator('#lblGroup svg')).toHaveCount(1);
+  await expect(idle).toBeHidden();
+  handler.options.grouped = false; // an answer from before the group formed, arriving late
+  await page.evaluate(() => window.loadRemembered());
+  await expect(idle).toBeHidden();
+
+  await poll();
+  await expect(live).toBeHidden();
+  await expect(idle).toBeVisible();
+});

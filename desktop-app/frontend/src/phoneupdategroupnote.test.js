@@ -60,7 +60,7 @@ const pair = {
 };
 
 function load({ panels = {} } = {}) {
-  const env = { answers: [], renders: 0 };
+  const env = { answers: [], renders: 0, remembered: 0 };
   const els = {
     panelSpeakers: { hidden: panels.speakers !== true },
     panelMore: { hidden: panels.more !== true },
@@ -81,6 +81,7 @@ function load({ panels = {} } = {}) {
      function applyScopeUI() {}
      function renderMembers() {}
      function groupHead() {}
+     function loadRemembered() { env.remembered++; return Promise.resolve(); }
      function renderGroupAdd() {}
      function paintConsoleNote() {}
      function renderGrpEach() {}
@@ -140,9 +141,11 @@ describe('phone update card: group note', () => {
     p.env.answers.push(Promise.resolve(leader));
     await p.loadZone();
     expect(p.env.renders).toBe(1); // unchanged, no repaint
+    expect(p.env.remembered).toBe(0); // the group to start again is read when one ends, not on a poll
     p.env.answers.push(Promise.resolve({ grouped: false }));
     await p.loadZone();
     expect(p.env.renders).toBe(2);
+    expect(p.env.remembered).toBe(1);
   });
 
   it('keeps a known group through a failed read', async () => {

@@ -149,8 +149,8 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
     if (p === '/api/wifi') return json(options.wifi || PHONE.WIFI);
     if (p === '/api/box/zone' && req.method() === 'DELETE' && options.stereo) return json(options.stereo.undo(u.search));
     if (p === '/api/box/zone/volume' && options.stereo?.zone) return json(options.stereo.zone);
-    if (p === '/api/box/zone') return json(PHONE.zoneDoc(options.grouped));
-    if (p === '/api/box/zone/volume') return json(PHONE.zoneVolume(options.grouped));
+    if (p === '/api/box/zone') return json({ ...PHONE.zoneDoc(options.grouped), ...(options.permanent ? { permanent: true } : {}) });
+    if (p === '/api/box/zone/volume') return json({ ...PHONE.zoneVolume(options.grouped), ...(options.permanent && options.grouped ? { permanent: true } : {}) });
     if (p === '/api/box/sleep') return json({ active: false, minutes: 0 });
     if (p === '/api/box/start-volume') {
       return json(req.method() === 'POST' ? { ok: true } : { supported: true, volume: 30 });

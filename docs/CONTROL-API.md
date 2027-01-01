@@ -394,7 +394,7 @@ alone.
 | `GET`    | `/api/box/zone` | - | The live zone, plus `remembered` when none is live, `permanent` when the saved group is the durable kind, and `setAside` (`{"master","name","members":[...]}`) while a temporary group holds a permanent one aside. |
 | `POST`   | `/api/box/zone` | the whole group | Forms or REPLACES the group. Send the full member list every time. |
 | `DELETE` | `/api/box/zone` | - | Takes the live group apart. The saved group survives; add `?forget=1` to delete that too. |
-| `GET`    | `/api/box/zone/volume` | - | `{"grouped","stereo","members":[...],"average"}`. A member that did not answer reports `volume: -1` rather than disappearing. |
+| `GET`    | `/api/box/zone/volume` | - | `{"grouped","stereo","members":[...],"average"}`, plus `"permanent":true` on the main speaker of a permanent group. A member that did not answer reports `volume: -1` rather than disappearing. |
 | `POST`   | `/api/box/zone/volume` | `{"value":N}` or `{"ip":"...","value":N}` | Every member, or one of them. |
 | `POST`   | `/api/box/zone/mute` | `{"muted":true}`, `{}` or `{"ip":"...","muted":true}` | Mutes or unmutes every member, or one of them. An empty body toggles the group as one: it unmutes only when every member is muted. Answers `{"ok","muted","members":[{"ip","name","muted","answered","changed"}],"failed"}`; `muted` is true when every member that answered is muted. The GET of `/api/box/zone/volume` carries each member's `muted` flag. |
 
