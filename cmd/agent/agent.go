@@ -695,6 +695,8 @@ func (a *agent) buildMarge() error {
 	// the log could only say the process was gone. See crashforensics.go.
 	noteAgentStart(bootReason, logger)
 	webui.RegisterDebugSection("last_exit", lastExitSnapshot)
+	// What holds the memory now and what held it on the way down (memuse.go).
+	webui.RegisterDebugSection("memory_use", memUseSnapshot)
 	// STR's own splash on the Portable's OLED after an install, an update or
 	// a box boot (internal/oled; a no-op on every other panel and when the
 	// user switched it off). Decided here because the OTA marker is consumed

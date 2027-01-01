@@ -1325,6 +1325,12 @@ A key empty in both keeps the hold-to-save reading.
 
 ## Per-logical-stream retention in the Ogg/HTTP path
 
+**Read this first.** The cause named below was disproved a day later: the
+Spotify engine kept the audio of the current track, the speaker did not. The
+engine lets go of it since then, and the seam described here is off by default
+(`docs/streaming/spotify.md`, "Long tracks"). The measurements stay, and so
+does the part about files the speaker fetches itself.
+
 **Symptom.** Spotify through STR (go-librespot raw Ogg Vorbis passthrough,
 served over HTTP to the box's UPnP renderer) plays ordinary playlists for
 hours with flat memory, but a single very long track (an hour of rain
@@ -1380,6 +1386,44 @@ stop or a power-off in the minute before the reboot reaches the firmware.
 Field test without waiting for the leak: `touch /mnt/nv/streborn/memguard-test`
 on a speaker that plays; the next guard check (within 60 s) removes the flag
 and acts as if memory were critically low.
+
+## Memory lost around source switches (#3016)
+
+**Symptom.** A SoundTouch 20 (FW 27.0.6, 122484 kB) in use with Spotify keys,
+skips and playlist changes lost its free memory in steps until the memory
+guard restarted it, 24 minutes after a boot.
+
+**Known, from that speaker's diagnostic files:**
+
+- The loss is probably not in STR's processes. Between 10:34 and 10:47 `MemAvailable`
+  fell from 24.2 to 11.5 MB while the agent and the engine together became
+  smaller. (Resident sizes shrink under memory pressure as well, so this is a
+  strong hint and not a proof.)
+- It is not new: the same speaker did the same on STR 1.26.4 the day before,
+  24.2 to 12.8 MB between 11:13 and 11:23.
+- It does not follow the audio. Three songs of about 9 MB each, played through
+  without a touch, left it where it was (19.5, 19.7 and 19.1 MB over ten
+  minutes), and ten skips in two minutes from the Spotify app cost about what
+  the engine grew by.
+- It falls in steps, at source switches. 1.26.4 shows two: the one above, and
+  one at 10:44 that cost the speaker's side about 12 MB, half of it hidden by
+  an engine that became smaller. Both windows hold preset keys or skips that
+  took the source through `INVALID_SOURCE`, after a long hold of the display. At the
+  end of such a hold the flip thread works off what BoseApp queued meanwhile
+  (`Dispatched 560>=200 before pend`). A 660 s hold on 1.27.0 that ended
+  without that line lost nothing.
+- The first play after a wake costs 6 to 15 MB on every speaker looked at, and
+  that is not a loss: it stays there.
+
+**Not known:** which process or RAM file system takes it, and whether the
+source switches or STR's own display hold are behind it. The `memory use` log line
+and the `memory_use` section of the diagnostic file (`cmd/agent/memuse.go`)
+name the biggest processes and RAM file systems at every new low of the free
+memory and right before the guard restarts the speaker.
+
+**What the guard does meanwhile.** It waits while the speaker is in use: music, a
+key or an app command in the last two minutes holds the restart, for five
+minutes at most and never at or below 4 MB.
 
 ## Play after Pause freezes a directly played file
 

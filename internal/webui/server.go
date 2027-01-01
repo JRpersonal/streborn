@@ -1105,6 +1105,9 @@ type Server struct {
 	// (#419). nil or all-zero (a firmware that never sends the frame) falls back
 	// to the conservative power-off handling.
 	userActivityFn func() time.Time
+	// lastUserCommand is when the last request arrived that asked something
+	// of the speaker (lastaction.go).
+	lastUserCommand atomic.Pointer[time.Time]
 
 	// Alarm snooze seams (alarmsnooze.go): nil means production, the tests
 	// set a faster clock and box-free implementations on their own server.
@@ -2717,7 +2720,7 @@ func (s *Server) Run(ctx context.Context) error {
 	// keep alive requests.
 	srv := &http.Server{
 		Addr:              s.addr,
-		Handler:           corsMiddleware(newCrossOriginGuard(s.logger).handler(mux)),
+		Handler:           corsMiddleware(newCrossOriginGuard(s.logger).handler(s.noteUserCommands(mux))),
 		ReadHeaderTimeout: agentReadHeaderTimeout,
 		IdleTimeout:       agentIdleTimeout,
 	}
