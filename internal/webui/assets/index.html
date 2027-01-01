@@ -15397,7 +15397,8 @@ async function loadRemembered() {
   if (!card || !sum) return;
   var z = await api('/api/box/zone');
   rememberedMembers = (z && !((z.members || []).length) && Array.isArray(z.remembered)) ? z.remembered : [];
-  if (!rememberedMembers.length) { card.style.display = 'none'; return; }
+  // zone.grouped: the group formed while this answer was on its way.
+  if (!rememberedMembers.length || zone.grouped) { card.style.display = 'none'; return; }
   // The main speaker (this one: the document lives on the master) leads the
   // list with the same crown the desktop uses, so the remembered card says
   // which speaker the group forms from (Jens, 2026-09-07).

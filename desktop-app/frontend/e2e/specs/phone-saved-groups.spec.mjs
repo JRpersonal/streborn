@@ -106,8 +106,10 @@ test('a permanent group that plays has one card, and the other comes back when i
   await expect(live.locator('#lblGroup')).toHaveText(/Permanent group/);
   await expect(live.locator('#lblGroup svg')).toHaveCount(1);
   await expect(idle).toBeHidden();
+  handler.options.grouped = false; // an answer from before the group formed, arriving late
+  await page.evaluate(() => window.loadRemembered());
+  await expect(idle).toBeHidden();
 
-  handler.options.grouped = false;
   await poll();
   await expect(live).toBeHidden();
   await expect(idle).toBeVisible();
