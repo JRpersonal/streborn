@@ -1383,6 +1383,19 @@ else on the key), a double press plays the same and does not restart it, and
 a "replace" webhook still withholds the single press. A real first-row preset
 is never overwritten.
 
+The placeholder is in the UPnP form, and writing that into a playing station
+can take the speaker off it. So the write waits while something plays, up to
+five minutes, and on a source the listener chose until that ends. Until then
+the key is empty for the speaker and a press leaves only the key trace (#3016,
+a SoundTouch 20; no log was sent, so that the write was still waiting there is
+an assumption). STR therefore reads two quick presses in the key trace as the
+double press and plays the second row about 2.5 s after them when the firmware
+called the second one a tap, 4 s otherwise, unless the listener asked for
+something else in between (`cmd/agent/deadkey.go`). That a double press of an empty key
+reaches the trace was seen on an ST30 (2026-11-22). A Wave or CineMate reports
+no preset keys there, so on those the key stays silent until the placeholder is
+written.
+
 On the sm2 chassis an empty key gets no tap verdict either: an ST10 bundle
 (#1931, firmware list empty, STR store holding keys 1 to 5) showed each tap on
 key 1 and 3 as one analytics press line and nothing else, which is also all a

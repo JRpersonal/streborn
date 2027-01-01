@@ -193,6 +193,10 @@ type holdSaver struct {
 	// emptyKey reports whether a key holds nothing at all, and whether that
 	// is known (webui.Server.KeyEmpty). nil: the empty-key notice is off.
 	emptyKey func(slot int) (empty, known bool)
+	// rowTwoSet reports whether the second row of a key holds a preset: a
+	// double press of an otherwise empty key is answered by that one
+	// (deadkey.go), not by the empty-key notice. nil: never.
+	rowTwoSet func(key int) bool
 	// screen shows the held-key screen while a physical preset key is held
 	// (oledHeldScreen). nil: off.
 	screen heldKeyScreen
@@ -215,6 +219,9 @@ type holdSaver struct {
 	// userPlayedSince reports whether somebody started something to play after
 	// t (webui.Server.UserPlayedSince). nil: never.
 	userPlayedSince func(t time.Time) bool
+	// overtakenBy names the stop or switch-off that came after t
+	// (presetWsHandler.overtakenBy), "" for none. nil: never.
+	overtakenBy func(t time.Time) string
 
 	mu sync.Mutex
 	// tap is the newest selection frame a person caused (tapholdsave.go).
@@ -240,6 +247,11 @@ type holdSaver struct {
 	otherName  string
 	otherUp    time.Time
 	otherTrace bool
+	// leftAt / leftBy are the newest physical press of a key that is neither
+	// a preset nor a volume key: it asks for something other than a preset
+	// pressed before it (deadKeyOvertaken).
+	leftAt time.Time
+	leftBy string
 	// fwStoreSlot / fwStoreAt are the newest store of the firmware's own
 	// hold gesture that reached the marge keeper (NoteFirmwareStore).
 	fwStoreSlot int
@@ -374,6 +386,13 @@ func (h *holdSaver) noteOtherKey(ev boxlog.KeyEvent) {
 	if ev.At.After(h.otherAt) || h.otherAt.IsZero() {
 		h.otherAt, h.otherName, h.otherTrace = ev.At, ev.Name, ev.Origin == boxlog.OriginTrace
 	}
+	switch ev.Name {
+	case "VOLUME_UP", "VOLUME_DOWN", "MUTE":
+	default:
+		if ev.At.After(h.leftAt) {
+			h.leftAt, h.leftBy = ev.At, ev.Name
+		}
+	}
 	p := h.press
 	hit := p.slot != 0 && !p.combo && p.producer.Physical() &&
 		!ev.At.Before(p.at.Add(-comboLookback)) && ev.At.Sub(p.at) < comboHeldFor &&
@@ -467,7 +486,11 @@ func (h *holdSaver) endHeldScreen(slot int, reason string) {
 func (h *holdSaver) checkEmpty(p holdPress, again bool) {
 	h.mu.Lock()
 	cur, sel := h.press, h.selectAt
+	double, _ := h.deadKeyDoubleLocked(p)
 	h.mu.Unlock()
+	if double && h.rowTwoSet != nil && h.rowTwoSet(p.slot) {
+		return
+	}
 	if cur.seq != p.seq || cur.used || cur.combo || (!sel.IsZero() && !sel.Before(p.at)) {
 		return
 	}
