@@ -1,6 +1,7 @@
 package webui
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -151,7 +152,7 @@ func TestAnnounceRedirects(t *testing.T) {
 func TestAnnounceFetchesFromTheLANAndServesAudio(t *testing.T) {
 	s := announceSourceServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "audio/x-wav; codecs=1")
-		_, _ = w.Write([]byte("RIFF clip"))
+		_, _ = w.Write(pcmWAV(1, 44100, 1, 16, make([]byte, 88200)))
 	})
 	if code, out := postAnnounce(t, s, `{"url":"http://`+announceTestLAN+`/api/tts_proxy/x.wav"}`); code != http.StatusOK {
 		t.Fatalf("answer = %d %v, want 200", code, out)
@@ -161,11 +162,11 @@ func TestAnnounceFetchesFromTheLANAndServesAudio(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 		w = readAnnouncement(s, "127.0.0.1:41000")
 	}
-	if w.Code != http.StatusOK || w.Body.String() != "RIFF clip" {
-		t.Fatalf("served %d %q", w.Code, w.Body.String())
+	if w.Code != http.StatusOK || !bytes.Equal(w.Body.Bytes(), pcmWAV(1, 44100, 1, 16, make([]byte, 88200))) {
+		t.Fatalf("served %d, %d bytes", w.Code, w.Body.Len())
 	}
-	if ct := w.Header().Get("Content-Type"); ct != "audio/x-wav" {
-		t.Errorf("Content-Type = %q, want audio/x-wav", ct)
+	if ct := w.Header().Get("Content-Type"); ct != "audio/wav" {
+		t.Errorf("Content-Type = %q, want audio/wav", ct)
 	}
 	if w.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Error("nosniff missing")

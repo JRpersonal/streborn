@@ -83,8 +83,8 @@ notifications), which swallowed the first word. The agent therefore puts
 clip's own first frame header (version, sample rate, channel mode, bitrate)
 with all-zero side info, so they decode to digital silence and the stream stays
 one uniform MP3; a leading ID3v2 tag stays first. This covers TTS text and MP3
-`url` clips. A `url` clip that is not recognisably MP3 (Ogg, WAV, a single stray
-sync word) is served unchanged. Padding the text with unspoken characters is no
+`url` clips. A clip that is not recognisably MP3 (Ogg, WAV, a single stray sync
+word) gets no lead-in. Padding the text with unspoken characters is no
 longer needed.
 
 - Endpoint: `internal/webui/announce.go` (`handleAnnounce`, `handleAnnounceAudio`).
@@ -113,7 +113,7 @@ chunks back to back; the walk passes from one to the next and over any ID3 tag
 between them, so the answer is their sum. The walk reads headers only, never
 audio, and is capped for the speaker's weak CPU (past 32768 frames the rest is
 extrapolated, and junk between frames is searched through for at most 64 KB in
-total). A clip that is not mostly MP3 frames (Ogg, WAV, anything else) has no
+total). A WAV's length comes from its header. Any other clip (Ogg, FLAC) has no
 `durationMs`: the field is left out rather than guessed. The same length drives
 the agent's own wait before it resumes what was playing.
 
@@ -147,8 +147,14 @@ curl -s -X POST "http://192.0.2.10:8888/api/announce" \
 
 The agent fetches the file itself (at most 8 MB) and plays it the same way as
 TTS text, with the same interrupt and resume. The text then never leaves your
-LAN. MP3 gets the silent lead-in and a `durationMs` in the answer; another
-format (WAV, Ogg) plays unchanged, without either.
+LAN. MP3 gets the silent lead-in and a `durationMs` in the answer, WAV only the
+`durationMs`; another format (Ogg) plays unchanged, without either.
+
+A WAV may be in any uncompressed format (8000 to 192000 Hz, 8 to 32 bit). The
+agent converts it to 16 bit PCM at 44100 Hz first, because some rates freeze the
+speaker ([`FIRMWARE-NOTES.md`](FIRMWARE-NOTES.md#a-22050-hz-mono-wav-hangs-apserver)).
+That works for about 90 seconds of speech; a longer, compressed or damaged WAV
+is refused with the reason.
 
 ## Privacy
 

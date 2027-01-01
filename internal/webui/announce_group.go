@@ -429,7 +429,16 @@ func (s *Server) handleAnnounceClip(w http.ResponseWriter, r *http.Request) {
 	if title == "" {
 		title = "Announcement"
 	}
-	clip := announceClip{audio: audio, mime: announceClipMime(r.Header.Get("Content-Type")), title: title, volume: volume}
+	audio, mime, err := playableAnnounceClip(s.logger, audio, announceClipMime(r.Header.Get("Content-Type")))
+	if err != nil {
+		code := http.StatusUnsupportedMediaType
+		if errors.Is(err, errAnnounceWAVTooLong) {
+			code = http.StatusRequestEntityTooLarge
+		}
+		http.Error(w, err.Error(), code)
+		return
+	}
+	clip := announceClip{audio: audio, mime: mime, title: title, volume: volume}
 	if q.Get("group") == "1" {
 		s.announceToGroup(w, r, clip, r.Header.Get(announceHopHeader) == "1")
 		return

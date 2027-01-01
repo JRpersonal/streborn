@@ -276,8 +276,8 @@ func groupAnnounceHush(durMs int64) time.Duration {
 
 // announceAnswer is the POST /api/announce reply, sent once the audio is
 // fetched and the announcement queued. durationMs says how long the clip plays
-// (lead-in included), read off the MP3 frame headers of the bytes already in
-// memory (announce_duration.go), so an automation can wait for the end; it is
+// (lead-in included), read off the MP3 frame headers or the WAV header of the
+// bytes already in memory (announce_duration.go), so an automation can wait for the end; it is
 // left out when it cannot be told.
 func announceAnswer(size int, durMs int64) map[string]any {
 	answer := map[string]any{"ok": true, "queued": true, "bytes": size}

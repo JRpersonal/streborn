@@ -344,7 +344,7 @@ func (s *Server) noteBatteryTone(what string) {
 // file or spoken by a speech service: it needs no internet, no language, and
 // sends nothing anywhere.
 const (
-	chimeRate   = 44100
+	chimeRate   = wavRate
 	chimeLeadIn = 700 * time.Millisecond
 	chimeTail   = 300 * time.Millisecond
 )
@@ -362,20 +362,9 @@ func batteryChime() ([]byte, int64) {
 	for _, n := range chimeNotes {
 		total += samples(n.dur)
 	}
-	out := make([]byte, 44+total*4)
-	copy(out[0:], "RIFF")
-	binary.LittleEndian.PutUint32(out[4:], uint32(36+total*4))
-	copy(out[8:], "WAVEfmt ")
-	binary.LittleEndian.PutUint32(out[16:], 16)
-	binary.LittleEndian.PutUint16(out[20:], 1) // PCM
-	binary.LittleEndian.PutUint16(out[22:], 2) // stereo
-	binary.LittleEndian.PutUint32(out[24:], chimeRate)
-	binary.LittleEndian.PutUint32(out[28:], chimeRate*4)
-	binary.LittleEndian.PutUint16(out[32:], 4)
-	binary.LittleEndian.PutUint16(out[34:], 16)
-	copy(out[36:], "data")
-	binary.LittleEndian.PutUint32(out[40:], uint32(total*4))
-	pos := 44 + samples(chimeLeadIn)*4
+	out := make([]byte, wavHeaderLen+total*4)
+	putWAVHeader(out, 2, total*4)
+	pos := wavHeaderLen + samples(chimeLeadIn)*4
 	const amp = 0.32 * 32767
 	fade := samples(12 * time.Millisecond)
 	for _, n := range chimeNotes {

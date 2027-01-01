@@ -49,7 +49,8 @@ func announceFetchReason(err error) string {
 	if errors.As(err, &blocked) {
 		return errAnnounceBlocked.Error()
 	}
-	for _, e := range []error{errAnnounceScheme, errAnnounceRedirects, errAnnounceTooLarge, errAnnounceNotAudio} {
+	for _, e := range []error{errAnnounceScheme, errAnnounceRedirects, errAnnounceTooLarge, errAnnounceNotAudio,
+		errAnnounceWAVFormat, errAnnounceWAVTooLong} {
 		if errors.Is(err, e) {
 			return e.Error()
 		}
@@ -104,7 +105,7 @@ func (s *Server) announceSource(raw string) (string, *http.Client) {
 // fetchAnnounceAudio resolves the announcement to raw audio bytes and the MIME
 // they are played and served with: a caller URL is fetched as-is; otherwise
 // text is spoken via Google Translate TTS, chunked to its length limit and the
-// MP3 parts concatenated.
+// MP3 parts concatenated. A WAV comes back in a format the speaker plays.
 func (s *Server) fetchAnnounceAudio(ctx context.Context, text, lang, rawURL string) ([]byte, string, error) {
 	urls := []string{rawURL}
 	if rawURL == "" {
@@ -128,7 +129,7 @@ func (s *Server) fetchAnnounceAudio(ctx context.Context, text, lang, rawURL stri
 			clipMime = ct
 		}
 	}
-	return all, clipMime, nil
+	return playableAnnounceClip(s.logger, all, clipMime)
 }
 
 // googleTTSURL builds a keyless Google Translate TTS request for one text chunk.

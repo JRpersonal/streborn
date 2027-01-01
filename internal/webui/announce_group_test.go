@@ -170,11 +170,11 @@ func (v *volumeRecorder) seen() string {
 func clipSource(t *testing.T, body string) string {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "audio/wav")
+		w.Header().Set("Content-Type", "audio/mpeg")
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(srv.Close)
-	return srv.URL + "/clip.wav"
+	return srv.URL + "/clip.mp3"
 }
 
 // newGroupAnnounceServer is a speaker that leads doc (or follows it) with
