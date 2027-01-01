@@ -513,6 +513,24 @@ for (const ui2 of [true, false]) {
         expect(await box.sent()).toEqual([]);
       });
 
+      test('shown 40, really 10, and the read fails: minus sends nothing, however fresh the 40 is', async ({ app }) => {
+        const { page } = app;
+        const box = await start(page, [LR, DR], [40, 45]);
+        await press(page, '#volUp');
+        await runFor(page, 200);
+        await box.set({ level: { [LR.host]: 10 }, readFails: { [LR.host]: true } });
+        await box.forget();
+        await press(page, '#volDown', 3);
+        await runFor(page, 500);
+        await noAnswer(page, LR);
+        expect(await box.sent()).toEqual([]);
+        // It answers again: from where it is.
+        await box.set({ readFails: { [LR.host]: false } });
+        await press(page, '#volDown');
+        await runFor(page, 500);
+        expect(await box.sent()).toEqual(['0:10>9']);
+      });
+
       test('levels it does not take do not add up', async ({ app }) => {
         const { page } = app;
         const box = await start(page, [LR, DR], [10, 45]);

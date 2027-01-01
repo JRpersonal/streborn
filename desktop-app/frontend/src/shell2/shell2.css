@@ -1691,8 +1691,9 @@ html.ui2 .ui2-levels-btn {
   text-align: start;
 }
 html.ui2 .ui2-output-kicker { color: var(--u-muted); font-size: var(--u-fs-xs); font-weight: var(--u-fw-semibold); }
-html.ui2 .ui2-output-line { display: flex; max-width: 100%; }
-html.ui2 .ui2-output-more { flex: none; white-space: pre; }
+html.ui2 .ui2-output-line { display: flex; gap: .25em; max-width: 100%; }
+html.ui2 .ui2-output-more { flex: none; }
+html.ui2 .ui2-output-more:empty { display: none; }
 html.ui2 .ui2-output-text {
   min-width: 0;
   overflow: hidden;
