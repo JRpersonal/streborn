@@ -15,12 +15,19 @@ and restarts. The page keeps polling through the restart and reports
 The Listen tab also says in one line that a newer STR is out
 (discussion #2796); a tap leads to the card and installs nothing. For it
 the page asks the speaker to check at most once a day per phone and
-speaker, about eight seconds after it has opened or came back to the
-front, and not at all when the speaker already checked that day, has no
-internet, or is being updated. A check that fails says nothing. Closing
-the line hides it until the next version. The state is kept in the
-browser (`str.su.note`), so each speaker, being its own origin, has its
-own.
+speaker while it is in front, about eight seconds after the speaker's
+first answer or after its internet is back, and not at all when the
+speaker already checked that day or is being updated. Closing the line
+hides it until the next version. The state is kept in the browser
+(`str.su.note`), so each speaker, being its own origin, has its own, and
+the line speaks only for the speaker the page is open on.
+
+That check is quiet (`{"action":"check","quiet":true}`): the status the
+card shows stays as it is, and a failure answers 502 and is shown
+nowhere. No check holds up an update: an install is taken while one runs,
+and a second check joins the first (`selfupdate_check.go`). Older agents
+answer 409 to everything during a check; both ways of updating all
+speakers wait that out for up to 50 seconds.
 
 When the engine is missing for any reason (it is deleted to make room on
 tight speakers), the card offers **Install the Spotify engine**, which
