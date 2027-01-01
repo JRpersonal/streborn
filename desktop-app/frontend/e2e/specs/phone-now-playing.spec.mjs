@@ -245,7 +245,13 @@ test.describe("a service's song", () => {
     await shoot(page, 'pandora-cover');
     await play(phone, answer(2));
     await expect(cover(page)).toHaveAttribute('src', song(2));
-    expect(asked).toEqual([song(1), song(2)]);
+    // Only these two addresses, in this order; the same one twice in a row is
+    // one. The page loads a cover off-screen first and then shows it
+    // (presetArtWalk). Playwright turns the browser's cache off as soon as a
+    // test routes requests, and with it off Chromium 161 asks again for the
+    // second step. Measured against a real server, without a route, it asks
+    // once per cover, whatever Cache-Control says.
+    expect(asked.filter((u, i) => u !== asked[i - 1])).toEqual([song(1), song(2)]);
     await play(phone, answer(1, { source: 'IHEART' }));
     await expect(cover(page)).toHaveAttribute('src', song(1));
   });
