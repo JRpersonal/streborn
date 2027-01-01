@@ -125,14 +125,17 @@ export function marqueeTiming(overflow) {
 // (the animation's own linear timing) on the compositor. No keyframe sets
 // will-change, and once the animation is gone (parked, background, reduced
 // motion) nothing is left translated: the line stands at its start.
-export function marqueeKeyframes({ steps, from, to }, { transform = false } = {}) {
+// Right to left (rtl) the rest of the title lies to the left of the line, so
+// it moves to the right; to the left it moved out of sight.
+export function marqueeKeyframes({ steps, from, to }, { transform = false, rtl = false } = {}) {
+  const end = `${rtl ? '' : '-'}${steps}px`;
   if (transform) {
     return [
       `@keyframes ${MARQUEE_ANIMATION} {`,
       '  0% { transform: translateX(0); }',
       `  ${from}% { transform: translateX(0); }`,
-      `  ${to}% { transform: translateX(-${steps}px); }`,
-      `  100% { transform: translateX(-${steps}px); }`,
+      `  ${to}% { transform: translateX(${end}); }`,
+      `  100% { transform: translateX(${end}); }`,
       '}',
     ].join('\n');
   }
@@ -140,8 +143,8 @@ export function marqueeKeyframes({ steps, from, to }, { transform = false } = {}
     `@keyframes ${MARQUEE_ANIMATION} {`,
     '  0% { left: 0; animation-timing-function: linear; }',
     `  ${from}% { left: 0; animation-timing-function: steps(${steps}); }`,
-    `  ${to}% { left: -${steps}px; animation-timing-function: linear; }`,
-    `  100% { left: -${steps}px; }`,
+    `  ${to}% { left: ${end}; animation-timing-function: linear; }`,
+    `  100% { left: ${end}; }`,
     '}',
   ].join('\n');
 }
@@ -234,7 +237,8 @@ export function runMarquee(key, box, now = clock(), playing = true) {
   }
   const rec = plan.action === 'start' ? { text, startedAt: now, parked: false } : lines.get(key);
   lines.set(key, rec);
-  installKeyframes(marqueeKeyframes(timing, { transform: marqueeUsesTransform() }));
+  const rtl = typeof getComputedStyle === 'function' && getComputedStyle(box).direction === 'rtl';
+  installKeyframes(marqueeKeyframes(timing, { transform: marqueeUsesTransform(), rtl }));
   inner.style.setProperty('--track-scroll', timing.steps + 'px');
   inner.style.setProperty('--track-dur', loopSec + 's');
   if (plan.delayMs) inner.style.setProperty('--track-delay', plan.delayMs + 'ms');

@@ -575,7 +575,7 @@ test.describe('UI 2.0 shell', () => {
         await expect(levels).toBeVisible();
         // Short on the button, so a long word for "more" never cuts the name;
         // the whole sentence is its name and its tooltip.
-        await expect(page.locator('#ui2LevelsText')).toHaveText(`${LR.friendlyName} +1`);
+        await expect(page.locator('#ui2LevelsBtn .ui2-output-line')).toHaveText(`${LR.friendlyName} +1`);
         await expect(levels).toHaveAccessibleName(`${en('ui2.player.levels')}: ${en('ui2.player.outputGroup', { name: LR.friendlyName, n: 1 })}`);
         await levels.click();
         await expect(levels).toHaveAttribute('aria-expanded', 'true');

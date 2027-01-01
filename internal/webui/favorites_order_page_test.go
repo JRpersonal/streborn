@@ -337,7 +337,7 @@ func TestPhoneRemoteFavouritesEditMode(t *testing.T) {
 	row := pageSection(t, "function renderFavRow(", "// paintFavRows draws")
 	for _, want := range []string{
 		"if (favEdit) row.appendChild(favGripButton(st, i));",
-		"b.addEventListener('click', function () { if (favEdit) favSelect(st, i); else playFavorite(i, b); });",
+		"b.addEventListener('click', function () { if (favEdit) favSelect(st, i); else startLock(favKey(st), function () { return playFavorite(i, b); }); });",
 		"b.setAttribute('aria-pressed', sel ? 'true' : 'false');",
 		"if (sel) { row.appendChild(favArrowButton(st, i, -1)); row.appendChild(favArrowButton(st, i, 1)); return; }",
 	} {

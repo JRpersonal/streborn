@@ -528,6 +528,7 @@ function paintGoSource() {
   if (btn.getAttribute('aria-label') !== name) btn.setAttribute('aria-label', name);
   if (btn.title !== name) btn.title = name;
   btn.dataset.view = tgt.view;
+  btn.dataset.list = tgt.list || '';
 }
 
 // goTargetNow is where the button leads for the current speaker right now,
@@ -1373,16 +1374,16 @@ function applyPlayerGroup() {
 // levelsText names who plays along with the controlled speaker, from the same
 // group the sidebar pins (sidebarModel), so the two never disagree. full is
 // the sentence ("Living Room + 1 more"), the button's title and the end of
-// its name; short ("Living Room +1") is what the button shows, so a long word
-// for "more" never cuts the name off.
+// its name; short and more ("Living Room", " +1") are what the button shows, so
+// a long word for "more" never cuts the name off.
 function levelsText(model) {
   const cur = state.currentBox;
-  if (!cur) return { full: '', short: '' };
+  if (!cur) return { full: '', short: '', more: '' };
   const name = label(cur);
   const n = model.memberCount || 0;
-  if (n > 0) return { full: t('ui2.player.outputGroup', { name, n }), short: `${name} +${n}` };
+  if (n > 0) return { full: t('ui2.player.outputGroup', { name, n }), short: name, more: ` +${n}` };
   const solo = t('ui2.player.outputSolo', { name });
-  return { full: solo, short: solo };
+  return { full: solo, short: solo, more: '' };
 }
 
 // renderShellSpeakers repaints the sidebar's speaker list from the shared
@@ -1549,6 +1550,9 @@ function paintSpeakers(force) {
   }
   const text = byId('ui2LevelsText');
   if (text) text.textContent = levels.short;
+  // How many more: beside the name, so a long name is cut and the number is not.
+  const more = byId('ui2LevelsMore');
+  if (more) more.textContent = levels.more;
   const btn = byId('ui2LevelsBtn');
   if (btn) {
     if (levels.full) {

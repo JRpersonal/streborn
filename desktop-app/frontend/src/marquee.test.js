@@ -121,6 +121,11 @@ describe('marqueeKeyframes', () => {
     expect(frame(timing.to)).toBe(' left: -347px; animation-timing-function: linear; ');
     expect(frame(100)).toBe(' left: -347px; ');
   });
+  it('moves the other way where the line reads right to left', () => {
+    expect(marqueeKeyframes(timing, { rtl: true })).toContain('left: 347px;');
+    expect(marqueeKeyframes(timing, { rtl: true })).not.toContain('-347px');
+    expect(marqueeKeyframes(timing, { rtl: true, transform: true })).toContain('translateX(347px)');
+  });
   it('animates left, never transform, and needs no linear() easing', () => {
     expect(css).not.toContain('transform');
     expect(css).not.toContain('linear(');
@@ -252,8 +257,13 @@ describe('runMarquee', () => {
       runMarquee(KEY, next.box, 100);
       expect(head.children).toHaveLength(1);
       expect(head.children[0].textContent).toContain('steps(600)');
+      // Right to left the line moves to the right.
+      globalThis.getComputedStyle = () => ({ direction: 'rtl' });
+      runMarquee(KEY, fakeLine('Another long title').box, 200);
+      expect(head.children[0].textContent).toBe(marqueeKeyframes(marqueeTiming(500), { rtl: true }));
     } finally {
       delete globalThis.document;
+      delete globalThis.getComputedStyle;
     }
   });
 
