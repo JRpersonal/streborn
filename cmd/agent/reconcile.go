@@ -748,6 +748,10 @@ type reconciler struct {
 	// (asleepWriteDue); awake, the next pass is forced, so every hold of a
 	// forced pass applies. Unlike an ask it survives a group wake.
 	keysHeld bool
+	// startHeldAsleep: the last pass held its writes on a sleeping speaker for a
+	// play or key press of a moment ago. That hold ends by itself, so the next
+	// look comes right after it (startHoldRelook). Consumed by the wait.
+	startHeldAsleep bool
 	// asleepWrites counts the passes that wrote lost keys into the current
 	// sleep, asleepWriteAt is when the last one did and asleepHolders its
 	// placeholder keys (placeholderSig).
@@ -1365,6 +1369,11 @@ func (r *reconciler) placeholderSig() string {
 
 // waitForNextPass is phase 7.
 func (r *reconciler) waitForNextPass() {
+	until := 5 * time.Minute
+	if r.startHeldAsleep {
+		r.startHeldAsleep = false
+		until = startHoldRelook
+	}
 	if r.fullDone {
 		// Maintenance cadence, but wake early when the self-heal asked
 		// for a forced re-sync so a dead key recovers in seconds, not
@@ -1377,7 +1386,7 @@ func (r *reconciler) waitForNextPass() {
 		// itself, and the key stays silent until its placeholder is on the
 		// box. Memory reads only, no speaker poll.
 		holders := r.placeholderSig()
-		for waited := time.Duration(0); waited < 5*time.Minute && !r.asks.ask.Load() && !r.recheck.Load(); waited += 10 * time.Second {
+		for waited := time.Duration(0); waited < until && !r.asks.ask.Load() && !r.recheck.Load(); waited += 10 * time.Second {
 			r.sleep(10 * time.Second)
 			if r.placeholderSig() != holders {
 				r.logger.Info("preset reconcile: the keys that need a placeholder changed, checking the speaker's keys now")
@@ -1510,6 +1519,11 @@ func (r *reconciler) presetWriteGroupFollower() (bool, string) {
 // own source, buffering. A wake that the firmware takes its time over plus a
 // push, measured on a Wave (#1322), fits inside it.
 const userPlayStartWindow = 45 * time.Second
+
+// startHoldRelook is when a sleeping speaker whose keys were held for a play of
+// a moment ago is looked at again: once that play's start window is over. The
+// look passes every guard anew, so a wake or a newer play still holds it.
+const startHoldRelook = userPlayStartWindow + 5*time.Second
 
 // userPlayStartingHold reports whether a forced key write must wait because a
 // play the user asked for is still starting. The box then reads a transitional
@@ -2078,6 +2092,9 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 			// Awake, the forced pass takes over at once and waits it out. Asleep,
 			// the wake's own ask ends the wait.
 			r.recheck.Store(!sourceAsleep(src) || r.recheck.Load())
+			// Switched off right after a play, no wake may follow for hours.
+			// A group wake is not looked at again: its own ask comes.
+			r.startHeldAsleep = src == "STANDBY" && !r.groupWakeSettling()
 			missing = nil
 			nativeWrites = nil
 		} else if sourceAsleep(src) && r.keysGone &&
