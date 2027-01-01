@@ -3,6 +3,7 @@
 //   E2E_PORT=4399 npx playwright test specs/desktop-now-cover.spec.mjs
 
 import { test, expect } from '../fixtures.mjs';
+import { NEXT_STATUS } from '../helpers/statuspoll.mjs';
 import { statusXml } from '../../testkit/demo-data.mjs';
 
 const ART = 'https://img.example.com/cover.svg';
@@ -36,7 +37,7 @@ for (const ui2 of [true, false]) {
       await cover.hover();
       ok = false;
       await mock.set('Status', { value: playing('https://img.example.com/gone.jpg') });
-      await expect(cover).toBeHidden({ timeout: 15_000 });
+      await expect(cover).toBeHidden(NEXT_STATUS);
       await expect(zoom).toBeHidden();
     });
   });
@@ -50,6 +51,9 @@ for (const ui2 of [true, false]) {
   test.describe(`Pandora's cover, ${ui2 ? 'UI 2.0' : 'classic'}`, () => {
     test.use({ ui2, scenario: { bindings: { Status: { value: pandora(1) } } } });
     test('is shown over https, changes with the song, and the station picture stands in', async ({ app, mock }) => {
+      // Two status rounds, 15 s and 5 s, are 20 of the usual 30 s; a busy machine
+      // needed 27 s in all.
+      test.setTimeout(60_000);
       const { page } = app;
       await page.route(/(covers|content)\.example\.com/, (r) => (/^https:.*(song-[12]|station)\//.test(r.request().url()) ? r.fulfill({ contentType: 'image/svg+xml', body: SVG }) : r.abort()));
       await page.reload();
@@ -58,9 +62,9 @@ for (const ui2 of [true, false]) {
       await expect(cover).toHaveAttribute('src', 'https://covers.example.com/song-1/1080W_1080H.jpg');
       if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/pandora-${ui2 ? 'ui2' : 'classic'}.png` });
       await mock.set('Status', { value: pandora(2) });
-      await expect(cover).toHaveAttribute('src', 'https://covers.example.com/song-2/1080W_1080H.jpg', { timeout: 15_000 });
+      await expect(cover).toHaveAttribute('src', 'https://covers.example.com/song-2/1080W_1080H.jpg', NEXT_STATUS);
       await mock.set('Status', { value: pandora(3) });
-      await expect(cover).toHaveAttribute('src', STATION, { timeout: 15_000 });
+      await expect(cover).toHaveAttribute('src', STATION, NEXT_STATUS);
     });
   });
 }
