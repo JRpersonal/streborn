@@ -65,7 +65,7 @@ func TestPhoneRemoteUpdateCardAfterAnOutage(t *testing.T) {
 		// Every status read keeps lostSince.
 		"async function load() { await releaseLeft(); var r = await suGet(); if (r && typeof r === 'object') heardFrom(r); else heardNothing(); return r; }",
 		"async function ownStatus() { var r = await suGet(); if (r && typeof r === 'object') { heardFrom(r); return r; } heardNothing(); return null; }",
-		"function heardFrom(r) { st = r; lostSince = 0; lastHeard = Date.now(); }",
+		"function heardFrom(r) { st = r; lostSince = 0; lastHeard = Date.now(); noteHeard(r); }",
 		// render paints an old busy status as silence, not as progress.
 		"if (stBusy && lostSince) {",
 		"else if (midway || polling || fleetPolling) show(T.sfNoAnswer, false, true);",
