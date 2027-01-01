@@ -385,23 +385,38 @@ test.describe('a long title in the classic layout', () => {
     await settle(page, 9_000);
     await play(page, 'spotify playing');
     await runFor(page, 33_000);
-    const at = await page.evaluate(() => {
-      const main = document.querySelector('.status-main');
-      const now = main.querySelector('.now');
-      const em = parseFloat(getComputedStyle(now).fontSize);
-      const words = [...main.querySelectorAll(':scope > small')].filter((e) => e.getClientRects().length);
-      // The first word alone beside it, and a title of 40em.
-      words.slice(1).forEach((e) => { e.style.display = 'none'; });
-      now.style.boxSizing = 'border-box';
-      now.replaceChildren(Object.assign(document.createElement('span'), { style: `display:inline-block;width:${40 * em}px`, textContent: 'x' }));
-      main.style.flex = 'none';
-      main.style.width = `${words[0].getBoundingClientRect().width + (parseFloat(getComputedStyle(main).columnGap) || 0) + 16 * em}px`;
-      const n = now.getBoundingClientRect();
-      const w = words[0].getBoundingClientRect();
-      return { beside: w.top < n.bottom - 14 && w.left >= n.right - 1, width: n.width / em };
-    });
-    expect(at.beside).toBe(true);
-    expect(at.width).toBeGreaterThan(14);
-    expect(at.width).toBeLessThan(17);
+    // The width at which the word goes under the title depends on the font, so it
+    // is searched, also with wider letters.
+    for (const spacing of ['0', '3px']) {
+      const at = await page.evaluate((letters) => {
+        const main = document.querySelector('.status-main');
+        const now = main.querySelector('.now');
+        const em = parseFloat(getComputedStyle(now).fontSize);
+        const words = [...main.querySelectorAll(':scope > small')].filter((e) => e.getClientRects().length);
+        // The first word alone beside it, and a title of 40em.
+        words.slice(1).forEach((e) => { e.style.display = 'none'; });
+        words[0].style.letterSpacing = letters;
+        now.replaceChildren(Object.assign(document.createElement('span'), { style: `display:inline-block;width:${40 * em}px`, textContent: 'x' }));
+        main.style.flex = 'none';
+        const look = (px) => {
+          main.style.width = `${px}px`;
+          const n = now.getBoundingClientRect();
+          const w = words[0].getBoundingClientRect();
+          return { below: w.top > (n.top + n.bottom) / 2, title: n.width / em, line: px / em };
+        };
+        let last = null;
+        for (let px = 80 * em; px > 10 * em; px -= 2) {
+          const here = look(px);
+          if (here.below) return { last, first: here };
+          last = here;
+        }
+        return { last, first: null };
+      }, spacing);
+      expect(at.last, 'beside it in a wide window').not.toBeNull();
+      expect(at.first, 'under it in a narrow one').not.toBeNull();
+      expect(at.last.title, 'the title just before the change').toBeGreaterThanOrEqual(13.95);
+      expect(at.last.title).toBeLessThan(14.5);
+      expect(at.first.title, 'the whole line just after it').toBeCloseTo(at.first.line, 0);
+    }
   });
 });
