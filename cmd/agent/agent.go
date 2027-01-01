@@ -1754,11 +1754,10 @@ func (a *agent) buildBoxLink() error {
 	// Where the trace names the volume key, that is what proves a person
 	// pressed it; a trace that stopped proves nothing either way.
 	webuiSrv.SetVolumeKeyTraceHealthyFn(keyTrace.Healthy)
-	// A soundbar the TV wakes and that goes back to the radio by itself is put
-	// back on the TV only when nobody pressed a key (webui/tvwake.go).
+	// A soundbar the TV wakes and that goes back to the radio did so by itself
+	// only when nobody pressed a key (webui/tvwake.go).
 	webuiSrv.SetKeySinceFn(keyTrace.KeySince)
 	webuiSrv.SetActivitySinceFn(wsClient.UserActivitySince)
-	webuiSrv.SetTVReturnHook(wsHandler.firstPress.cancel)
 	webui.RegisterDebugSection("group_volume_follow", func() any { return webuiSrv.GroupVolumeFollowSnapshot() })
 	// The per-station volume offsets the speaker learned, read-only.
 	webui.RegisterDebugSection("station_volume", func() any { return webuiSrv.StationVolumeSnapshot() })

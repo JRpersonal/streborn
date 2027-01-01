@@ -474,6 +474,19 @@ func (s *Server) handleBoxSource(w http.ResponseWriter, r *http.Request) {
 	// The input replaces a running library queue (#1366): left active, its
 	// watcher pushed the next track over AUX or Bluetooth.
 	s.stopQueueIfActive("the speaker was switched to " + src)
+	// The bus reports a switch the remote makes the same way. This line tells
+	// the two apart, and which socket of a soundbar was asked for (#3004).
+	args := []any{"source", src}
+	if src == "PRODUCT" {
+		// The account sent, which is the speaker's own: the request may leave
+		// it out (contentItemForSource).
+		var sent struct {
+			Account string `xml:"sourceAccount,attr"`
+		}
+		_ = xml.Unmarshal([]byte(body), &sent)
+		args = append(args, "account", sent.Account)
+	}
+	s.logger.Info("input: selected on a request to STR (app, phone page or another client)", args...)
 	writeJSON(w, http.StatusOK, map[string]string{"source": src})
 }
 
