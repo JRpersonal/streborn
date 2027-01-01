@@ -384,6 +384,15 @@ func TestHandleMessage_UserActivityLoggedAtInfo(t *testing.T) {
 	h := &recHandler{}
 	c := New(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo})),
 		"ws://127.0.0.1:8080/", h)
+	// Past this test the thumb timer would log into buf.
+	defer func() {
+		c.thumbMu.Lock()
+		defer c.thumbMu.Unlock()
+		for _, p := range c.thumbPending {
+			p.timer.Stop()
+		}
+		c.thumbPending = nil
+	}()
 
 	c.handleMessage(context.Background(), []byte(`<userActivityUpdate deviceID="x" />`))
 	c.handleMessage(context.Background(), []byte(`<userActivityUpdate deviceID="x" />`))

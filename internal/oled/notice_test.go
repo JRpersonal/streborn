@@ -273,7 +273,7 @@ func assertNoticeLinesFit(t *testing.T, n Notice) {
 func TestFixedNoticeTextsFit(t *testing.T) {
 	for _, n := range []Notice{
 		SavedFromApp(6), AlreadyOnKey(2), AlreadyOnKey(12), Swapped(5, 6, "x"), Swapped(2, 3, ""),
-		NotSaved(5), EmptyKey(1), KeysRestored(6), KeysRestored(1), KeyHeld(6), KeyHeldRowTwo(6),
+		NotSaved(5), NotSavedNow(5), EmptyKey(1), KeysRestored(6), KeysRestored(1), KeyHeld(6), KeyHeldRowTwo(6),
 		PresetFailed(4, "x"), FolderMoved(1), SleepSet(60), SleepOff(), Snooze("06:39"),
 		Bass(-10, -10, 10), Bass(10, -10, 10), SavedOnRowTwo(6, "x"), SavedByKey(6, "x"), Identify("x"),
 	} {

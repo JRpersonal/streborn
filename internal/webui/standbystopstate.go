@@ -140,3 +140,7 @@ func (st *standbyStopState) claimSpontResume(gap time.Duration) (tooSoon bool) {
 	}
 	return tooSoon
 }
+
+// UserPlayedSince reports whether somebody started something to play after t, on
+// a key, in the app or on the phone page.
+func (s *Server) UserPlayedSince(t time.Time) bool { return s.standbyStop.userPlayedAfter(t) }

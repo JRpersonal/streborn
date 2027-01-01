@@ -179,7 +179,7 @@ func TestDoublePressRowTwoRecallCarriesTheFirstPress(t *testing.T) {
 		rig := newDoublePressRig(t, twoRowStore(t, true))
 		if grouped {
 			rig.h.group.zone.Store(groupMember)
-			rig.h.tracePressesFn = func(int, time.Time) int { return 2 }
+			rig.h.tracePressesFn = func(int, time.Time, time.Time) int { return 2 }
 		}
 		since := make(chan time.Time, 1)
 		rig.h.playSlotFn = func(ctx context.Context, slot int) (string, error) {
@@ -248,7 +248,7 @@ func TestGroupedDoublePressNeedsTheKeyTrace(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			rig := newDoublePressRig(t, twoRowStore(t, true))
 			rig.h.group.zone.Store(groupMember)
-			rig.h.tracePressesFn = func(key int, _ time.Time) int {
+			rig.h.tracePressesFn = func(key int, _, _ time.Time) int {
 				if key != 1 {
 					return 0
 				}
@@ -460,7 +460,7 @@ func TestDoublePressOnRowTwoOnlyKeyPlaysRowTwoOnce(t *testing.T) {
 func TestGroupedDoublePressOnRowTwoOnlyKeyDoesNotRestart(t *testing.T) {
 	rig := newDoublePressRig(t, row2OnlyStore(t))
 	rig.h.group.zone.Store(groupMember)
-	rig.h.tracePressesFn = func(int, time.Time) int { return 2 }
+	rig.h.tracePressesFn = func(int, time.Time, time.Time) int { return 2 }
 	ctx := context.Background()
 	rig.h.OnPresetSelected(ctx, 3, key3Location, "2x")
 	rig.waitRow2(t)
