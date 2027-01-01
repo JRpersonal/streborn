@@ -132,8 +132,8 @@ export const APPINFO = {
   author: 'Jens',
   githubUrl: 'https://github.com/JRpersonal/streborn',
   websiteUrl: 'https://st-reborn.de',
-  donateUrl: 'https://github.com/sponsors/JRpersonal',
-  donateSlogan: 'Support STR',
+  // Empty as in the app (app_appinfo.go): the card shows its translated text.
+  donateSlogan: '',
   updateManifestUrl: '',
 };
 

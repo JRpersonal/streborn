@@ -75,7 +75,7 @@ as a plain-text line.
 | `POST` | `/api/play/<slot>` | - | Play STR preset slot `1`-`12` (`7`-`12` is the second row, see Presets). |
 | `POST` | `/api/pause` | - | Pause. |
 | `POST` | `/api/resume` | - | Resume. |
-| `POST` | `/api/stop` | - | Stop. |
+| `POST` | `/api/stop` | - | Stop. A radio station that is still loading ignores the first try; the answer comes at once and STR repeats the stop in the background for up to 20 s, unless something newer is started. `/api/pause` does the same. |
 | `POST` | `/api/next` | - | Next track (within a folder / playlist). |
 | `POST` | `/api/prev` | - | Previous track. |
 | `GET`  | `/api/position` | - | Where the speaker is inside the track: `{"ok":true,"positionSec":N,"durationSec":N,"seekable":bool}`. `durationSec` is `0` for radio. `seekable` says whether `/api/seek` would take a jump right now. |

@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} spielt auf {{name}}.",
   "deezer.linkFailed": "Es ist nicht gestartet: {{err}}",
   "deezer.linkNotLinked": "Dieser Lautsprecher hat kein Deezer-Konto, und ohne die Bose-Cloud lässt sich keins neu verbinden. Spiel Deezer vom Handy über Bluetooth ab, oder über AirPlay, wenn der Lautsprecher es hat.",
-  "deezer.linkUnavailable": "Die Deezer-Anmeldung des Lautsprechers funktioniert gerade nicht. Schau in den Deezer-Abschnitt der Ansicht Spotify & Deezer.",
+  "deezer.linkUnavailable": "Die Deezer-Anmeldung des Lautsprechers funktioniert gerade nicht. Schau in den Deezer-Abschnitt unter Musikdienste.",
   "deezer.linkUnresolved": "Das ist kein Link zu einer Deezer-Playlist, einem Album oder einem Titel. Öffne ihn im Browser und kopiere die Adresse aus der Adresszeile.",
   "deezer.home.title": "Deezer-Anmeldungen bei dir zu Hause",
   "deezer.home.hint": "Eine Anmeldung geht nur an einen anderen Lautsprecher, wenn du auf Kopieren drückst. Die Anmeldung selbst wird nie angezeigt.",

@@ -259,7 +259,7 @@ Open details:
    `lastRetryCode`. With 3330 the card says Deezer rejected the login and
    that it cannot be renewed without Bose.
 
-UI: the Deezer card (desktop Spotify & Deezer view, phone More tab) shows
+UI: the Deezer card (desktop Music services view, phone More tab) shows
 the speaker's Deezer state, Check again and Disconnect, says that a new
 sign-in is not possible without Bose, and tells the owner to unplug the
 speaker for ten seconds when its Deezer client is stuck (the last account

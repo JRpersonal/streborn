@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} è in riproduzione su {{name}}.",
   "deezer.linkFailed": "Non è partito: {{err}}",
   "deezer.linkNotLinked": "Questo altoparlante non ha un account Deezer, e senza il cloud Bose non se ne può collegare uno nuovo. Riproduci Deezer dal telefono via Bluetooth, o via AirPlay se l'altoparlante lo supporta.",
-  "deezer.linkUnavailable": "L'accesso Deezer dell'altoparlante non funziona al momento. Controlla la sezione Deezer della vista Spotify & Deezer.",
+  "deezer.linkUnavailable": "L'accesso Deezer dell'altoparlante non funziona al momento. Controlla la sezione Deezer in Servizi musicali.",
   "deezer.linkUnresolved": "Questo non è un link a una playlist, un album o un brano Deezer. Aprilo in un browser e copia l'indirizzo dalla barra degli indirizzi.",
   "deezer.home.title": "Accessi Deezer a casa tua",
   "deezer.home.hint": "Un accesso passa a un altro altoparlante solo quando premi Copia. L'accesso stesso non viene mai mostrato.",

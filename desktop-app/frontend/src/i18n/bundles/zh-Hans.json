@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} 正在 {{name}} 上播放。",
   "deezer.linkFailed": "没有开始播放：{{err}}",
   "deezer.linkNotLinked": "这台音箱没有 Deezer 账号，而且没有 Bose 云服务就无法绑定新账号。请用手机通过 Bluetooth 播放 Deezer，如果音箱支持 AirPlay，也可以用 AirPlay。",
-  "deezer.linkUnavailable": "音箱的 Deezer 登录目前无法使用。请查看“Spotify & Deezer”页面中的 Deezer 部分。",
+  "deezer.linkUnavailable": "音箱的 Deezer 登录目前无法使用。请查看“音乐服务”中的 Deezer 部分。",
   "deezer.linkUnresolved": "这不是 Deezer 播放列表、专辑或曲目的链接。请在浏览器里打开它，然后从地址栏复制地址。",
   "deezer.home.title": "你家里的 Deezer 登录",
   "deezer.home.hint": "只有当你点击“复制”时，登录才会传给另一台音箱。登录信息本身从不显示。",
