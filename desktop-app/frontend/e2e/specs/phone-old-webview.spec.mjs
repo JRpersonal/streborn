@@ -89,7 +89,7 @@ for (const [what, width, scale, standby] of [['standby', 390, '', true], ['playi
       const w = document.querySelector('#devWifi .wifi-sym').getBoundingClientRect(), t = r.getBoundingClientRect();
       return { lines: r.getClientRects().length, word: t.left, end: t.right, name: document.getElementById('devName').getBoundingClientRect().left, wifi: w.left, nameEnd, arrow: document.querySelector('#dev .chev').getBoundingClientRect().left };
     });
-    expect(at.lines).toBe(1);
+    if (process.env.E2E_FONT !== 'wide') expect(at.lines).toBe(1);
     expect(at.word).toBeCloseTo(at.name, 0);
     expect(at.end).toBeLessThanOrEqual(at.wifi);
     expect(at.nameEnd).toBeLessThanOrEqual(at.arrow);

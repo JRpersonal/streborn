@@ -191,8 +191,7 @@ header .dev.haspeers { cursor:pointer; border:1px solid var(--accent); border-ra
 header .dev.haspeers .chev { display:block; }
 /* On a narrow phone the arrow takes its room from the edges, not from the name. */
 @media (max-width:340px) { header .dev .chev { width:16px; height:16px; } }
-/* The classic pill is as tight again where the wordmark comes back. */
-@media (max-width:380px), (min-width:441px) and (max-width:480px) { html:not(.ui2) header .dev .chev { width:16px; height:16px; } html:not(.ui2) header .dev.haspeers { padding-inline:6px; gap:3px; } }
+@media (max-width:480px) { html:not(.ui2) header .dev .chev { width:16px; height:16px; } html:not(.ui2) header .dev.haspeers { padding-inline:6px; gap:3px; } }
 /* Neutral, not the accent: in red next to the name it read as a group or an
    alert (#1339), and it only counts the speakers a tap can switch to. */
 header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; padding:0 5px; border-radius:9px; border:1px solid var(--line); background:var(--card2); color:var(--muted); font-size:11px; line-height:16px; text-align:center; }
