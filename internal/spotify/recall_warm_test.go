@@ -517,9 +517,15 @@ func TestPlayWarmRecoveryRecallKeepsTheTrack(t *testing.T) {
 // An engine still fetching the song skipped to names no track. STR's recovery
 // after that skip keeps the song: the full recall it took instead started the
 // playlist on another one (Portable, 2027-01-01, a fetch of 4 s). An engine
-// whose session Spotify moved away names no track either, and does need it.
+// whose session Spotify moved away, or whose load failed, names no track either,
+// and does need it.
 func TestRecoveryRecallKeepsASongStillBeingFetched(t *testing.T) {
-	for name, movedAway := range map[string]bool{"fetching": false, "session moved away": true} {
+	for name, c := range map[string]struct{ movedAway, failed, lands, full bool }{
+		"fetching":                    {},
+		"landed between the readings": {lands: true},
+		"session moved away":          {movedAway: true, full: true},
+		"load failed":                 {failed: true, full: true},
+	} {
 		t.Run(name, func(t *testing.T) {
 			var played, landed atomic.Bool
 			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -530,6 +536,7 @@ func TestRecoveryRecallKeepsASongStillBeingFetched(t *testing.T) {
 					_, _ = w.Write([]byte(`{"username":"u","paused":false,"track":{"uri":"spotify:track:n","name":"N"}}`))
 				case r.URL.Path == "/status":
 					_, _ = w.Write([]byte(`{"username":"u","paused":false,"buffering":true}`))
+					landed.Store(c.lands)
 				}
 			}))
 			defer ts.Close()
@@ -537,19 +544,22 @@ func TestRecoveryRecallKeepsASongStillBeingFetched(t *testing.T) {
 			m.apiAddr = strings.TrimPrefix(ts.URL, "http://")
 			const ctxURI = "spotify:playlist:abc"
 			makeWarm(m, ctxURI)
-			if movedAway {
+			if c.movedAway {
 				m.mu.Lock()
 				m.lastTransferAwayAt = time.Now()
 				m.mu.Unlock()
+			}
+			if c.failed {
+				m.noteLibrespotLine(`level=error msg="failed advancing to next track"`)
 			}
 			m.NoteSkip()
 			if err := m.Play(recallintent.WithKeepTrack(context.Background()), ctxURI, PlayOptions{Shuffle: true}); err != nil {
 				t.Fatalf("Play: %v", err)
 			}
-			if played.Load() != movedAway {
-				t.Errorf("full recall = %v, want %v", played.Load(), movedAway)
+			if played.Load() != c.full {
+				t.Errorf("full recall = %v, want %v", played.Load(), c.full)
 			}
-			if !movedAway && !m.skipCutArmed() {
+			if name == "fetching" && !m.skipCutArmed() {
 				t.Error("the song's boundary is still coming, the skip's cut must stay armed")
 			}
 			landed.Store(true) // lets the background check end

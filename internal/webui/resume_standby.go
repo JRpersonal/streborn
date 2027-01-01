@@ -2111,8 +2111,17 @@ func (s *Server) rePushLook(look int) (again bool) {
 	// The readings above are old by now: a skip re-attached a Portable 20 ms
 	// after the play state was read as idle, and the recall 1.2 s later took
 	// the song that had just begun away again (2027-01-01, two of eight skips).
-	if s.playedOver(decideAt) || s.userStoppedAfter(decideAt.at) || s.StandbyStoppedAfter(decideAt.at) {
+	// A key on the speaker only stamps its play at the press; the stream is on
+	// record later.
+	if s.playedOver(decideAt) || s.standbyStop.userPlayedAfter(decideAt.at) ||
+		s.userStoppedAfter(decideAt.at) || s.StandbyStoppedAfter(decideAt.at) {
 		s.logger.Info("re-push: something newer came in while checking the speaker, not resuming")
+		return false
+	}
+	// A skip during STR's pause tears the source down, so the speaker reads as
+	// idle and no longer as paused. Any start of the music ends this pause.
+	if s.spotifyPauseStands != nil && s.spotifyPauseStands() && strings.Contains(s.play.currentURL(), "spotify/stream") {
+		s.logger.Info("re-push: the speaker is paused on purpose, leaving it paused")
 		return false
 	}
 	if why := s.spotifyComingBack(look); why != "" {

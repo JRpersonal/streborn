@@ -159,9 +159,10 @@ func TestAnOldDropDoesNotActOnANewerOne(t *testing.T) {
 func TestADropIsNotRecalledOverSomethingNewer(t *testing.T) {
 	t.Parallel()
 	for name, act := range map[string]func(*Server){
-		"stop":      (*Server).NoteUserStop,
-		"power-off": (*Server).noteStandbyStop,
-		"key press": (*Server).noteSlotPress,
+		"stop":               (*Server).NoteUserStop,
+		"power-off":          (*Server).noteStandbyStop,
+		"key press":          (*Server).noteSlotPress,
+		"hardware key press": (*Server).NoteUserPlay,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -176,6 +177,16 @@ func TestADropIsNotRecalledOverSomethingNewer(t *testing.T) {
 	}
 }
 
+// Next during STR's pause keeps the pause, long after the pause itself has left
+// the window of a recent stop.
+func TestADropDuringSTRsPauseIsNotRecalled(t *testing.T) {
+	t.Parallel()
+	r := newDropRig(t)
+	r.s.spotifyPauseStands = func() bool { return true }
+	r.drop()
+	r.wantNoRecall(t)
+}
+
 // The recovery itself: a speaker that let go and stays silent gets its key
 // back, also one that holds the stream again and plays nothing.
 func TestARealDropIsStillRecalled(t *testing.T) {
@@ -184,6 +195,7 @@ func TestARealDropIsStillRecalled(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newDropRig(t)
+			r.s.spotifyPauseStands = func() bool { return false }
 			if attached {
 				r.attach(time.Now().Add(-6 * time.Second))
 			}

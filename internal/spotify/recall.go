@@ -148,7 +148,10 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 		// An engine still fetching the song skipped to names no track either.
 		// STR's recovery after a skip has to keep that song, and the full
 		// recall replaced it with another one.
-		loading := !hasTrack && recallintent.KeepTrack(ctx) && m.engineLoadingSong(sctx)
+		loading := false
+		if !hasTrack && recallintent.KeepTrack(ctx) {
+			hasTrack, loading = m.engineLoadingSong(sctx)
+		}
 		scancel()
 		if hasTrack || loading {
 			return m.replayWarm(ctx, uri, opts, seq, loading)
@@ -514,16 +517,25 @@ func (m *Manager) readEngineStatus(ctx context.Context) (engineStatus, bool) {
 	return st, true
 }
 
-// engineLoadingSong reports whether the engine holds no track because it is
-// still loading one, unlike an engine whose session Spotify moved away.
-func (m *Manager) engineLoadingSong(ctx context.Context) bool {
+// engineLoadingSong asks an engine that just named no track again. loading:
+// it is still fetching one, unlike an engine whose session Spotify moved away
+// or whose load failed, which leaves buffering set with nothing coming.
+// landed: the track arrived since.
+func (m *Manager) engineLoadingSong(ctx context.Context) (landed, loading bool) {
 	st, ok := m.readEngineStatus(ctx)
-	if !ok || st.Buffering == nil || !*st.Buffering {
-		return false
+	if !ok {
+		return false, false
+	}
+	if st.Track != nil && st.Track.Name != "" {
+		return true, false
+	}
+	if st.Buffering == nil || !*st.Buffering {
+		return false, false
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return !m.lastTransferAwayAt.After(m.lastLoadCommitAt)
+	return false, !m.lastTransferAwayAt.After(m.lastLoadCommitAt) &&
+		!m.lastTrackLoadFailAt.After(m.lastLoadCommitAt)
 }
 
 // confirmRecallPlaying checks that the engine really plays after a recall's
