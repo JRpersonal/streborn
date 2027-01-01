@@ -276,8 +276,8 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 	again := joined // one more round for a level set while the write below ran
 readLevel:
 	ctx, cancel := quietWakeStepCtx()
-	defer cancel()
 	v, err := s.ownVolume(ctx)
+	cancel()
 	// Asked after the read: it can take a second while the zone forms, and a
 	// level set in that second counts too.
 	client, clientSet := 0, false
@@ -302,7 +302,7 @@ readLevel:
 			replace = v.Actual != vol && s.nobodyAskedFor(v.Actual, powerOn, since)
 		}
 		if !replace {
-			s.leaveWokenLevel(ctx, run, v.Actual)
+			s.leaveWokenLevel(run, v.Actual)
 			if joined && v.Actual == vol && (clientSet || !s.newPlayLevel.userChangedSince(since)) {
 				// The zone join's own level can still land on top of it.
 				s.newPlayLevel.armEcho(vol, firmware, s.newPlayRestoreTimes().echo, 0)
@@ -317,7 +317,11 @@ readLevel:
 	}
 	settle := startOnPowerOn && !clientSet
 	started := time.Now()
-	if err := s.writeRestoredLevel(ctx, vol, firmware, settle); err != nil {
+	// Not what the read left of its deadline: a speaker busy joining can need
+	// 3 s for each of the two.
+	writeCtx, writeCancel := quietWakeStepCtx()
+	defer writeCancel()
+	if err := s.writeRestoredLevel(writeCtx, vol, firmware, settle); err != nil {
 		s.logger.Warn("wake: could not restore the level after a "+kind, "vol", vol, "from", from, "why", why, "err", err)
 		return
 	}
@@ -382,8 +386,10 @@ func (s *Server) wokenLevelSet(run restoreRun, vol int, from string, firmware in
 // leaveWokenLevel ends a hold on a level somebody set since the mute: it
 // stays, and only the volume ceiling is above it. The write for the ceiling is
 // made here because the frame that would trigger it may be long past.
-func (s *Server) leaveWokenLevel(ctx context.Context, run restoreRun, level int) {
+func (s *Server) leaveWokenLevel(run restoreRun, level int) {
 	if capped := s.capVolume(level); capped != level {
+		ctx, cancel := quietWakeStepCtx()
+		defer cancel()
 		if err := s.setOwnLevel(ctx, capped); err != nil {
 			s.logger.Warn("wake: could not hold the released level to the maximum volume", "level", level, "max", capped, "err", err)
 		} else {

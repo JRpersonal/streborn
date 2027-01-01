@@ -54,15 +54,19 @@ func newJoinLevelBox(t *testing.T, maxVol string) (*Server, *joinLevelBox) {
 		}
 		return nowPlayingSnapshot{Source: "INVALID_SOURCE"}
 	}
-	s.ownVolumeFn = func(context.Context) (boxapi.Volume, error) {
-		time.Sleep(b.delay())
+	s.ownVolumeFn = func(ctx context.Context) (boxapi.Volume, error) {
+		if err := b.answer(ctx); err != nil {
+			return boxapi.Volume{}, err
+		}
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		b.reads++
 		return boxapi.Volume{Target: b.level, Actual: b.level}, nil
 	}
-	s.ownLevelSetFn = func(_ context.Context, v int) error {
-		time.Sleep(b.delay())
+	s.ownLevelSetFn = func(ctx context.Context, v int) error {
+		if err := b.answer(ctx); err != nil {
+			return err
+		}
 		b.mu.Lock()
 		b.writes = append(b.writes, v)
 		b.mu.Unlock()
@@ -110,6 +114,16 @@ func (b *joinLevelBox) delay() time.Duration {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.latency
+}
+
+// answer waits as long as the speaker takes for a call, or until its deadline.
+func (b *joinLevelBox) answer(ctx context.Context) error {
+	select {
+	case <-time.After(b.delay()):
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // set changes the level and sends its frame.

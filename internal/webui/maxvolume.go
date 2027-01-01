@@ -173,11 +173,13 @@ func (s *Server) turnDownOnce(limit int) (to int, done bool, err error) {
 	if last <= limit {
 		return 0, true, nil
 	}
-	to = limit
+	to, wanted := limit, false
 	if s.groupWake.mustStayMuted() {
-		to = s.heldTurnDownLevel(limit)
+		to, wanted = s.heldTurnDownLevel(limit)
 	}
-	if own, recent := s.lastOwnWrite(); recent && to > 0 && (s.boxHost != "" || s.ownVolumeFn != nil) {
+	// A client's level is written without a look: the speaker answers slowly
+	// while it joins its group, and plays too loud meanwhile.
+	if own, recent := s.lastOwnWrite(); recent && to > 0 && !wanted && (s.boxHost != "" || s.ownVolumeFn != nil) {
 		readCtx, readCancel := quietWakeStepCtx()
 		v, rerr := s.ownVolume(readCtx)
 		readCancel()
@@ -190,6 +192,13 @@ func (s *Server) turnDownOnce(limit int) (to int, done bool, err error) {
 		case v.Actual <= limit && s.settledUnderCeiling(last, v.Actual):
 			s.logger.Info("max volume: the level above the ceiling was already gone, leaving the speaker",
 				"reported", last, "level", v.Actual, "max", limit)
+			return 0, true, nil
+		}
+		// A person turned it down while it was read.
+		s.maxVolumeMu.Lock()
+		newest := s.maxVolumeLast
+		s.maxVolumeMu.Unlock()
+		if newest <= limit {
 			return 0, true, nil
 		}
 	}
@@ -212,16 +221,17 @@ func (s *Server) settledUnderCeiling(seen, level int) bool {
 
 // heldTurnDownLevel is where a level above the ceiling goes while a wake holds
 // the speaker: back to the level a client set meanwhile, to the ceiling when a
-// person turned it up, and back to the mute when nobody did.
-func (s *Server) heldTurnDownLevel(limit int) int {
+// person turned it up, and back to the mute when nobody did. wanted: it is the
+// level a client asked for last.
+func (s *Server) heldTurnDownLevel(limit int) (to int, wanted bool) {
 	since := s.groupWake.heldSince()
 	if v, ok := s.newPlayLevel.clientLevelSince(since); ok {
-		return min(v, limit)
+		return min(v, limit), true
 	}
 	if s.newPlayLevel.userChangedSince(since) || s.groupWake.levelAskedFor() {
-		return limit
+		return limit, false
 	}
-	return 0
+	return 0, false
 }
 
 // noteLevelUnderCeiling tells the turn-down loop the level STR just wrote,

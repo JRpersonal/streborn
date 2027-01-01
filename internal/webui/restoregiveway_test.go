@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -226,27 +228,32 @@ func TestTheRestoreGivesWayToTheAppAheadOfItsWrite(t *testing.T) {
 }
 
 func TestRestoreHit(t *testing.T) {
-	type frame struct {
-		level int
-		own   bool
-	}
+	const app = 1000 // app+5: a client writes 5
 	for name, tc := range map[string]struct {
-		frames []frame
+		frames []int
 		settle bool
-		seen   bool // a person was seen changing the volume
+		seen   bool // a named key was pressed since
 		late   int  // a level STR wrote before the restore
 		after  time.Duration
 		want   int
 	}{
-		"nobody":                         {frames: []frame{{0, true}, {10, false}, {5, true}}},
-		"turned down":                    {frames: []frame{{10, false}, {8, false}, {3, false}, {5, true}}, want: 3},
-		"turned down and up again":       {frames: []frame{{3, false}, {8, false}, {5, true}}},
-		"the firmware's level after it":  {frames: []frame{{3, false}, {10, false}, {5, true}}, want: 3},
-		"turned down after the write":    {frames: []frame{{5, true}, {3, false}, {5, true}}},
-		"while any level can come":       {frames: []frame{{3, false}, {5, true}}, settle: true},
-		"while any level can come, seen": {frames: []frame{{3, false}, {5, true}}, settle: true, seen: true, want: 3},
-		"STR's own earlier write, late":  {frames: []frame{{4, false}, {5, true}}, late: 4},
-		"long after":                     {frames: []frame{{3, false}, {5, true}}, after: time.Minute},
+		"nobody":                         {frames: []int{0, 10, 5}},
+		"turned down":                    {frames: []int{10, 8, 3, 5}, want: 3},
+		"turned down and up again":       {frames: []int{3, 8, 5}},
+		"the firmware's level after it":  {frames: []int{3, 10, 5}, want: 3},
+		"stepped down through it":        {frames: []int{10, 7, 6, 5, 4, 3, 5}, want: 3},
+		"stepped down to it":             {frames: []int{10, 7, 6, 5, 5}},
+		"the app sets it again":          {frames: []int{5, 3, app + 5, 5}},
+		"the app sets a louder level":    {frames: []int{5, 3, app + 8, 5, 8}},
+		"the app sets a lower one":       {frames: []int{2, app + 3, 3, 5}, want: 3},
+		"its frame behind STR's":         {frames: []int{2, app + 3, 5, 3}},
+		"a late frame after the app's":   {frames: []int{app + 5, 3, 5}},
+		"while any level can come":       {frames: []int{3, 5}, settle: true},
+		"while any level can come, seen": {frames: []int{3, 5}, settle: true, seen: true, want: 3},
+		"STR's own earlier write, late":  {frames: []int{4, 5}, late: 4},
+		"a named key to that level":      {frames: []int{4, 5}, late: 4, seen: true, want: 4},
+		"it, late, after the app's":      {frames: []int{app + 3, 4, 5}, late: 4},
+		"long after":                     {frames: []int{3, 5}, after: time.Minute},
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -258,7 +265,11 @@ func TestRestoreHit(t *testing.T) {
 				}
 				got := 0
 				for _, f := range tc.frames {
-					if lower, hit := l.restoreHit(f.level, f.own, f.level == tc.late); hit {
+					if f >= app {
+						l.noteClientLevel(f - app)
+						continue
+					}
+					if lower, hit := l.restoreHit(f, f == tc.late); hit {
 						got = lower
 					}
 				}
@@ -267,6 +278,278 @@ func TestRestoreHit(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+// The same with the whole speaker: slow writes, frames that wait behind the
+// zone frame, and keys that go down one step at a time.
+func TestAKeyDuringTheJoinWriteWins(t *testing.T) {
+	type spot struct{ write, late, at time.Duration }
+	for _, sp := range []spot{
+		{700, 0, 100}, {700, 0, 300}, {700, 0, 600}, {700, 3000, 300},
+		{1900, 1500, 300}, {3176, 0, 100}, {3176, 0, 500}, {3176, 0, 2500}, {3176, 1500, 500},
+	} {
+		for _, named := range []bool{false, true} {
+			for _, client := range []int{0, 5} { // 0: the remembered 4
+				for _, keys := range [][]int{{9, 8, 7, 6, 5, 4, 3, 2}, {9, 8, 7, 6, 5, 4, 3}, {8, 6, 3}, {8, 6, 2}} {
+					name := fmt.Sprintf("write%d_late%d_at%d_named=%v_client%d_%v", sp.write, sp.late, sp.at, named, client, keys)
+					t.Run(name, func(t *testing.T) {
+						synctest.Test(t, func(t *testing.T) {
+							s, b := newJoinLevelBox(t, "")
+							b.wakeForGroupSetTo(t, client)
+							b.joinSlowly(sp.write*time.Millisecond, sp.late*time.Millisecond)
+							time.Sleep(sp.at * time.Millisecond)
+							if named {
+								s.NoteBoxVolumeKey("VOLUME_DOWN", false, true, time.Now())
+							}
+							for _, v := range keys {
+								b.set(v)
+								time.Sleep(10 * time.Millisecond)
+							}
+							time.Sleep(40 * time.Second)
+							want := keys[len(keys)-1]
+							if lvl, writes, loud := b.now(); lvl != want {
+								t.Fatalf("ends at %d, want %d (writes %v, levels %v)", lvl, want, writes, loud)
+							}
+							if r := s.rememberedAwakeLevel(); r != want {
+								t.Fatalf("remembers %d, want %d", r, want)
+							}
+						})
+					})
+				}
+			}
+		}
+	}
+}
+
+// wakeForGroupSetTo is wakeForGroup with a client setting level during the
+// wake, 0: none does.
+func (b *joinLevelBox) wakeForGroupSetTo(t *testing.T, level int) {
+	t.Helper()
+	if level > 0 {
+		go func() {
+			time.Sleep(800 * time.Millisecond)
+			putBoxVolume(t, b.s, level)
+		}()
+	}
+	b.wakeForGroup(t)
+}
+
+// joinSlowly is join with every API call taking write, and the frames after the
+// zone frame late.
+func (b *joinLevelBox) joinSlowly(write, late time.Duration) {
+	b.mu.Lock()
+	b.latency = write
+	b.mu.Unlock()
+	b.loop <- func() {
+		b.s.NoteBoxZoneState(groupWakeMaster)
+		time.Sleep(late)
+	}
+	b.set(10)
+}
+
+// STR wrote 4 for a client and then 5: a named key to 4 is still the key's.
+func TestANamedKeyToALevelStrWroteBeforeWins(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newJoinLevelBox(t, "")
+		go func() {
+			time.Sleep(600 * time.Millisecond)
+			putBoxVolume(t, s, 4)
+			time.Sleep(200 * time.Millisecond)
+			putBoxVolume(t, s, 5)
+		}()
+		b.wakeForGroup(t)
+		b.join()
+		time.Sleep(300 * time.Millisecond)
+		s.NoteBoxVolumeKey("VOLUME_DOWN", false, true, time.Now())
+		for _, v := range []int{8, 6, 4} {
+			b.set(v)
+			time.Sleep(50 * time.Millisecond)
+		}
+		time.Sleep(40 * time.Second)
+		if lvl, writes, _ := b.now(); lvl != 4 {
+			t.Fatalf("ends at %d, want the key's 4 (writes %v)", lvl, writes)
+		}
+	})
+}
+
+// After the join nothing is left that takes back what the app sets.
+func TestTheAppSetsALevelAfterTheJoin(t *testing.T) {
+	for _, write := range []time.Duration{700, 3176} {
+		for _, level := range []int{2, 4, 9} {
+			t.Run(fmt.Sprintf("write%d_app%d", write, level), func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					s, b := newJoinLevelBox(t, "")
+					b.wakeForGroup(t)
+					b.joinSlowly(write*time.Millisecond, 0)
+					time.Sleep(5 * time.Second)
+					b.mu.Lock()
+					b.latency = 90 * time.Millisecond
+					b.mu.Unlock()
+					s.NoteBoxVolumeKey("VOLUME_DOWN", false, true, time.Now())
+					b.set(3)
+					b.set(2)
+					time.Sleep(2 * time.Second)
+					putBoxVolume(t, s, level)
+					time.Sleep(40 * time.Second)
+					if lvl, writes, _ := b.now(); lvl != level {
+						t.Fatalf("ends at %d, want the app's %d (writes %v)", lvl, level, writes)
+					}
+				})
+			})
+		}
+	}
+}
+
+// The firmware raising the level once more after STR gave way is undone to the
+// lower level.
+func TestASecondJumpAfterGivingWayIsUndone(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, b := newJoinLevelBox(t, "")
+		b.wakeForGroupSetTo(t, 5)
+		b.join()
+		time.Sleep(300 * time.Millisecond)
+		for _, v := range []int{8, 6, 3} {
+			b.set(v)
+			time.Sleep(50 * time.Millisecond)
+		}
+		time.Sleep(4 * time.Second)
+		b.set(10)
+		time.Sleep(40 * time.Second)
+		if lvl, writes, _ := b.now(); lvl != 3 {
+			t.Fatalf("ends at %d, want 3 (writes %v)", lvl, writes)
+		}
+	})
+}
+
+// The new play's restore, turned down while it is written. Slow frames of the
+// lower level must not be taken for the speaker's own in the settle window.
+func TestTheNewPlayRestoreGivesWay(t *testing.T) {
+	for _, write := range []time.Duration{200, 3176} {
+		for _, start := range []string{"", "30"} {
+			t.Run(fmt.Sprintf("write%d_start%s", write, start), func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					s, b := newJoinLevelBox(t, "")
+					if start != "" {
+						writeStartVolume(t, s, start)
+					}
+					b.mu.Lock()
+					b.awake, b.latency = true, write*time.Millisecond
+					b.mu.Unlock()
+					go func() {
+						for len(b.loop) > 0 || !s.newPlayLevel.restoring() {
+							time.Sleep(10 * time.Millisecond)
+						}
+						time.Sleep(50 * time.Millisecond)
+						s.NoteBoxVolumeKey("VOLUME_DOWN", false, true, time.Now())
+						b.set(10)
+						b.set(8)
+					}()
+					s.restoreAfterNewPlay(wakeLevelInputs{remembered: 30, forPlay: true}, nowPlayingSnapshot{})
+					time.Sleep(40 * time.Second)
+					if lvl, writes, _ := b.now(); lvl != 8 {
+						t.Fatalf("ends at %d, want the key's 8 (writes %v)", lvl, writes)
+					}
+				})
+			})
+		}
+	}
+}
+
+// A level the speaker sets of its own while the start volume is written is
+// nobody's wish.
+func TestTheNewPlayRestoreKeepsTheStartVolume(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newJoinLevelBox(t, "")
+		writeStartVolume(t, s, "30")
+		b.mu.Lock()
+		b.awake, b.latency = true, 200*time.Millisecond
+		b.mu.Unlock()
+		go func() {
+			for !s.newPlayLevel.restoring() {
+				time.Sleep(10 * time.Millisecond)
+			}
+			b.set(12)
+		}()
+		s.restoreAfterNewPlay(wakeLevelInputs{remembered: 42, forPlay: true}, nowPlayingSnapshot{})
+		time.Sleep(20 * time.Second)
+		if lvl, writes, _ := b.now(); lvl != 30 {
+			t.Fatalf("ends at %d, want the start volume 30 (writes %v)", lvl, writes)
+		}
+	})
+}
+
+// Nothing is put back into a speaker that was switched off.
+func TestStandbyEndsTheRestoreWatch(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newLevelServer(t, &wakeLevelBox{})
+		s.newPlayLevel.noteRestoreWrite(5, 10, false)
+		s.NoteBoxSourceChanged("UPNP", "STANDBY")
+		if s.newPlayLevel.restoring() {
+			t.Fatal("the restore is still watched in standby")
+		}
+	})
+}
+
+func (l *newPlayLevelState) restoring() bool { return !l.restoreAt().IsZero() }
+
+// The fast write goes no higher than a ceiling set since the client's level.
+func TestTheJoinWriteKeepsANewCeiling(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newJoinLevelBox(t, "")
+		b.wakeForGroupSetTo(t, 5)
+		if err := os.WriteFile(s.maxVolumePath, []byte("3"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, before, _ := b.now()
+		b.join()
+		time.Sleep(20 * time.Second)
+		lvl, writes, _ := b.now()
+		if lvl != 3 || slices.Contains(writes[len(before):], 5) {
+			t.Fatalf("level %d, writes %v, want 3 and never 5", lvl, writes[len(before):])
+		}
+	})
+}
+
+// A client's 0 from before the wake is old, also when the wake told no power-on
+// level.
+func TestAnOldZeroIsNotWrittenAtTheJoin(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newJoinLevelBox(t, "")
+		s.newPlayLevel.noteClientLevel(0)
+		time.Sleep(time.Minute)
+		s.quietWakeWakeFn = func(context.Context, bool) error {
+			b.mu.Lock()
+			b.awake = true
+			b.mu.Unlock()
+			b.loop <- func() { s.NoteBoxSourceChanged("STANDBY", "UPNP") }
+			time.Sleep(1900 * time.Millisecond)
+			return nil
+		}
+		b.wakeForGroup(t)
+		_, before, _ := b.now()
+		b.join()
+		time.Sleep(20 * time.Second)
+		if lvl, writes, _ := b.now(); lvl != 4 || slices.Contains(writes[len(before):], 0) {
+			t.Fatalf("level %d, writes %v, want 4 and no mute", lvl, writes[len(before):])
+		}
+	})
+}
+
+// The jump from the mute counts within one hold only.
+func TestAHoldForgetsTheLastLevelOfTheOneBefore(t *testing.T) {
+	var q quietWakeState
+	for range 2 {
+		q.begin()
+		q.beginMuting()
+		q.endMuting()
+		q.end()
+		q.arm(wakeLevelInputs{}, time.Minute)
+		q.noteLevel(10, false)
+		if q.levelAskedFor() {
+			t.Fatal("the firmware's jump to 10 was taken for a person's level")
+		}
+		q.release(false)
 	}
 }
 
