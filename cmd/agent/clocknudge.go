@@ -33,6 +33,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/JRpersonal/streborn/internal/alarm"
 	"github.com/JRpersonal/streborn/internal/boxapi"
 	"github.com/JRpersonal/streborn/internal/oled"
 )
@@ -156,7 +157,7 @@ func (n clockNudge) stillIdle(ctx context.Context) bool {
 // bring it back, BoseApp's display is stuck and the speaker gets one restart
 // while it sleeps (stuckdisplay.go). The box is only asked when the panel is
 // stuck, never on a timer.
-func darkPanelHooks(bc *boxapi.Client, logger *slog.Logger) oled.DarkPanelHooks {
+func darkPanelHooks(bc *boxapi.Client, alarms *alarm.Store, logger *slog.Logger) oled.DarkPanelHooks {
 	inStandby := func(ctx context.Context) (bool, error) {
 		np, err := bc.NowPlaying(ctx)
 		if err != nil {
@@ -178,6 +179,14 @@ func darkPanelHooks(bc *boxapi.Client, logger *slog.Logger) oled.DarkPanelHooks 
 				logger:       logger,
 				why:          "the standby clock was not drawn a minute after a release or a standby",
 			}.run(ctx)
+		},
+		Hold: func(restart bool) string {
+			// A nil *webui.Server must not become a non-nil interface.
+			var busy stuckDisplayBusy
+			if s := heldWebui.Load(); s != nil {
+				busy = s
+			}
+			return stuckDisplayHold(busy, alarms, restart, time.Now())
 		},
 		Restart: func(ctx context.Context) bool {
 			return stuckDisplayRestart{

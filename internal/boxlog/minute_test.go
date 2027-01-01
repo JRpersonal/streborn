@@ -1,24 +1,34 @@
 package boxlog
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
 
-// The Wi-Fi quality line reaches the minute hook, and nothing else does.
-func TestMinuteHandlerHearsTheWiFiQualityLine(t *testing.T) {
+// Any line carries the minute hook, at most once a minute. A speaker on a
+// network cable never writes the Wi-Fi quality line the hook once waited for
+// (#841, 2027-01-01).
+func TestMinuteHandlerRidesOnAnyLine(t *testing.T) {
+	const cabled = `Jan  1 20:17:28 spotty local0.info BoseApp[1969]: [(002001):HSM:INFO]DisplayController: HandleMessage(PDO_CLOCK_TIME_UPDATE) >> Standby > Main > Top`
 	r := New(nil, nil, nil)
-	var got []time.Time
-	r.SetMinuteHandler(func(at time.Time) { got = append(got, at) })
+	var got []time.Duration
+	now := time.Date(2027, 1, 1, 3, 0, 0, 0, time.UTC)
+	r.SetMinuteHandler(func(at time.Time) { got = append(got, at.Sub(now)) })
 
-	now := time.Date(2026, 11, 13, 3, 0, 0, 0, time.UTC)
-	r.InjectLine(lineWiFiQuality, now)
-	r.InjectLine(lineMargeUpdate, now.Add(time.Second))
-	r.InjectLine("not a syslog line", now.Add(2*time.Second))
-	r.InjectLine(lineWiFiQuality, now.Add(time.Minute))
+	for s := 0; s <= 180; s += 5 {
+		r.InjectLine(cabled, now.Add(time.Duration(s)*time.Second))
+	}
+	want := []time.Duration{0, time.Minute, 2 * time.Minute, 3 * time.Minute}
+	if !slices.Equal(got, want) {
+		t.Fatalf("minute hook calls at %v, want %v", got, want)
+	}
 
-	if len(got) != 2 || !got[0].Equal(now) || !got[1].Equal(now.Add(time.Minute)) {
-		t.Fatalf("minute hook calls = %v, want the two Wi-Fi quality lines", got)
+	// A quiet spell: the next line, whatever it is, calls it once.
+	r.InjectLine("not a syslog line", now.Add(time.Hour))
+	r.InjectLine(lineWiFiQuality, now.Add(time.Hour+time.Second))
+	if len(got) != 5 || got[4] != time.Hour {
+		t.Fatalf("minute hook calls after a quiet spell at %v, want one more at 1h", got)
 	}
 }
 

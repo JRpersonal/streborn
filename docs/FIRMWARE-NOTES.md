@@ -1155,6 +1155,15 @@ unchanged picture while the clock should show gets the nudge, and if that
 does not help either, one restart while the speaker sleeps, at most once a
 day (`cmd/agent/stuckdisplay.go`, stamp `/mnt/nv/streborn/display-restart-at`).
 
+The clock can also stop hours into a standby and keep its last time on the
+panel: an ST20 switched off on 29 December still showed 03:41 on the evening
+of 1 January, flip thread in the same dead sleep, STR's last drawing 62 hours
+before the freeze. So the same look repeats every half hour of a standby
+(`internal/oled/longstandby.go`), carried by the syslog lines the agent reads
+anyway. Until v1.27.0 it waited for BoseApp's once-a-minute Wi-Fi quality line,
+and **a speaker on a network cable never logs that line**, so no look ever ran
+there. A bundle shows what the looks did under `standby_clock_watch`.
+
 **Every SoundTouch display is recognised.** `internal/oled` checks the driver
 name and geometry in `/sys/class/graphics/fb0/` and does nothing on any other
 panel. The SoundTouch 20 and 30 carry the same panel as the Portable and
