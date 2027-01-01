@@ -378,7 +378,7 @@ export function boxSourceLabel(source) {
 export async function recallBoxPreset(slot, report = null) {
   const box = state.currentBox;
   if (!box) return;
-  const n = keyNum(slot, t);
+  const n = keyNum(slot);
   // A key of a stereo pair is named with the pair (unitname.js).
   const speaker = speakerUnitName(box);
   if (report) report(t('ui2.feedback.keyStarting', { n, speaker }), 'busy');
@@ -763,7 +763,7 @@ export function transferScopeText(twoRows, allTicked) {
 }
 
 // transferKeysMarkup is the key choice in the transfer dialog: one ticked box
-// per key that holds something, named "Key 2" or "Key 1 · 2×" plus the
+// per key that holds something, named "Key 2" or "Key 11" plus the
 // station, and an All / None pair for the long list of two rows.
 function transferKeysMarkup(keys) {
   if (!keys.length) return '';
@@ -891,7 +891,7 @@ export async function runPresetTransfer({ box, targets, val, twoRows, sourcePres
     // does not rewrite, so it refused the whole set and wrote nothing. That
     // used to surface as the agent's raw 409 JSON in an error dialog (#882).
     const conflict = presetCopyConflict(e);
-    const conflictText = conflict ? t('settingsView.copyPresetsConflict', { name: conflict.name, n: keyNum(conflict.slot, t) }) : '';
+    const conflictText = conflict ? t('settingsView.copyPresetsConflict', { name: conflict.name, n: keyNum(conflict.slot) }) : '';
     if (report) {
       const reason = conflictText || friendlyErrorText(String((e && e.message) || e));
       report(t('ui2.feedback.transferFailed', { source, target: targetName, reason }), 'error');

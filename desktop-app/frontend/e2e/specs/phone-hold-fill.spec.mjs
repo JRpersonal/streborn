@@ -417,7 +417,7 @@ test.describe('the key shows the save at once', () => {
     await expect(name(page, 9)).toHaveText('Harbour FM');
     await page.mouse.up();
     st.open();
-    await expect(page.locator('#holdNote')).toHaveText('Saved to key 9 (3 ×2)');
+    await expect(page.locator('#holdNote')).toHaveText('Saved to key 33');
     await expect(name(page, 9)).toHaveText('Harbour FM');
     expect(plays(handler)).toEqual([]);
     // The next press of the key is a press again.

@@ -153,8 +153,8 @@ export function ensureUi2Radio() {
   onStatesChange(fillUi2RadioState);
   fillUi2RadioState();
 
-  // One line over the keys: the heading, on a two-row speaker its Once |
-  // Twice tabs, and the "More key actions" menu at its end, so the keys take
+  // One line over the keys: the heading, on a two-row speaker its
+  // 1-6 | 11-66 tabs, and the "More key actions" menu at its end, so the keys take
   // two rows of tiles and one line. The menu is the classic row's own, moved
   // here with Transfer added as its first entry, before Print stickers
   // (placeRadioKeyActions); the rest of that row stays hidden (ui2radio.css),
@@ -167,7 +167,7 @@ export function ensureUi2Radio() {
   const keys = document.createElement('div');
   keys.className = 'ui2-keys-head';
   keys.innerHTML = ui2KeysHeadHTML();
-  // A speaker with the second row of keys (#1110) shows its Once | Twice tabs
+  // A speaker with the second row of keys (#1110) shows its 1-6 | 11-66 tabs
   // in this same line, after the heading, so the second row costs no height;
   // the empty-row explainer stays between the line and the keys.
   const rowTabs = $('presetRowTabs');
@@ -263,14 +263,14 @@ export function syncUi2Keys() {
   // The heading is the section's name alone, "Keys": the sidebar already
   // marks the speaker you control, and the name a second time over the keys
   // only made the page busier (discussion #2272). Every key still names the
-  // speaker for a screen reader (the labels below), and so do the Once |
-  // Twice tabs.
+  // speaker for a screen reader (the labels below), and so do the
+  // 1-6 | 11-66 tabs.
   const title = $('ui2KeysTitle');
   if (title) title.textContent = speaker ? t('ui2.radio.keysTitle') : '';
   const grid = $('presets');
   if (!grid) return;
   // The heading names the keys; on a two-row speaker the grid is the panel of
-  // the Once | Twice tabs instead (presettiles.js).
+  // the 1-6 | 11-66 tabs instead (presettiles.js).
   if (grid.getAttribute('role') !== 'tabpanel') {
     grid.setAttribute('role', 'group');
     grid.setAttribute('aria-labelledby', 'ui2KeysTitle');
@@ -282,8 +282,8 @@ export function syncUi2Keys() {
     tile.dataset.ui2Key = '1';
     const slot = parseInt(tile.dataset.slot, 10);
     keyStatusLine(tile, box, slot);
-    // "3" on the first row, "7 (1 ×2)" on the second (#1110, #1077).
-    const n = keyNum(slot, t);
+    // "3" on the first row, "11" on the second (#1110, #3042).
+    const n = keyNum(slot);
     const body = tile.querySelector('.preset-body');
     if (fresh) wireKeyEdit(tile, slot);
     if (!body) {
@@ -1300,7 +1300,7 @@ function fillUi2RadioState() {
   const boxes = (state.boxes || []).filter((b) => b && b.host);
   let html = '';
   if (boxes.some((b) => !b.offline) && boxes.every((b) => b.kind === 'stock')) {
-    html = noSpeakersState('none', {
+    html = noSpeakersState('noStr', {
       id: 'ui2RadioStateCard', title: t('speaker.stockConfirmTitle'), body: t('speaker.stockTooltip'), actions: ['setup'], level: 2,
     });
   } else {

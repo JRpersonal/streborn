@@ -387,7 +387,7 @@ export function renderPresets() {
       // wide enough for the string", user report 2026-08-23). The running title
       // now lives only in that bar, which is the full window wide.
       // The badge goes under the name. In the head beside rename and clear it
-      // squeezed "Key 11 (2×5)" down to "Ke..." on a second-row key, so the
+      // squeezed the number down to "Ke..." on a second-row key, so the
       // number of the key it is about was the part that went missing
       // (discussion #1587). The tiles have room under a name.
       // The head carries one "more" button, shown on hover or keyboard focus
@@ -526,7 +526,7 @@ export function renderPresets() {
 let lastLitKey = null;
 
 // keysNamed is the speaker the keys were last drawn for ({ host, name }), with
-// the name everything over and on them carries: the 1× | 2× tabs and each
+// the name everything over and on them carries: the 1-6 | 11-66 tabs and each
 // key's name (speakerUnitName). The UI 2.0 heading over them is "Keys" alone
 // since discussion #2272.
 let keysNamed = null;
@@ -560,7 +560,7 @@ export function renameKeysIfStale() {
 // with the pair (unitname.js), as each key's name is.
 export function lostKeyNotice(slot, report) {
   const speaker = speakerUnitName(state.currentBox);
-  report(t('ui2.feedback.keyLost', { n: keyNum(slot, t), speaker }), 'warn');
+  report(t('ui2.feedback.keyLost', { n: keyNum(slot), speaker }), 'warn');
 }
 
 // clearPresetKey empties a key after the user confirmed it. The current
@@ -574,7 +574,7 @@ export function lostKeyNotice(slot, report) {
 export async function clearPresetKey(slot, report = null, mark = null) {
   const box = state.currentBox;
   if (!box) return;
-  const n = keyNum(slot, t);
+  const n = keyNum(slot);
   const speaker = speakerUnitName(box);
   try {
     await DeletePreset(box.host, box.port, slot);
@@ -601,7 +601,7 @@ export async function clearPresetKey(slot, report = null, mark = null) {
 // new name is called done only once the preset list read back from the
 // speaker carries it.
 export async function renameOutcome(slot, name, err, report = null, box = state.currentBox) {
-  const n = keyNum(slot, t);
+  const n = keyNum(slot);
   if (!report) {
     if (err) { showError(err); return; }
     showToast(t('preset.renamedKey', { n, name }));
@@ -642,13 +642,13 @@ function boxKeyNameHTML(bp, srcLabel) {
     + presetDetailsSrHTML(details);
 }
 
-// keyNumHTML is the number line of a tile: "Key 7" with the "2× 1" badge
-// after it on the second row (presetrows.keyNumHTML).
+// keyNumHTML is the number line of a tile: "Key 3", or "Key 33" on the second
+// row (presetrows.keyNumHTML).
 function keyNumHTML(slot) {
   return rowKeyNumHTML(slot, t, escapeHtml);
 }
 
-// renderPresetRowChrome draws the 1× | 2× tabs above the grid and the
+// renderPresetRowChrome draws the 1-6 | 11-66 tabs above the grid and the
 // explainer of the second row. On a speaker with one row
 // both stay hidden and the grid carries no tab semantics, so the classic
 // layout is exactly what it was.
@@ -673,7 +673,7 @@ function renderPresetRowChrome(rows, shownRow, playingRows) {
     const playing = playingRows.has(row) && !selected;
     const count = row === 2 ? count2 : 0;
     // The name comes from the content, so it always starts with what the tab
-    // shows ("2× 2 New", WCAG 2.5.3) and goes on, for a screen reader, with
+    // shows ("11-66 2 New", WCAG 2.5.3) and goes on, for a screen reader, with
     // the speaker, how many keys are in use and whether one of them plays.
     const more = [t(row === 2 ? 'preset.row2.tabTwiceName' : 'preset.row2.tabOnceName', { speaker })];
     if (count) more.push(t('preset.row2.tabCountName', { n: count }));
@@ -698,8 +698,8 @@ function renderPresetRowChrome(rows, shownRow, playingRows) {
   wireRowTabs(tabs, (row) => selectPresetRow(row, true));
   if (intro) {
     // How the keys work on the speaker itself (double press plays, tap and
-    // hold saves) stays on the row, also once keys are in use: people took 7
-    // to 12 for keys of the app only. Who knows it closes it for good; the
+    // hold saves) stays on the row, also once keys are in use: people took
+    // these for keys of the app only. Who knows it closes it for good; the
     // tab's tooltip still says it. The way to the search goes with the first
     // saved key.
     const showIntro = shownRow === 2 && !row2TipClosed();
@@ -778,7 +778,7 @@ export async function confirmClearKey(slot) {
   const mark = keyFocusMark();
   const ok = await confirmWarn(
     t('preset.confirmClearTitle'),
-    t('preset.confirmClearBody', { n: keyNum(slot, t), name: senderName })
+    t('preset.confirmClearBody', { n: keyNum(slot), name: senderName })
   );
   if (!ok) { restoreKeyFocus(mark); return; }
   await clearPresetKey(slot, keyReport(slot), mark);
@@ -802,7 +802,7 @@ export async function renamePresetKey(slot, opts = {}) {
   const mark = keyFocusMark();
   const answer = confirmWarn(
     t('preset.renameHeading'),
-    `<p>${escapeHtml(t('preset.renameBody', { n: keyNum(slot, t) }))}</p>`
+    `<p>${escapeHtml(t('preset.renameBody', { n: keyNum(slot) }))}</p>`
     + `<input id="presetRenameInput" class="rename-input" type="text" maxlength="${PRESET_NAME_MAX}" />`,
     {
       icon: null,
@@ -836,7 +836,7 @@ export async function renamePresetKey(slot, opts = {}) {
     // The preview's key line names the key and the speaker (null: toasts).
     const box = state.currentBox;
     const report = typeof opts.report === 'function' ? opts.report : keyReport(slot, box);
-    if (report) report(t('ui2.feedback.keyRenaming', { n: keyNum(slot, t), speaker: speakerUnitName(box) }), 'busy');
+    if (report) report(t('ui2.feedback.keyRenaming', { n: keyNum(slot), speaker: speakerUnitName(box) }), 'busy');
     let failed = null;
     try {
       await RenamePreset(state.currentBox.host, state.currentBox.port, slot, name);

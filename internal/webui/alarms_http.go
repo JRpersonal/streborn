@@ -198,19 +198,10 @@ func (s *Server) checkAlarmKeys(d, stored alarm.Document, fresh []bool) error {
 			continue
 		}
 		if _, ok := s.presets.Get(a.Slot); !ok {
-			return fmt.Errorf("key %s is empty, so this alarm would not ring: save a station on that key first or pick another one", alarmKeyLabel(a.Slot))
+			return fmt.Errorf("key %s is empty, so this alarm would not ring: save a station on that key first or pick another one", presets.KeyName(a.Slot))
 		}
 	}
 	return nil
-}
-
-// alarmKeyLabel names a slot the way the user presses it: "2" for the key,
-// "2 pressed twice" for the second row (#1110).
-func alarmKeyLabel(slot int) string {
-	if presets.IsRow2(slot) {
-		return strconv.Itoa(presets.KeyOf(slot)) + " pressed twice"
-	}
-	return strconv.Itoa(slot)
 }
 
 func (s *Server) alarmView() alarmView {

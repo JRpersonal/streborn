@@ -250,6 +250,12 @@ type BoxInfo struct {
 	// the STR agent. Empty for a stock Bose address and while STR's own
 	// stick-free unlock has the address set.
 	RivalCloudURL string `json:"rivalCloudURL,omitempty"`
+	// FirmwareTooOld is true on a speaker WITHOUT STR whose Bose firmware, read
+	// from its own /info, is older than the install over the network has ever
+	// opened (firmwareTooOldForInstall, the install's own rule). The app then
+	// says "Firmware update first" instead of "Ready for STR". False while SSH
+	// is open: the install needs no unlock then (needsFirmwareFirst).
+	FirmwareTooOld bool `json:"firmwareTooOld,omitempty"`
 	// GroupKeyError is the reason the last thumbs-key press was refused, when
 	// it was recent. Before this the refusal was invisible: the owner pressed
 	// the key, nothing happened, and only a diagnostic bundle explained why.

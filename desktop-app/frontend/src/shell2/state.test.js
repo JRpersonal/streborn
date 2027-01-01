@@ -72,6 +72,16 @@ describe('the moved library helpers', () => {
 });
 
 describe('noSpeakersState', () => {
+  it('names the Local Network permission on a Mac that finds no speaker, only there', () => {
+    const line = en['ui2.state.noneMac'].split('.')[0];
+    expect(noSpeakersState('none', { mac: true })).toContain(line);
+    expect(noSpeakersState('none', { mac: false })).not.toContain(line);
+    // The sidebar stands next to a card that has it; other phases have a
+    // reason of their own.
+    expect(noSpeakersState('none', { mac: true, brief: true })).not.toContain(line);
+    for (const p of ['searching', 'failed', 'noStr']) expect(noSpeakersState(p, { mac: true })).not.toContain(line);
+  });
+
   const acts = (html) => [...html.matchAll(/data-state-act="(\w+)"/g)].map((m) => m[1]);
   const order = {
     searching: ['connect'],

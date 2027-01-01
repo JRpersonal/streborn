@@ -896,7 +896,7 @@ trace) and STR answers it, depending on what plays:
 
 - **A radio key (#1619):** Forward plays the next preset key that holds a
   radio station, Back the one before, over all twelve keys in slot order
-  (1..6, then the second row 2x1..2x6), stepping over empty keys and keys
+  (1..6, then the second row, the keys called 11 to 66), stepping over empty keys and keys
   with anything else, wrapping at the ends. The step is the app's own recall
   of that key. A press reported on both signals steps once (the two reports
   of one press are paired within 0.7 s). Only when the speaker is still on
@@ -916,7 +916,7 @@ trace) and STR answers it, depending on what plays:
 ## Alarm clock (a preset, but timed)
 
 An alarm wakes the speaker at a set time on set weekdays and plays one of the
-twelve STR presets (slots 1-12, the second row included). Set it in the desktop
+twelve STR presets (keys 1 to 6 and 11 to 66, slots 1-12). Set it in the desktop
 app under **Speakers > Keys and alarms**, or from a phone in the speaker's own web
 page (`http://<speaker>:17008/`, or `:8888`).
 

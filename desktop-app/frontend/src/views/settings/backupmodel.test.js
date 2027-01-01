@@ -181,6 +181,14 @@ describe('the result', () => {
     expect(restoreResultHTML([], 0)).toContain('Nothing was chosen to restore.');
   });
 
+  it('names the key a station already sits on, slot 11 as key 55', () => {
+    const html = restoreResultHTML([{ source: 'A', target: 'B', settings: [],
+      presetsError: 'status 409: {"code":"already-on-slot","slot":11,"name":"Jazz24"}' }]);
+    expect(html).toContain('55');
+    expect(html).toContain('Jazz24');
+    expect(html).not.toMatch(/already-on-slot|\b11\b/);
+  });
+
   it('the second-row keys a one-row speaker cannot take are named', () => {
     expect(restoreResultHTML([{ source: 'A', target: 'B', presetsWritten: 6, presetsSkipped: 3, settings: [] }]))
       .toContain('3 keys of the second row left out');

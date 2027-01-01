@@ -752,7 +752,7 @@ export function sidebarHTML(model, opts = {}) {
     empty = noMatchHTML(search.query);
   } else if (!rows.length && !search) {
     empty = m.emptyPhase
-      ? noSpeakersState(m.emptyPhase, { id: 'ui2SpkState', error: m.emptyError, connectOpen: m.connectOpen, level: 3 })
+      ? noSpeakersState(m.emptyPhase, { id: 'ui2SpkState', brief: true, error: m.emptyError, connectOpen: m.connectOpen, level: 3 })
       : `<p class="ui2-spk-empty">${escapeHtml(t(m.searching ? 'speaker.searching' : 'ui2.side.empty'))}</p>`;
   }
   // Every speaker unreachable: said once above the rows, which stay.

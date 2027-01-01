@@ -397,7 +397,7 @@ func (s *Server) presetCopyPerSlot(ctx context.Context, base string, set []prese
 	for _, p := range set {
 		body, err := json.Marshal(p)
 		if err != nil {
-			errs = append(errs, fmt.Sprintf("key %d: %v", p.Slot, err))
+			errs = append(errs, fmt.Sprintf("key %s: %v", presets.KeyName(p.Slot), err))
 			continue
 		}
 		code, _, rb, err := presetCopyDo(ctx, http.MethodPut, base+"/api/presets/"+strconv.Itoa(p.Slot), "application/json", body, presetCopyWriteTimeout)
@@ -405,7 +405,7 @@ func (s *Server) presetCopyPerSlot(ctx context.Context, base string, set []prese
 			if err == nil {
 				err = fmt.Errorf("status %d: %s", code, shortBody(string(rb)))
 			}
-			errs = append(errs, fmt.Sprintf("key %d (%s): %v", p.Slot, p.Name, err))
+			errs = append(errs, fmt.Sprintf("key %s (%s): %v", presets.KeyName(p.Slot), p.Name, err))
 			continue
 		}
 		copied++

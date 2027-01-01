@@ -1930,6 +1930,9 @@ func (a *agent) buildBoxLink() error {
 		ps["delivery"] = wsHandler.powerGate.snapshot()
 		return m
 	})
+	// Why the Wi-Fi connection was lost and what the attempts to get it back
+	// ran into, in the supplicant's own codes (#2879).
+	webui.RegisterDebugSection("wifi_drops", func() any { return keyTrace.WiFiDropsSnapshot() })
 	webui.RegisterDebugSection("box_syslog_tail", func() any { return keyTrace.TailSnapshot() })
 	// The frozen setup episode (#873). The rolling tail above is 150 lines and
 	// a busy box overwrites it in seconds, so a quarter of an hour of setup
@@ -2242,6 +2245,9 @@ func (a *agent) startBackground() error {
 		reachWifi = ws.WifiSignalLogAttrs
 	}
 	leaseRec := newLeaseRecovery(logger.With("comp", "wifilease"), leaseInSetup, leaseWLANBusy)
+	if reader := a.boxLog.Load(); reader != nil {
+		leaseRec.dropAttrs = reader.WiFiDropAttrs
+	}
 	// The kernel's carrier changes give the lease recovery the real length of
 	// a Wi-Fi outage instead of the 5-minute tick spacing (carrierwatch.go).
 	// Only where the recovery has a Wi-Fi interface to look at.

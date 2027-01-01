@@ -179,7 +179,7 @@ export function reviewLine(step, t) {
       key: keyLabel(step.slot, t),
       name: step.name || '',
       old: step.replaces || '',
-      n: step.onSlot ? keyNum(step.onSlot, t) : '',
+      n: step.onSlot ? keyNum(step.onSlot) : '',
     }),
     kind,
   };
@@ -205,7 +205,7 @@ export function resultLine(target, res, err, t) {
   if ((r.same || []).length) return { text: t('presets.keyCopySame', { target: who, keys: key }), kind: 'ok' };
   if ((r.notKept || []).length) return { text: t('presets.keyCopyNotKept', { target: who, keys: key }), kind: 'skip' };
   const s = (r.skipped || [])[0];
-  if (s && s.onSlot) return { text: t('presets.keyCopyOnOtherKey', { target: who, key, name: s.name || '', n: keyNum(s.onSlot, t) }), kind: 'skip' };
+  if (s && s.onSlot) return { text: t('presets.keyCopyOnOtherKey', { target: who, key, name: s.name || '', n: keyNum(s.onSlot) }), kind: 'skip' };
   if (s) return { text: t('presets.keyCopyRefused', { target: who, key, reason: s.reason || '' }), kind: 'error' };
   return { text: t('presets.keyCopyNothing', { target: who }), kind: 'skip' };
 }

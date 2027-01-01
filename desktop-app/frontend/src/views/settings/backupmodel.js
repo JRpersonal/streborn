@@ -10,6 +10,7 @@
 
 import { escapeHtml, escapeAttr } from '../../utils.js';
 import { t, getLocale } from '../../i18n/index.js';
+import { parsePresetConflict, presetConflictNote } from '../../presetmove.js';
 import { isPortableSpeaker } from '../../speakercheck.js';
 
 // The settings a backup can carry, in the order Go restores them
@@ -199,7 +200,11 @@ export function restoreResultHTML(results, favAdded = 0) {
     else if (r.error) lines.push(`<div class="setup-err">${escapeHtml(t('backup.resultNotFound'))}</div>`);
     if (r.presetsWritten) lines.push(`<div class="setup-ok">${escapeHtml(t('backup.resultPresets', { n: r.presetsWritten }))}</div>`);
     if (r.presetsSkipped) lines.push(`<div class="setup-warn">${escapeHtml(t('backup.resultPresetsSkipped', { n: r.presetsSkipped }))}</div>`);
-    if (r.presetsError) lines.push(`<div class="setup-err">${escapeHtml(t('backup.resultPresetsError', { error: r.presetsError }))}</div>`);
+    if (r.presetsError) {
+      // A station the speaker already has on another key: in words, with the key's name.
+      const conflict = parsePresetConflict(r.presetsError);
+      lines.push(`<div class="setup-err">${escapeHtml(t('backup.resultPresetsError', { error: conflict ? presetConflictNote(conflict, t) : r.presetsError }))}</div>`);
+    }
     const by = (status) => (r.settings || []).filter((o) => o.status === status);
     const applied = by('applied');
     const unchanged = by('unchanged');

@@ -232,9 +232,9 @@ export function chosenSpeakers(speakers) {
 }
 
 // sheetHasTwice tells whether a speaker on the sheet has something on a key
-// pressed twice. Those keys print on the same sticker, as the "2×" line under
+// pressed twice. Those keys print on the same sticker, as the "11" line under
 // the key's name, never on a sticker or page of their own; the dialog then
-// says where they are, so nobody looks for keys 7 to 12 on a second page
+// says where they are, so nobody looks for keys 11 to 66 on a second page
 // (#2560).
 export function sheetHasTwice(speakers) {
   return chosenSpeakers(speakers).some((sp) => (sp.keys || []).some((k) => k && k.twice && k.twice.name));

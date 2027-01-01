@@ -198,7 +198,7 @@ export function openPandoraPick(s) {
     subtitle: s.name + ' (Pandora)',
     onPick: async (slot) => {
       await SavePandoraStationPreset(state.currentBox.host, state.currentBox.port, slot, s.name, s.location, s.type || '', s.art || '');
-      showToast(t('preset.savedToKey', { n: keyNum(slot, t), name: s.name }));
+      showToast(t('preset.savedToKey', { n: keyNum(slot), name: s.name }));
     },
   });
 }

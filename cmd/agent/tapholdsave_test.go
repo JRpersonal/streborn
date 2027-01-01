@@ -134,8 +134,8 @@ func TestTapHoldSavesOnRowTwo(t *testing.T) {
 	}
 	r.wantNoRowOneWrite(t)
 	n := r.notices.only(t, oled.NoticeSavedByKey, 1)
-	if n.Line1 != "SAVED 2X 1" {
-		t.Fatalf("notice %+v, want SAVED 2X 1", n)
+	if n.Line1 != "SAVED 11" {
+		t.Fatalf("notice %+v, want SAVED 11", n)
 	}
 	r.wantLog(t, "tap+hold on key 1 -> saved 'Jens Chill' on row 2 slot 7")
 }
@@ -327,8 +327,8 @@ func TestTapHoldDuplicateOnAnotherSlot(t *testing.T) {
 		t.Fatalf("played %v, want slot 9 where it sits", plays)
 	}
 	n := r.notices.only(t, oled.NoticeAlreadyOnKey, 3)
-	if n.Line1 != "ON 2X 3" {
-		t.Fatalf("notice %+v, want ON 2X 3", n)
+	if n.Line1 != "ON 33" {
+		t.Fatalf("notice %+v, want ON 33", n)
 	}
 	r.wantNoRowOneWrite(t)
 	r.wantLog(t, "is already on slot 9, not saved on row 2")
@@ -347,7 +347,7 @@ func TestTapHoldMovesFromAnotherSlot(t *testing.T) {
 		t.Fatalf("played %v, want the second row slot 7", plays)
 	}
 	n := r.notices.only(t, oled.NoticeSwapped, 1)
-	if n.Line1 != "SAVED 2X 1" || n.Line2 != "2X 3 now empty" {
+	if n.Line1 != "SAVED 11" || n.Line2 != "33 now empty" {
 		t.Fatalf("notice %+v", n)
 	}
 	r.wantNoRowOneWrite(t)

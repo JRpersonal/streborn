@@ -22,7 +22,7 @@ const KEYS = [
   native(5, 'Blues Radio', 'PANDORA', 'Pandora'),
   { slot: 6, name: 'Manhattan Project', type: 'queue', stream_url: '', source: 'MinimServer[Eileen]' },
 ];
-// The second row of keys has the longest number, "#10 (4 ×2)", and a name of
+// The second row of keys has the longest number, "#44", and a name of
 // three lines lifts the number to the height of the dots.
 const ROW2 = KEYS.map((k) => ({ ...k, slot: k.slot + 6, name: 'Rock Classics from the Seventies' }));
 const WORDS = ['Radio', 'Spotify', 'Deezer', 'iHeartRadio', 'Pandora', 'Library'];
@@ -41,7 +41,7 @@ for (const [row, keys] of [[1, KEYS], [2, [...KEYS, ...ROW2]]]) test.describe(`p
     test(`every key names its source at ${width}px`, async ({ phone }) => {
       const { page } = phone;
       await page.setViewportSize({ width, height: 844 });
-      if (row === 2) await page.getByRole('button', { name: /2×/ }).first().click();
+      if (row === 2) await page.getByRole('button', { name: /11-66/ }).first().click();
       await expect(page.locator(`#presets .preset[data-slot="${row === 2 ? 12 : 6}"]`)).toBeVisible();
       await expect(page.locator('#presets .preset .svc')).toHaveCount(6);
       expect(await words(page, '.svc')).toEqual(WORDS);

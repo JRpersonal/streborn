@@ -28,12 +28,6 @@ import (
 // it; anything longer is truncated by the firmware anyway.
 const webhookPlaceholderName = "Webhook"
 
-// row2PlaceholderName is what a key with nothing on its single press but a
-// station on its double press (#1910) shows on the box display for the moment
-// before the station's own name takes over. "2x" is the same mark the panel
-// notice and the app put on the second row.
-const row2PlaceholderName = "2x"
-
 // boxRowPresets returns the presets that belong on the speaker's own keys:
 // row 1, slots 1..6. The second row (7..12, #1110) lives only in STR's store
 // and is reached by a double press, so every pass that maps the store onto
@@ -60,10 +54,16 @@ type keyPlaceholder struct {
 	playsRow2 bool
 }
 
-// name is what the box shows for the key.
+// name is what the box shows for the key. One with nothing on its single press
+// but a station on its double press (#1910) carries that station's name, 11 to
+// 66, for the moment before the station's own name takes over. Nothing reads
+// the name back: a placeholder is known by its location and the store
+// (placeholderKeys, stampLostBoxPresets). So the "2x" that earlier agents
+// wrote stays valid on a speaker, and goes with the next forced full re-sync;
+// it is never a reason to write.
 func (k keyPlaceholder) name() string {
 	if k.playsRow2 {
-		return row2PlaceholderName
+		return presets.KeyName(presets.Row2Slot(k.slot))
 	}
 	return webhookPlaceholderName
 }

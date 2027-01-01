@@ -36,9 +36,9 @@ import { preferMp3SiblingForBox } from './search.js';
 export function showSlotPicker({ title, subtitle, onPick, box, report = null }) {
   opener = openerMark(document.activeElement);
   $('pickTitle').textContent = title;
-  $('pickSub').textContent = subtitle || '';
+  pickSubtitle = subtitle || '';
   // The second row of keys (#1110): the window opens on the row the key grid
-  // shows, and the 1× | 2× switch above the slots changes it. A picker
+  // shows, and the 1-6 | 11-66 switch above the slots changes it. A picker
   // for another speaker than the selected one asks that speaker's record; the
   // store on screen belongs to the selected one.
   const target = box || state.currentBox;
@@ -53,9 +53,14 @@ export function showSlotPicker({ title, subtitle, onPick, box, report = null }) 
   if (first) first.focus();
 }
 
+// pickSubtitle is the line under the title the open picker was given.
+let pickSubtitle = '';
+
 // renderPickSlots draws the row switch (when the speaker has two rows) and the
 // six slots of the chosen row, each with what is on it now.
 function renderPickSlots({ row, rows, onPick, target, report = null }) {
+  // On the second row the line under the title also says what 11 to 66 mean.
+  $('pickSub').textContent = [pickSubtitle, row === 2 ? t('preset.row2.introBody') : ''].filter(Boolean).join('\n');
   const switcher = $('pickRows');
   if (switcher) {
     if (rows < 2) {
@@ -117,7 +122,7 @@ function renderPickSlots({ row, rows, onPick, target, report = null }) {
         if (report) {
           closePick();
           const speaker = speakerUnitName(target);
-          report(keyFailedVerdict(keyNum(i, t), speaker, friendlyErrorText(String((err && err.message) || err))).text, 'error');
+          report(keyFailedVerdict(keyNum(i), speaker, friendlyErrorText(String((err && err.message) || err))).text, 'error');
           return;
         }
         showError(err);
@@ -201,10 +206,10 @@ export function openPick(station, report = null) {
       const box = state.currentBox;
       await putStationOnKey(box, i, station);
       if (!report) {
-        showToast(t('preset.savedToKey', { n: keyNum(i, t), name: station.name }));
+        showToast(t('preset.savedToKey', { n: keyNum(i), name: station.name }));
         return;
       }
-      const n = keyNum(i, t);
+      const n = keyNum(i);
       const speaker = speakerUnitName(box);
       report(keySavingVerdict(n, speaker).text, 'busy');
       let fresh = null;

@@ -149,7 +149,7 @@ html.ui2 .ui2-keys-head :is(.key-actions-btn, .key-actions-item):focus-visible {
   outline-offset: var(--u-focus-offset) !important;
   box-shadow: 0 0 0 2px var(--u-bg), 0 0 0 4px var(--u-focus);
 }
-/* Once | Twice of a two-row speaker (#1110), moved into this line
+/* 1-6 | 11-66 of a two-row speaker (#1110), moved into this line
    (ui2radio.js): a segmented pair instead of the classic tab strip. The chosen
    one keeps its weight and underline, so it is never told by fill alone. */
 html.ui2 .ui2-keys-head .preset-row-tabs { gap: var(--u-space-1); margin: 0; border-bottom: 0; }

@@ -12,6 +12,7 @@ import { en } from '../helpers/i18n.mjs';
 import { expectIcon } from '../helpers/icons.mjs';
 import { openUi2View } from '../helpers/ui2nav.mjs';
 import { ROSTER, STOCK_BOX } from '../../testkit/demo-data.mjs';
+import { settled } from '../helpers/press.mjs';
 
 const SHOTS = process.env.E2E_SHOTS;
 const TYPED = 'example-typed';
@@ -224,6 +225,7 @@ test.describe('Set up', () => {
     await openSetup(page);
     await page.locator('#netWlanSsid').fill('HomeWiFi');
     await typeAndShow(page, 'netWlanPass');
+    await settled(page);
     await page.locator('#setupHeroInstall').click();
     await expectState(page, 'netWlanPass', false);
   });
@@ -268,14 +270,17 @@ test.describe('Add speaker, UI 2.0', () => {
     const foot = (act) => page.locator(`#w2Foot .w2-act[data-act="${act}"]`);
     const toInstall = async () => {
       await expect(foot('install')).not.toHaveAttribute('aria-disabled', 'true');
+      await settled(page);
       await foot('install').click();
       await expect(page.locator('#netWlanPass')).toBeVisible();
     };
     await openUi2View(page, 'setup');
     await page.locator(`#w2FindList input.w2-radio[value="${ROSTER.kitchen.host}"]`).check();
+    await settled(page);
     await foot('next').click();
     await toInstall();
     await typeAndShow(page, 'netWlanPass');
+    await settled(page);
     await foot('back').click();
     await expect(page.locator('#netWlanPass')).toBeHidden();
     await expectState(page, 'netWlanPass', false);

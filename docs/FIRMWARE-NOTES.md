@@ -995,6 +995,7 @@ the panel goes back to BoseApp.
 | Key + check | a held key stored what plays (`cmd/agent/holdsave.go` for STR's own stream, `holdstore.go` for the speaker's own store gesture) | `SAVED N`, the item's name | 2.5 s |
 | Key + check | the app or the phone page put something new on a key (per-slot PUT, queue save, native save, preset move) | `SAVED N`, `From STR app` | 2 s |
 | Key + equals | a save was refused because the item is on another key (#836) | `ON KEY M`, `Already saved` | 3 s |
+| Key n, any of the above | the same about a second-row slot, key n pressed twice: named 11 to 66, the symbol shows the key to press | `KEY 11`, `SAVED 11`, `ON 22`, `22 now empty`; while it starts `11: station name` | as above |
 | Key + X | a held key could not be saved (STR has no preset form for what plays) | `NOT SAVED`, `Source not supported` | 3 s |
 | Dotted key | a physical press on a key with nothing in STR's store or the box's own list, and no activation after it | `KEY N`, `Empty. Set in STR app` | 2.5 s |
 | Key grid + arrow | the first reconcile pass after a box boot wrote keys back the box had lost | `N KEYS`, `Restored after reboot` | 2 s, once per boot |
@@ -1350,7 +1351,7 @@ An EMPTY key emits no frame at all: the firmware refuses it (orange blink)
 before anything reaches the bus (#536). So a key whose single press is empty
 can never be double-pressed into its second row either, which is what an
 ST300 bundle showed (#1910). The reconcile therefore keeps a placeholder in
-STR's own UPnP form (`/stream/N`, name `2x`) on every key that has no
+STR's own UPnP form (`/stream/N`, name `11` to `66`, `2x` from older agents) on every key that has no
 first-row preset but a second-row station or a per-key webhook of either mode
 (`placeholderKeys` in `cmd/agent/reconcile.go`). The placeholder is never
 played. On such a key a single press plays the second row (there is nothing
@@ -1691,6 +1692,25 @@ never in the conf file.
   elsewhere. That is deliberate in the M3 escalation stage, which exists
   because a bare `reconfigure` does not dislodge a config NetManager reverted
   (#288). It should not happen anywhere else by accident.
+
+### Why a connection was lost is in the syslog ring
+
+NetManager starts the supplicant with `-s`, so its messages land in the ring
+`logread -f` already delivers. Seen in SoundTouch 20, Wave and CineMate 120
+bundles of 2026-12-29/30 (agent v1.26.2):
+
+| Line | Meaning |
+| --- | --- |
+| `CTRL-EVENT-DISCONNECTED ... reason=3` | the access point ended the connection; the speaker was on another channel three seconds later |
+| `... reason=4 locally_generated=1` | the speaker no longer heard the access point |
+| `... reason=3 locally_generated=1` | the speaker ended it itself, here NetManager moving to the network cable |
+
+The reader turns them into `wifi: connection lost`, `wifi: not connected again
+yet` (or `wifi: no connection since STR started`) and `wifi: connected again` in the agent log and the `wifi_drops` debug
+section (`internal/boxlog/wifidrop.go`, #2879). Scans do not reach the ring, so
+`attempts=0` means that no access point was tried, not that nobody looked. The
+coprocessor chassis (Wi-Fi shown as `eth0`) has no supplicant, and no bundle has
+shown a line there that names a cause.
 
 ### Probing this yourself
 

@@ -948,7 +948,7 @@ function saveSpotifyCard(c) {
     ...(report ? { report } : {}),
     onPick: async (i) => {
       if (report) {
-        const n = keyNum(i, t);
+        const n = keyNum(i);
         const speaker = recentBoxDisplayLabel(box);
         report(keySavingVerdict(n, speaker).text, 'busy');
         await SaveSpotifyPreset(box.host, box.port, i, c.name || '', c.url, c.account || '');
@@ -1180,7 +1180,7 @@ function ui2EmptyHTML() {
     const stock = (state.boxes || []).some((b) => b && b.kind === 'stock' && !b.offline);
     const st = listStateNow();
     return stock
-      ? noSpeakersState('none', { id: 'rcState', title: t('speaker.stockConfirmTitle'), body: t('speaker.stockTooltip'), actions: ['setup'], level: 3 })
+      ? noSpeakersState('noStr', { id: 'rcState', title: t('speaker.stockConfirmTitle'), body: t('speaker.stockTooltip'), actions: ['setup'], level: 3 })
       : noSpeakersState(st.phase, { id: 'rcState', error: st.error, level: 3 });
   }
   const boxes = recentSelectedBoxes();

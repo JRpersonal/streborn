@@ -569,7 +569,7 @@ Nothing is written to NAND.
 | FAT32 helper | Custom Go tool (`cmd/winformat`) | Avoids elevation prompts and shell quoting around `diskutil` / `format`. |
 | Distribution | Portable `.exe` + `.zip` (Windows), `.dmg` via `hdiutil` (macOS), `.tar.gz` with a per-user `install.sh` (Linux) | No installer framework. The Windows build is code-signed with a Certum "Open Source" certificate in a dedicated `sign-windows` release job; the macOS app and the DMG are Developer ID signed and notarized by Apple in the macOS build job, each with its own stapled ticket. |
 | CI | GitHub Actions, all actions SHA-pinned | Build provenance via Sigstore (`actions/attest-build-provenance`). |
-| Verification | SHA256 + Sigstore attestations, plus a Certum code signature on Windows and Apple notarization on macOS | Signed Windows builds show a verified publisher, notarized macOS builds open without a Gatekeeper warning. The Verify page still documents both warnings, because SmartScreen keeps warning until the signature accrues reputation, and a build can ship without an Apple ticket when the notary service stalls. |
+| Verification | SHA256 + Sigstore attestations, plus a Certum code signature on Windows and Apple notarization on macOS | Signed Windows builds show a verified publisher, notarized macOS builds open without a Gatekeeper warning. The release page still says what to click when a warning appears, because SmartScreen keeps warning until the signature accrues reputation, and a build can ship without an Apple ticket when the notary service stalls. |
 
 ## Network ports
 
@@ -757,7 +757,9 @@ the speaker as `LOCAL_INTERNET_RADIO` items whose station document the agent
 serves (`/core02/.../orion/station` on `:8888`), so the firmware starts its own
 key. When the speaker does not register that source, the agent starts the key
 itself over UPnP (`cmd/agent/nativepresets.go`).
-Slots 7 to 12 live only in STR's store: a double press of key n plays slot
+Slots 7 to 12 live only in STR's store. What a person reads calls them 11, 22,
+33, 44, 55 and 66 (`presets.KeyName`, `keyNum` in `presetrows.js`, `keyName` on
+the phone page): a double press of key n plays slot
 6+n (`cmd/agent/doublepress.go`), and tap-then-hold saves what played onto it
 (`cmd/agent/tapholdsave.go`). Holding a key is read from the firmware's key
 trace and saved by the agent (`cmd/agent/holdsave.go`). An item that already

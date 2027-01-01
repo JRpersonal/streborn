@@ -2225,7 +2225,7 @@ html.pi-no-keys :is(.pick, .ui2-st-key, .ui2-keys-head, .lib2-key, .lib2-key-fol
    same class. The alarms group holds only the two hidden key sections. */
 #settingsBody.pi-no-keys :is([data-ui2-sec="alarms"], [data-ui2-sec="sleepTimer"], [data-ui2-sec="hwKeys"], [data-ui2-sec="folderKeysFromTop"], [data-ui2-sec="syncKeys"], [data-ui2-sec="keyMap"], [data-ui2-sec="urlPreset"], [data-ui2-sec="voice"]),
 #settingsBody.pi-no-keys > details.settings-group[data-group="alarms"] { display: none; }
-/* The second row of keys (#1110): 1× | 2× above the grid and in the "Put
+/* The second row of keys (#1110): 1-6 | 11-66 above the grid and in the "Put
    on key" window, the same compact bank labels as the phone remote (#1587).
    A chosen tab is told apart by weight, a 3px underline and aria-selected,
    never by its fill alone. Each tab is at least 40px high and 64px wide. */
@@ -2269,13 +2269,7 @@ html.pi-no-keys :is(.pick, .ui2-st-key, .ui2-keys-head, .lib2-key, .lib2-key-fol
 .row2-tip-close:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .preset-row2-intro p { margin: 0; color: var(--brand-text); font-size: 14px; line-height: 1.4; flex: 1 1 260px; }
 .preset-row2-intro .btn { min-height: 40px; }
-/* On a key pressed twice the hint after the key's own number says which press
-   on the remote it is: "Key 7 (1 ×2)" (discussion #1077). Quiet text in
-   brackets, no edge and no blue: it is a second name of the key, and a
-   bordered blue badge gave it the weight of the controls beside it. */
-.row2-hint { margin-inline-start: 0.3em; white-space: nowrap; font-weight: 400; color: var(--c-muted); }
-/* "Key 7" never breaks between word and number; at large text the hint may
-   sit on its own line below it instead. */
+/* "Key 11" never breaks between word and number. */
 .row2-key { white-space: nowrap; }
 /* The streaming service of a key that is not radio, after its number:
    "Key 4  Spotify". Muted like the number, no colour and no dot, which read
@@ -2942,6 +2936,8 @@ img.logo-fit {
 .modal-content { background: var(--c-surface-2); border-radius: 8px; padding: 20px; width: 90%; max-width: 480px; }
 .modal-content h3 { margin: 0 0 4px 0; color: var(--brand); }
 .modal-sub { margin: 0 0 16px 0; color: var(--c-muted); font-size: 13px; }
+/* The picker's second line says what the keys 11 to 66 are. */
+#pickSub { white-space: pre-line; }
 
 /* "Update all speakers" multi-progress overlay (logical props so RTL mirrors) */
 .ua-modal { max-width: 560px; }
@@ -3449,6 +3445,10 @@ code { background: var(--c-bg); padding: 1px 4px; border-radius: 3px; font-size:
    calmer tone: one long amber paragraph was hard to read (#2096). */
 .setup-ap-push-warn b { display: block; font-weight: 600; margin-bottom: 4px; }
 .setup-ap-push-warn span { display: block; color: #e5d4b8; }
+/* The light theme gets the light amber box of .fw-update-banner: the dark one
+   stood alone on a white page. */
+html.a11y-light .setup-ap-push-warn { background: #fbf4dc; border-left-color: #b07a00; color: #6b4700; }
+html.a11y-light .setup-ap-push-warn span { color: #3b3317; }
 /* Intro and steps of the Wi-Fi-only path in one size: a 12 px intro over a
    list in the page's body size read as two different documents (#2096). */
 .setup-ap-push-intro, .setup-ap-push-steps { font-size: 13px; line-height: 1.5; }

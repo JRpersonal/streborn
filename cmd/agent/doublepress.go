@@ -276,7 +276,7 @@ func (h *presetWsHandler) playRow2(ctx context.Context, seq uint64, key int, p p
 	}
 	h.logger.Info(press+" on key "+strconv.Itoa(key)+" -> row 2 slot "+strconv.Itoa(p.Slot)+" '"+p.Name+"'",
 		"key", key, "slot", p.Slot, "type", p.Type, "gapMs", gap.Milliseconds(), "why", why)
-	showNotice(oled.PresetPlaying(key, "2x "+p.Name))
+	showNotice(oled.PresetPlayingRowTwo(key, p.Name))
 	if h.noteUserPlay != nil {
 		h.noteUserPlay()
 	}

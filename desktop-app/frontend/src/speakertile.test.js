@@ -9,7 +9,7 @@ const STOCK = { host: '192.0.2.12', port: 8090, deviceID: 'CCC', kind: 'stock' }
 describe('speakerTileState', () => {
   it('starts with every flag off', () => {
     expect(speakerTileState(A, {})).toEqual({
-      offline: false, stock: false, strNotRunning: false, strStarting: false, updateFinishing: false, updateRunning: false, playing: false,
+      offline: false, stock: false, strNotRunning: false, strStarting: false, firmwareTooOld: false, updateFinishing: false, updateRunning: false, playing: false,
       needsUpdate: false, noInternet: false, isCurrent: false, standby: false, inStereoPair: false,
     });
   });
@@ -20,6 +20,8 @@ describe('speakerTileState', () => {
     expect(s.stock).toBe(true);
     expect(s.strNotRunning).toBe(false);
     expect(speakerTileState({ ...STOCK, strNotRunning: true }).strNotRunning).toBe(true);
+    expect(speakerTileState({ ...STOCK, firmwareTooOld: true }).firmwareTooOld).toBe(true);
+    expect(speakerTileState({ ...A, firmwareTooOld: true }).firmwareTooOld).toBe(false);
   });
 
   it('is playing from the every-speaker poll alone', () => {

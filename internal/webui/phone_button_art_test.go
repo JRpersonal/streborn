@@ -119,8 +119,7 @@ func TestPhoneCrossOnlyClosesOrLeavesAGroup(t *testing.T) {
 	want := map[string]int{`class="ab-close"`: 2, `class="rh-x"`: 1, "leavebtn": 2, "x.textContent": 1}
 	got := map[string]int{}
 	for _, line := range strings.Split(indexHTML, "\n") {
-		// "2×" on the switch of the second row of keys is a number, not a cross.
-		if !cross.MatchString(shownText(line)) || strings.Contains(line, "textContent = row + ") {
+		if !cross.MatchString(shownText(line)) {
 			continue
 		}
 		known := false

@@ -136,6 +136,9 @@ type Reader struct {
 	// sysCtlrBootHandler hears the system controller's boot lines
 	// (sysctlrboot.go).
 	sysCtlrBootHandler SysCtlrBootHandler
+	// wifiDrops is the record of lost Wi-Fi connections (wifidrop.go). Own
+	// lock.
+	wifiDrops wifiDropLog
 }
 
 // New returns a reader that will call handler for every key event.
@@ -308,6 +311,7 @@ func (r *Reader) handleLine(line string, now time.Time) {
 		r.fireUnderrun(fev)
 		r.fireMinute(fev)
 		r.fireUSBDisk(fev)
+		r.noteWiFiDrop(fev)
 	}
 	if r.handleGestureLines(line, now) {
 		return

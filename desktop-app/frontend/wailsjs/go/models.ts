@@ -196,6 +196,7 @@ export namespace main {
 	    conflictingMod?: string;
 	    foreignCloudURL?: string;
 	    rivalCloudURL?: string;
+	    firmwareTooOld?: boolean;
 	    groupKeyError?: string;
 	    groupKeyErrorKind?: string;
 	    weakWifiDropout?: string;
@@ -251,6 +252,7 @@ export namespace main {
 	        this.conflictingMod = source["conflictingMod"];
 	        this.foreignCloudURL = source["foreignCloudURL"];
 	        this.rivalCloudURL = source["rivalCloudURL"];
+	        this.firmwareTooOld = source["firmwareTooOld"];
 	        this.groupKeyError = source["groupKeyError"];
 	        this.groupKeyErrorKind = source["groupKeyErrorKind"];
 	        this.weakWifiDropout = source["weakWifiDropout"];

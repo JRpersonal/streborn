@@ -86,7 +86,7 @@ const ACTION_KEYS = Object.freeze({
 // keyEditWords is everything the panel says, for key slot of speaker holding
 // name (empty for an empty key).
 export function keyEditWords({ kind, slot, speaker, name, actions }) {
-  const n = keyNum(slot, t);
+  const n = keyNum(slot);
   return {
     title: t(kind === 'empty' ? 'ui2.radio.keyAssignTitle' : 'ui2.radio.keyEditTitle', { n, speaker }),
     now: kind === 'empty' || !name ? t('ui2.radio.keyEditEmpty') : t('ui2.radio.keyEditNow', { name }),

@@ -398,7 +398,7 @@ func (s *Speaker) handlePresetPut(w http.ResponseWriter, r *http.Request) {
 	for _, other := range s.presets.All() {
 		if other.Slot != slot && sameStation(p, other) {
 			writeJSON(w, http.StatusConflict, map[string]any{
-				"error":       "This station is already on key " + strconv.Itoa(other.Slot) + ".",
+				"error":       "This station is already on key " + presets.KeyName(other.Slot) + ".",
 				"code":        "already-on-slot",
 				"slot":        other.Slot,
 				"name":        other.Name,
@@ -451,7 +451,7 @@ func (s *Speaker) handlePresetsBulkPut(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			writeJSON(w, http.StatusConflict, map[string]any{
-				"error":       "This station is already on key " + strconv.Itoa(in[i].Slot) + ".",
+				"error":       "This station is already on key " + presets.KeyName(in[i].Slot) + ".",
 				"code":        "already-on-slot",
 				"slot":        in[i].Slot,
 				"name":        in[i].Name,
@@ -469,7 +469,7 @@ func (s *Speaker) handlePresetsBulkPut(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			writeJSON(w, http.StatusConflict, map[string]any{
-				"error":       "This station is already on key " + strconv.Itoa(other.Slot) + ".",
+				"error":       "This station is already on key " + presets.KeyName(other.Slot) + ".",
 				"code":        "already-on-slot",
 				"slot":        other.Slot,
 				"name":        other.Name,

@@ -11,7 +11,7 @@ import { escapeHtml, escapeAttr } from '../../utils.js';
 import { TRASH_ICON } from '../../glyphs.js';
 import { t, getLocale } from '../../i18n/index.js';
 import { boxFetch, GetPresets } from '../../api.js';
-import { boxPresetRows, keyLabel, keyNum } from '../../presetrows.js';
+import { ROW_SIZE, boxPresetRows, keyLabel, keyNum } from '../../presetrows.js';
 import { reportDone, reportError } from './shared.js';
 import {
   DAY_ORDER, SNOOZE_CHOICES, SNOOZE_DEFAULT,
@@ -150,7 +150,7 @@ function say(text) {
 function keyName(slot) {
   const name = presetName(cur.presets, slot);
   const label = keyLabel(slot, t);
-  if (keyIsEmptyIn(cur.presets, slot)) return t('alarms.keyEmpty', { n: keyNum(slot, t) });
+  if (keyIsEmptyIn(cur.presets, slot)) return t('alarms.keyEmpty', { n: keyNum(slot) });
   return name ? `${label} · ${name}` : label;
 }
 
@@ -218,7 +218,7 @@ function paint() {
       if (c.checked && keyIsEmptyIn(cur.presets, a.slot)) {
         // Switched on, it would be skipped when it comes due: say so instead.
         c.checked = false;
-        say(t('alarms.keyEmptyFail', { n: keyNum(a.slot, t) }));
+        say(t('alarms.keyEmptyFail', { n: keyNum(a.slot) }));
         return;
       }
       await commit(setEnabled(a.id, c.checked), c);
@@ -238,10 +238,14 @@ function editorHtml(a) {
     return `<button class="btn btn-mini toggle-btn${on ? ' active' : ''}" type="button" data-alarm-day="${d}" aria-pressed="${on}">${escapeHtml(names[d])}</button>`;
   }).join('');
   const maxSlot = boxPresetRows(cur.box, cur.presets) * 6;
+  const last = Math.max(maxSlot, Number(a.slot) || 1);
   let slots = '';
-  for (let i = 1; i <= Math.max(maxSlot, Number(a.slot) || 1); i++) {
+  for (let i = 1; i <= last; i++) {
+    // Keys 11 to 66 stand under "Pressed twice", which says what they are.
+    if (i === ROW_SIZE + 1) slots += `<optgroup label="${escapeAttr(t('ui2.speakers.keyEditor.rowTwice'))}">`;
     slots += `<option value="${i}"${Number(a.slot) === i ? ' selected' : ''}>${escapeHtml(keyName(i))}</option>`;
   }
+  if (last > ROW_SIZE) slots += '</optgroup>';
   const savedOff = Number(a.autoOff) || 0;
   const offAt = String(a.offAt || '');
   let offs = `<option value="0"${!offAt && !savedOff ? ' selected' : ''}>${escapeHtml(t('alarms.offNever'))}</option>`;
@@ -360,7 +364,7 @@ function wireEditor() {
     const problem = draftProblem(draft, (slot) => keyIsEmptyIn(cur.presets, slot));
     if (problem) {
       // The editor stays open so the fix (a day, another key) can be made.
-      say(t(problem, { n: keyNum(draft.slot, t) }));
+      say(t(problem, { n: keyNum(draft.slot) }));
       return;
     }
     save.disabled = true;

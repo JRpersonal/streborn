@@ -681,3 +681,32 @@ func TestEnabledNetworks(t *testing.T) {
 		}
 	}
 }
+
+// The lines about a missing carrier carry what wpa_supplicant logged about the
+// outage (#2879: "reconnect" was accepted and nothing showed whether the
+// speaker then tried).
+func TestLeaseRecoveryCarriesTheSupplicantsOwnReason(t *testing.T) {
+	var out strings.Builder
+	h := newLeaseHarness()
+	h.r.logger = slog.New(slog.NewTextHandler(&out, nil))
+	h.r.dropAttrs = func(iface string) []any { return []any{"lostReason", 3, "connectAttempts", 0} }
+	h.wpa.status = "wpa_state=DISCONNECTED\n"
+	h.wpa.reply = map[string]string{"list_networks": "network id / ssid / bssid / flags\n0\texample-network\tany\t\n"}
+	gone := leaseObservation{Iface: "wlan0", Reason: "wlan0 has no carrier (not associated)"}
+	for i := 0; i < 9; i++ {
+		h.tick(5*time.Minute, gone)
+	}
+	for _, want := range []string{"not acting", "asked it to connect again", "still not associated after the reconnect"} {
+		found := false
+		for _, l := range strings.Split(out.String(), "\n") {
+			found = found || strings.Contains(l, want) && strings.Contains(l, "lostReason=3 connectAttempts=0")
+		}
+		if !found {
+			t.Errorf("no %q line with the reason:\n%s", want, out.String())
+		}
+	}
+	h.tick(5*time.Minute, obsNoLease)
+	if r := h.r.lossAttrs(obsNoLease); r != nil {
+		t.Errorf("an associated speaker has no loss to report, got %v", r)
+	}
+}

@@ -13,6 +13,8 @@
 // radio-browser.info search the page makes from the phone, and a fake art
 // host; every other request is aborted, so nothing leaves the browser.
 // options.wifi replaces PHONE.WIFI, the answer of /api/wifi.
+// options.battery is the charge a Portable reports with /api/status, such as
+// '15,battery'.
 // overrides maps a path to { status, body } or { abort: true }.
 //
 // The second row of keys (#1110): presetRows (default true) makes the agent
@@ -65,11 +67,13 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
 
     const p = u.pathname;
     const ov = (options.overrides || {})[p];
+    const battery = p === '/api/status' && options.battery ? { 'X-STR-Battery': options.battery } : {};
     if (ov) {
       if (ov.abort) return route.abort('connectionrefused');
       const isText = typeof ov.body === 'string';
       return route.fulfill({
         status: ov.status || 200,
+        headers: battery,
         contentType: ov.contentType || (isText ? 'text/plain' : 'application/json'),
         body: isText ? ov.body : JSON.stringify(ov.body === undefined ? {} : ov.body),
       });
@@ -88,7 +92,7 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
       const body = pl ? PHONE.statusXML(pl.name, pl.loc) : PHONE.STATUS_PLAYING;
       return route.fulfill({
         status: 200, contentType: 'application/xml',
-        headers: { 'X-STR-Playing-Key': pl ? String(pl.key || '') : '2' },
+        headers: { 'X-STR-Playing-Key': pl ? String(pl.key || '') : '2', ...battery },
         body: withKeyNotes(body, options.keyNotes),
       });
     }

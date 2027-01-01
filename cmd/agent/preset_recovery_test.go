@@ -317,7 +317,7 @@ func TestLostVerdictSparesStoredAndHookedSlots(t *testing.T) {
 		// A key with nothing on row 1 and a station on its double press holds
 		// the row-2 placeholder: claimed, and flagged so the desktop shows its
 		// single press as empty rather than as a station on the speaker.
-		{Slot: 6, Name: row2PlaceholderName, Location: "http://127.0.0.1:8888/stream/6"},
+		{Slot: 6, Name: "2x", Location: "http://127.0.0.1:8888/stream/6"},
 	})
 	if err := store.SetSlot(presets.Preset{Slot: 12, Name: "Twelve", Type: "radio", StreamURL: "https://twelve.example/s"}); err != nil {
 		t.Fatal(err)

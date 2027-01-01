@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { AVAILABLE_LOCALES, t, tIn } from './index.js';
 import { setUi2Preview } from '../uipreview.js';
 
@@ -14,6 +15,19 @@ describe('tab names in texts', () => {
     setUi2Preview(false);
     expect(tIn('en', 'setup.installDoneHint')).toContain('the Listen to music tab');
     expect(tIn('en', 'settingsView.webhookRemoteLegendGroup')).toContain('Multi-room tab');
+  });
+
+  // The classic tab name written into a text leads nowhere in UI 2.0.
+  it('stand in no text by hand', () => {
+    for (const { code } of AVAILABLE_LOCALES) {
+      const b = JSON.parse(readFileSync(new URL(`./bundles/${code}.json`, import.meta.url), 'utf8'));
+      const name = b['nav.music'];
+      const hits = Object.keys(b).filter((k) => k !== 'nav.music' && b[k].includes(name));
+      expect(hits, code).toEqual([]);
+    }
+    setUi2Preview(true);
+    expect(tIn('en', 'setup.playHowGoBtn')).toBe('Go to Radio');
+    expect(tIn('en', 'spotify.presetsTwice', { twice: 'Twice' })).toContain('"Radio" tab');
   });
 
   it('are filled in every language', () => {

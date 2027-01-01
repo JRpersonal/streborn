@@ -11,6 +11,7 @@ import { settle } from '../helpers/clock.mjs';
 import { en } from '../helpers/i18n.mjs';
 import { onHost } from '../helpers/mockclient.mjs';
 import { ROSTER } from '../../testkit/demo-data.mjs';
+import { settled } from '../helpers/press.mjs';
 
 const LR = ROSTER.livingRoom;
 const KITCHEN = ROSTER.kitchen;
@@ -118,9 +119,12 @@ test.describe('install', () => {
     await nav(page, 'speakers').click();
     await page.locator('#ui2SpkSubnav .spa-sub[data-route="add"]').click();
     await page.locator(`#w2FindList input.w2-radio[value="${KITCHEN.host}"]`).check();
+    await settled(page);
     await foot('next').click();
     await expect(foot('install')).not.toHaveAttribute('aria-disabled', 'true');
+    await settled(page);
     await foot('install').click();
+    await settled(page);
     await page.locator('#setupHeroInstall').click();
     await mock.expectCalled('InstallSpeaker', { pred: onHost(KITCHEN.host), times: 1 });
     await expect(page.locator('#w2Title')).toHaveText(W('title.done', { name: KITCHEN.friendlyName }));
