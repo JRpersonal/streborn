@@ -1567,7 +1567,7 @@
   "setup.accessLate": "Hoparlör erişimini henüz açmadı. ST Reborn özgün ayarlarını geri yüklüyor, hoparlörü yeniden başlatıyor ve en fazla {{min}} dk daha kontrol etmeyi sürdürüyor. Lütfen hoparlörü açık bırakın.",
   "setup.unplugForRestart": "Hoparlör yeniden başlatmaya yanıt vermiyor. Lütfen fişini yaklaşık 10 saniye çekip yeniden takın. ST Reborn'u açık bırakın, ardından yükleme devam eder.",
   "setup.unplugForRestartPortable": "Hoparlör yeniden başlatmaya yanıt vermiyor. Lütfen Portable'ı şarj cihazına takın ve yeniden başlayana kadar AUX'u yaklaşık 10 saniye basılı tutun. ST Reborn'u açık bırakın, ardından yükleme devam eder.",
-  "setup.fail.speakerDidNotRestart": "Hoparlör, ST Reborn istediğinde yeniden başlamadı, bu yüzden yükleme erişimi kapalı kaldı.",
+  "setup.fail.speakerDidNotRestart": "Hoparlör, ST Reborn istediğinde yeniden başlamadı ve yükleme erişimi hâlâ kapalı.",
   "setup.installFirewallHint": "Hoparlör bu bilgisayara henüz ulaşamıyor (0 geri arama). ST Reborn'a güvenlik duvarınızda izin verin, ardından işlem devam etmelidir.",
   "setup.limitedNote": "Bu modelde 1'den 6'ya donanımsal ön ayar düğmeleri yok, bu yüzden çalışmazlar. STR yine de internet radyosu, uygulama ön ayarları ve streaming ekler.",
   "setup.rivalCloudNote": "Bu hoparlör hâlâ AfterTouch gibi başka bir bulut yerine geçen araca ayarlı (sunucu {{url}}). STR'yi kurmak onu STR'ye geçirir.",

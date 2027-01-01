@@ -77,8 +77,9 @@ type App struct {
 	// (unlockwatch.go). Nil in the app.
 	unlockSeams *unlockSeams
 	// progressSink, when set, receives every install:progress payload before it
-	// goes to the window. A test seam only (nil in the app), so what the UI would
-	// show during the unlock can be asserted without a Wails context.
+	// goes to the window. Nil in the app: strctl, which has no window, hears the
+	// request to unplug a speaker here (strctl.go), and tests assert what the UI
+	// would show.
 	progressSink func(InstallProgress)
 	// installSawSetup records that the agent wait observed the SPEAKER'S OWN
 	// out-of-box setup phase at least once while it ran (#873). It is App

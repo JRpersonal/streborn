@@ -1567,7 +1567,7 @@
   "setup.accessLate": "Głośnik nie otworzył jeszcze dostępu. ST Reborn przywraca jego pierwotne ustawienia, uruchamia go ponownie i sprawdza dalej, jeszcze najwyżej {{min}} min. Zostaw głośnik włączony.",
   "setup.unplugForRestart": "Głośnik nie reaguje na ponowne uruchomienie. Odłącz go od prądu na około 10 sekund i podłącz ponownie. Zostaw ST Reborn otwarty, instalacja potem ruszy dalej.",
   "setup.unplugForRestartPortable": "Głośnik nie reaguje na ponowne uruchomienie. Podłącz Portable do ładowarki i przytrzymaj AUX przez około 10 sekund, aż się zrestartuje. Zostaw ST Reborn otwarty, instalacja potem ruszy dalej.",
-  "setup.fail.speakerDidNotRestart": "Głośnik nie uruchomił się ponownie na polecenie ST Reborn, więc jego dostęp do instalacji pozostał zamknięty.",
+  "setup.fail.speakerDidNotRestart": "Głośnik nie uruchomił się ponownie na polecenie ST Reborn, a jego dostęp do instalacji jest nadal zamknięty.",
   "setup.installFirewallHint": "Głośnik nie może jeszcze osiągnąć tego komputera (0 odpowiedzi). Zezwól aplikacji ST Reborn w zaporze sieciowej, a wtedy instalacja powinna być kontynuowana.",
   "setup.limitedNote": "Ten model nie ma sprzętowych przycisków presetów od 1 do 6, więc nie będą one działać. STR i tak dodaje radio internetowe, presety w aplikacji oraz streaming.",
   "setup.rivalCloudNote": "Ten głośnik jest nadal ustawiony na inny zamiennik chmury, np. AfterTouch (serwer {{url}}). Instalacja STR przełącza go na STR.",

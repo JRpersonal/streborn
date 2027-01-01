@@ -54,7 +54,7 @@ type fakeUnlockSpeaker struct {
 	restoreAttemptsSeen      int
 	// downUntil is when the speaker, having been restarted, is back up on
 	// :8090/:17000. Zero means up. downFor is how long one restart keeps it down
-	// (default 120 ms, long enough for the 5 ms watch to catch).
+	// (default 400 ms, so a busy machine cannot miss the 40 ms of downHold).
 	downUntil time.Time
 	downFor   time.Duration
 	// reinjectOnRestart models a chassis where one address the restore wrote does
@@ -160,7 +160,7 @@ func (s *fakeUnlockSpeaker) serve(c net.Conn) {
 			if !s.ignoresReboot {
 				d := s.downFor
 				if d == 0 {
-					d = 120 * time.Millisecond
+					d = 400 * time.Millisecond
 				}
 				s.downUntil = time.Now().Add(d) // the speaker drops off its ports
 			}
@@ -258,7 +258,7 @@ func (s *fakeUnlockSpeaker) testSeams() *unlockSeams {
 		afterRestore: 900 * time.Millisecond, secondStart: 2500 * time.Millisecond,
 		afterRewrite: 200 * time.Millisecond, settle: 900 * time.Millisecond, grace: 100 * time.Millisecond,
 		restoreRetry:    10 * time.Millisecond,
-		restartDownWait: 250 * time.Millisecond, downHold: 40 * time.Millisecond, restartUnplugWait: 150 * time.Millisecond,
+		restartDownWait: 700 * time.Millisecond, downHold: 40 * time.Millisecond, restartUnplugWait: 150 * time.Millisecond,
 		lastLook: 200 * time.Millisecond,
 	}
 }
@@ -267,7 +267,7 @@ func (s *fakeUnlockSpeaker) testSeams() *unlockSeams {
 func (s *fakeUnlockSpeaker) powerCycle() {
 	s.mu.Lock()
 	s.run = cloneCfg(s.nv)
-	s.downUntil = time.Now().Add(120 * time.Millisecond)
+	s.downUntil = time.Now().Add(400 * time.Millisecond)
 	s.mu.Unlock()
 }
 

@@ -28,6 +28,7 @@ import (
 
 // fakeOps is strctlOps without speakers: every write is recorded, never done.
 type fakeOps struct {
+	unplug     []bool // the progress an install reports, one entry per heartbeat
 	boxes      []BoxInfo
 	gates      map[string]StickFirmwareGate
 	ladders    map[string]bosefw.LadderPlan
@@ -59,6 +60,11 @@ func (f *fakeOps) firmwareLadder(host string) bosefw.LadderPlan { return f.ladde
 func (f *fakeOps) installGate(host string) StickFirmwareGate    { return f.gates[host] }
 func (f *fakeOps) install(host string, port int, model, deviceID, name string, onPhase func(installPhase)) (InstallSpeakerOutcome, error) {
 	f.installs = append(f.installs, host)
+	// The window's progress of an install that asks for the plug to be pulled.
+	progress := unplugRequests(host, onPhase)
+	for _, unplug := range f.unplug {
+		progress(InstallProgress{Phase: "access", Unplug: unplug})
+	}
 	return f.installRes[host], f.installErr[host]
 }
 func (f *fakeOps) planUpdate(boxes []BoxInfo, appSha string) UpdateAllPlan { return f.upPlan }
@@ -483,5 +489,43 @@ func TestInNetworks(t *testing.T) {
 	_, n, _ := net.ParseCIDR("192.0.2.0/24")
 	if !inNetworks("192.0.2.9", []*net.IPNet{n}) || inNetworks("198.51.100.1", []*net.IPNet{n}) || inNetworks("bad", []*net.IPNet{n}) {
 		t.Error("inNetworks")
+	}
+}
+
+// The install waits for the power cut, so strctl asks for it while it runs,
+// once per request, and with --json on stderr beside the clean JSON.
+func TestInstallAsksToUnplugWhileItWaits(t *testing.T) {
+	portable := stockBox
+	portable.Model = "SoundTouch Portable"
+	for _, c := range []struct {
+		name string
+		box  BoxInfo
+		args []string
+		want string
+	}{
+		{"terminal", stockBox, nil, "Unplug it"},
+		{"json", stockBox, []string{"--json"}, "Unplug it"},
+		{"portable", portable, nil, "hold AUX"},
+	} {
+		ops := &fakeOps{boxes: []BoxInfo{c.box}, unplug: []bool{false, true, true, true, false},
+			installRes: map[string]InstallSpeakerOutcome{c.box.Host: {Installed: true}}}
+		r := &testRun{}
+		env := r.env(ops)
+		env.isTTY = true
+		runStrctl(append([]string{"install", "--yes"}, c.args...), env)
+		if got := strings.Count(r.errOut.String(), c.want); got != 1 {
+			t.Errorf("%s: asked %d times, want once:\n%s", c.name, got, r.errOut.String())
+		}
+		if len(c.args) > 0 && !json.Valid(r.out.Bytes()) {
+			t.Errorf("%s: stdout is no JSON: %s", c.name, r.out.String())
+		}
+	}
+}
+
+// The real install hears the request from the app's own progress.
+func TestInstallListensForTheUnplugRequest(t *testing.T) {
+	body := funcBody(t, readSource(t, "strctl.go"), "func (o appOps) install(")
+	if !strings.Contains(body, "o.a.progressSink = unplugRequests(host, onPhase)") {
+		t.Error("strctl does not listen to the install's request to unplug")
 	}
 }

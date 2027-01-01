@@ -644,10 +644,11 @@ and if it still cannot the install says the cloud addresses may be wrong rather
 than that they were put back.
 
 A restart counts only once STR has seen the speaker go down: ten seconds
-without an answer on `:8090` and `:17000`, since a real one is silent for 45 s
-and more and a gap in the Wi-Fi is not. At least one logged attempt never
+without an answer on `:8090` and `:17000`, since a real one is silent for 36 s
+and more (table below) and a gap in the Wi-Fi is not. At least one logged attempt never
 went down after `sys reboot`. If the speaker is still up 25 s after the command
-it is sent again. If it stays up after that too, the install asks the owner to
+it is sent again; a silence that is running at that moment is waited out first.
+If it stays up after that too, the install asks the owner to
 unplug it for ten seconds. This happens at the FIRST start, while the injection
 is written, because only a start with the injection in place can run it. The
 closing restart, after the restore, is sent again once but asks nobody: a power
@@ -655,6 +656,15 @@ cut would no longer open the access then. "Still restarting" and the read-backs
 are reported only for a restart that was seen. `:22` is watched without a gap
 (`unlockwatch.go`); look for "install access (port 22)" and "read the addresses
 back" in a report.
+
+Measured after one `sys reboot` over `:17000` from standby, looked at once per
+second (2027-01-01), seconds after the command. Each port had one unbroken
+silence:
+
+| Model | `:8090` silent | `:17000` silent | both silent |
+|---|---|---|---|
+| Portable | 0.5 to 56 | 0.5 to 36.8 | about 36 s |
+| SoundTouch 10 | 3.5 to 62 | 2.5 to 62 | about 58 s |
 
 What first OPENS `:22` on this chassis is still **not proven**: a late run from
 the first start, or the closing restart, both fit the one sighting. The new

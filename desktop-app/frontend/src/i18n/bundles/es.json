@@ -1567,7 +1567,7 @@
   "setup.accessLate": "El altavoz todavía no ha abierto su acceso. ST Reborn restaura sus ajustes originales, lo reinicia y sigue comprobando durante un máximo de {{min}} min más. Deja el altavoz encendido.",
   "setup.unplugForRestart": "El altavoz no responde al reinicio. Desenchúfalo unos 10 segundos y vuelve a enchufarlo. Deja ST Reborn abierto; después la instalación continúa.",
   "setup.unplugForRestartPortable": "El altavoz no responde al reinicio. Pon la Portable en su cargador y mantén presionado AUX unos 10 segundos hasta que se reinicie. Deja ST Reborn abierto; después la instalación continúa.",
-  "setup.fail.speakerDidNotRestart": "El altavoz no se reinició cuando ST Reborn se lo pidió, así que su acceso de instalación siguió cerrado.",
+  "setup.fail.speakerDidNotRestart": "El altavoz no se reinició cuando ST Reborn se lo pidió, y su acceso de instalación sigue cerrado.",
   "setup.installFirewallHint": "El altavoz todavía no puede alcanzar esta computadora (0 respuestas). Permite ST Reborn en tu firewall y entonces debería continuar.",
   "setup.limitedNote": "Este modelo no tiene botones físicos de presintonía del 1 al 6, así que no funcionarán. STR añade igualmente radio por Internet, presintonías en la aplicación y streaming.",
   "setup.rivalCloudNote": "Este altavoz sigue configurado para otro sustituto de la nube, como AfterTouch (servidor {{url}}). Al instalar STR pasa a usar STR.",
