@@ -195,8 +195,8 @@ func TestStoppingWithFramesQueued(t *testing.T) {
 	if n := len(h.got); n != 0 {
 		t.Errorf("%d queued frames were handled after the stop", n)
 	}
-	if n := c.unhandled.Load(); n != 0 {
-		t.Errorf("%d frames still count as waiting", n)
+	if c.FramesWaiting(time.Now()) {
+		t.Error("frames still count as waiting")
 	}
 }
 
@@ -225,7 +225,8 @@ func TestThumbWaitsForFramesThatHaveArrived(t *testing.T) {
 	h := &recHandler{}
 	c := newTestClient(h)
 	t0 := time.Now()
-	c.unhandled.Store(2)
+	c.backlog.add(t0)
+	c.backlog.add(t0.Add(150 * time.Millisecond))
 	c.handleArrived(context.Background(), arrivedFrame{at: t0, data: []byte(activityFrame)}, 1)
 	time.Sleep(thumbSettle + 300*time.Millisecond)
 	if n := h.thumbCount(); n != 0 {
@@ -249,6 +250,85 @@ func TestALaterFrameDoesNotSwallowAThumb(t *testing.T) {
 	time.Sleep(thumbSettle + 250*time.Millisecond)
 	if n := h.thumbCount(); n != 1 {
 		t.Fatalf("fired %d thumb(s), want 1", n)
+	}
+}
+
+// Two thumbs keys pressed while a slow frame holds everything up are two
+// presses, and a preset frame explains only the key frame beside it.
+func TestTwoThumbsBehindASlowFrameBothFire(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		second    time.Duration
+		explained time.Duration // a selection this long after the first, 0 none
+		want      int
+	}{
+		{"two presses three seconds apart", 3 * time.Second, 0, 2},
+		{"the first one was a preset key", 3 * time.Second, 200 * time.Millisecond, 1},
+		{"the same press twice", 300 * time.Millisecond, 0, 1},
+		{"inside the debounce", 1500 * time.Millisecond, 0, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			h := &recHandler{}
+			c := newTestClient(h)
+			t0 := time.Now().Add(-10 * time.Second)
+			c.backlog.add(t0) // the slow one
+			c.handleMessage(WithFrameTime(context.Background(), t0), []byte(activityFrame))
+			if tc.explained > 0 {
+				c.handleMessage(WithFrameTime(context.Background(), t0.Add(tc.explained)), []byte(selectionFrame(4, "x")))
+			}
+			c.handleMessage(WithFrameTime(context.Background(), t0.Add(tc.second)), []byte(activityFrame))
+			time.Sleep(thumbSettle + 200*time.Millisecond)
+			if n := h.thumbCount(); n != 0 {
+				t.Fatalf("fired %d thumb(s) with a frame still waiting", n)
+			}
+			c.backlog.done()
+			time.Sleep(2*thumbSettle + 200*time.Millisecond)
+			if n := h.thumbCount(); n != tc.want {
+				t.Fatalf("fired %d thumb(s), want %d", n, tc.want)
+			}
+		})
+	}
+}
+
+// The echo of an own key stays an echo when STR has pressed another key by the
+// time it is looked at.
+func TestTheEchoOfAnEarlierOwnKeyIsNoPerson(t *testing.T) {
+	c := newTestClient(&recHandler{})
+	first := time.Now().Add(-5 * time.Second)
+	c.ownKeysAt = []time.Time{first}
+	c.NoteOwnKeyPress()
+	c.NoteOwnKeyEcho()
+	if !c.ownKeyEcho(first.Add(300 * time.Millisecond)) {
+		t.Error("the echo of the key before the newest one counts as a person")
+	}
+	if c.ownKeyEcho(first.Add(3 * time.Second)) {
+		t.Error("a key three seconds after an own one counts as its echo")
+	}
+	for range 3 * ownKeysKept {
+		c.NoteOwnKeyPress()
+	}
+	if n := len(c.ownKeysAt); n != ownKeysKept {
+		t.Errorf("%d own keys kept, want %d", n, ownKeysKept)
+	}
+}
+
+// A press that waited starts its recall late, and the recall ends the old
+// station only then. That stop is STR's, not the listener's (#252).
+func TestStopFromALateRecallIsNoUserStop(t *testing.T) {
+	const stop = `<updates deviceID="AA"><nowPlayingUpdated><nowPlaying source="UPNP"><playStatus>STOP_STATE</playStatus></nowPlaying></nowPlayingUpdated></updates>`
+	for _, waited := range []time.Duration{6 * time.Second, 10 * time.Second} {
+		h := &recHandler{}
+		c := newTestClient(h)
+		c.handleMessage(WithFrameTime(context.Background(), time.Now().Add(-waited)), []byte(selectionFrame(4, "x")))
+		c.handleMessage(WithFrameTime(context.Background(), time.Now().Add(300*time.Millisecond)), []byte(stop))
+		if h.userStops != 0 {
+			t.Errorf("press waited %v: the recall's own stop counts as the listener's", waited)
+		}
+		c.handleMessage(WithFrameTime(context.Background(), time.Now().Add(presetTeardownWindow+time.Second)), []byte(stop))
+		if h.userStops != 1 {
+			t.Errorf("press waited %v: user stops = %d after a later stop, want 1", waited, h.userStops)
+		}
 	}
 }
 

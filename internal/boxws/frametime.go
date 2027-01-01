@@ -17,6 +17,7 @@ package boxws
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -26,13 +27,52 @@ import (
 // full queue makes the reader wait, so nothing is ever dropped or reordered:
 // the rest stays in the socket, as all of it did before there was a queue.
 // Frames are one to three KB, and a speaker sends a handful per key press.
-const frameQueueLen = 128
+const frameQueueLen = 64
 
 // arrivedFrame is one frame with the moment it was read from the socket.
 type arrivedFrame struct {
 	at   time.Time
 	data []byte
 }
+
+// frameBacklog holds the arrival times of the frames read from the socket
+// whose handlers have not finished, oldest first. Zero value ready.
+type frameBacklog struct {
+	mu sync.Mutex
+	at []time.Time
+}
+
+func (b *frameBacklog) add(at time.Time) {
+	b.mu.Lock()
+	b.at = append(b.at, at)
+	b.mu.Unlock()
+}
+
+// done takes the oldest frame off: frames are handled in order.
+func (b *frameBacklog) done() {
+	b.mu.Lock()
+	if len(b.at) > 0 {
+		b.at = b.at[1:]
+	}
+	b.mu.Unlock()
+}
+
+func (b *frameBacklog) clear() {
+	b.mu.Lock()
+	b.at = nil
+	b.mu.Unlock()
+}
+
+func (b *frameBacklog) waiting(until time.Time) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return len(b.at) > 0 && !b.at[0].After(until)
+}
+
+// FramesWaiting reports whether a frame that arrived at or before until is
+// still to be handled. Whoever is about to decide that the speaker said
+// nothing about a key asks this first.
+func (c *Client) FramesWaiting(until time.Time) bool { return c.backlog.waiting(until) }
 
 type frameTimeKey struct{}
 
@@ -67,7 +107,7 @@ func (c *Client) readFrames(conn *websocket.Conn, out chan<- arrivedFrame, stop 
 		if mt != websocket.TextMessage && mt != websocket.BinaryMessage {
 			continue
 		}
-		c.unhandled.Add(1)
+		c.backlog.add(at)
 		select {
 		case out <- arrivedFrame{at: at, data: data}:
 		case <-stop:
@@ -80,7 +120,7 @@ func (c *Client) readFrames(conn *websocket.Conn, out chan<- arrivedFrame, stop 
 func (c *Client) handleArrived(ctx context.Context, f arrivedFrame, queued int) {
 	began := time.Now()
 	c.handleMessage(WithFrameTime(ctx, f.at), f.data)
-	c.unhandled.Add(-1)
+	c.backlog.done()
 	if took := time.Since(began); took >= slowFrame {
 		// The frames behind this one waited that long: without the line, a
 		// late reaction reads like a late speaker.

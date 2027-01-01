@@ -856,7 +856,7 @@ func (c *Client) handleSelection(ctx context.Context, pe *wsPreset, data []byte)
 	// Stamp the press so the STOP_STATE this switch teardown emits a moment later
 	// is recognised as teardown, not a user stop (see stopStateIsTeardown).
 	c.mu.Lock()
-	c.lastPresetPressAt = at
+	c.lastPresetPressAt, c.lastPresetHandledAt = at, now
 	c.mu.Unlock()
 	if c.handler != nil {
 		c.handler.OnPresetSelected(ctx, slot,

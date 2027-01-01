@@ -58,10 +58,17 @@ type nativeSpotifyGuard struct {
 // NoteKeyPress records a preset key press and the slot it plays (row 2 of a
 // double press included), for the grab-back watch. Called by the agent's
 // gabbo handler on the read loop.
-func (s *Server) NoteKeyPress(slot int) {
+func (s *Server) NoteKeyPress(slot int) { s.NoteKeyPressAt(slot, time.Now()) }
+
+// NoteKeyPressAt is NoteKeyPress for a frame that arrived at arrived and is
+// handled now. Only the question whether it is the echo of STR's own command
+// goes by the arrival. The press itself counts from now: the play it starts,
+// and with it a grab-back, comes after this moment, and it is compared with
+// user plays that are stamped when they are handled too.
+func (s *Server) NoteKeyPressAt(slot int, arrived time.Time) {
 	own := s.ownSelectionFn
 	if own == nil {
-		own = func(slot int) bool { return boxwrites.OwnSelectionWithin(slot, ownSelectionEchoWindow) }
+		own = func(slot int) bool { return boxwrites.OwnSelectionAt(slot, arrived, ownSelectionEchoWindow) }
 	}
 	echo := own(slot)
 	g := &s.nativeGuard

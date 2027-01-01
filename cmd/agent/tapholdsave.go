@@ -170,8 +170,9 @@ type tapHoldWiring struct {
 	play func(ctx context.Context, key, slot int)
 	// grouped reports whether the speaker is (or may be) in a zone or pair.
 	grouped func() (grouped, known bool)
-	// tracePresses counts the key trace's physical presses of key since t.
-	tracePresses func(key int, since time.Time) int
+	// tracePresses counts the key trace's physical presses of key read from
+	// since up to until.
+	tracePresses func(key int, since, until time.Time) int
 	// loading reports whether the recall the last press of key started is
 	// still loading (presetWsHandler.keyRecallLoading). nil: never.
 	loading func(key int) bool
@@ -393,7 +394,7 @@ func (h *holdSaver) tapHoldVerdict(p holdPress) (t tapMark, ok bool, why string)
 	}
 	n := 0
 	if h.tapHold.tracePresses != nil {
-		n = h.tapHold.tracePresses(p.slot, t.at.Add(-doublePressTraceLookback))
+		n = h.tapHold.tracePresses(p.slot, t.at.Add(-doublePressTraceLookback), p.at)
 	}
 	switch {
 	case n >= 2:

@@ -279,6 +279,8 @@ type presetWsHandler struct {
 	showDisplayMessage func(kind webui.DisplayMsgKind)
 	noteBoxHealthy     func()
 	appStoppedSince    func(time.Time) bool // pause or stop in the app or on the phone page
+	switchedOffSince   func(time.Time) bool // switched off in the app, on the phone page or by the sleep timer
+	ringOff            ringPowerOff         // newest standby the system log reported (pressovertaken.go)
 	// noteSpeakerRefusal counts a Spotify key the speaker refused (1036) and
 	// never played toward the restart hint (webui.NoteSpeakerRefusedStream,
 	// #2451). nil-safe.
@@ -362,7 +364,7 @@ type presetWsHandler struct {
 	// grab-back by the speaker's own Bose Spotify right after it is undone
 	// (webui nativespotifyguard.go). Wired to webui.Server.NoteKeyPress.
 	// nil-safe.
-	noteKeyPress func(slot int)
+	noteKeyPress func(slot int, arrived time.Time)
 	// noteSpotifyKeyOutcome and noteSpotifyKeyNoLogin tell the apps what a
 	// Spotify key press ended with, since a hardware press has no app answer
 	// of its own (webui keyoutcome.go, #2318). Wired to
@@ -437,9 +439,9 @@ type presetWsHandler struct {
 	// PlaySlotForKey): how a double press plays the second row. nil = off.
 	playSlotFn func(ctx context.Context, slot int) (string, error)
 	// Test seams for the double-press detector. nil = the real ones:
-	// ownSelection, the key trace's PhysicalPressesSince, a /getZone read.
+	// ownSelection, the key trace's PhysicalPressesBetween, a /getZone read.
 	ownSelectionFn func(key int) bool
-	tracePressesFn func(key int, since time.Time) int
+	tracePressesFn func(key int, since, until time.Time) int
 	zoneProbe      func(ctx context.Context) (bool, error)
 
 	// nowPlaying keeps the bus's last now-playing documents, and snapshotFn
@@ -698,7 +700,9 @@ func (h *presetWsHandler) OnPresetSelected(ctx context.Context, slot int, locati
 	// (#3016). pressAt is now, when the press takes its turn: the recall's
 	// stand-down checks compare it with stops, power-offs and rejections that
 	// are stamped when THEY are handled. Anchored to arrivedAt, a stop from
-	// before the press but handled after it came in would end its recall.
+	// before the press but handled after it came in would end its recall. The
+	// stops and power-offs that do not come through this queue are stamped at
+	// once; pressOvertaken compares those with arrivedAt.
 	pressAt := time.Now()
 	arrivedAt := boxws.FrameTime(ctx, pressAt)
 	// A remote press the group's main speaker got at the same moment was
@@ -717,7 +721,7 @@ func (h *presetWsHandler) OnPresetSelected(ctx context.Context, slot int, locati
 	plan, row2, first := h.planPress(slot, arrivedAt)
 	// Row 2 notes its own slot when it starts (playRow2).
 	if h.noteKeyPress != nil && plan != planRow2 {
-		h.noteKeyPress(slot)
+		h.noteKeyPress(slot, arrivedAt)
 	}
 	if plan != planSingle && h.row2Single.startedBy(slot, first) {
 		// A key with nothing on row 1 played its second row on the first
@@ -730,6 +734,9 @@ func (h *presetWsHandler) OnPresetSelected(ctx context.Context, slot int, locati
 	}
 	switch plan {
 	case planRow2:
+		if h.pressOvertaken(slot, arrivedAt) {
+			return
+		}
 		// Bumped here on the read loop, so the first press's recall stands
 		// down from this instant on. The webhook stays with the first press.
 		seq := h.pressSeq.Add(1)
@@ -789,6 +796,11 @@ func (h *presetWsHandler) ordinaryPress(ctx context.Context, pressAt time.Time, 
 			}
 			return
 		}
+	}
+	// Stopped or switched off while the press waited: the webhook above is the
+	// key's own, but nothing starts to play.
+	if h.pressOvertaken(slot, boxws.FrameTime(ctx, pressAt)) {
+		return
 	}
 	// A key with nothing on row 1 reports its press only because the
 	// reconcile keeps a placeholder on it (placeholderKeys, #1910). The
@@ -1389,8 +1401,9 @@ func (h *presetWsHandler) OnThumbActivity(ctx context.Context) {
 	// the trace is healthy. It stays active when the trace is silent (sm2
 	// without the analytics line, or a level not yet raised) and when the
 	// trace named a preset key.
+	at := boxws.FrameTime(ctx, time.Now())
 	go func() {
-		if h.waitForKeyTrace() {
+		if h.waitForKeyTrace(at) {
 			h.logger.Debug("bare user-activity explained by the key trace, legacy thumb path stands down")
 			return
 		}

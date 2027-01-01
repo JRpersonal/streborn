@@ -231,6 +231,7 @@ func (h *presetWsHandler) OnBoxPowerEvent(ev boxlog.PowerEvent) {
 		// The standby clock is checked on every logged transition, whatever
 		// source was on (standbyclock.go, rate-limited).
 		standbyClockOnPower("wake")
+		h.ringOff.note(time.Time{})
 		// The track screen hears of every wake the speaker logs: when the
 		// speaker's own word took it down, the bus may not report the wake
 		// as a source change (displaytrack.go).
@@ -276,6 +277,7 @@ func (h *presetWsHandler) OnBoxPowerEvent(ev boxlog.PowerEvent) {
 		// whatever the bus last said: this also takes down a screen a
 		// phantom wake frame put up (phantomwake.go).
 		trackOnBoxStandby()
+		h.ringOff.note(ev.At)
 		if h.strSourceRecently != nil && !h.strSourceRecently() {
 			// The bus would not have reported this one as STR's playback
 			// being powered off, so it does not act on it either; the gate
@@ -302,7 +304,7 @@ func (h *presetWsHandler) OnBoxPowerEvent(ev boxlog.PowerEvent) {
 		}
 		h.logger.Info("box power signal: the speaker powered off STR's source, acting on it",
 			"source", "syslog", "via", string(ev.Source), "class", string(ev.Class))
-		go h.enterStandby()
+		go h.enterRingStandby(ev)
 	}
 }
 
@@ -318,5 +320,5 @@ func (h *presetWsHandler) releaseHeldStandby(ev boxlog.PowerEvent) {
 	}
 	h.logger.Info("box power signal: the speaker powered off STR's source and the bus did not report it, acting on the ring's report",
 		"source", "syslog", "via", string(ev.Source), "class", string(ev.Class))
-	h.enterStandby()
+	h.enterRingStandby(ev)
 }

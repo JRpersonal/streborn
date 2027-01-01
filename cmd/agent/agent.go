@@ -1482,6 +1482,7 @@ func (a *agent) buildBoxLink() error {
 		showDisplayMessage: webuiSrv.ShowKeyMessage,
 		noteBoxHealthy:     webuiSrv.NoteBoxHealthy,
 		appStoppedSince:    webuiSrv.AppStoppedSince,
+		switchedOffSince:   webuiSrv.SwitchedOffSince,
 		// A Spotify key the speaker refused counts toward the restart hint
 		// (#2451).
 		noteSpeakerRefusal: webuiSrv.NoteSpeakerRefusedStream,
@@ -1571,7 +1572,7 @@ func (a *agent) buildBoxLink() error {
 		playSlotFn: webuiSrv.PlaySlotForKey,
 		// A key press arms the watch for the speaker's own Bose Spotify
 		// grabbing the speaker straight back (nativespotifyguard.go).
-		noteKeyPress: webuiSrv.NoteKeyPress,
+		noteKeyPress: webuiSrv.NoteKeyPressAt,
 		// What a Spotify key press ended with, for the apps (#2318).
 		noteSpotifyKeyOutcome: webuiSrv.NoteSpotifyKeyOutcome,
 		noteSpotifyKeyNoLogin: webuiSrv.NoteSpotifyKeyNoLogin,
@@ -1829,8 +1830,8 @@ func (a *agent) buildBoxLink() error {
 		save:    webuiSrv.SaveSnapshot,
 		play:    wsHandler.playTapHoldSlot,
 		grouped: wsHandler.group.grouped,
-		tracePresses: func(key int, since time.Time) int {
-			return keyTrace.PhysicalPressesSince(fmt.Sprintf("PRESET_%d", key), since)
+		tracePresses: func(key int, since, until time.Time) int {
+			return keyTrace.PhysicalPressesBetween(fmt.Sprintf("PRESET_%d", key), since, until)
 		},
 		loading: wsHandler.keyRecallLoading,
 	}
@@ -1894,6 +1895,9 @@ func (a *agent) buildBoxLink() error {
 	// arrives with the key stamp the standby classifier reads); the ring's
 	// copy waits for it and only goes through when the bus stays silent.
 	wsHandler.busLive = wsClient.Connected
+	// A hold is judged only once the frames that came in with it are handled:
+	// the tap before it may still wait behind a slow one (holdframes.go).
+	holdSave.framesWaiting = wsClient.FramesWaiting
 	// A wake the ring logs while the bus has had the speaker on all along
 	// is not a power-on (a CineMate's display waking for STR's radio).
 	wsHandler.busAwakeFor = wsClient.AwakeFor

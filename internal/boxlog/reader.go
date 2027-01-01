@@ -462,18 +462,48 @@ func (r *Reader) LastKeyEventWithin(d time.Duration) (KeyEvent, bool) {
 	return last, true
 }
 
-// PhysicalPressesSince counts the presses of the named key (e.g. "PRESET_1")
-// a person made on the speaker or its remote, read at or after since. The
+// KeyEventNear returns the key event read closest to at, no more than d away
+// from it on either side.
+func (r *Reader) KeyEventNear(at time.Time, d time.Duration) (KeyEvent, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var best KeyEvent
+	found := false
+	for _, e := range r.history {
+		gap := e.At.Sub(at).Abs()
+		if gap < d && (!found || gap <= best.At.Sub(at).Abs()) {
+			best, found = e, true
+		}
+	}
+	return best, found
+}
+
+// LastPhysicalPress returns the newest key press of any kind a person made on
+// the speaker or its remote.
+func (r *Reader) LastPhysicalPress() (KeyEvent, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for i := len(r.history) - 1; i >= 0; i-- {
+		if e := r.history[i]; e.Pressed() && e.Producer.Physical() {
+			return e, true
+		}
+	}
+	return KeyEvent{}, false
+}
+
+// PhysicalPressesBetween counts the presses of the named key (e.g. "PRESET_1")
+// a person made on the speaker or its remote, read from since up to until. The
 // double-press detector uses it inside a group, where the firmware announces
 // one physical press as two selections (#1110): only the trace can tell two
 // presses from one press and its echo. The history keeps the last historyLen
-// events, far more than the second or two the detector looks back.
-func (r *Reader) PhysicalPressesSince(name string, since time.Time) int {
+// events, far more than the second or two the detector looks back. The upper end
+// matters when the question comes late: a press made since is another one.
+func (r *Reader) PhysicalPressesBetween(name string, since, until time.Time) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	n := 0
 	for _, e := range r.history {
-		if e.Name == name && e.Pressed() && e.Producer.Physical() && !e.At.Before(since) {
+		if e.Name == name && e.Pressed() && e.Producer.Physical() && !e.At.Before(since) && !e.At.After(until) {
 			n++
 		}
 	}

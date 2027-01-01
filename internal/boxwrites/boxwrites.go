@@ -37,7 +37,7 @@ var (
 	// slot. The firmware echoes every AddPreset as a marge preset PUT, which
 	// looks exactly like a long press on that key; the marge stub uses this to
 	// tell its own echo apart from an owner's hold (#1217).
-	slotAt = map[slotKey]time.Time{}
+	slotAt = map[slotKey]stamps{}
 )
 
 type slotKey struct {
@@ -82,12 +82,35 @@ func WroteWithin(kind string, d time.Duration) bool {
 	return ok && time.Since(t) < d
 }
 
+// stamps are the last few moments of one slotKey, newest last. An echo looked at
+// late belongs to the command it answers, not to a newer one.
+type stamps []time.Time
+
+// stampsKept is how many are kept: more than STR sends inside an echo window.
+const stampsKept = 8
+
+func (s stamps) newest() time.Time {
+	if len(s) == 0 {
+		return time.Time{}
+	}
+	return s[len(s)-1]
+}
+
+func (s stamps) with(t time.Time) stamps {
+	s = append(s, t)
+	if n := len(s); n > stampsKept {
+		s = append(s[:0], s[n-stampsKept:]...)
+	}
+	return s
+}
+
 // NoteSlot records that STR wrote the given preset slot just now (kind e.g.
 // "addpreset"). It does not count towards the ledger totals: the caller's own
 // Note/NoteN does that, this only remembers the moment per slot.
 func NoteSlot(kind string, slot int) {
 	mu.Lock()
-	slotAt[slotKey{kind, slot}] = time.Now()
+	k := slotKey{kind, slot}
+	slotAt[k] = slotAt[k].with(time.Now())
 	mu.Unlock()
 }
 
@@ -96,8 +119,7 @@ func NoteSlot(kind string, slot int) {
 func SlotWrittenWithin(slot int, d time.Duration) bool {
 	mu.Lock()
 	defer mu.Unlock()
-	t, ok := slotAt[slotKey{"addpreset", slot}]
-	return ok && time.Since(t) < d
+	return time.Since(slotAt[slotKey{"addpreset", slot}].newest()) < d
 }
 
 // PresetWrittenWithin reports whether STR wrote any preset key on the speaker
@@ -114,7 +136,7 @@ func PresetWrittenWithin(d time.Duration) bool {
 		return true
 	}
 	for k, t := range slotAt {
-		if k.kind == "addpreset" && time.Since(t) < d {
+		if k.kind == "addpreset" && time.Since(t.newest()) < d {
 			return true
 		}
 	}
@@ -129,8 +151,7 @@ func PresetWrittenWithin(d time.Duration) bool {
 func SlotNotedWithin(kind string, slot int, d time.Duration) bool {
 	mu.Lock()
 	defer mu.Unlock()
-	t, ok := slotAt[slotKey{kind, slot}]
-	return ok && time.Since(t) < d
+	return time.Since(slotAt[slotKey{kind, slot}].newest()) < d
 }
 
 // OwnSelectionWithin reports whether a preset selection of key the speaker
@@ -149,8 +170,10 @@ func OwnSelectionAt(key int, at time.Time, d time.Duration) bool {
 	mu.Lock()
 	defer mu.Unlock()
 	for _, k := range []slotKey{{"presetkey", key}, {"select", 0}} {
-		if t, ok := slotAt[k]; ok && !at.Before(t) && at.Sub(t) < d {
-			return true
+		for _, t := range slotAt[k] {
+			if !at.Before(t) && at.Sub(t) < d {
+				return true
+			}
 		}
 	}
 	return false

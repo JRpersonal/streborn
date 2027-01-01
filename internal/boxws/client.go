@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxwrites"
@@ -103,10 +102,10 @@ type Client struct {
 	// read timeout, so the next "connected" phase marker logs at Debug instead
 	// of churning the NAND log. Only touched from the Run loop goroutine.
 	prevEndedIdle bool
-	// unhandled counts the frames read from the socket whose handlers have
-	// not finished (frametime.go). The thumb heuristic waits for them: the
-	// frame that explains a key frame may be among them.
-	unhandled atomic.Int32
+	// backlog is the frames read from the socket whose handlers have not
+	// finished (frametime.go). The thumb heuristic waits for them: the frame
+	// that explains a key frame may be among them.
+	backlog frameBacklog
 	// connected is true while runOnce holds a live socket. Read by Connected
 	// so a consumer with a second origin for a bus signal (cmd/agent's syslog
 	// ring) can tell whether the bus's own report may still arrive. Guarded
@@ -152,6 +151,9 @@ type Client struct {
 	// apart from a genuine stop. Guarded by mu.
 	lastInvalidSourceAt time.Time
 	lastPresetPressAt   time.Time
+	// lastPresetHandledAt is when that press took its turn. STR's own recall
+	// starts then, so the stop it causes is measured from here.
+	lastPresetHandledAt time.Time
 
 	// lastSkipFailAt is when the box last reported that its OWN skip on a UPnP
 	// source failed (QPLAY_SKIP_*_FAILED). That failure is followed by the
@@ -174,12 +176,13 @@ type Client struct {
 	// really did stop. Guarded by mu.
 	lastOwnCmdAt time.Time
 
-	// lastOwnKeyAt is when STR itself last pressed a key on the speaker through
+	// ownKeysAt is when STR itself last pressed keys on the speaker through
 	// its /key API (NoteOwnKeyPress, NoteOwnKeyEcho). Unlike a SOAP command, a key press makes
 	// the firmware emit a userActivityUpdate exactly like a person at the box
 	// does, so without this stamp STR's own STOP key vetoed its own excusal
-	// (#1394). Guarded by mu.
-	lastOwnKeyAt time.Time
+	// (#1394). The last few are kept (ownKeysKept): an echo handled late is
+	// compared with the key it answers, not with a newer one. Guarded by mu.
+	ownKeysAt []time.Time
 
 	// lastUpnpActiveAt is when STR's own source (UPNP) last stopped being the
 	// active source. The firmware's give-up after a failed self-activation
@@ -239,8 +242,7 @@ type Client struct {
 	// playing / preset event around it) as a thumb press and fire
 	// OnThumbActivity once, debounced. See noteExplainedActivity / noteUserActivity.
 	thumbMu        sync.Mutex
-	thumbPending   *time.Timer
-	thumbPendingAt time.Time // when the frame behind thumbPending arrived
+	thumbPending   []*thumbPress // lone frames not decided yet, oldest first
 	thumbExplained time.Time
 	thumbLastFire  time.Time
 	// lastUserActivityLog debounces the INFO log of an incoming userActivity
@@ -256,7 +258,7 @@ type Client struct {
 	// off STR's UPnP source with no user input at all (#419). Guarded by thumbMu.
 	lastUserActivityAt time.Time
 	// lastUserActivityOwn is true when the most recent userActivityUpdate
-	// arrived right after one of STR's own key presses (lastOwnKeyAt), so it
+	// arrived right after one of STR's own key presses (ownKeysAt), so it
 	// is that key's echo and not a person. Guarded by thumbMu.
 	lastUserActivityOwn bool
 
@@ -1001,7 +1003,7 @@ func (c *Client) runOnce(ctx context.Context) error {
 		_ = conn.Close()
 		for range frames {
 		}
-		c.unhandled.Store(0)
+		c.backlog.clear()
 	}()
 
 	for {

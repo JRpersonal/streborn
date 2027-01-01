@@ -5,6 +5,7 @@ package boxws
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -26,6 +27,12 @@ const (
 	userActivityLogDedup = 3 * time.Second
 )
 
+// thumbPress is a lone userActivity that waits to be decided.
+type thumbPress struct {
+	at    time.Time // when its frame arrived
+	timer *time.Timer
+}
+
 // noteExplainedActivity records that a concrete, identifiable action just
 // happened (volume change, preset/now-selection, now-playing change, power).
 // It cancels any pending thumb fire, because that activity explains the
@@ -35,10 +42,13 @@ const (
 func (c *Client) noteExplainedActivity(at time.Time) {
 	c.thumbMu.Lock()
 	c.thumbExplained = at
-	if c.thumbPending != nil && at.Sub(c.thumbPendingAt) <= thumbSettle {
-		c.thumbPending.Stop()
-		c.thumbPending = nil
-	}
+	c.thumbPending = slices.DeleteFunc(c.thumbPending, func(p *thumbPress) bool {
+		if at.Sub(p.at) > thumbSettle {
+			return false
+		}
+		p.timer.Stop()
+		return true
+	})
 	c.thumbMu.Unlock()
 }
 
@@ -86,16 +96,18 @@ func (c *Client) noteUserActivity(ctx context.Context, raw []byte) {
 		c.logger.Info("box ws: user-activity frame is the echo of STR's own key press, ignored for the thumb trigger")
 		return
 	}
-	if c.thumbPending != nil {
-		return // already waiting to fire
+	// The same press again while it waits. A frame from later is a press of
+	// its own: behind a slow frame several can wait side by side.
+	if slices.ContainsFunc(c.thumbPending, func(p *thumbPress) bool { return at.Sub(p.at) <= thumbSettle }) {
+		return
 	}
 	framePrev := preview(raw, 400) // captured for the fire log below
 	deadline := time.Now().Add(thumbBacklogMax)
-	c.thumbPendingAt = at
-	var t *time.Timer
-	t = time.AfterFunc(thumbSettle, func() {
+	p := &thumbPress{at: at}
+	p.timer = time.AfterFunc(thumbSettle, func() {
 		c.thumbMu.Lock()
-		if c.thumbPending != t {
+		i := slices.Index(c.thumbPending, p)
+		if i < 0 {
 			// An explained event came in while this fire was on its way.
 			c.thumbMu.Unlock()
 			return
@@ -103,13 +115,14 @@ func (c *Client) noteUserActivity(ctx context.Context, raw []byte) {
 		// The frame that explains this one may have arrived and still wait
 		// behind a slow one. Deciding now read every preset key pressed on a
 		// speaker short of memory as a thumbs key too (#3016).
-		if c.unhandled.Load() > 0 && time.Now().Before(deadline) {
-			t.Reset(thumbSettle)
+		if c.FramesWaiting(at.Add(thumbSettle)) && time.Now().Before(deadline) {
+			p.timer.Reset(thumbSettle)
 			c.thumbMu.Unlock()
 			return
 		}
-		c.thumbPending = nil
-		if !c.thumbLastFire.IsZero() && at.Sub(c.thumbLastFire) < thumbDebounce {
+		c.thumbPending = slices.Delete(c.thumbPending, i, i+1)
+		// Two that waited can be decided in either order.
+		if !c.thumbLastFire.IsZero() && at.Sub(c.thumbLastFire).Abs() < thumbDebounce {
 			c.thumbMu.Unlock()
 			// Otherwise invisible, which makes a "the thumb key does nothing"
 			// report (#187) impossible to diagnose from a bundle: a missing
@@ -125,5 +138,5 @@ func (c *Client) noteUserActivity(ctx context.Context, raw []byte) {
 			c.handler.OnThumbActivity(ctx)
 		}
 	})
-	c.thumbPending = t
+	c.thumbPending = append(c.thumbPending, p)
 }

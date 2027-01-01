@@ -191,16 +191,17 @@ func (h *presetWsHandler) planPress(key int, t time.Time) (plan doublePressPlan,
 	return planRow2, p, first
 }
 
-// tracePresses counts the physical presses of key the key trace read since t.
+// tracePresses counts the physical presses of key the key trace read from since up to
+// until.
 // Seam-aware for the tests; 0 when no trace runs on this speaker.
-func (h *presetWsHandler) tracePresses(key int, since time.Time) int {
+func (h *presetWsHandler) tracePresses(key int, since, until time.Time) int {
 	if h.tracePressesFn != nil {
-		return h.tracePressesFn(key, since)
+		return h.tracePressesFn(key, since, until)
 	}
 	if h.keyTrace == nil {
 		return 0
 	}
-	return h.keyTrace.PhysicalPressesSince("PRESET_"+strconv.Itoa(key), since)
+	return h.keyTrace.PhysicalPressesBetween("PRESET_"+strconv.Itoa(key), since, until)
 }
 
 // confirmDoublePress decides a possible double press inside a group from the
@@ -209,21 +210,29 @@ func (h *presetWsHandler) tracePresses(key int, since time.Time) int {
 // this speaker gives no evidence, and the double press stays off. In both of
 // the latter cases the second frame is then handled as the ordinary press it
 // was before row 2 existed. Blocking; runs on its own goroutine.
+//
+// Only presses up to the second frame's arrival count, plus the time the trace
+// may trail it. On a speaker short of memory this runs seconds late, and a
+// single press made since would otherwise be taken for the second one.
 func (h *presetWsHandler) confirmDoublePress(ctx context.Context, key int, first, pressAt time.Time, row2 presets.Preset, location, title string) {
-	since := first.Add(-doublePressTraceLookback)
+	arrived := boxws.FrameTime(ctx, pressAt)
+	since, until := first.Add(-doublePressTraceLookback), arrived.Add(keyTraceWait)
 	deadline := time.Now().Add(doublePressTraceWait)
-	n := h.tracePresses(key, since)
+	n := h.tracePresses(key, since, until)
 	for n < 2 && time.Now().Before(deadline) {
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(doublePressTracePoll):
 		}
-		n = h.tracePresses(key, since)
+		n = h.tracePresses(key, since, until)
 	}
 	if n >= 2 {
+		if h.pressOvertaken(key, arrived) {
+			return
+		}
 		seq := h.pressSeq.Add(1)
-		h.playRow2(row2PressContext(ctx, first), seq, key, row2, boxws.FrameTime(ctx, pressAt).Sub(first), true, "key trace confirms two presses")
+		h.playRow2(row2PressContext(ctx, first), seq, key, row2, arrived.Sub(first), true, "key trace confirms two presses")
 		return
 	}
 	if n == 1 {
@@ -259,7 +268,7 @@ func (h *presetWsHandler) playRow2(ctx context.Context, seq uint64, key int, p p
 	// The key now plays its row-2 slot: that is what a grab-back by the
 	// speaker's own Bose Spotify gets replaced with (nativespotifyguard.go).
 	if h.noteKeyPress != nil {
-		h.noteKeyPress(p.Slot)
+		h.noteKeyPress(p.Slot, boxws.FrameTime(ctx, time.Now()))
 	}
 	press := "single press"
 	if double {
