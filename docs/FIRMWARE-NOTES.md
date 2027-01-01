@@ -680,6 +680,18 @@ What first OPENS `:22` on this chassis is still **not proven**: a late run from
 the first start, or the closing restart, both fit the one sighting. The new
 read-back lines are there so the next bundle settles it.
 
+**What got one owner past it** (January 2027, one speaker, confirmed by the
+owner): reflashing the same firmware, 27.0.6, from a USB stick. After it the
+ordinary STR install went through.
+
+1. Put the firmware file in the root of the stick.
+2. Unplug the speaker and put the stick in port A.
+3. Hold the SoundTouch button while plugging the power back in, and let go
+   when the light is solid yellow.
+4. When the update is done, set up the Wi-Fi again, then install STR.
+
+Why it helped is not known.
+
 ## A CineMate that joins a group can hang on DOWNLOAD
 
 On a SoundTouch 120 / CineMate 120 (`/info` type `Cinemate`, `sm2`, `lisa`)
