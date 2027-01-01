@@ -378,6 +378,13 @@ func (h *presetWsHandler) rescueFirstPress(slot int, origin string) {
 		h.logger.Info("first press rescue: the speaker is playing after all, standing down", "slot", slot)
 		return
 	}
+	// Stopped or switched off since the press: the music is not wanted any more.
+	// Asked last, the looks above take a moment.
+	if by := h.overtakenBy(activated); by != "" {
+		h.firstPress.forget(activated)
+		h.logger.Info("first press rescue: overtaken, standing down", "slot", slot, "by", by)
+		return
+	}
 	if err := boxcli.PresetKey(ctx, h.boxHost, slot, "p"); err != nil {
 		h.logger.Warn("first press rescue: the speaker refused the second press", "slot", slot, "err", err)
 		return

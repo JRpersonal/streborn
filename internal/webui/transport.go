@@ -49,8 +49,9 @@ func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
 	// A source the speaker plays ITSELF (a native radio station) does not run on
 	// the UPnP transport, so a UPnP Pause would succeed against an idle
 	// transport and the music would carry on. See transportsource.go.
-	if s.transportKeyFallbackFor(r.Context(), "PAUSE", now.Source) {
-		s.followStop("PAUSE", now.Source, asked)
+	sent := s.transportKeyFallbackFor(r.Context(), "PAUSE", now.Source)
+	s.followStop("PAUSE", now, asked)
+	if sent {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "paused"})
 		return
 	}
@@ -394,13 +395,15 @@ func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
 	s.stopQueue("stop was pressed")
 	// Same as Pause: a station the speaker fetches itself is not on the UPnP
 	// transport, so the stop has to go to the box's own player.
-	src := ""
+	var now nowPlayingSnapshot
 	if s.boxHost != "" {
-		src = s.readBoxSnapshot(r.Context()).Source
+		now = s.readBoxSnapshot(r.Context())
 	}
-	if s.transportKeyFallbackFor(r.Context(), "STOP", src) {
-		// A station that is still loading ignores the key (stopfollow.go).
-		s.followStop("STOP", src, asked)
+	sent := s.transportKeyFallbackFor(r.Context(), "STOP", now.Source)
+	// A station that is still loading, or on its way, ignores this stop
+	// (stopfollow.go).
+	s.followStop("STOP", now, asked)
+	if sent {
 		// A CineMate that STR took away from the television goes back to
 		// it (consoleinput.go, #2591). Stop only: the power button keeps
 		// putting the speaker into standby.
