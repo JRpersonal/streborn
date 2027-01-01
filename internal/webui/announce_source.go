@@ -27,6 +27,9 @@ import (
 // download link behind a CDN needs one or two.
 const announceMaxRedirects = 5
 
+// announceFetchTimeout bounds one fetch, the body included.
+const announceFetchTimeout = 25 * time.Second
+
 // The reasons a caller is told when a clip could not be fetched. They are fixed
 // texts on purpose: an answer status, a resolved address or a redirect target
 // would describe a service the caller may not be able to see. The agent log
@@ -60,7 +63,7 @@ func announceFetchReason(err error) string {
 // the speaker's own addresses are refused, every other device on the LAN (Home
 // Assistant, a NAS) and the internet stay reachable.
 var announceFetchClient = &http.Client{
-	Timeout: 25 * time.Second,
+	Timeout: announceFetchTimeout,
 	Transport: &http.Transport{
 		DialContext:         (&net.Dialer{Timeout: 10 * time.Second, Control: netutil.DialGuardOutbound}).DialContext,
 		TLSHandshakeTimeout: 10 * time.Second,
@@ -75,12 +78,22 @@ var announceFetchClient = &http.Client{
 	},
 }
 
+// announceStickClient fetches a clip from this speaker's own music stick, and
+// nothing else: it has no dial guard, so announceSource hands it out only for
+// what isUSBLoopbackFile accepts, and it follows no redirect away from there.
+// Not usbProbeClient, whose 5 s are meant for a length probe: a large file on a
+// slow stick takes longer.
+var announceStickClient = &http.Client{
+	Timeout:       announceFetchTimeout,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
 // announceSource is the address a clip is fetched from and the client for it.
 // A file on this speaker's own music stick is the one thing allowed over
 // loopback, by the same narrow rule its length probe uses (isUSBLoopbackFile).
 func (s *Server) announceSource(raw string) (string, *http.Client) {
 	if u := usbLoopbackURL(raw); isUSBLoopbackFile(u) {
-		return u, usbProbeClient()
+		return u, announceStickClient
 	}
 	if s.announceHTTP != nil {
 		return raw, s.announceHTTP
@@ -158,7 +171,7 @@ func fetchAudioURL(ctx context.Context, cl *http.Client, u string, limit int) ([
 	ct := resp.Header.Get("Content-Type")
 	clipMime, ok := announceSourceMime(ct, u, b)
 	if !ok {
-		return nil, "", fmt.Errorf("%w (content type %q, %d bytes)", errAnnounceNotAudio, ct, len(b))
+		return nil, "", fmt.Errorf("%w (content type %q, %d bytes)", errAnnounceNotAudio, truncateLoc(ct), len(b))
 	}
 	return b, clipMime, nil
 }
@@ -193,25 +206,22 @@ func announceAudioType(ct string) string {
 // page, XML, SVG, JSON, a script or a picture, by its type or by its first
 // bytes. A source that names no usable type (application/octet-stream, none at
 // all) is common for plain file servers, so there the bytes and then the file
-// name decide.
+// name decide. A small TTS script often sends its audio as text/html, PHP's
+// default: a document type is overruled when the bytes are clearly audio. A
+// picture type is not, since HEIC and AVIF share the MP4 container's start.
 func announceSourceMime(ct, rawURL string, body []byte) (string, bool) {
-	if len(body) == 0 || isDocumentType(ct) || looksLikeDocument(body) {
+	if len(body) == 0 || looksLikeDocument(body) {
+		return "", false
+	}
+	fromBytes := audioTypeFromBytes(body)
+	if isPictureType(ct) || (isDocumentType(ct) && fromBytes == "") {
 		return "", false
 	}
 	if mt := announceAudioType(ct); mt != "" {
 		return mt, true
 	}
-	switch {
-	case bytes.HasPrefix(body, []byte("RIFF")):
-		return "audio/wav", true
-	case bytes.HasPrefix(body, []byte("OggS")):
-		return "audio/ogg", true
-	case bytes.HasPrefix(body, []byte("fLaC")):
-		return "audio/flac", true
-	case len(body) >= 8 && string(body[4:8]) == "ftyp":
-		return "audio/mp4", true
-	case bytes.HasPrefix(body, []byte("ID3")):
-		return "audio/mpeg", true
+	if fromBytes != "" {
+		return fromBytes, true
 	}
 	name := ""
 	if u, err := url.Parse(rawURL); err == nil {
@@ -220,13 +230,47 @@ func announceSourceMime(ct, rawURL string, body []byte) (string, bool) {
 	return guessAudioMime(name), true
 }
 
+// audioTypeFromBytes is the audio type body clearly starts as, or "".
+func audioTypeFromBytes(body []byte) string {
+	switch {
+	case id3v2Len(body) > 0:
+		return "audio/mpeg"
+	case len(body) >= 12 && string(body[:4]) == "RIFF" && string(body[8:12]) == "WAVE":
+		return "audio/wav"
+	case bytes.HasPrefix(body, []byte("OggS")):
+		return "audio/ogg"
+	case bytes.HasPrefix(body, []byte("fLaC")):
+		return "audio/flac"
+	case len(body) >= 8 && string(body[4:8]) == "ftyp":
+		return "audio/mp4"
+	// ADTS: the sync word with layer 0 and a real sample rate index.
+	case len(body) >= 7 && body[0] == 0xFF && (body[1] == 0xF1 || body[1] == 0xF9) && (body[2]>>2)&0x0F < 13:
+		return "audio/aac"
+	}
+	// One MP3 header is four bytes and can be chance, so the next frame has to
+	// follow where the first one ends.
+	if f, ok := parseMP3Frame(body); ok {
+		if len(body) < f.length+4 {
+			return "audio/mpeg"
+		}
+		if _, ok := parseMP3Frame(body[f.length:]); ok {
+			return "audio/mpeg"
+		}
+	}
+	return ""
+}
+
+func isPictureType(ct string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(ct)), "image/")
+}
+
 // isDocumentType reports whether ct names something a browser would show or
 // run, or plain data. text/plain is left to the bytes: a server without a type
 // for .mp3 may call the file that.
 func isDocumentType(ct string) bool {
 	mt, _, _ := strings.Cut(strings.ToLower(ct), ";")
 	mt = strings.TrimSpace(mt)
-	if strings.HasPrefix(mt, "image/") || (strings.HasPrefix(mt, "text/") && mt != "text/plain") {
+	if strings.HasPrefix(mt, "text/") && mt != "text/plain" {
 		return true
 	}
 	return strings.Contains(mt, "xml") || strings.Contains(mt, "html") ||
@@ -234,8 +278,14 @@ func isDocumentType(ct string) bool {
 }
 
 // looksLikeDocument reports whether body starts like markup or JSON, past a
-// byte order mark and white space. No audio format starts with these.
+// byte order mark and white space, or is UTF-16 text. No audio format starts
+// with these; the UTF-16 mark FF FE only resembles an MP3 sync word.
 func looksLikeDocument(body []byte) bool {
+	for _, p := range []string{"\xff\xfe", "\xfe\xff", "\x00<"} {
+		if bytes.HasPrefix(body, []byte(p)) {
+			return true
+		}
+	}
 	head := body[:min(len(body), 512)]
 	head = bytes.TrimLeft(bytes.TrimPrefix(head, []byte("\xef\xbb\xbf")), " \t\r\n\f")
 	return len(head) > 0 && (head[0] == '<' || head[0] == '{' || head[0] == '[')

@@ -180,7 +180,8 @@ privacy simply do not use announcements.
   (its own music stick excepted), and has to be audio: a web page, XML, JSON or
   a picture is refused (`internal/webui/announce_source.go`). A server that
   names no type, or `application/octet-stream`, is fine: the first bytes and
-  then the file name decide.
+  then the file name decide. The same goes for a small TTS script that sends its
+  audio as `text/html`, PHP's default, when the bytes are clearly audio.
 - The request has to come straight from the speaker's own network; one that
   passed a reverse proxy is answered `403`.
 - `"group":true` plays the announcement on every speaker of the group (#2007).

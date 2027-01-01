@@ -2,7 +2,9 @@ package webui
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/netutil"
@@ -224,30 +227,50 @@ func TestAnnounceOnlyFromTheLAN(t *testing.T) {
 }
 
 func TestAnnounceSourceMime(t *testing.T) {
-	const clip = "\xff\xfb\x90\x00"
+	const (
+		clip  = "\xff\xfb\x90\x00"
+		adts  = "\xff\xf1\x50\x80\x00\x1f\xfc"
+		words = "no audio here"
+	)
+	mp3 := strings.Repeat(clip+strings.Repeat("\x00", 413), 2) // 128 kbit/s, 44.1 kHz: 417 bytes a frame
 	for _, c := range []struct {
 		name, ct, url, body, want string
 	}{
 		{"audio as named", "audio/mpeg", "http://h/a", clip, "audio/mpeg"},
 		{"parameters dropped", "Audio/OGG; codecs=opus", "http://h/a", "OggS", "audio/ogg"},
 		{"octet-stream, .mp3", "application/octet-stream", "http://h/a.mp3", clip, "audio/mpeg"},
-		{"octet-stream, .aac", "application/octet-stream", "http://h/a.aac?x=.wav", clip, "audio/aac"},
+		{"octet-stream, .aac", "application/octet-stream", "http://h/a.aac?x=.wav", "xxxx", "audio/aac"},
 		{"octet-stream, bytes beat the name", "application/octet-stream", "http://h/a.mp3", "OggS", "audio/ogg"},
 		{"no type, .wav", "", "http://h/a.wav", "xxxx", "audio/wav"},
 		{"no type, no name", "", "http://h/a", clip, "audio/mpeg"},
 		{"m4a called video", "video/mp4", "http://h/a", "\x00\x00\x00\x20ftypM4A ", "audio/mp4"},
 		{"mp3 called text/plain", "text/plain", "http://h/a.mp3", clip, "audio/mpeg"},
 		{"unknown audio type", "audio/whatever", "http://h/a.flac", "xxxx", "audio/flac"},
-		{"HTML type", "text/html; charset=utf-8", "http://h/a.mp3", clip, ""},
-		{"HTML type, broken parameters", "text/html; =", "http://h/a.mp3", clip, ""},
+		{"ADTS, no type", "", "http://h/a", adts, "audio/aac"},
+		{"ADTS MPEG-2 called HTML", "text/html", "http://h/say.php", "\xff\xf9\x50\x80\x00\x1f\xfc", "audio/aac"},
+		{"ADTS called HTML", "text/html", "http://h/say.php", adts, "audio/aac"},
+		{"MP3 called HTML", "text/html; charset=UTF-8", "http://h/say.php", mp3, "audio/mpeg"},
+		{"MP3 with a tag called HTML", "text/html", "http://h/say.php", "ID3\x03\x00\x00\x00\x00\x00\x0a" + strings.Repeat("\x00", 10) + mp3, "audio/mpeg"},
+		{"WAV called HTML", "text/html", "http://h/say.php", "RIFF\x24\x00\x00\x00WAVEfmt ", "audio/wav"},
+		{"Ogg called HTML", "text/html", "http://h/say.php", "OggS\x00", "audio/ogg"},
+		{"M4A called HTML", "text/html", "http://h/say.php", "\x00\x00\x00\x20ftypM4A ", "audio/mp4"},
+		{"RIFF that is no WAVE called HTML", "text/html", "http://h/a.mp3", "RIFF\x24\x00\x00\x00WEBPVP8 ", ""},
+		{"one MP3 header by chance called HTML", "text/html", "http://h/a.mp3", clip + strings.Repeat("words ", 200), ""},
+		{"UTF-16 page called HTML", "text/html", "http://h/a.mp3", "\xff\xfe<\x00h\x00t\x00m\x00l\x00", ""},
+		{"UTF-16 page called audio", "audio/mpeg", "http://h/a.mp3", "\xff\xfe<\x00h\x00t\x00m\x00l\x00", ""},
+		{"UTF-16 BE page, no type", "", "http://h/a.mp3", "\xfe\xff\x00<\x00h", ""},
+		{"UTF-16 BE page without a mark", "", "http://h/a.mp3", "\x00<\x00h", ""},
+		{"picture in the MP4 container", "image/avif", "http://h/a.mp3", "\x00\x00\x00\x20ftypavif", ""},
+		{"HTML type", "text/html; charset=utf-8", "http://h/a.mp3", words, ""},
+		{"HTML type, broken parameters", "text/html; =", "http://h/a.mp3", words, ""},
 		{"HTML body called audio", "audio/mpeg", "http://h/a.mp3", "\xef\xbb\xbf \r\n<!doctype html>", ""},
 		{"HTML body, no type", "", "http://h/a.mp3", "<html>", ""},
 		{"SVG type", "image/svg+xml", "http://h/a.mp3", clip, ""},
-		{"XML type", "application/xml", "http://h/a.mp3", clip, ""},
+		{"XML type", "application/xml", "http://h/a.mp3", words, ""},
 		{"XML body", "application/octet-stream", "http://h/a.mp3", "<?xml version=\"1.0\"?>", ""},
-		{"JSON type", "application/json", "http://h/a.mp3", clip, ""},
+		{"JSON type", "application/json", "http://h/a.mp3", words, ""},
 		{"JSON body", "application/octet-stream", "http://h/a.mp3", `{"a":1}`, ""},
-		{"script type", "application/javascript", "http://h/a.mp3", clip, ""},
+		{"script type", "application/javascript", "http://h/a.mp3", words, ""},
 		{"empty", "audio/mpeg", "http://h/a.mp3", "", ""},
 	} {
 		got, ok := announceSourceMime(c.ct, c.url, []byte(c.body))
@@ -287,8 +310,8 @@ func TestAnnounceSourceTakesAFileOnTheOwnStick(t *testing.T) {
 	const want = "http://127.0.0.1:8888/usb/file/chime.mp3"
 	for _, raw := range []string{want, "http://192.0.2.10:17008/usb/file/chime.mp3"} {
 		u, cl := s.announceSource(raw)
-		if u != want || cl == announceFetchClient {
-			t.Errorf("%s: fetched as %s, guarded client %v", raw, u, cl == announceFetchClient)
+		if u != want || cl != announceStickClient {
+			t.Errorf("%s: fetched as %s, stick client %v", raw, u, cl == announceStickClient)
 		}
 	}
 	for _, raw := range []string{"http://192.0.2.10:8888/api/debug/state", "http://192.0.2.11:8888/usb/file/chime.mp3"} {
@@ -314,5 +337,97 @@ func TestAnnounceSpeechIsFetchedPieceByPiece(t *testing.T) {
 	}
 	if u, _ := url.Parse(googleTTSURL("a", "en")); asked[0] != u.Hostname() {
 		t.Errorf("asked %s", asked[0])
+	}
+}
+
+// slowBody delivers after wait, unless the request is given up before.
+type slowBody struct {
+	ctx  context.Context
+	wait time.Duration
+	r    io.Reader
+}
+
+func (b *slowBody) Read(p []byte) (int, error) {
+	select {
+	case <-time.After(b.wait):
+		b.wait = 0
+		return b.r.Read(p)
+	case <-b.ctx.Done():
+		return 0, b.ctx.Err()
+	}
+}
+
+func (b *slowBody) Close() error { return nil }
+
+// A large file on a slow stick may take longer than a length probe's 5 s.
+func TestAnnounceWaitsForASlowStick(t *testing.T) {
+	for wait, ok := range map[time.Duration]bool{20 * time.Second: true, 30 * time.Second: false} {
+		synctest.Test(t, func(t *testing.T) {
+			_, cl := (&Server{}).announceSource("http://127.0.0.1:8888/usb/file/chime.mp3")
+			slow := *cl
+			slow.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"audio/mpeg"}},
+					Body: &slowBody{ctx: r.Context(), wait: wait, r: strings.NewReader("clip")}, Request: r}, nil
+			})
+			_, _, err := fetchAudioURL(context.Background(), &slow, "http://127.0.0.1:8888/usb/file/chime.mp3", maxAnnounceBytes)
+			if (err == nil) != ok {
+				t.Errorf("body after %v: %v, want success %v", wait, err, ok)
+			}
+		})
+	}
+}
+
+func TestAnnounceStickClientFollowsNoRedirect(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/away.mp3" {
+			http.Redirect(w, r, "/away.mp3", http.StatusFound)
+			return
+		}
+		hits.Add(1)
+		_, _ = w.Write([]byte("clip"))
+	}))
+	t.Cleanup(srv.Close)
+	_, _, err := fetchAudioURL(context.Background(), announceStickClient, srv.URL+"/chime.mp3", maxAnnounceBytes)
+	if !errors.Is(err, errAnnounceNotAudio) || hits.Load() != 0 {
+		t.Errorf("err = %v, %d hits behind the redirect; want a refusal and none", err, hits.Load())
+	}
+}
+
+// A proxy would make the connection itself, past the dial guard.
+func TestAnnounceFetchUsesNoProxy(t *testing.T) {
+	if announceFetchClient.Transport.(*http.Transport).Proxy != nil {
+		t.Error("the announcement fetch takes a proxy from the environment")
+	}
+}
+
+func TestAnnounceClipSizeLimit(t *testing.T) {
+	size := maxAnnounceBytes
+	s := announceSourceServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "audio/mpeg")
+		_, _ = w.Write(make([]byte, size))
+	})
+	fetch := func() error {
+		_, _, err := s.fetchAnnounceAudio(context.Background(), "", "en", "http://"+announceTestLAN+"/a.mp3")
+		return err
+	}
+	if err := fetch(); err != nil {
+		t.Errorf("a clip of exactly the limit: %v", err)
+	}
+	size++
+	if err := fetch(); !errors.Is(err, errAnnounceTooLarge) {
+		t.Errorf("one byte more: %v, want %v", err, errAnnounceTooLarge)
+	}
+}
+
+// The source chooses its Content-Type, so its length in the log is bounded.
+func TestAnnounceLogsALongContentTypeShortened(t *testing.T) {
+	s := announceSourceServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; x="+strings.Repeat("a", 5000))
+		_, _ = w.Write([]byte("<html>"))
+	})
+	_, _, err := s.fetchAnnounceAudio(context.Background(), "", "en", "http://"+announceTestLAN+"/a.mp3")
+	if err == nil || len(err.Error()) > 300 {
+		t.Errorf("error is %d bytes long", len(fmt.Sprint(err)))
 	}
 }

@@ -12,9 +12,10 @@ speaker's own Bose API.
 Two rules do apply. Calls that change the speaker's configuration (alarms,
 Wi-Fi, max and start volume, favourites, display, Pandora, Deezer, key and
 group bindings, reboot) answer `403` unless the caller is in a private address
-range or in the speaker's own subnet; playback, volume, power, presets, groups
-and announcements have no such check. The same LAN rule covers the webhook
-settings (`/api/webhooks`, reading included, and `/api/webhooks/test`), and a
+range or in the speaker's own subnet; playback, volume, power, presets and
+groups have no such check. The same LAN rule covers announcements
+(`/api/announce` and `/api/announce/clip`) and the webhook settings
+(`/api/webhooks`, reading included, and `/api/webhooks/test`), and a
 request that came through a proxy (it carries `Forwarded`, `X-Forwarded-For`,
 `Via` or a similar header) counts as not being from the LAN.
 

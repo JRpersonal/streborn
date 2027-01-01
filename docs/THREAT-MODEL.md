@@ -165,7 +165,9 @@ Each boundary is covered in detail in
   Assistant, a NAS) and the internet stay reachable. The one loopback
   exception is a file on the speaker's own music stick
   (`isUSBLoopbackFile`). A web page, XML, SVG, JSON, a script or a picture is
-  refused by its type and by its first bytes, the clip is played and served
+  refused by its type and by its first bytes (audio that a script labels
+  `text/html` passes only when its bytes are clearly audio), the clip is played
+  and served
   only under a type from a fixed audio list, and `/announce/audio` answers
   only the speaker's own player over loopback, with `nosniff`. Error answers
   are fixed texts that repeat nothing of what the source said
