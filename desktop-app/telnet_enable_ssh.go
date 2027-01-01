@@ -49,6 +49,13 @@ import (
 // harmless on builds that append nothing.
 const remoteServicesInjection = ";touch /tmp/remote_services;/etc/init.d/sshd start #"
 
+// remoteServicesInjectionCore is remoteServicesInjection WITHOUT the defensive
+// trailing " #". A read-back is matched against this, not the whole string: the
+// firmware drops the trailing " #" when it reloads the value into its running
+// config, so a reloaded injection no longer contains remoteServicesInjection
+// verbatim and would otherwise read as clean (Low).
+const remoteServicesInjectionCore = ";touch /tmp/remote_services;/etc/init.d/sshd start"
+
 // unlockAccountID is a throwaway marge account id STR seeds over :17000 with
 // `envswitch accountid set` before injecting. It is the key to a stick-free
 // unlock on a box with no residual Bose account (every factory-fresh Portable /
@@ -103,10 +110,19 @@ func buildEnableSSHCommands(base string) []string {
 }
 
 // buildResetBoseURLCommands returns the :17000 command list that restores stock
-// cloud URLs (removing the injection). The envswitch command is written first
-// (not last) so that if the TAP session drops mid-sequence, the layer the
-// running client actually loads at boot on ginger/taigan is the one most likely
-// to already be clean.
+// cloud URLs (removing the injection).
+//
+// ORDER MATTERS, the same rule buildBootstrapEnableSSHCommands documents:
+// `envswitch boseurls set` commits the runtime layer as it stands, and a
+// `sys configuration` write issued AFTER it does not survive the restart. The
+// old order (envswitch first, then the four sys configuration lines) therefore
+// left statsServerUrl and bmxRegistryUrl, which have no envswitch form, on the
+// injection's str-setup.invalid after the restart: seen in five of the CineMate
+// 220 bundles, and once (2026-12-29 11:38) the whole injection was back. So the
+// four sys configuration stock writes run FIRST and envswitch commits them LAST.
+// envswitch is ALSO written first, so that a TAP session that drops mid-sequence
+// still leaves the persistent marge/swUpdate layer clean rather than on the
+// injection.
 func buildResetBoseURLCommands() []string {
 	return []string{
 		`envswitch boseurls set "` + stockBoseURLs.marge + `" "` + stockBoseURLs.swUpdate + `"`,
@@ -114,6 +130,7 @@ func buildResetBoseURLCommands() []string {
 		`sys configuration statsServerUrl "` + stockBoseURLs.stats + `"`,
 		`sys configuration swUpdateUrl "` + stockBoseURLs.swUpdate + `"`,
 		`sys configuration bmxRegistryUrl "` + stockBoseURLs.bmx + `"`,
+		`envswitch boseurls set "` + stockBoseURLs.marge + `" "` + stockBoseURLs.swUpdate + `"`,
 	}
 }
 
@@ -184,16 +201,13 @@ func sendAndLog(t *tapConn, log *strings.Builder, cmd string) error {
 // unlockExtraWait is what the unlock waits beyond an ordinary restart. SSH only
 // opens once the speaker's own marge check has run the injection, some time
 // after its ports answer again. A CineMate 220 answered on :8090 after 70 s, had
-// no SSH when the 180 s were up, and had it open seconds later, just as STR
-// restarted it and took it away again (eight attempts, 2026-12-27 to 12-29).
+// no SSH when the 180 s were up, and was seen with it open a few seconds later,
+// after the stock addresses were back and the next restart was sent (2026-12-29).
+// On 12-31 it had not opened after 240 s either; see unlockwatch.go.
 const unlockExtraWait = 60 * time.Second
 
-// lateSSHWait is how long the failing unlock looks for SSH once more after the
-// stock addresses are back and before the restart that would close it.
-const lateSSHWait = 15 * time.Second
-
 // waitForSSHOpen polls TCP :22 until it accepts a connection or budget elapses.
-// Shared by both unlock paths.
+// Used by the bootstrap; the plain unlock waits with awaitShell.
 func (a *App) waitForSSHOpen(host string, budget time.Duration) bool {
 	deadline := time.Now().Add(budget)
 	for time.Now().Before(deadline) {
@@ -217,9 +231,10 @@ func (a *App) waitForSSHOpen(host string, budget time.Duration) bool {
 // injection never fired - see unlockAccountID). The placeholder .invalid base
 // means nothing on the LAN is left pointed at a live host on failure, so this
 // path needs no recovery reset.
-func (a *App) enableSSHViaTelnet(host, model string) (bool, string) {
+func (a *App) enableSSHViaTelnet(host, model string, w *sshWatch) (bool, string) {
 	var log strings.Builder
-	t, err := dialTAP(host, 5*time.Second)
+	env := a.unlockEnv()
+	t, err := env.dial(host)
 	if err != nil {
 		a.logger.Info("telnet-enable: :17000 not reachable, cannot unlock SSH stick-free", "host", host, "err", err)
 		return false, "port 17000 not reachable: " + err.Error()
@@ -258,12 +273,25 @@ func (a *App) enableSSHViaTelnet(host, model string) (bool, string) {
 	}
 	// Reboot to trigger the boot-time URL re-parse without the user touching the
 	// speaker. This is STR's advantage over the manual CLI flow.
-	sendTAPReboot(t, host)
-	t.close()
-	boxSSHClients.invalidateHost(host)
-	a.logger.Info("telnet-enable: injection written and sys reboot sent; polling for SSH", "host", host, "model", model)
+	w.enter(unlockPhaseFirstStart)
+	// The injection only runs in a start, so a speaker that ignores the command
+	// gets it again, and then its owner is asked to pull the power, while the
+	// injection is still in place. A speaker that restarts costs no extra time.
+	budget := env.firstStart(model)
+	sentAt := time.Now()
+	down := a.confirmRestart(w, t, w.askUnplug)
+	a.logger.Info("telnet-enable: injection written and sys reboot sent; polling for SSH", "host", host, "model", model, "restartSeen", down)
+	if !down {
+		// It never went down: what was already waited counts.
+		budget -= time.Since(sentAt)
+	}
 
-	opened := a.waitForSSHOpen(host, agentWaitBudget(model)+unlockExtraWait)
+	opened := a.awaitShell(w, budget, 0)
+	if !opened {
+		// Open but not answering as a shell yet: the install's own handshake
+		// has more patience, and always got its turn here.
+		opened, _ = w.openFor()
+	}
 	// Prove whether the account seed actually took. The injection rides on the
 	// box's periodic marge check, which a box with an empty margeAccountUUID
 	// never runs, and the seed (`envswitch accountid set`) is meant to populate
@@ -306,19 +334,38 @@ func (a *App) margeUUIDState(host string) string {
 	}
 }
 
+// errRestoreNotConfirmed: the restore commands went out cleanly but a read-back
+// still did not show all four stock addresses (or still showed the injection),
+// so STR cannot say the speaker's own settings are back. A firmware that does
+// not accept `sys configuration` answers each write without an error AND without
+// "OK" (envswitch can too, gesellix #515), so the only honest check is to read
+// the configuration back; this is returned when that read does not agree.
+var errRestoreNotConfirmed = errors.New("the stock cloud addresses were written but a read-back did not confirm them")
+
 // resetBoseURLsViaTelnet restores stock cloud URLs over :17000 after a stick-free
 // unlock, removing the command injection so STR's own marge interception takes
 // over and no injection lingers. Retried, because leaving the box pointed at the
 // injection URL is the worst outcome of this whole flow: retries take a
-// just-reachable box and make the restore reliable. Returns nil once all
-// commands land cleanly in one attempt, otherwise the last error.
+// just-reachable box and make the restore reliable.
+//
+// A clean write is NOT taken as success (M1): a chassis that does not expose
+// `sys configuration` answers every write without a transport error and often
+// without "OK", so the stock values would silently not land. The configuration
+// is therefore read back with `getpdo` and all four stock addresses must be
+// present, and the injection gone, before this returns nil. If the writes land
+// but the read-back never agrees, it returns errRestoreNotConfirmed so the
+// caller tells the owner the settings are NOT back rather than claiming they are.
 func (a *App) resetBoseURLsViaTelnet(host string) error {
 	var lastErr error
+	retry := a.unlockEnv().restoreRetry
+	if retry == 0 {
+		retry = 3 * time.Second
+	}
 	for attempt := 0; attempt < 4; attempt++ {
 		if attempt > 0 {
-			time.Sleep(3 * time.Second)
+			time.Sleep(retry)
 		}
-		t, err := dialTAP(host, 5*time.Second)
+		t, err := a.unlockEnv().dial(host)
 		if err != nil {
 			lastErr = err
 			continue
@@ -332,39 +379,35 @@ func (a *App) resetBoseURLsViaTelnet(host string) error {
 				break
 			}
 		}
-		t.close()
 		if ok {
-			return nil
+			// Confirm by reading the configuration back, in the same session and
+			// before the caller's closing restart. "OK" alone is not trusted.
+			reply, _ := t.send("getpdo CurrentSystemConfiguration")
+			t.close()
+			if boseURLsAreStock(reply) {
+				return nil
+			}
+			lastErr = errRestoreNotConfirmed
+			a.logger.Warn("telnet-enable: wrote the stock boseurls but the read-back did not confirm them; retrying", "host", host, "reply", strings.TrimSpace(reply))
+			continue
 		}
+		t.close()
 	}
 	return lastErr
 }
 
-// restoreStockBoseURLsAndReboot restores stock cloud URLs AND reboots the box so
-// the running marge client stops dialing whatever custom/dead host the unlock
-// pointed it at. Best-effort recovery for a FAILED stick-free unlock: without it
-// a box left with an injection URL (especially a live-LAN-IP one from the
-// bootstrap path) would marge-check a now-dead responder forever and defeat
-// STR's later streaming.bose.com interception. Errors are logged, not returned -
-// this runs on an already-failing path.
-//
-// Reports true when SSH turned out to be open after all: the stock addresses are
-// back, the restart is left out, and the caller carries on as if the unlock had
-// opened it in time.
-func (a *App) restoreStockBoseURLsAndReboot(host string) (sshOpen bool) {
-	if err := a.resetBoseURLsViaTelnet(host); err != nil {
-		a.logger.Warn("telnet-enable: failed to restore stock boseurls on the recovery path; box may keep dialing the unlock URL until a manual factory reset", "host", host, "err", err)
+// boseURLsAreStock reports whether a getpdo read-back shows all four stock cloud
+// addresses and no trace of the unlock injection. The sshd payload is matched by
+// its core (remoteServicesInjectionCore), since the firmware drops the trailing
+// " #" when it reloads the value (Low).
+func boseURLsAreStock(reply string) bool {
+	if strings.Contains(reply, telnetEnableBase) || strings.Contains(reply, remoteServicesInjectionCore) {
 		return false
 	}
-	if a.waitForSSHOpen(host, lateSSHWait) {
-		a.logger.Info("telnet-enable: SSH opened late, right after the wait for it ended; keeping it and not restarting the speaker", "host", host)
-		return true
+	for _, u := range []string{stockBoseURLs.marge, stockBoseURLs.stats, stockBoseURLs.swUpdate, stockBoseURLs.bmx} {
+		if !strings.Contains(reply, u) {
+			return false
+		}
 	}
-	if t, err := dialTAP(host, 5*time.Second); err == nil {
-		sendTAPReboot(t, host)
-		t.close()
-		boxSSHClients.invalidateHost(host)
-		a.logger.Info("telnet-enable: restored stock boseurls and rebooted after a failed unlock", "host", host)
-	}
-	return false
+	return true
 }
