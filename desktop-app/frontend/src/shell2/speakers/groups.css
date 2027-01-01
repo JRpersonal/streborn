@@ -133,9 +133,12 @@ html.ui2 #view-multiroom[data-ui2-route="groups"] .ui2-grp-members .zone-frame-c
 html.ui2 #view-multiroom[data-ui2-route="groups"] .ui2-grp-members .box-group-master {
   margin-inline-end: var(--u-space-2);
   color: var(--u-text);
-  font-size: var(--u-fs-sm);
+  font-size: var(--u-fs-md);
   font-weight: var(--u-fw-bold);
 }
+/* "Main" in the size of the name, and a colon between the two: without it the
+   word ran into the speaker's name (#2796). */
+html.ui2 #view-multiroom[data-ui2-route="groups"] .ui2-grp-members .box-group-master::after { content: ":"; }
 /* The crown in the accent and the size of the speaker list's; the word stays
    text. */
 html.ui2 #view-multiroom[data-ui2-route="groups"] .ui2-grp-members .box-group-master svg {
