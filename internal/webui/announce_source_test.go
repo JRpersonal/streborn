@@ -63,6 +63,7 @@ func TestAnnounceNeverFetchesFromTheSpeakerItself(t *testing.T) {
 	for name, u := range map[string]string{
 		"loopback":                       "http://127.0.0.1:" + port + "/a.mp3",
 		"IPv4-mapped loopback":           "http://[::ffff:127.0.0.1]:" + port + "/a.mp3",
+		"loopback with a zone":           "http://[::1%25lo]:" + port + "/a.mp3",
 		"unspecified":                    "http://0.0.0.0:" + port + "/a.mp3",
 		"a name that resolves to it":     "http://localhost:" + port + "/a.mp3",
 		"link-local":                     "http://169.254.169.254/a.mp3",
