@@ -719,8 +719,10 @@ func (h *presetWsHandler) OnPresetSelected(ctx context.Context, slot int, locati
 	// second-row preset (#1110, doublepress.go). The first press has already
 	// started row 1 by now; it is never held back waiting for a second one.
 	plan, row2, first := h.planPress(slot, arrivedAt)
-	// Row 2 notes its own slot when it starts (playRow2).
-	if h.noteKeyPress != nil && plan != planRow2 {
+	// Row 2 notes its own slot when it starts (playRow2). A press that will not
+	// play must not arm the watch that undoes a grab-back by Bose Spotify: it
+	// would start the key after all.
+	if h.noteKeyPress != nil && plan != planRow2 && h.overtakenBy(arrivedAt) == "" {
 		h.noteKeyPress(slot, arrivedAt)
 	}
 	if plan != planSingle && h.row2Single.startedBy(slot, first) {

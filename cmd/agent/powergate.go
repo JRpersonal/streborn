@@ -304,7 +304,7 @@ func (h *presetWsHandler) OnBoxPowerEvent(ev boxlog.PowerEvent) {
 		}
 		h.logger.Info("box power signal: the speaker powered off STR's source, acting on it",
 			"source", "syslog", "via", string(ev.Source), "class", string(ev.Class))
-		go h.enterRingStandby(ev)
+		go h.enterStandby()
 	}
 }
 
@@ -320,5 +320,5 @@ func (h *presetWsHandler) releaseHeldStandby(ev boxlog.PowerEvent) {
 	}
 	h.logger.Info("box power signal: the speaker powered off STR's source and the bus did not report it, acting on the ring's report",
 		"source", "syslog", "via", string(ev.Source), "class", string(ev.Class))
-	h.enterRingStandby(ev)
+	h.enterStandby()
 }

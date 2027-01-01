@@ -462,20 +462,17 @@ func (r *Reader) LastKeyEventWithin(d time.Duration) (KeyEvent, bool) {
 	return last, true
 }
 
-// KeyEventNear returns the key event read closest to at, no more than d away
-// from it on either side.
-func (r *Reader) KeyEventNear(at time.Time, d time.Duration) (KeyEvent, bool) {
+// PhysicalKeyNear reports whether a key match accepts was pressed on the speaker
+// or its remote and read less than d away from at, on either side.
+func (r *Reader) PhysicalKeyNear(at time.Time, d time.Duration, match func(name string) bool) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var best KeyEvent
-	found := false
 	for _, e := range r.history {
-		gap := e.At.Sub(at).Abs()
-		if gap < d && (!found || gap <= best.At.Sub(at).Abs()) {
-			best, found = e, true
+		if e.Producer.Physical() && e.At.Sub(at).Abs() < d && match(e.Name) {
+			return true
 		}
 	}
-	return best, found
+	return false
 }
 
 // LastPhysicalPress returns the newest key press of any kind a person made on

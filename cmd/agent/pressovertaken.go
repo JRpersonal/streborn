@@ -14,8 +14,6 @@ package main
 import (
 	"sync"
 	"time"
-
-	"github.com/JRpersonal/streborn/internal/boxlog"
 )
 
 // powerKeyStandbyWindow is how far apart the POWER press and the standby line it
@@ -26,66 +24,52 @@ const powerKeyStandbyWindow = 10 * time.Second
 type ringPowerOff struct {
 	mu sync.Mutex
 	at time.Time // zero: none, or the speaker is on again
-	// latched: the standby handler read this one as a person's power-off.
-	latched bool
 }
 
 func (r *ringPowerOff) note(at time.Time) {
 	r.mu.Lock()
-	r.at, r.latched = at, false
+	r.at = at
 	r.mu.Unlock()
-}
-
-func (r *ringPowerOff) latch(at time.Time) {
-	r.mu.Lock()
-	if r.at.Equal(at) {
-		r.latched = true
-	}
-	r.mu.Unlock()
-}
-
-// enterRingStandby is enterStandby for a standby read from the system log.
-func (h *presetWsHandler) enterRingStandby(ev boxlog.PowerEvent) {
-	before := time.Now()
-	h.enterStandby()
-	if h.standbyStopAfter != nil && h.standbyStopAfter(before) {
-		h.ringOff.latch(ev.At)
-	}
 }
 
 // powerKeySince reports whether the system log shows a person switching the
-// speaker off after t. A speaker also goes to standby by itself when it cannot
-// play the key that was just pressed, and that press must not be dropped for
-// it, so the newest key pressed has to be POWER. On a speaker whose log names no
-// keys the standby handler's own reading stands in.
+// speaker off after t: a standby, and POWER as the newest key pressed, both
+// after t. A speaker also goes to standby by itself when it cannot play the key
+// that was just pressed, and that press must not be dropped for it. Nor must the
+// first press after switching the speaker on: an ST10 logs no preset key out of
+// standby, so the POWER press before it stays the newest key. A speaker whose
+// log names no keys gives no evidence, and no press is dropped there.
 func (h *presetWsHandler) powerKeySince(t time.Time) bool {
 	h.ringOff.mu.Lock()
-	at, latched := h.ringOff.at, h.ringOff.latched
+	at := h.ringOff.at
 	h.ringOff.mu.Unlock()
-	if !at.After(t) {
+	if !at.After(t) || h.keyTrace == nil {
 		return false
 	}
-	if h.keyTrace != nil {
-		if key, ok := h.keyTrace.LastPhysicalPress(); ok {
-			return key.Name == "POWER" && at.Sub(key.At).Abs() < powerKeyStandbyWindow
-		}
-	}
-	return latched
+	key, ok := h.keyTrace.LastPhysicalPress()
+	return ok && key.Name == "POWER" && key.At.After(t) && at.Sub(key.At).Abs() < powerKeyStandbyWindow
 }
 
-// pressOvertaken reports whether the user stopped the music or switched the
-// speaker off after the press of key came in, on one of the ways that do not
-// wait in the bus's queue.
-func (h *presetWsHandler) pressOvertaken(key int, arrived time.Time) bool {
-	by := ""
+// overtakenBy names what overtook a press that came in at arrived: the user
+// stopped the music or switched the speaker off since, on one of the ways that
+// do not wait in the bus's queue. "" when nothing did.
+func (h *presetWsHandler) overtakenBy(arrived time.Time) string {
 	switch {
 	case h.appStoppedSince != nil && h.appStoppedSince(arrived):
-		by = "stopped in the app"
+		return "stopped in the app"
 	case h.switchedOffSince != nil && h.switchedOffSince(arrived):
-		by = "switched off in the app"
+		return "switched off in the app"
 	case h.powerKeySince(arrived):
-		by = "switched off at the speaker"
-	default:
+		return "switched off at the speaker"
+	}
+	return ""
+}
+
+// pressOvertaken is overtakenBy for a press of key about to play, with the log
+// line that says why it does not.
+func (h *presetWsHandler) pressOvertaken(key int, arrived time.Time) bool {
+	by := h.overtakenBy(arrived)
+	if by == "" {
 		return false
 	}
 	h.logger.Info("preset press waited and was overtaken, not playing it",

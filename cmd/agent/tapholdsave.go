@@ -99,6 +99,10 @@ const (
 	nowPlayingHistoryLen = 6
 )
 
+// tapSnapStartedSince is the snapshot code of a tap handled so late that
+// something else had been started by then.
+const tapSnapStartedSince = "started-since"
+
 // tapMark is the newest selection frame a person caused: the tap a hold may
 // follow.
 type tapMark struct {
@@ -203,6 +207,11 @@ func (h *holdSaver) NoteTap(key int, at time.Time, own bool, snapshot func() web
 	}
 	h.mu.Lock()
 	h.tap = tapMark{key: key, at: at, frames: 1, snap: snap}
+	if h.fwStoreSlot == key && h.tap.canBeHoldStore(h.fwStoreAt) {
+		// This frame waited, and the firmware has stored the hold after it
+		// already: when it did says when that key was down (keyDownBy).
+		h.tap.storeAt = h.fwStoreAt
+	}
 	h.mu.Unlock()
 }
 
@@ -455,6 +464,10 @@ func (h *holdSaver) saveRowTwo(p holdPress, holdAt time.Time, t tapMark) {
 	if !t.snap.Savable() {
 		h.logger.Info(prefix+" -> nothing to save, nothing that can be kept played before the tap",
 			append(attrs, "before", t.snap.Source, "code", t.snap.Code)...)
+		if t.snap.Code == tapSnapStartedSince {
+			h.notify(oled.NotSavedNow(key))
+			return
+		}
 		h.notify(oled.NotSaved(key))
 		return
 	}
@@ -557,6 +570,11 @@ func (h *presetWsHandler) noteTap(key int, at time.Time) {
 		doc := h.nowPlaying.before(at.Add(-tapNowPlayingGuard))
 		if h.snapshotFn == nil {
 			return webui.PlayingSnapshot{Code: "no-web-server"}
+		}
+		if played := h.holdSaver.userPlayedSince; played != nil && played(at) {
+			// The frame waited, and the agent's memory names what was started
+			// meanwhile, not what played before the tap.
+			return webui.PlayingSnapshot{Code: tapSnapStartedSince}
 		}
 		return h.snapshotFn(doc)
 	})

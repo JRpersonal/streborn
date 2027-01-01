@@ -304,16 +304,14 @@ func (h *presetWsHandler) notePowerKey(ev boxlog.KeyEvent) {
 // key, so the bare-frame heuristic has nothing left to do. A preset key named
 // by the trace deliberately does NOT count: a lone frame after a PRESET_n
 // press is the #342 dead-key-layer signature and must keep scheduling the
-// re-sync.
+// re-sync. With both within reach the transport key wins: its own action has
+// run, and a second webhook is worse than a re-sync that waits for the next
+// press.
 func (h *presetWsHandler) keyTraceExplainsBareFrame(at time.Time) bool {
 	if h.keyTrace == nil {
 		return false
 	}
-	ev, ok := h.keyTrace.KeyEventNear(at, keyTraceStandDown)
-	if !ok || !ev.Producer.Physical() {
-		return false
-	}
-	return webhooks.KeyTriggerID(ev.Name) != ""
+	return h.keyTrace.PhysicalKeyNear(at, keyTraceStandDown, func(name string) bool { return webhooks.KeyTriggerID(name) != "" })
 }
 
 // presetPressTrace is the part of the key trace a folder key's press check

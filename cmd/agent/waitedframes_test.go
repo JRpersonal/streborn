@@ -11,6 +11,7 @@ import (
 	"github.com/JRpersonal/streborn/internal/boxlog"
 	"github.com/JRpersonal/streborn/internal/boxws"
 	"github.com/JRpersonal/streborn/internal/marge"
+	"github.com/JRpersonal/streborn/internal/oled"
 	"github.com/JRpersonal/streborn/internal/webui"
 )
 
@@ -82,6 +83,7 @@ func TestALateThumbsFrameIsExplainedByItsOwnKey(t *testing.T) {
 	}{
 		{"the thumbs key beside it", map[string]time.Time{"THUMBS_UP": arrived.Add(-200 * time.Millisecond)}, 0},
 		{"with another key since", map[string]time.Time{"THUMBS_UP": arrived.Add(-200 * time.Millisecond), "PRESET_3": arrived.Add(8 * time.Second)}, 0},
+		{"a preset key nearer to it", map[string]time.Time{"THUMBS_UP": arrived.Add(900 * time.Millisecond), "PRESET_3": arrived.Add(-300 * time.Millisecond)}, 0},
 		{"only a thumbs key pressed just now", map[string]time.Time{"THUMBS_UP": time.Now()}, 1},
 		{"a preset key beside it", map[string]time.Time{"PRESET_3": arrived.Add(-200 * time.Millisecond)}, 1},
 	} {
@@ -139,10 +141,14 @@ func TestAPressOvertakenWhileItWaitedDoesNotPlay(t *testing.T) {
 			h.OnBoxPowerEvent(boxlog.PowerEvent{Kind: boxlog.PowerWake, At: p.Add(3 * time.Second)})
 		}},
 		{"the speaker gave up on the key by itself", true, func(h *presetWsHandler, p time.Time) {
-			h.keyTrace = traceWith(map[string]time.Time{"PRESET_1": p.Add(-200 * time.Millisecond)})
+			h.keyTrace = traceWith(map[string]time.Time{"POWER": p.Add(-4 * time.Second), "PRESET_1": p.Add(-200 * time.Millisecond)})
 			readAsPowerOff(h, p.Add(1500*time.Millisecond))
 		}},
-		{"switched off, the log names no keys", false, func(h *presetWsHandler, p time.Time) {
+		{"POWER pressed shortly before it, standby after it", true, func(h *presetWsHandler, p time.Time) {
+			h.keyTrace = traceWith(map[string]time.Time{"POWER": p.Add(-2 * time.Second)})
+			standby(h, p.Add(1500*time.Millisecond))
+		}},
+		{"standby, the log names no keys", true, func(h *presetWsHandler, p time.Time) {
 			readAsPowerOff(h, p.Add(1500*time.Millisecond))
 		}},
 	} {
@@ -150,6 +156,8 @@ func TestAPressOvertakenWhileItWaitedDoesNotPlay(t *testing.T) {
 			rig := newDoublePressRig(t, twoRowStore(t, true))
 			press := time.Now().Add(-waited)
 			tc.set(rig.h, press)
+			var noted atomic.Int32
+			rig.h.noteKeyPress = func(int, time.Time) { noted.Add(1) }
 			ctx := boxws.WithFrameTime(context.Background(), press)
 			rig.h.OnPresetSelected(ctx, 1, key1Location, "One")
 			if tc.plays {
@@ -161,6 +169,9 @@ func TestAPressOvertakenWhileItWaitedDoesNotPlay(t *testing.T) {
 			time.Sleep(300 * time.Millisecond)
 			if row1, row2 := rig.counts(); row1 != 0 || row2 != 0 {
 				t.Fatalf("row 1 played %d times, row 2 %d times", row1, row2)
+			}
+			if noted.Load() != 0 {
+				t.Fatal("the press that does not play armed the Bose Spotify watch")
 			}
 		})
 	}
@@ -207,6 +218,18 @@ func TestTapHoldWithTheTapStillWaiting(t *testing.T) {
 			r.wantNoRowOneWrite(t)
 			if rowTwo, _, _ := r.got(); len(rowTwo) != tc.rowTwo {
 				t.Fatalf("row 2 saves %v, want %d", rowTwo, tc.rowTwo)
+			}
+			if tc.due < time.Hour {
+				return
+			}
+			// Every tap of a speaker with the analytics line only gets here, so
+			// only a hold verdict puts something on the display.
+			got := r.notices.get()
+			if tc.origin == boxlog.OriginStats && len(got) != 0 {
+				t.Fatalf("the display says %+v for what may be a tap", got)
+			}
+			if tc.origin == boxlog.OriginTrace && (len(got) != 1 || got[0] != oled.NotSavedNow(1)) {
+				t.Fatalf("the display says %+v", got)
 			}
 		})
 	}
@@ -257,4 +280,51 @@ func TestTheWebuiHearsWhenTheKeyFrameArrived(t *testing.T) {
 		t.Fatalf("heard %v, want the arrival %v", got, came)
 	}
 	rig.waitRow1(t)
+}
+
+// On an ST10 the line of a hold comes after the firmware's own store, and the
+// store says when the key was down. That holds when the tap is handled only
+// after the store too.
+func TestTapHoldKeepsAStoreFromBeforeTheTapWasHandled(t *testing.T) {
+	r := newTapHoldRig(t)
+	start := r.now
+	r.press("PRESET_1", boxlog.ProducerConsole, boxlog.OriginStats, -200) // the tap's line
+	r.now = start.Add(2400 * time.Millisecond)
+	r.hs.NoteFirmwareStore(1)
+	r.hs.NoteTap(1, start, false, func() webui.PlayingSnapshot { return spotifyBefore })
+	r.now = start
+	r.press("PRESET_1", boxlog.ProducerConsole, boxlog.OriginStats, 2900)
+	r.now = start.Add(2900*time.Millisecond + holdConfirmAfter)
+	r.hs.statsHold(r.hs.press)
+	r.wantNoRowOneWrite(t)
+	if rowTwo, _, _ := r.got(); len(rowTwo) != 1 || rowTwo[0] != 7 {
+		t.Fatalf("row 2 saves %v, want slot 7\n%s", rowTwo, r.log.String())
+	}
+}
+
+// What is saved has to be what played at the press. Something started while the
+// hold waited is not it, on either row.
+func TestAHoldDoesNotSaveWhatWasStartedAfterIt(t *testing.T) {
+	for _, after := range []bool{true, false} {
+		r := newTapHoldRig(t)
+		started := r.at(-1000)
+		if after {
+			started = r.at(1000)
+		}
+		r.hs.userPlayedSince = func(t time.Time) bool { return started.After(t) }
+		r.press("PRESET_1", boxlog.ProducerConsole, boxlog.OriginTrace, 0)
+		r.gesture(true, 1600)
+		if saved := len(r.savedSlots()); saved == 1 == after {
+			t.Fatalf("started after the press: %v, saves %d", after, saved)
+		}
+	}
+	r := newTapHoldRig(t)
+	rig := newDoublePressRig(t, twoRowStore(t, false))
+	rig.h.holdSaver = r.hs
+	rig.h.snapshotFn = func([]byte) webui.PlayingSnapshot { return spotifyBefore }
+	r.hs.userPlayedSince = func(time.Time) bool { return true }
+	rig.h.noteTap(1, r.at(0))
+	if snap := r.hs.tap.snap; snap.Savable() {
+		t.Fatalf("the tap remembers %+v, which was started after it", snap)
+	}
 }

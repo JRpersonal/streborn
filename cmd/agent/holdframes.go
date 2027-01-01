@@ -53,5 +53,5 @@ func (h *holdSaver) storeFramesHandled(slot int, at time.Time) bool {
 func (h *holdSaver) tooBusyToSave(p holdPress) {
 	h.logger.Info("hold-to-save: not saving, the speaker is too busy to tell a hold from a tap followed by a hold, the key keeps its preset",
 		"slot", p.slot)
-	h.notify(oled.NotSaved(p.slot))
+	h.notify(oled.NotSavedNow(p.slot))
 }

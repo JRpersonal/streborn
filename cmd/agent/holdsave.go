@@ -212,6 +212,9 @@ type holdSaver struct {
 	// still to be handled (boxws.Client.FramesWaiting, holdframes.go). nil:
 	// never.
 	framesWaiting func(until time.Time) bool
+	// userPlayedSince reports whether somebody started something to play after
+	// t (webui.Server.UserPlayedSince). nil: never.
+	userPlayedSince func(t time.Time) bool
 
 	mu sync.Mutex
 	// tap is the newest selection frame a person caused (tapholdsave.go).
@@ -575,9 +578,10 @@ func (h *holdSaver) checkUnpaired(p holdPress) {
 // the same nothing behind, and it is played instead (deadKeyPress, #1931).
 func (h *holdSaver) statsHold(p holdPress) {
 	// The tap before the hold, or the activation that makes it a tap, may be
-	// in and not handled yet.
+	// in and not handled yet. Nothing says this was a hold at all: every tap on
+	// such a speaker gets here, so nothing is put on the display.
 	if !h.framesHandled(p.at.Add(holdConfirmAfter), holdFramesMax) {
-		h.tooBusyToSave(p)
+		h.logger.Info("hold-to-save: the speaker is too busy to tell a tap from a hold, doing nothing", "slot", p.slot)
 		return
 	}
 	from := p.at.Add(-holdVetoLookback)
@@ -757,6 +761,12 @@ func (h *holdSaver) confirmAndSave(p holdPress, holdAt time.Time) {
 		h.logger.Info("hold-to-save: not saving, the speaker activated a key or read the press as a tap",
 			"slot", p.slot, "vetoAfterPressMs", veto.Sub(p.at).Milliseconds())
 		h.endHeldScreen(p.slot, "not saving")
+		return
+	}
+	// What plays is read now, and the hold meant what played at the press.
+	if h.userPlayedSince != nil && h.userPlayedSince(p.at) {
+		h.logger.Info("hold-to-save: not saving, something else was started after the press", "slot", p.slot)
+		h.notify(oled.NotSavedNow(p.slot))
 		return
 	}
 	if h.save == nil {
