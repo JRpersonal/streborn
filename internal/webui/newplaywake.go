@@ -611,6 +611,7 @@ func (s *Server) NoteBoxSourceChanged(from, to string) {
 		// level, also when it comes within startVolumeOnce of the last.
 		s.forgetStartVolumeOnStandby()
 		s.dropDeferredOnKeyOff()
+		s.deferredPushStandby()
 		// A speaker that was on and is switched off had its power-on: a
 		// level an update handed over for it is used up or outdated.
 		if from != "" && from != "STANDBY" {
@@ -628,6 +629,7 @@ func (s *Server) NoteBoxSourceChanged(from, to string) {
 			s.startVolumeOnWakeEdge(to)
 			s.unmuteAfterSwitchOff()
 			s.deferredOnWakeEdge()
+			s.deferredPushWakeEdge()
 		}
 		// A power-on watch looks again at once instead of at its next poll.
 		s.kickStartVolumeWatch()

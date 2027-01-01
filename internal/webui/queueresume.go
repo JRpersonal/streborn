@@ -11,6 +11,7 @@ import (
 
 	"github.com/JRpersonal/streborn/internal/atomicfile"
 	"github.com/JRpersonal/streborn/internal/presets"
+	"github.com/JRpersonal/streborn/internal/upnp"
 )
 
 // Continuing a music folder after the speaker was switched off and on (#1765).
@@ -356,6 +357,9 @@ func (s *Server) resumePushLocked(ctx context.Context, label string, auto bool, 
 		err := s.restartQueueLocked(ctx, label, qr, auto)
 		if err == nil {
 			return true, nil
+		}
+		if errors.Is(err, upnp.ErrPlayWithheld) {
+			return true, err
 		}
 		s.logger.Warn(label+": the folder could not be started again, playing its last track alone", "err", err)
 		s.stopQueue("the folder could not be started again after power-on")

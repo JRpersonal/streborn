@@ -417,7 +417,7 @@ func (c *Client) handleTypedFrame(ctx context.Context, f *gabboFrame, s string, 
 		// identity). Treat a lone one as a thumb press; noteUserActivity
 		// debounces it and suppresses it when an explained event bracketed it.
 		known = true
-		c.noteUserActivity(ctx, data)
+		c.userActivityFrame(ctx, data)
 	case f.NowPlaying != nil && f.NowSelection == nil:
 		known = true
 		c.handleNowPlayingUpdate(ctx, f, data)
@@ -682,7 +682,7 @@ func (c *Client) handleUnselected(ctx context.Context, s string, data []byte) {
 		// Lone thumb ping (see noteUserActivity). Regressed for bare frames
 		// when the parser went typed; this restores it (live box log
 		// 2026-06-12 showed bare <userActivityUpdate/> as unrecognized).
-		c.noteUserActivity(ctx, data)
+		c.userActivityFrame(ctx, data)
 		return
 	case "errorUpdate":
 		// The box reports playback/source failures as a bare <errorUpdate>

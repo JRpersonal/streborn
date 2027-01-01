@@ -869,9 +869,14 @@ type Server struct {
 	// deferredDrops counts dropDeferredResume, so a resume that was taken is
 	// not put back after the user switched the speaker off.
 	deferredDrops uint64
-	// deferredAsleepAt is when a resume last found the speaker still in
-	// standby (deferredOnWakeEdge).
-	deferredAsleepAt time.Time
+	// deferredLeftAt is when the bus last reported the speaker leaving
+	// standby. Guarded by deferredMu.
+	deferredLeftAt time.Time
+	// deferredKeys tells a second key from the one that switched the speaker
+	// on. Has its own lock.
+	deferredKeys deferredKeyLog
+	// deferredPush watches the deferred resume's own push (deferredpush.go).
+	deferredPush deferredPushWatch
 
 	// trackLens remembers the lengths of the library files played directly, so
 	// a key saved or recalled without a stored length can still end on time

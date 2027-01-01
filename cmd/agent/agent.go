@@ -1440,6 +1440,7 @@ func (a *agent) buildBoxLink() error {
 		onAuxSnoozeKey: webuiSrv.AlarmAuxKeyPress,
 		onAlarmSource:  webuiSrv.AlarmSourceChanged,
 		onBoxSource:    webuiSrv.NoteBoxSourceChanged,
+		onUserActivity: webuiSrv.NoteUserActivity,
 		onBoxVolume:    webuiSrv.NoteBoxVolumeLevel,
 		onBoxMute:      webuiSrv.NoteBoxMute,
 		onAudioPlaying: webuiSrv.NoteWifiAudioPlaying,

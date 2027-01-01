@@ -164,7 +164,11 @@ type presetWsHandler struct {
 	// (webui.NoteBoxSourceChanged / NoteBoxVolumeLevel, #1557). Must not
 	// block. nil-safe.
 	onBoxSource func(from, to string)
-	onBoxVolume func(level int)
+	// onUserActivity hands the arrival time of every key frame to the webui,
+	// which tells a switch-off during the deferred resume's push by it
+	// (webui.NoteUserActivity, #487). Must not block. nil-safe.
+	onUserActivity func(at time.Time)
+	onBoxVolume    func(level int)
 	// onBoxSourceLeft hands every source change, with the sourceAccount of
 	// the source left, to the webui, which remembers the console input
 	// (a CineMate's TV) STR's playback took over and hands it back on Stop
@@ -1534,6 +1538,13 @@ func (h *presetWsHandler) OnConnected(_ context.Context) {
 	go h.refreshGroupMembership(context.Background())
 	if h.onBoxReconnect != nil {
 		h.onBoxReconnect()
+	}
+}
+
+// OnUserActivity is the boxws hook for a key somebody pressed.
+func (h *presetWsHandler) OnUserActivity(at time.Time) {
+	if h.onUserActivity != nil {
+		h.onUserActivity(at)
 	}
 }
 

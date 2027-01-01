@@ -25,9 +25,12 @@ package webui
 
 import (
 	"context"
+	"errors"
+	"sync"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxwrites"
+	"github.com/JRpersonal/streborn/internal/upnp"
 )
 
 // deferredResume is a stream the firmware dropped while the box was (or went)
@@ -40,6 +43,10 @@ type deferredResume struct {
 	// before that is the dropped one, not a newer one.
 	droppedAt time.Time
 	armedAt   time.Time
+	// unpushedAt is when the resume last found the speaker in standby or
+	// silent, zero once its report of leaving standby was used. wokeAt is the
+	// switch-on that was for.
+	unpushedAt, wokeAt time.Time
 }
 
 const (
@@ -55,9 +62,10 @@ const (
 	deferredResumeAskLead = 15 * time.Second
 	// deferredResumeReadBudget bounds the one look at what the speaker is on.
 	// It is spent holding the command lock: a play started from outside in
-	// that moment waits for it, up to this long when the speaker does not
-	// answer. When the resume itself had to wait for the lock, the second
-	// group read (boxInZone, up to 6 s on a silent speaker) comes on top.
+	// that moment waits for it, up to twice this long when the speaker does
+	// not answer, as it is asked a second time. When the resume itself had to
+	// wait for the lock, the second group read (boxInZone, up to 6 s on a
+	// silent speaker) comes on top.
 	deferredResumeReadBudget = 2 * time.Second
 	// deferredResumeLateEdge is how long after the speaker still read STANDBY
 	// its own bus report of leaving it runs the resume again. The syslog ring
@@ -115,14 +123,26 @@ func (s *Server) keepDeferredResume(d *deferredResume, drops uint64) {
 	}
 }
 
-// keepDeferredAsleep is keepDeferredResume for a speaker that reads STANDBY.
-// It went back without a key, or its wake was reported before it was through:
-// then its own report of leaving standby runs the resume (deferredOnWakeEdge).
-func (s *Server) keepDeferredAsleep(d *deferredResume, drops uint64) {
-	s.keepDeferredResume(d, drops)
+// keepDeferredUnpushed is keepDeferredResume for a speaker that reads STANDBY
+// or does not answer. It went back without a key, or its wake was reported
+// before it was through: then its own report of leaving standby runs the resume
+// (deferredOnWakeEdge). readAt is when that look at the speaker began; a report
+// from since then is the newer word, and again says to run the resume for it. A
+// second key since the switch-on is the user switching it off: nothing is kept.
+func (s *Server) keepDeferredUnpushed(d *deferredResume, wake deferredWake, readAt time.Time) (kept, again bool) {
+	secondKey := s.deferredKeys.secondSince(wake.at)
 	s.deferredMu.Lock()
-	s.deferredAsleepAt = time.Now()
-	s.deferredMu.Unlock()
+	defer s.deferredMu.Unlock()
+	if secondKey || s.deferred != nil || s.deferredDrops != wake.drops {
+		return false, false
+	}
+	s.deferred = d
+	again = !s.deferredLeftAt.Before(readAt)
+	d.unpushedAt, d.wokeAt = time.Now(), wake.at
+	if again {
+		d.unpushedAt = time.Time{}
+	}
+	return true, again
 }
 
 // deferredOnWakeEdge runs a resume that just found the speaker still in
@@ -130,12 +150,59 @@ func (s *Server) keepDeferredAsleep(d *deferredResume, drops uint64) {
 // loop, so the resume gets its own goroutine.
 func (s *Server) deferredOnWakeEdge() {
 	s.deferredMu.Lock()
-	again := s.deferred != nil && !s.deferredAsleepAt.IsZero() && time.Since(s.deferredAsleepAt) <= deferredResumeLateEdge
-	s.deferredAsleepAt = time.Time{}
+	s.deferredLeftAt = time.Now()
+	again := false
+	if d := s.deferred; d != nil {
+		again = time.Since(d.unpushedAt) <= deferredResumeLateEdge
+		d.unpushedAt = time.Time{}
+	}
 	s.deferredMu.Unlock()
 	if again {
+		s.logger.Info("deferred resume: the speaker has left standby now, running the kept resume again")
 		go s.RunDeferredResume()
 	}
+}
+
+// dropDeferredOnSecondKey ends a resume that was just kept for a speaker in
+// standby when the user pressed another key after switching it on. There may be
+// no standby edge to tell: the speaker had not reported leaving standby.
+func (s *Server) dropDeferredOnSecondKey(at time.Time) {
+	s.deferredMu.Lock()
+	d := s.deferred
+	recent := d != nil && at.Sub(d.unpushedAt) <= deferredResumeLateEdge
+	var wokeAt time.Time
+	if recent {
+		wokeAt = d.wokeAt
+	}
+	s.deferredMu.Unlock()
+	if recent && s.deferredKeys.secondSince(wokeAt) {
+		s.dropDeferredResume("another key was pressed right after the switch-on")
+	}
+}
+
+// deferredKeyLog holds when the last two key frames arrived.
+type deferredKeyLog struct {
+	mu         sync.Mutex
+	prev, last time.Time
+}
+
+func (k *deferredKeyLog) note(at time.Time) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	// One press can send more than one frame.
+	if at.Sub(k.last) >= deferredKeyRepeat {
+		k.prev = k.last
+	}
+	k.last = at
+}
+
+// secondSince reports a key that is not the one behind the switch-on at wokeAt.
+// That one's frame arrives within deferredSwitchOnKeyLag of it, on either side.
+func (k *deferredKeyLog) secondSince(wokeAt time.Time) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.last.Sub(wokeAt) >= deferredSwitchOnKeyLag ||
+		k.prev.Sub(wokeAt) > -deferredSwitchOnKeyLag && k.last.After(k.prev)
 }
 
 // RunDeferredResume replays a stream armed by armDeferredResume, if any. Wired
@@ -207,11 +274,24 @@ func (s *Server) RunDeferredResume() {
 		s.logger.Info("deferred resume: a zone formed while the resume waited, standing down")
 		return
 	}
-	why, asleep := s.speakerTakenSinceWake(d.boxURL)
-	if asleep {
+	// From here on a standby edge or a key belongs to the push.
+	begin := s.deferredPush.start(wake.at)
+	pushed := false
+	defer func() {
+		if !pushed {
+			s.deferredPush.stop()
+		}
+	}()
+	readAt := time.Now()
+	why, unsure := s.speakerTakenSinceWake(d.boxURL)
+	if unsure != "" {
 		// Never power it on (#487): on scm firmware a push does.
-		s.keepDeferredAsleep(d, wake.drops)
-		s.logger.Info("deferred resume: the speaker is in standby, not pushing")
+		kept, again := s.keepDeferredUnpushed(d, wake, readAt)
+		s.logger.Info("deferred resume: not pushing, the speaker may be off", "because", unsure, "kept", kept)
+		if again {
+			s.logger.Info("deferred resume: the speaker left standby meanwhile, running the kept resume again")
+			go s.RunDeferredResume()
+		}
 		return
 	}
 	if why != "" {
@@ -228,7 +308,22 @@ func (s *Server) RunDeferredResume() {
 	// Ledger: the one autonomous UPnP push the agent performs (all other
 	// pushes are user actions). Source is by definition just-out-of-standby.
 	boxwrites.Note("upnp-resume", "standby-exit")
+	pushed = true
+	ctx = upnp.WithPlayGate(ctx, func() bool { return s.mayPlayDeferred(wake, begin) })
 	_, err := s.resumePushLocked(ctx, "deferred resume", true, d.boxURL, d.title, d.art, d.mime, d.capturedTS)
+	s.deferredPush.done()
+	// A key on the speaker does not wait for the command lock. What it started
+	// is not this push's to stop.
+	if s.userPlayedSincePush(begin) {
+		s.deferredPush.stop()
+		s.logger.Info("deferred resume: a newer play started while the stream was being handed over, leaving it alone")
+		return
+	}
+	if withheld := errors.Is(err, upnp.ErrPlayWithheld); withheld || s.deferredPush.wentOff() || s.deferredDropsNow() != wake.drops {
+		s.haltDeferredPushLocked()
+		s.logger.Info("deferred resume: the speaker went off or was stopped while the stream was being handed over, not playing it", "playSent", !withheld)
+		return
+	}
 	if err != nil {
 		s.logger.Warn("deferred resume: re-push failed", "err", err, "url", d.boxURL)
 		return
@@ -307,22 +402,26 @@ func (s *Server) deferredDropsNow() uint64 {
 // was therefore chosen (the speaker may not have announced the key yet), unless
 // it says that station stands still: then nothing is starting there. A
 // UPnP stream other than ours that is running belongs to whoever sent it. A
-// speaker that does not answer is no evidence and does not cancel the resume.
-// asleep is a speaker that says it is in standby: nothing may be pushed to it.
-func (s *Server) speakerTakenSinceWake(boxURL string) (why string, asleep bool) {
+// speaker that does not answer does not lose the resume either.
+// unsure says why nothing may be pushed to it although nothing else was chosen:
+// it is in standby, or did not answer twice and may be.
+func (s *Server) speakerTakenSinceWake(boxURL string) (why, unsure string) {
 	np, err := s.readBoxNowWithin(deferredResumeReadBudget)
 	if err != nil {
-		return "", false
+		np, err = s.readBoxNowWithin(deferredResumeReadBudget)
+	}
+	if err != nil {
+		return "", "it did not answer: " + err.Error()
 	}
 	if np.Source == "STANDBY" {
-		return "", true
+		return "", "it reads STANDBY"
 	}
 	nativeStarting := np.Source == "LOCAL_INTERNET_RADIO" && np.Status() != "STOP_STATE"
 	if nativeStarting || !resumeSafeSource(np.Source) {
-		return "source " + np.Source, false
+		return "source " + np.Source, ""
 	}
 	if loc := np.Location(); loc != "" && np.IsBusy() && !sameStream(loc, boxURL) {
-		return "another stream is playing", false
+		return "another stream is playing", ""
 	}
-	return "", false
+	return "", ""
 }

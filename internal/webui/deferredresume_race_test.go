@@ -194,7 +194,6 @@ func TestDeferredResumeStillRunsOnAPlainSwitchOn(t *testing.T) {
 		"still trying its stream": {Source: "UPNP", Location: boxurl.StreamSlot(1), PlayStatus: "BUFFERING_STATE"},
 		"its radio source, still": {Source: "LOCAL_INTERNET_RADIO", Location: "/station?data=x", PlayStatus: "STOP_STATE"},
 		"another stream, silent":  {Source: "UPNP", Location: "http://192.0.2.50/x.flac", PlayStatus: "STOP_STATE"},
-		"does not answer":         {},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -665,5 +664,125 @@ func TestDeferredResumeRunsWhenTheSpeakerLeavesStandbyLate(t *testing.T) {
 	}
 	if got := pushed(r.rec); len(got) != 1 {
 		t.Errorf("pushes %v, want the station once", got)
+	}
+}
+
+// A speaker that does not answer may be off, and a push would switch it on.
+// Until the office test of 2027-01-01 such a speaker was pushed to, on the
+// grounds that no answer proves nothing; it now keeps the resume instead. One
+// failed read is not enough for that.
+func TestDeferredResumeIsKeptForASpeakerThatDoesNotAnswer(t *testing.T) {
+	t.Parallel()
+	for failures, pushes := range map[int32]int{1: 1, 2: 0} {
+		r := newDeferredRig(t)
+		r.box.awake, r.box.item = true, nowPlayingSnapshot{Source: "INVALID_SOURCE"}
+		read, silent := r.s.boxNowReadFn, scriptNowPlayingUnreadable()
+		var n atomic.Int32
+		r.s.boxNowReadFn = func(ctx context.Context) (*boxapi.NowPlaying, error) {
+			if n.Add(1) <= failures {
+				return silent(ctx)
+			}
+			return read(ctx)
+		}
+		r.s.RunDeferredResume()
+		if got := pushed(r.rec); len(got) != pushes || r.armed() != (pushes == 0) {
+			t.Errorf("%d failed reads: pushes %v, armed %v", failures, got, r.armed())
+		}
+	}
+}
+
+// pushesSoon waits for a resume that was run again.
+func (r *deferredRig) pushesSoon(want int) int {
+	for deadline := time.Now().Add(3 * time.Second); want > 0 && len(pushed(r.rec)) < want && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if want == 0 {
+		time.Sleep(200 * time.Millisecond)
+	}
+	return len(pushed(r.rec))
+}
+
+// A second key while the speaker still reads standby is the switch-off. No edge
+// tells of it: the speaker never reported leaving standby.
+func TestASecondKeyEndsAResumeKeptInStandby(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		before, after []time.Duration // key frames before and after the read, from the wake
+		pushes        int
+	}{
+		"only the switch-on's key, before the wake report": {before: []time.Duration{-600 * time.Millisecond}, pushes: 1},
+		"only the switch-on's key, late":                   {after: []time.Duration{300 * time.Millisecond}, pushes: 1},
+		"one press in two frames":                          {before: []time.Duration{0}, after: []time.Duration{100 * time.Millisecond}, pushes: 1},
+		"a second key after the read":                      {before: []time.Duration{-600 * time.Millisecond}, after: []time.Duration{900 * time.Millisecond}},
+		"a second key, the first one's frame lost":         {after: []time.Duration{1500 * time.Millisecond}},
+		"a second key before the read":                     {before: []time.Duration{-600 * time.Millisecond, 400 * time.Millisecond}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newDeferredRig(t)
+			wokeAt := time.Now()
+			for _, d := range tc.before {
+				r.s.NoteUserActivity(wokeAt.Add(d))
+			}
+			r.s.RunDeferredResume()
+			for _, d := range tc.after {
+				r.s.NoteUserActivity(wokeAt.Add(d))
+			}
+			if r.armed() != (tc.pushes > 0) {
+				t.Errorf("armed %v", r.armed())
+			}
+			r.box.mu.Lock()
+			r.box.awake, r.box.item = true, nowPlayingSnapshot{Source: "INVALID_SOURCE"}
+			r.box.mu.Unlock()
+			r.s.NoteBoxSourceChanged("STANDBY", "INVALID_SOURCE")
+			if n := r.pushesSoon(tc.pushes); n != tc.pushes {
+				t.Errorf("%d pushes, want %d", n, tc.pushes)
+			}
+		})
+	}
+}
+
+// The speaker reports leaving standby while the read that still says STANDBY is
+// on its way.
+func TestDeferredResumeRunsAgainForAWakeEdgeDuringTheRead(t *testing.T) {
+	t.Parallel()
+	r := newDeferredRig(t)
+	read := r.s.boxNowReadFn
+	var once sync.Once
+	r.s.boxNowReadFn = func(ctx context.Context) (*boxapi.NowPlaying, error) {
+		np, err := read(ctx)
+		once.Do(func() {
+			r.box.mu.Lock()
+			r.box.awake, r.box.item = true, nowPlayingSnapshot{Source: "INVALID_SOURCE"}
+			r.box.mu.Unlock()
+			r.s.NoteBoxSourceChanged("STANDBY", "INVALID_SOURCE")
+		})
+		return np, err
+	}
+	r.s.RunDeferredResume()
+	if n := r.pushesSoon(1); n != 1 {
+		t.Errorf("%d pushes, want the station once", n)
+	}
+}
+
+// Only a resume that just found the speaker in standby runs on the bare edge,
+// and only within the window.
+func TestTheWakeEdgeAloneRunsNoOtherResume(t *testing.T) {
+	t.Parallel()
+	for name, age := range map[string]time.Duration{"never looked": 0, "too long ago": deferredResumeLateEdge + time.Second} {
+		r := newDeferredRig(t)
+		if age > 0 {
+			r.s.RunDeferredResume()
+			r.s.deferredMu.Lock()
+			r.s.deferred.unpushedAt = time.Now().Add(-age)
+			r.s.deferredMu.Unlock()
+		}
+		r.box.mu.Lock()
+		r.box.awake, r.box.item = true, nowPlayingSnapshot{Source: "INVALID_SOURCE"}
+		r.box.mu.Unlock()
+		r.s.NoteBoxSourceChanged("STANDBY", "INVALID_SOURCE")
+		if n := r.pushesSoon(0); n != 0 || !r.armed() {
+			t.Errorf("%s: %d pushes, armed %v; want it kept", name, n, r.armed())
+		}
 	}
 }

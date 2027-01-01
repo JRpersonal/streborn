@@ -52,6 +52,17 @@ func (c *Client) noteExplainedActivity(at time.Time) {
 	c.thumbMu.Unlock()
 }
 
+// userActivityFrame is noteUserActivity, and tells a handler that wants to know
+// of every key somebody pressed when its frame arrived. Optional, must not
+// block. STR's own key presses are left out.
+func (c *Client) userActivityFrame(ctx context.Context, raw []byte) {
+	c.noteUserActivity(ctx, raw)
+	at := FrameTime(ctx, time.Now())
+	if h, ok := c.handler.(interface{ OnUserActivity(at time.Time) }); ok && !c.ownKeyEcho(at) {
+		h.OnUserActivity(at)
+	}
+}
+
 // noteUserActivity handles a userActivityUpdate frame. If no explained event
 // happened just before it, it arms a short settle timer; if no explained event
 // arrives during the settle window either, it fires OnThumbActivity once

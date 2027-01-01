@@ -114,7 +114,7 @@ func (r *Renderer) PlayURL(ctx context.Context, streamURL, title, iconURL string
 	if err := r.SetURI(ctx, streamURL, title, iconURL); err != nil {
 		return fmt.Errorf("SetURI: %w", err)
 	}
-	if err := r.Play(ctx); err != nil {
+	if err := r.playUnlessWithheld(ctx); err != nil {
 		return fmt.Errorf("Play: %w", err)
 	}
 	return nil
@@ -169,7 +169,7 @@ func (r *Renderer) PlayURLTrack(ctx context.Context, streamURL, title, iconURL, 
 		return fmt.Errorf("SetURI: %w", err)
 	}
 	set := time.Now()
-	if err := r.Play(ctx); err != nil {
+	if err := r.playUnlessWithheld(ctx); err != nil {
 		return fmt.Errorf("Play: %w", err)
 	}
 	if r.OnPushed != nil {
