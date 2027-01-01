@@ -380,6 +380,74 @@ func TestTVWakeLeavesStopNoInputToHandBack(t *testing.T) {
 	})
 }
 
+// Which switches to the radio after a wake leave Stop an input to hand back.
+func TestTVWakeWhatStopHandsBack(t *testing.T) {
+	const back = 2400 * time.Millisecond
+	// unseen is a wake whose power-off the agent did not see: it restarted.
+	unseen := func(b *soundbar, back time.Duration) {
+		b.to("PRODUCT")
+		time.Sleep(back)
+		b.radio(tvTestStation)
+	}
+	// viaInvalid passes a moment without a source on the way to next.
+	viaInvalid := func(b *soundbar, next string) {
+		time.Sleep(2 * time.Second)
+		b.to("INVALID_SOURCE")
+		time.Sleep(time.Second)
+		b.to(next)
+	}
+	for _, tc := range []struct {
+		name string
+		run  func(b *soundbar)
+		want int    // how often Stop selects the TV
+		line string // the reason in the log
+	}{
+		{"by itself, then the radio by way of no source", func(b *soundbar) {
+			b.tvWakes(5*time.Second, back)
+			viaInvalid(b, "LOCAL_INTERNET_RADIO")
+		}, 0, ""},
+		{"by itself, then a stream by way of no source", func(b *soundbar) {
+			b.tvWakes(5*time.Second, back)
+			viaInvalid(b, "UPNP")
+		}, 0, ""},
+		{"off for long", func(b *soundbar) { b.tvWakes(20*time.Second, back) }, 0, "off for longer"},
+		{"off for long, then by way of no source", func(b *soundbar) {
+			b.tvWakes(20*time.Second, back)
+			viaInvalid(b, "UPNP")
+		}, 0, "off for longer"},
+		{"power-off not seen", func(b *soundbar) { unseen(b, back) }, 0, "did not see"},
+		// Outside the gap it is a takeover like any other.
+		{"off for long, too early", func(b *soundbar) { b.tvWakes(20*time.Second, time.Second) }, 1, "off for longer"},
+		{"off for long, too late", func(b *soundbar) { b.tvWakes(20*time.Second, 4*time.Second) }, 1, "off for longer"},
+		{"power-off not seen, too early", func(b *soundbar) { unseen(b, time.Second) }, 1, "did not see"},
+		{"power-off not seen, too late", func(b *soundbar) { unseen(b, 4*time.Second) }, 1, "did not see"},
+		{"too late", func(b *soundbar) { b.tvWakes(5*time.Second, 4*time.Second) }, 1, "did not come when"},
+		// No radio before the power-off: nothing the speaker could resume.
+		{"no radio before", func(b *soundbar) {
+			b.source = "PRODUCT"
+			b.to("STANDBY")
+			time.Sleep(5 * time.Second)
+			unseen(b, back)
+		}, 1, "no radio station played"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				b := newSoundbar()
+				tc.run(b)
+				b.s.handBackConsoleInput()
+				time.Sleep(time.Minute)
+				synctest.Wait()
+				if len(b.selected) != tc.want {
+					t.Fatalf("Stop selected %q, want %d; log:\n%s", b.selected, tc.want, b.logs.String())
+				}
+				if !strings.Contains(b.logs.String(), tc.line) {
+					t.Fatalf("want a line with %q:\n%s", tc.line, b.logs.String())
+				}
+			})
+		})
+	}
+}
+
 // One wake, one line: a speaker that goes to the TV and the radio again after it
 // is somebody at the keys.
 func TestTVWakeJudgedOncePerWake(t *testing.T) {

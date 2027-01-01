@@ -735,8 +735,13 @@ has not been tried. Since both ways in end the same, no other command is known
 that gives the TV sound back without that risk.
 
 STR therefore only logs such a switch (`tv wake:` lines,
-`internal/webui/tvwake.go`), and Stop does not hand the speaker back to the TV
-after one. What works meanwhile: leave the radio on, switch
+`internal/webui/tvwake.go`). Stop, which otherwise puts a soundbar back on the
+input STR's playback took it from, does not do so after a switch to the radio
+1.5 to 3.5 s after the wake. That also holds when the soundbar was off for more
+than 15 s or STR did not see it being switched off, and for a station a person
+starts in that gap, because the two look the same on the bus. It does not hold
+when STR saw that no radio station played at the power-off. Switches outside the
+gap are handed back as before. What works meanwhile: leave the radio on, switch
 the television on, then select TV.
 
 ## No battery-backed clock: TLS breaks after a cold boot

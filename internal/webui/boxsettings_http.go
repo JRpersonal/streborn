@@ -478,7 +478,13 @@ func (s *Server) handleBoxSource(w http.ResponseWriter, r *http.Request) {
 	// the two apart, and which socket of a soundbar was asked for (#3004).
 	args := []any{"source", src}
 	if src == "PRODUCT" {
-		args = append(args, "account", req.SourceAccount)
+		// The account sent, which is the speaker's own: the request may leave
+		// it out (contentItemForSource).
+		var sent struct {
+			Account string `xml:"sourceAccount,attr"`
+		}
+		_ = xml.Unmarshal([]byte(body), &sent)
+		args = append(args, "account", sent.Account)
 	}
 	s.logger.Info("input: selected on a request to STR (app, phone page or another client)", args...)
 	writeJSON(w, http.StatusOK, map[string]string{"source": src})

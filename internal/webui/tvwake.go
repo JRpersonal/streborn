@@ -105,6 +105,9 @@ type tvReturn struct {
 	offAt, wokeAt, backAt   time.Time
 	changes                 uint64
 	offToWake, wakeToSwitch time.Duration
+	// keepFromStop: Stop must not hand the TV input back after this switch,
+	// because it came when the speaker's own resume does.
+	keepFromStop bool
 }
 
 // nowPlaying keeps the station from a <nowPlaying> document of the bus.
@@ -156,6 +159,11 @@ func (w *tvWake) source(from, account, to string, now time.Time) (b tvReturn, wh
 	}
 	b = tvReturn{account: account, station: woke.station, offAt: woke.at, wokeAt: wokeAt, backAt: now,
 		changes: w.changes, wakeToSwitch: now.Sub(wokeAt)}
+	inGap := b.wakeToSwitch >= tvWakeBackMin && b.wakeToSwitch <= tvWakeBackMax
+	// A power-off too long ago or not seen (the agent restarted) leaves open
+	// whose switch it was, and the doubt goes against selecting the TV. Without
+	// a radio before the power-off there is nothing the speaker could resume.
+	b.keepFromStop = inGap && (woke.at.IsZero() || woke.station != "")
 	if woke.at.IsZero() {
 		return b, "STR did not see the speaker being switched off", true
 	}
@@ -164,8 +172,8 @@ func (w *tvWake) source(from, account, to string, now time.Time) (b tvReturn, wh
 	case woke.station == "":
 		why = "no radio station played when it was switched off"
 	case b.offToWake > tvWakeOffMax:
-		why = "it was off for longer than the speaker's own resume explains"
-	case b.wakeToSwitch < tvWakeBackMin || b.wakeToSwitch > tvWakeBackMax:
+		why = "it was off for longer than before any measured switch of the speaker's own"
+	case !inGap:
 		why = "the switch did not come when the speaker's own resume does"
 	}
 	return b, why, true
@@ -192,14 +200,19 @@ func (s *Server) noteTVWakeSource(from, account, to string) {
 	if !ok {
 		return
 	}
+	if b.keepFromStop {
+		// STR did not take the speaker off the TV, so Stop has no input to hand
+		// back: that would be the same selection, with nobody asking for the TV.
+		// Done here, so a Stop before the judgement finds it gone too. A station
+		// a person starts within that gap loses the hand-back as well: nothing
+		// at this moment tells the two apart, and a Stop that only stops is the
+		// smaller harm.
+		s.consoleIn.forgetLeft()
+	}
 	if why != "" {
 		s.logTVLeftAlone(b, why)
 		return
 	}
-	// STR did not take the speaker off the TV, so Stop has no input to hand
-	// back: that would be the same selection, with nobody asking for the TV.
-	// Done here, so a Stop before the judgement finds it gone too.
-	s.consoleIn.forget()
 	go s.judgeTVReturn(b)
 }
 

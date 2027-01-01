@@ -439,14 +439,20 @@ func TestInputSwitchCountsAsADeliberateStop(t *testing.T) {
 // The remote's TV key and STR's page look the same on the speaker's bus, so a
 // switch STR was asked for says so in the log, with a soundbar's socket (#3004).
 func TestInputSwitchSaysItWasAskedOfSTR(t *testing.T) {
-	f := &fakeConsole{source: "LOCAL_INTERNET_RADIO"}
-	s, logs, _ := consoleTVServer(f)
-	s.boxSettingsFn = func(context.Context) (boxapi.Settings, error) {
-		return boxapi.Settings{Sources: []boxapi.Source{{Source: "PRODUCT", SourceAccount: "TV"}}}, nil
-	}
-	w := httptest.NewRecorder()
-	s.handleBoxSource(w, httptest.NewRequest(http.MethodPut, "/api/box/source", strings.NewReader(`{"source":"PRODUCT","sourceAccount":"TV"}`)))
-	if w.Code != http.StatusOK || !strings.Contains(logs.String(), "source=PRODUCT account=TV") {
-		t.Fatalf("answered %d, want 200 and a line naming the socket:\n%s", w.Code, logs.String())
+	for _, body := range []string{
+		`{"source":"PRODUCT","sourceAccount":"TV"}`,
+		// Without an account the speaker's own list names the socket.
+		`{"source":"PRODUCT"}`,
+	} {
+		f := &fakeConsole{source: "LOCAL_INTERNET_RADIO"}
+		s, logs, _ := consoleTVServer(f)
+		s.boxSettingsFn = func(context.Context) (boxapi.Settings, error) {
+			return boxapi.Settings{Sources: []boxapi.Source{{Source: "PRODUCT", SourceAccount: "TV"}}}, nil
+		}
+		w := httptest.NewRecorder()
+		s.handleBoxSource(w, httptest.NewRequest(http.MethodPut, "/api/box/source", strings.NewReader(body)))
+		if w.Code != http.StatusOK || !strings.Contains(logs.String(), "source=PRODUCT account=TV") {
+			t.Fatalf("%s answered %d, want 200 and a line naming the socket:\n%s", body, w.Code, logs.String())
+		}
 	}
 }
