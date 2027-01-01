@@ -6,19 +6,28 @@ package webui
 // within seconds. The bus showed STANDBY -> PRODUCT, and 2.3 to 2.5 s later
 // PRODUCT -> LOCAL_INTERNET_RADIO with the station from before: the firmware
 // finishes its own resume of the last source on top of the TV input. Two field
-// bundles held ten such wakes. Five, 3.9 to about 11 s after the power-off,
-// went back to the radio; five others, 4.6 to 30 s after it, stayed on the TV.
-// STR had sent nothing and no key was logged at any of them.
+// bundles held fourteen such wakes. Five, 3.9 to 10.9 s after the power-off,
+// went back to the radio; nine, 4.1 to 30.4 s after it, stayed on the TV. STR
+// had sent nothing and no key was logged at any of them.
 //
 // So STR selects the TV input again, once per wake, and only when everything
 // fits that picture: the gaps (tvWake.source), the same station, no key, no
 // play or command of STR's, no group (tvReturnStandDown). A person choosing the
 // station looks the same on the bus, so every doubt leaves the radio playing.
 // Each decision is one INFO line, the ones to do nothing included.
+//
+// The key trace alone does not prove that nobody pressed: in the same bundles a
+// preset key pressed on the TV input left no key line. The bus did send a
+// userActivityUpdate for it, 0.1 s after the switch. Every wake by the TV sent
+// one too, 56 to 269 ms after the source change, so that one is granted to the
+// wake and any other frame counts as a person. Whether the speaker's own switch
+// to the radio sends one is NOT known: the log drops a second frame within 3 s.
+// Should it do so, STR never steps in, and the line says which frame it was.
 
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
@@ -45,6 +54,13 @@ const (
 	// the source change was measured. It is the wait before deciding, and what
 	// is granted to the key that switched the speaker off.
 	tvKeyLag = time.Second
+	// tvWakeFrameBefore and tvWakeFrameAfter bound the activity frame the wake
+	// itself sends. Measured: 56 to 269 ms after the source change; on a source
+	// change with the speaker on, about 20 ms before it.
+	tvWakeFrameBefore = 100 * time.Millisecond
+	tvWakeFrameAfter  = 500 * time.Millisecond
+	// tvSelectTimeout bounds the /select, which holds the command lock.
+	tvSelectTimeout = 4 * time.Second
 	// tvReturnMax is the latest moment after the switch to step in. A speaker
 	// that answers slower than that is left alone.
 	tvReturnMax = 5 * time.Second
@@ -158,6 +174,10 @@ func (w *tvWake) changedSince(n uint64) bool {
 // reported at or after since, "" for none, and whether it can tell at all.
 func (s *Server) SetKeySinceFn(fn func(since time.Time) (key string, known bool)) { s.keySinceFn = fn }
 
+// SetActivitySinceFn wires the bus's userActivityUpdate frames
+// (boxws.Client.UserActivitySince).
+func (s *Server) SetActivitySinceFn(fn func(since time.Time) []time.Time) { s.activitySinceFn = fn }
+
 // SetTVReturnHook wires what the agent drops when STR puts the speaker back on
 // the TV: the first-press rescue, which would press the station's key again.
 func (s *Server) SetTVReturnHook(fn func()) { s.tvReturnHook = fn }
@@ -217,12 +237,11 @@ func (s *Server) returnToTV(b tvReturn) {
 	if s.tvReturnHook != nil {
 		s.tvReturnHook()
 	}
-	err := s.selectConsoleItem(ctx, item)
+	sctx, scancel := context.WithTimeout(ctx, tvSelectTimeout)
+	err := s.selectConsoleItem(sctx, item)
+	scancel()
 	s.boxCmdMu.Unlock()
-	args := b.logArgs("account", b.account, "afterSwitchMs", time.Since(b.backAt).Milliseconds(),
-		// Not a reason to stand down: whether a wake by the TV raises it too
-		// is not known.
-		"activityFrameSinceWake", s.userActivityFn != nil && s.userActivityFn().After(b.wokeAt))
+	args := b.logArgs("account", b.account, "afterSwitchMs", time.Since(b.backAt).Milliseconds())
 	if err != nil {
 		s.logger.Warn("tv wake: the speaker went from the TV back to the radio by itself and refused the TV input", append(args, "err", err)...)
 		return
@@ -290,6 +309,11 @@ func (s *Server) tvReturnBusy(b tvReturn) string {
 		return "a key was reported: " + key
 	case !known:
 		return "the speaker's keys cannot be read"
+	}
+	if why := s.tvReturnActivity(b, since); why != "" {
+		return why
+	}
+	switch {
 	case s.requestedPlaySince(b.offAt), s.SlotPressSince(b.offAt), s.play.userPlayedSince(since):
 		return "a play was asked for"
 	case s.explicitStopAfter(since):
@@ -305,6 +329,25 @@ func (s *Server) tvReturnBusy(b tvReturn) string {
 		return s.ownWriteFn(b.offAt, since)
 	}
 	return ownBoxWriteSince(b.offAt, since)
+}
+
+// tvReturnActivity looks for a userActivityUpdate since since that is not the
+// one the wake itself sends, "" for none. The reason gives its distance to the
+// switch, so a bundle shows whether the speaker's own switch sends it.
+func (s *Server) tvReturnActivity(b tvReturn, since time.Time) string {
+	if s.activitySinceFn == nil {
+		return "the speaker's activity frames cannot be read"
+	}
+	ofWake := false
+	for _, at := range s.activitySinceFn(since) {
+		if d := at.Sub(b.wokeAt); !ofWake && d >= -tvWakeFrameBefore && d <= tvWakeFrameAfter {
+			ofWake = true
+			continue
+		}
+		return fmt.Sprintf("an activity frame that the wake does not explain, %d ms after the wake and %d ms after the switch to the radio",
+			at.Sub(b.wokeAt).Milliseconds(), at.Sub(b.backAt).Milliseconds())
+	}
+	return ""
 }
 
 // ownBoxWriteSince names what STR itself did to the speaker: a wake since the

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
+	"github.com/JRpersonal/streborn/internal/boxlog"
 	"github.com/JRpersonal/streborn/internal/boxwrites"
 	"github.com/JRpersonal/streborn/internal/zones"
 )
@@ -33,7 +34,8 @@ type soundbar struct {
 	key      string    // the newest key the trace reported
 	keyAt    time.Time // when it reported it
 	noTrace  bool
-	rescues  int // how often the first-press rescue was dropped
+	frames   []time.Time // the bus's userActivityUpdate frames
+	rescues  int         // how often the first-press rescue was dropped
 	zone     boxapi.Zone
 	zoneErr  error
 	// reads counts the requests to the speaker.
@@ -68,6 +70,17 @@ func newSoundbar() *soundbar {
 			return b.key, true
 		}
 		return "", !b.noTrace
+	})
+	b.s.SetActivitySinceFn(func(since time.Time) []time.Time {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		var out []time.Time
+		for _, at := range b.frames {
+			if !at.Before(since) {
+				out = append(out, at)
+			}
+		}
+		return out
 	})
 	b.s.SetTVReturnHook(func() { b.rescues++ })
 	// The ledger of STR's box writes is shared by the package's tests and runs
@@ -106,6 +119,13 @@ func (b *soundbar) pressed(key string) {
 	b.mu.Unlock()
 }
 
+// frame is a userActivityUpdate on the bus.
+func (b *soundbar) frame() {
+	b.mu.Lock()
+	b.frames = append(b.frames, time.Now())
+	b.mu.Unlock()
+}
+
 // offLag is how late the trace reports the key that switched the speaker off.
 const offLag = 700 * time.Millisecond
 
@@ -116,6 +136,9 @@ func (b *soundbar) off() {
 	b.pressed("POWER")
 }
 
+// wakeFrameLag is how long after the wake its own activity frame came.
+const wakeFrameLag = 90 * time.Millisecond
+
 // tvWakes is the whole measured sequence: the radio, off, the TV gap later and
 // the switch back to the radio after back (0: it stays on the TV).
 func (b *soundbar) tvWakes(gap, back time.Duration) {
@@ -125,28 +148,34 @@ func (b *soundbar) tvWakes(gap, back time.Duration) {
 	time.Sleep(gap - offLag)
 	b.to("PRODUCT")
 	if back > 0 {
-		time.Sleep(back)
+		time.Sleep(wakeFrameLag)
+		b.frame()
+		time.Sleep(back - wakeFrameLag)
 		b.radio(tvTestStation)
 	}
 }
 
-// The ten wakes of the two bundles. The five that went back to the radio came
-// 3.9 to about 11 s after the power-off and switched 2.3 to 2.5 s later; the
-// values inside those ranges are rounded. The other five stayed on the TV.
+// The fourteen wakes of the two bundles that followed a radio switched off, as
+// logged. For the one at 9.1 s the wake line was gone from the log: both values
+// come from the firmware's own lines and are good to about 0.1 s.
 func TestTVWakeMeasuredCases(t *testing.T) {
 	for _, tc := range []struct {
 		gap, back time.Duration
 	}{
-		{3900 * time.Millisecond, 2300 * time.Millisecond},
-		{5 * time.Second, 2400 * time.Millisecond},
-		{7 * time.Second, 2400 * time.Millisecond},
-		{9 * time.Second, 2500 * time.Millisecond},
-		{11 * time.Second, 2500 * time.Millisecond},
-		{4600 * time.Millisecond, 0},
-		{12 * time.Second, 0},
-		{21 * time.Second, 0},
-		{23 * time.Second, 0},
-		{30 * time.Second, 0},
+		{3919 * time.Millisecond, 2446 * time.Millisecond},
+		{5437 * time.Millisecond, 2397 * time.Millisecond},
+		{8910 * time.Millisecond, 2398 * time.Millisecond},
+		{9100 * time.Millisecond, 2400 * time.Millisecond},
+		{10923 * time.Millisecond, 2390 * time.Millisecond},
+		{4141 * time.Millisecond, 0},
+		{4596 * time.Millisecond, 0},
+		{9138 * time.Millisecond, 0},
+		{10023 * time.Millisecond, 0},
+		{11785 * time.Millisecond, 0},
+		{11920 * time.Millisecond, 0},
+		{20829 * time.Millisecond, 0},
+		{23079 * time.Millisecond, 0},
+		{30419 * time.Millisecond, 0},
 	} {
 		t.Run(tc.gap.String(), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -231,6 +260,24 @@ func TestTVWakeLeavesTheRadioAlone(t *testing.T) {
 			time.Sleep(700 * time.Millisecond)
 			b.pressed("PRESET_1")
 		}, "a key was reported: PRESET_1"},
+		{"a preset key the trace left out", func(_ *testing.T, b *soundbar) {
+			b.tvWakes(5*time.Second, 2400*time.Millisecond)
+			time.Sleep(94 * time.Millisecond)
+			b.frame()
+		}, "94 ms after the switch"},
+		{"activity while it was off", func(_ *testing.T, b *soundbar) {
+			b.radio(tvTestStation)
+			b.off()
+			time.Sleep(2 * time.Second)
+			b.frame()
+			time.Sleep(2 * time.Second)
+			b.to("PRODUCT")
+			b.frame()
+			time.Sleep(2400 * time.Millisecond)
+			b.radio(tvTestStation)
+		}, "activity frame"},
+		{"a second frame at the wake", fits(func(_ *testing.T, b *soundbar) { b.frame(); b.frame() }), "activity frame"},
+		{"no activity frames wired", fits(func(_ *testing.T, b *soundbar) { b.s.activitySinceFn = nil }), "activity frames cannot be read"},
 		{"no key trace", fits(func(_ *testing.T, b *soundbar) { b.noTrace = true }), "keys cannot be read"},
 		{"no key trace wired", fits(func(_ *testing.T, b *soundbar) { b.s.keySinceFn = nil }), "keys cannot be read"},
 		{"a play asked for while it was off", func(_ *testing.T, b *soundbar) {
@@ -326,6 +373,51 @@ func TestTVWakeStepsInOncePerWake(t *testing.T) {
 			t.Fatalf("selected %q, want one try and a line:\n%s", b.selected, b.logs.String())
 		}
 	})
+}
+
+// The speaker's own log lines through the real reader: the POWER key of the
+// remote that switched it off is let through, a key Home Assistant sends over
+// /key is not.
+func TestTVWakeWithTheRealKeyTrace(t *testing.T) {
+	const (
+		power  = `Sep  6 18:50:36 ginger local0.info BoseApp[1943]: [(002164):StatsDataCaptureClient:INFO]buildJson(), power-pressed, POWER, ir-remote`
+		webKey = `Oct 10 12:59:32 ginger local0.info BoseApp[1943]: [(002170):WebClientTO:INFO]ProcessKey: key = 12 state = 0`
+	)
+	for _, tc := range []struct {
+		name     string
+		web      bool
+		selected int
+		want     string
+	}{
+		{"nobody pressed", false, 1, "selected the TV input again"},
+		{"a key over /key", true, 0, "a key was reported: PRESET_1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				b := newSoundbar()
+				r := boxlog.New(b.s.logger, nil, nil)
+				r.InjectRunning()
+				b.s.SetKeySinceFn(r.KeySince)
+				b.radio(tvTestStation)
+				time.Sleep(time.Minute)
+				b.to("STANDBY")
+				time.Sleep(offLag)
+				r.InjectLine(power, time.Now())
+				time.Sleep(5*time.Second - offLag)
+				b.to("PRODUCT")
+				time.Sleep(2400 * time.Millisecond)
+				if tc.web {
+					r.InjectLine(webKey, time.Now())
+				}
+				b.radio(tvTestStation)
+				time.Sleep(time.Minute)
+				synctest.Wait()
+				if len(b.selected) != tc.selected || !strings.Contains(b.logs.String(), tc.want) {
+					t.Fatalf("selected %q, want %d; log:\n%s", b.selected, tc.selected, b.logs.String())
+				}
+			})
+		})
+	}
 }
 
 func TestOwnBoxWriteSince(t *testing.T) {

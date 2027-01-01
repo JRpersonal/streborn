@@ -1754,6 +1754,7 @@ func (a *agent) buildBoxLink() error {
 	// A soundbar the TV wakes and that goes back to the radio by itself is put
 	// back on the TV only when nobody pressed a key (webui/tvwake.go).
 	webuiSrv.SetKeySinceFn(keyTrace.KeySince)
+	webuiSrv.SetActivitySinceFn(wsClient.UserActivitySince)
 	webuiSrv.SetTVReturnHook(wsHandler.firstPress.cancel)
 	webui.RegisterDebugSection("group_volume_follow", func() any { return webuiSrv.GroupVolumeFollowSnapshot() })
 	// The per-station volume offsets the speaker learned, read-only.

@@ -225,8 +225,16 @@ func TestReaderKeySince(t *testing.T) {
 	if key, known := r.KeySince(base.Add(time.Millisecond)); key != "" || !known {
 		t.Fatalf("no key since: %q, %v", key, known)
 	}
+	// A key sent over /key counts too, and stays out of the history.
+	r.handleLine(lineRhinoWebKeyPress, base.Add(time.Second))
+	if key, known := r.KeySince(base.Add(time.Millisecond)); key != "PRESET_1" || !known {
+		t.Fatalf("a key over /key went unnoticed: %q, %v", key, known)
+	}
+	if len(r.history) != 1 || !r.LastKeyAt().Equal(base) {
+		t.Fatalf("a key over /key got into the history: %v", r.history)
+	}
 	r.running = false
-	if key, known := r.KeySince(base.Add(time.Millisecond)); key != "" || known {
+	if key, known := r.KeySince(base.Add(time.Minute)); key != "" || known {
 		t.Fatalf("a stopped trace cannot tell: %q, %v", key, known)
 	}
 }

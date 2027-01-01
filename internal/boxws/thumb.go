@@ -54,6 +54,10 @@ func (c *Client) noteUserActivity(ctx context.Context, raw []byte) {
 	// whether or not it is later explained by a sibling event. Stamp it for
 	// LastUserActivity's spontaneous-power-off discriminator (#419).
 	c.lastUserActivityAt = time.Now()
+	if len(c.recentActivity) >= recentActivityMax {
+		c.recentActivity = append(c.recentActivity[:0], c.recentActivity[1:]...)
+	}
+	c.recentActivity = append(c.recentActivity, c.lastUserActivityAt)
 	// Record that a userActivity frame arrived at INFO (deduped), independent of
 	// whether the heuristic ends up firing. A "the thumb key does nothing" report
 	// (#187) is otherwise undiagnosable from a bundle: we cannot tell a frame that

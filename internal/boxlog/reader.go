@@ -89,6 +89,9 @@ type Reader struct {
 	eventsSeen   uint64
 	lastPress    map[int]KeyEvent
 	history      []KeyEvent
+	// lastWebKey is the newest key sent over the speaker's /key, kept out of
+	// history (SetWebKeyHandler).
+	lastWebKey KeyEvent
 	// presetTraced: the trace has read a person pressing a preset key since
 	// the agent started, so on this speaker it reports preset presses.
 	presetTraced bool
@@ -365,6 +368,14 @@ func (r *Reader) Inject(ev KeyEvent) {
 // logread had delivered it, for tests of the consumers.
 func (r *Reader) InjectLine(line string, now time.Time) { r.handleLine(line, now) }
 
+// InjectRunning makes the reader count as following the ring, for tests of the
+// consumers.
+func (r *Reader) InjectRunning() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.running, r.lastLine = true, time.Now()
+}
+
 // LastPlaybackFailure returns the firmware's newest playback failure reason
 // (a BAD_URL, no first frame, a terminal server error, an underrun) if it
 // arrived within the last d, so a recall that gave up can say why the box
@@ -462,14 +473,20 @@ func (r *Reader) LastKeyEventWithin(d time.Duration) (KeyEvent, bool) {
 	return last, true
 }
 
-// KeySince returns the name of the newest key event, a press or any other
-// state from any producer, read at or after since ("" for none). known is false
+// KeySince returns the name of a key event, a press or any other state, read
+// at or after since ("" for none): a key on the speaker or its remote, or one
+// sent over the speaker's /key by an app, Home Assistant or STR. known is false
 // when "none" means nothing: the trace is not running, or it has not reported a
-// single key on this speaker yet.
+// key pressed on this speaker yet. Even then an sm2 speaker can leave a press
+// out (none of those out of standby on an ST10, a preset key on the TV input of
+// an ST300), so "none" alone does not prove that nobody pressed.
 func (r *Reader) KeySince(since time.Time) (name string, known bool) {
 	healthy := r.Healthy()
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.lastWebKey.Name != "" && !r.lastWebKey.At.Before(since) {
+		return r.lastWebKey.Name, true
+	}
 	if len(r.history) == 0 {
 		return "", false
 	}
