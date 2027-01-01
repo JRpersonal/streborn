@@ -1814,6 +1814,10 @@ func (a *agent) buildBoxLink() error {
 		}
 		return false, false
 	}
+	holdSave.rowTwoSet = func(key int) bool {
+		_, ok := store.Get(presets.Row2Slot(key))
+		return ok
+	}
 	// A press on a key the speaker lost while the store still holds it is
 	// played by STR and re-registers the keys (deadkey.go, #1931).
 	holdSave.deadKey = func(slot int, pressed time.Time) deadKeyVerdict {

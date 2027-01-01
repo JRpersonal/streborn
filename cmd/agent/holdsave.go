@@ -193,6 +193,10 @@ type holdSaver struct {
 	// emptyKey reports whether a key holds nothing at all, and whether that
 	// is known (webui.Server.KeyEmpty). nil: the empty-key notice is off.
 	emptyKey func(slot int) (empty, known bool)
+	// rowTwoSet reports whether the second row of a key holds a preset: a
+	// double press of an otherwise empty key is answered by that one
+	// (deadkey.go), not by the empty-key notice. nil: never.
+	rowTwoSet func(key int) bool
 	// screen shows the held-key screen while a physical preset key is held
 	// (oledHeldScreen). nil: off.
 	screen heldKeyScreen
@@ -467,7 +471,11 @@ func (h *holdSaver) endHeldScreen(slot int, reason string) {
 func (h *holdSaver) checkEmpty(p holdPress, again bool) {
 	h.mu.Lock()
 	cur, sel := h.press, h.selectAt
+	double, _ := h.deadKeyDoubleLocked(p)
 	h.mu.Unlock()
+	if double && h.rowTwoSet != nil && h.rowTwoSet(p.slot) {
+		return
+	}
 	if cur.seq != p.seq || cur.used || cur.combo || (!sel.IsZero() && !sel.Before(p.at)) {
 		return
 	}
