@@ -145,6 +145,9 @@ const (
 	// disconnect). Ring only: the agent's music stick code logs its own
 	// reading of the stick once per change (usbdisk.go).
 	ClassUSBDisk Class = "usb_disk"
+	// ClassWiFiDriver is the kernel reporting on the radio: its firmware
+	// restarted, or the access point went silent. Ring only (wifidrop.go).
+	ClassWiFiDriver Class = "wifi_driver"
 )
 
 // Event is one classified firmware line.
@@ -164,6 +167,9 @@ type Event struct {
 	// a hook acts on at the moment of the line (usb_disk, play_failure);
 	// never encoded.
 	Backlog bool `json:"-"`
+	// Stamp is the line's own syslog stamp, to tell a replayed line from a
+	// new one that says the same.
+	Stamp string `json:"-"`
 	// Repeats counts identical lines folded into this entry right after it,
 	// and LastAt is when the newest of them arrived. A stalled stream logs
 	// the same underrun line twice a second; stored one by one, a Lifestyle
@@ -249,6 +255,8 @@ func Classify(l Line) (Class, bool) {
 	// shapes, and none of the cases below should see a kernel line.
 	case l.Process == "kernel" && isUSBDiskLine(m):
 		return ClassUSBDisk, true
+	case l.Process == "kernel" && isWiFiDriverLine(m):
+		return ClassWiFiDriver, true
 	case strings.Contains(m, "PlaybackFailure"):
 		return ClassPlayFailure, true
 	case strings.Contains(m, "SERVER ERROR: Server state"):
@@ -778,9 +786,12 @@ func (f *forensics) observe(line string, now time.Time) (ev Event, logIt bool, o
 	// The play failure joins them because the group-audio fault counts its
 	// slave failures over time (webui/groupaudiofault.go), and the Wi-Fi
 	// quality line because the signal history pairs each reading with what
-	// the speaker was doing when it arrived (webui/wifiquality.go).
+	// the speaker was doing when it arrived (webui/wifiquality.go). The
+	// supplicant and radio lines open and close the Wi-Fi outages
+	// (wifidrop.go), and the status line closes one whose end was missed.
 	backlog := (isOffset || class == ClassPlayStaleURL || class == ClassPlayUnderrun || class == ClassUSBDisk ||
-		class == ClassPlayFailure || class == ClassWiFiQuality) && lineIsBacklog(l.Stamp, now)
+		class == ClassPlayFailure || class == ClassWiFiQuality ||
+		class == ClassWPASupplicant || class == ClassWiFiDriver || class == ClassWiFiStatus) && lineIsBacklog(l.Stamp, now)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.tail.push(tailLine)
@@ -815,7 +826,7 @@ func (f *forensics) observe(line string, now time.Time) (ev Event, logIt bool, o
 		f.freezeSetupTailLocked(class, now)
 	}
 	f.classified++
-	ev = Event{Class: class, At: now, Process: l.Process, Facility: l.Facility, Message: msg, Backlog: backlog}
+	ev = Event{Class: class, At: now, Process: l.Process, Facility: l.Facility, Message: msg, Backlog: backlog, Stamp: l.Stamp}
 	// The Wi-Fi lines reach the ring as changes and summaries; ev itself goes
 	// back to the reader unchanged, so every hook still hears every line.
 	if stored, keep := f.wifi.gateLocked(ev, now); keep {

@@ -1692,6 +1692,25 @@ never in the conf file.
   because a bare `reconfigure` does not dislodge a config NetManager reverted
   (#288). It should not happen anywhere else by accident.
 
+### Why a connection was lost is in the syslog ring
+
+NetManager starts the supplicant with `-s`, so its messages land in the ring
+`logread -f` already delivers. Seen in SoundTouch 20, Wave and CineMate 120
+bundles of 2026-12-29/30 (agent v1.26.2):
+
+| Line | Meaning |
+| --- | --- |
+| `CTRL-EVENT-DISCONNECTED ... reason=3` | the access point ended the connection; the speaker was on another channel three seconds later |
+| `... reason=4 locally_generated=1` | the speaker no longer heard the access point |
+| `... reason=3 locally_generated=1` | the speaker ended it itself, here NetManager moving to the network cable |
+
+The reader turns them into `wifi: connection lost`, `wifi: not connected again
+yet` (or `wifi: no connection since STR started`) and `wifi: connected again` in the agent log and the `wifi_drops` debug
+section (`internal/boxlog/wifidrop.go`, #2879). Scans do not reach the ring, so
+`attempts=0` means that no access point was tried, not that nobody looked. The
+coprocessor chassis (Wi-Fi shown as `eth0`) has no supplicant, and no bundle has
+shown a line there that names a cause.
+
 ### Probing this yourself
 
 `wpa_cli` lives in `/usr/local/sbin`, which a non-interactive SSH session's
