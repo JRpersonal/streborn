@@ -1912,7 +1912,14 @@ func (s *Server) maybeRePush() {
 	// The latch is a Server field, so this release cannot land on the wrong
 	// struct after setLastPlay swapped lastPlay mid-run.
 	defer s.play.releaseRePush()
+	for look := 0; s.rePushLook(look); look++ {
+	}
+}
 
+// rePushLook is one look of maybeRePush: wait, run every guard, and resume the
+// stream when it is really gone. again asks for another look from the start,
+// because the speaker is just being brought back (spotifyComingBack).
+func (s *Server) rePushLook(look int) (again bool) {
 	// Exponential backoff keyed on how many attempts this stream already took:
 	// 2s, 2s, 4s, 8s, 16s (capped at 30s). A dead/moved URL drops the moment it
 	// is re-pushed, so without this the resume loop spun dozens of times per
@@ -1921,9 +1928,9 @@ func (s *Server) maybeRePush() {
 	// STANDBY in ~1-2s) from a renderer drop while the box stays on.
 	attempt, ok := s.play.rePushAttempt()
 	if !ok {
-		return
+		return false
 	}
-	backoff := 2 * time.Second
+	backoff := rePushSettle
 	if attempt > 1 {
 		backoff = time.Duration(1<<uint(attempt)) * time.Second
 	}
@@ -1933,21 +1940,21 @@ func (s *Server) maybeRePush() {
 	time.Sleep(backoff)
 	if !s.waitClipHold() {
 		s.logger.Info("re-push: something else has the speaker, not resuming")
-		return
+		return false
 	}
 
 	// A deliberate user stop (STR Stop/Pause, or the box/remote stop button seen
 	// over gabbo) must hold. Genuine box-side drops carry no such stop and resume.
 	if s.userStoppedRecently() {
 		s.logger.Info("re-push: user stopped deliberately, not resuming")
-		return
+		return false
 	}
 	// A power-off STR saw as UPNP->STANDBY (HandleEnterStandby) must also hold the
 	// re-push: on the scm bounce the box is flipping STANDBY<->UPNP and a re-push
 	// here would hand the firmware a fresh URI to switch back on with (#197).
 	if s.standbyStoppedRecently() {
 		s.logger.Info("re-push: box just powered off (standby bounce), not resuming (#197)")
-		return
+		return false
 	}
 	if s.userPlayedRecently() {
 		// A recall the user just started owns its own retry: its verify
@@ -1975,34 +1982,34 @@ func (s *Server) maybeRePush() {
 		}
 		if s.userPlayedRecently() {
 			s.logger.Info("re-push: a newer play started while waiting, standing down")
-			return
+			return false
 		}
 		if s.userStoppedAfter(waitStart) {
 			s.logger.Info("re-push: user stopped while waiting out the ownership window, not resuming")
-			return
+			return false
 		}
 		if s.StandbyStoppedAfter(waitStart) {
 			s.logger.Info("re-push: box powered off while waiting out the ownership window, not resuming (#197)")
-			return
+			return false
 		}
-		// A remote Next/Previous that came in while waiting re-attaches the
-		// speaker itself (HardwareSkip), and its own recovery net covers a box
-		// that does not come back. The INVALID_SOURCE flap the key causes looks
-		// exactly like the idle speaker this path recovers, so without this the
-		// drop that armed the wait (the PREVIOUS play being torn down by the
-		// key press) recalled the key on top of the skip: the engine was caught
-		// between two tracks, the recall fell back to a full reload, and the
-		// skip took 27 s instead of a few (v1.20.1 release test, Portable,
-		// 2026-12-19, skip 13 s after a Spotify key press).
-		if s.hardwareSkipAfter(waitStart) {
-			s.logger.Info("re-push: a remote skip started while waiting out the ownership window, it re-attaches the speaker itself")
-			return
+	}
+	// From here on the decision is made, on readings that take more than a
+	// second on a slow speaker. What comes in meanwhile is compared with this
+	// moment right before the push.
+	decideAt := s.skipOriginNow()
+	// This look may have been armed by an older drop, one whose ownership
+	// window it waited out above. When the speaker let go again just now, that
+	// is a drop of its own (a remote key tears the stream down before STR hears
+	// of the key) and gets the same wait.
+	if _, at := s.playStatusLog.lastDetach(); !at.IsZero() {
+		if remain := rePushSettle - time.Since(at); remain > 0 && remain <= rePushSettle {
+			time.Sleep(remain)
 		}
 	}
 	standby, busy, buffering := s.boxPlayStateDetail()
 	if standby {
 		s.logger.Info("re-push: box went to standby, not resuming (treated as user power-off)")
-		return
+		return false
 	}
 	if busy {
 		// Playing or paused again, or the user switched: this is a recovery, so
@@ -2018,7 +2025,7 @@ func (s *Server) maybeRePush() {
 		// still trying.
 		if !buffering {
 			s.play.resetRePushes()
-			return
+			return false
 		}
 		// A box that let go of the stream but still shows BUFFERING used to
 		// end here without a word. A stereo pair whose follower could not
@@ -2028,7 +2035,7 @@ func (s *Server) maybeRePush() {
 		s.logger.Warn("re-push: the speaker dropped the stream but is still buffering, not playing",
 			"standby", standby, "busy", busy, "buffering", buffering)
 		s.rescueStuckSpotifyBuffering()
-		return
+		return false
 	}
 
 	// The user switching to one of the speaker's OWN sources looks exactly like
@@ -2057,7 +2064,7 @@ func (s *Server) maybeRePush() {
 	// it alone" would quietly disable the recovery this whole path exists for.
 	if src := s.boxSourceNow(); !resumeSafeSource(src) {
 		s.logger.Info("re-push: not resuming, the speaker is on a source the user chose", "source", src)
-		return
+		return false
 	}
 
 	// A speaker that has just JOINED a group looks exactly like one whose
@@ -2094,16 +2101,37 @@ func (s *Server) maybeRePush() {
 	if changed, age := s.zoneJustChanged(); changed {
 		s.logger.Info("re-push: not resuming, the speaker's group changed a moment ago (that is not a dropped stream)",
 			"ago", age.Round(time.Millisecond).String())
-		return
+		return false
 	}
 	if standDown, why := s.zonePushWouldFightGroup(); standDown {
 		s.logger.Info("re-push: not resuming, " + why)
-		return
+		return false
+	}
+
+	// The readings above are old by now: a skip re-attached a Portable 20 ms
+	// after the play state was read as idle, and the recall 1.2 s later took
+	// the song that had just begun away again (2027-01-01, two of eight skips).
+	// A key on the speaker only stamps its play at the press; the stream is on
+	// record later.
+	if s.playedOver(decideAt) || s.standbyStop.userPlayedAfter(decideAt.at) ||
+		s.userStoppedAfter(decideAt.at) || s.StandbyStoppedAfter(decideAt.at) {
+		s.logger.Info("re-push: something newer came in while checking the speaker, not resuming")
+		return false
+	}
+	// A skip during STR's pause tears the source down, so the speaker reads as
+	// idle and no longer as paused. Any start of the music ends this pause.
+	if s.spotifyPauseStands != nil && s.spotifyPauseStands() && strings.Contains(s.play.currentURL(), "spotify/stream") {
+		s.logger.Info("re-push: the speaker is paused on purpose, leaving it paused")
+		return false
+	}
+	if why := s.spotifyComingBack(look); why != "" {
+		s.logger.Info("re-push: not recalling now, looking again shortly", "why", why, "look", look+1)
+		return true
 	}
 
 	lp, gaveUp, ok := s.play.nextRePush()
 	if !ok {
-		return
+		return false
 	}
 	// Every guard above has passed: no deliberate stop, no power-off, no fresh
 	// play, the speaker is on and idle on a source STR serves, and no group
@@ -2125,7 +2153,7 @@ func (s *Server) maybeRePush() {
 		// fix for the runaway that re-armed forever and starved the control port.
 		s.logger.Warn("re-push: stream keeps dropping, giving up for good (likely a dead/moved URL); not retrying until a new play",
 			"url", lp.boxURL, "attempts", maxRePushes)
-		return
+		return false
 	}
 	boxURL, title, art, mime, n := lp.boxURL, lp.title, lp.art, lp.mime, lp.rePushes
 
@@ -2139,7 +2167,7 @@ func (s *Server) maybeRePush() {
 		s.play.markFailed()
 		s.logger.Info("re-push: not resuming, the media server answered this address with an error a moment ago",
 			"url", boxURL, "status", code)
-		return
+		return false
 	}
 
 	// A Spotify preset goes back through the clean slot recall, not through the
@@ -2157,14 +2185,14 @@ func (s *Server) maybeRePush() {
 		// A start the speaker never played is begun again from its start,
 		// not resumed where the engine streamed it to (#2228).
 		s.recallSlotClean(s.restartIfUnheardAfterDetach(rctx, slot, "re-push"), slot)
-		return
+		return false
 	}
 	// A Spotify stream with no preset behind it is app-driven Connect playback.
 	// The Spotify app owns that session and knows where it was; STR pushing a
 	// slot it does not have would be a guess.
 	if strings.Contains(boxURL, "spotify/stream") {
 		s.logger.Info("re-push: box dropped an app-driven Spotify session, leaving it to the Spotify app", "attempt", n)
-		return
+		return false
 	}
 
 	s.logger.Info("re-push: box dropped the stream while idle, resuming", "url", boxURL, "attempt", n, "max", maxRePushes)
@@ -2176,7 +2204,7 @@ func (s *Server) maybeRePush() {
 	// already playing.
 	if _, busy := s.boxPlayState(); busy {
 		s.logger.Info("re-push: box started playing while waiting for the command slot, standing down")
-		return
+		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
@@ -2189,6 +2217,44 @@ func (s *Server) maybeRePush() {
 	if err != nil {
 		s.logger.Warn("re-push failed", "err", err, "url", boxURL)
 	}
+	return false
+}
+
+const (
+	// rePushSettle is how long a drop is left alone before the first look.
+	rePushSettle = 2 * time.Second
+	// rePushAttachGrace is how long a speaker that holds the Spotify stream
+	// again gets to start playing it. The engine can take several seconds to
+	// fetch the song, and the speaker reads as idle until then.
+	rePushAttachGrace = 10 * time.Second
+	// rePushMaxLooks bounds the looks of one drop, whatever keeps coming back.
+	rePushMaxLooks = 15
+)
+
+// spotifyComingBack says why a speaker that reads as idle needs no recall of
+// its Spotify stream yet, or "" when nothing is bringing it back:
+//
+//   - a skip is under way: it re-attaches the speaker itself, and its own
+//     recovery recalls the key, on the song skipped to, if that fails. A
+//     recall on top of it catches the engine between two songs, falls back to a
+//     full reload and made one skip take 27 s (v1.20.1 release test);
+//   - the speaker holds the stream again and has not had the time to play.
+//
+// Both only put the recovery off: the next look finds the speaker playing, or
+// brings back one that stayed silent.
+func (s *Server) spotifyComingBack(look int) string {
+	if look >= rePushMaxLooks || !strings.Contains(s.play.currentURL(), "spotify/stream") {
+		return ""
+	}
+	if s.spotifySkipsOpen.Load() > 0 {
+		return "a skip is under way"
+	}
+	if s.spotifyLastAttach != nil {
+		if at, attached := s.spotifyLastAttach(); attached && time.Since(at) < rePushAttachGrace {
+			return "the speaker holds the stream again"
+		}
+	}
+	return ""
 }
 
 // icyDisplayPushEnabled is the dev/test override for the display-track

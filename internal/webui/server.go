@@ -499,8 +499,12 @@ type Server struct {
 	// spotifySkipSeq counts the Spotify skips handed to the queue, so a skip's
 	// recovery (spotifyRecoverAfterSkip) can tell that a newer press came in
 	// while it waited.
-	spotifySkipSeq  atomic.Uint64
-	spotifySkipOnce sync.Once
+	spotifySkipSeq atomic.Uint64
+	// spotifySkipsOpen counts the skips still under way: waiting for the
+	// worker, or issued and not yet checked by their recovery
+	// (spotifyRecoverAfterSkip). The drop recovery keeps off meanwhile.
+	spotifySkipsOpen atomic.Int32
+	spotifySkipOnce  sync.Once
 	// spotifyHeardPrev is Back on a Spotify playlist, from the remote and
 	// the apps alike: the song before inside the first seconds heard, a
 	// restart later (#1678, #1797, spotify HeardPrev). nil falls back to

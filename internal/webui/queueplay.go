@@ -2247,9 +2247,11 @@ func (s *Server) enqueueSpotifySkip(req spotifySkipReq) {
 	})
 	s.spotifySkipSeq.Add(1)
 	req.origin = s.skipOriginNow()
+	s.spotifySkipsOpen.Add(1)
 	select {
 	case s.spotifySkipCh <- req:
 	default:
+		s.spotifySkipsOpen.Add(-1)
 		s.logger.Info("spotify skip: queue full, extra press dropped", "forward", req.forward)
 	}
 }
@@ -2292,6 +2294,7 @@ func (s *Server) spotifySkipWorker() {
 		forward := req.forward
 		if s.playedOver(req.origin) {
 			s.logger.Info("spotify skip: something newer was started meanwhile, dropping the skip", "forward", forward)
+			s.spotifySkipsOpen.Add(-1)
 			continue
 		}
 		err := s.runSpotifySkip(req)
@@ -2312,6 +2315,7 @@ func (s *Server) spotifySkipWorker() {
 			}
 			s.spotifyRecoverAfterSkip(req.origin)
 		}
+		s.spotifySkipsOpen.Add(-1) // the recovery counts for itself
 	}
 }
 
@@ -2577,7 +2581,9 @@ func (s *Server) spotifyRecoverAfterSkip(origin skipOrigin) {
 		}
 		return false
 	}
+	s.spotifySkipsOpen.Add(1)
 	go func() {
+		defer s.spotifySkipsOpen.Add(-1)
 		time.Sleep(first)
 		if standDown() {
 			return
@@ -2727,14 +2733,6 @@ func (s *Server) appSpotifyForSkip(ctx context.Context) bool {
 func (s *Server) lastPlayedAppSpotify() bool {
 	return s.spotifySkip != nil && s.currentSpotifySlot() == 0 && (s.queue == nil || !s.queue.isActive()) &&
 		strings.Contains(s.play.currentURL(), "spotify/stream")
-}
-
-// hardwareSkipAfter reports whether a remote Next/Previous on a Spotify key
-// (HardwareSkip) started after t.
-func (s *Server) hardwareSkipAfter(t time.Time) bool {
-	s.skipRepushMu.Lock()
-	defer s.skipRepushMu.Unlock()
-	return !s.hwSkipAt.IsZero() && s.hwSkipAt.After(t)
 }
 
 // reattachAfterHardwareSkip re-points the box at the SAME slot stream after
