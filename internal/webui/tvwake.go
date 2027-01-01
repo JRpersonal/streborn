@@ -160,17 +160,17 @@ func (w *tvWake) source(from, account, to string, now time.Time) (b tvReturn, wh
 	b = tvReturn{account: account, station: woke.station, offAt: woke.at, wokeAt: wokeAt, backAt: now,
 		changes: w.changes, wakeToSwitch: now.Sub(wokeAt)}
 	inGap := b.wakeToSwitch >= tvWakeBackMin && b.wakeToSwitch <= tvWakeBackMax
-	// A power-off too long ago or not seen (the agent restarted) leaves open
-	// whose switch it was, and the doubt goes against selecting the TV. Without
-	// a radio before the power-off there is nothing the speaker could resume.
-	b.keepFromStop = inGap && (woke.at.IsZero() || woke.station != "")
+	// Whatever is missing below leaves open whose switch it was, and the doubt
+	// goes against selecting the TV. That includes an unknown station: after an
+	// agent restart only the source is known until the next radio document.
+	b.keepFromStop = inGap
 	if woke.at.IsZero() {
 		return b, "STR did not see the speaker being switched off", true
 	}
 	b.offToWake = wokeAt.Sub(woke.at)
 	switch {
 	case woke.station == "":
-		why = "no radio station played when it was switched off"
+		why = "no radio station is known to have played when it was switched off"
 	case b.offToWake > tvWakeOffMax:
 		why = "it was off for longer than before any measured switch of the speaker's own"
 	case !inGap:

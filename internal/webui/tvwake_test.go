@@ -238,7 +238,7 @@ func TestTVWakeNamesTheDoubt(t *testing.T) {
 			b.to("PRODUCT")
 			time.Sleep(2400 * time.Millisecond)
 			b.radio(tvTestStation)
-		}, "no radio station played"},
+		}, "no radio station is known"},
 		{"the radio was stopped long before", func(_ *testing.T, b *soundbar) {
 			b.radio(tvTestStation)
 			b.s.NoteBoxNowPlaying([]byte(nowPlayingXML("LOCAL_INTERNET_RADIO", "STOP_STATE", tvTestStation, "")))
@@ -248,7 +248,7 @@ func TestTVWakeNamesTheDoubt(t *testing.T) {
 			b.to("PRODUCT")
 			time.Sleep(2400 * time.Millisecond)
 			b.radio(tvTestStation)
-		}, "no radio station played"},
+		}, "no radio station is known"},
 		{"power-off not seen", func(_ *testing.T, b *soundbar) {
 			b.to("PRODUCT")
 			time.Sleep(2400 * time.Millisecond)
@@ -389,6 +389,11 @@ func TestTVWakeWhatStopHandsBack(t *testing.T) {
 		time.Sleep(back)
 		b.radio(tvTestStation)
 	}
+	offThenWake := func(b *soundbar, back time.Duration) {
+		b.to("STANDBY")
+		time.Sleep(5 * time.Second)
+		unseen(b, back)
+	}
 	// viaInvalid passes a moment without a source on the way to next.
 	viaInvalid := func(b *soundbar, next string) {
 		time.Sleep(2 * time.Second)
@@ -422,13 +427,37 @@ func TestTVWakeWhatStopHandsBack(t *testing.T) {
 		{"power-off not seen, too early", func(b *soundbar) { unseen(b, time.Second) }, 1, "did not see"},
 		{"power-off not seen, too late", func(b *soundbar) { unseen(b, 4*time.Second) }, 1, "did not see"},
 		{"too late", func(b *soundbar) { b.tvWakes(5*time.Second, 4*time.Second) }, 1, "did not come when"},
-		// No radio before the power-off: nothing the speaker could resume.
+		// No station known at the power-off: it may have been the speaker all
+		// the same.
 		{"no radio before", func(b *soundbar) {
 			b.source = "PRODUCT"
-			b.to("STANDBY")
-			time.Sleep(5 * time.Second)
-			unseen(b, back)
-		}, 1, "no radio station played"},
+			offThenWake(b, back)
+		}, 0, "no radio station is known"},
+		{"agent restarted while the radio played", func(b *soundbar) {
+			// The bus is seeded with the source alone, no radio document.
+			b.source = "LOCAL_INTERNET_RADIO"
+			offThenWake(b, back)
+		}, 0, "no radio station is known"},
+		{"the radio was stopped before the power-off", func(b *soundbar) {
+			b.radio(tvTestStation)
+			b.s.NoteBoxNowPlaying([]byte(nowPlayingXML("LOCAL_INTERNET_RADIO", "STOP_STATE", tvTestStation, "")))
+			time.Sleep(3 * time.Second)
+			offThenWake(b, back)
+		}, 0, "no radio station is known"},
+		{"the radio played over UPnP", func(b *soundbar) {
+			b.source = "UPNP"
+			offThenWake(b, back)
+		}, 0, "no radio station is known"},
+		{"no source for a moment before the power-off", func(b *soundbar) {
+			b.radio(tvTestStation)
+			time.Sleep(time.Minute)
+			b.to("INVALID_SOURCE")
+			offThenWake(b, back)
+		}, 0, "no radio station is known"},
+		{"no station known, too late", func(b *soundbar) {
+			b.source = "LOCAL_INTERNET_RADIO"
+			offThenWake(b, 4*time.Second)
+		}, 1, "no radio station is known"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
