@@ -213,7 +213,7 @@ func (s *Server) haltDeferredPushLocked(label string, d *deferredResume, wake de
 	}
 	// A station, an input or a stream of somebody else's is not ours to stop.
 	// The read takes a moment, and a key does not wait for it.
-	why, _ := s.speakerTakenSinceWake(d.boxURL, true)
+	why, _ := s.speakerTakenSinceWake(d.boxURL, time.Time{})
 	if why == "" && s.newerPlaySince(readAt) {
 		why = "a newer play was started"
 	}

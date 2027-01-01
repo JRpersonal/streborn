@@ -111,8 +111,7 @@ func (s *Server) ResumeLastPlay() {
 	}
 	// Crash-loop guard (#381): when the last attempts all ended in a reboot
 	// before playback stabilised, the persisted stream itself is the prime
-	// suspect for crashing the box. Stand down BEFORE the wake call below so a
-	// guarded box is not even woken. A manual play re-arms via setLastPlay.
+	// suspect for crashing the box. A manual play re-arms via setLastPlay.
 	if s.autoResumeBlocked() {
 		s.logger.Warn("wake resume: standing down, the last automatic resumes each ended in a reboot before playback stabilised (crash-loop guard, #381); press a preset key or start playback from the app to re-enable")
 		return
@@ -166,7 +165,11 @@ func (s *Server) ResumeLastPlay() {
 		// fires on a power-on, but the box can also reach standby again right
 		// after, so settle then read the real state. A key or a source change
 		// starts the settle again: a push must not meet a quick off.
+		// The two stop guards below look back a few seconds only, which the
+		// settle can outlast, so they are asked before it as well.
+		bounced, stopped := s.standbyStoppedRecently(), s.userStoppedRecently()
 		s.waitDeferredQuiet(wake.at, s.resumeTimes().wakeSettle)
+		wake.drops = s.deferredDropsNow()
 		var priorRead boxReading
 		select {
 		case priorRead = <-priorCh:
@@ -186,7 +189,7 @@ func (s *Server) ResumeLastPlay() {
 		// at this settle point, so the standby && !busy guard below missed and STR
 		// woke the box back on (deqw, ST20 #197: "turns back on and continues
 		// playing music").
-		if s.standbyStoppedRecently() {
+		if bounced || s.standbyStoppedRecently() {
 			s.logger.Info("wake resume: standby bounce detected (box just powered off STR's source), not resuming (#197)")
 			return
 		}
@@ -236,7 +239,7 @@ func (s *Server) ResumeLastPlay() {
 		// stand down, keeping the user-stop intact so the parallel auto re-push does
 		// not pull the box back up either. A real power-on hours later has no recent
 		// stop, so it still resumes.
-		if s.userStoppedRecently() {
+		if stopped || s.userStoppedRecently() {
 			s.logger.Info("wake resume: a deliberate stop immediately preceded this wake (power-off bounce), not resuming")
 			return
 		}
@@ -247,6 +250,7 @@ func (s *Server) ResumeLastPlay() {
 		// restoring its selection while awake). Never wake a box the user just
 		// turned off, and leave the user-stop suppression intact so the parallel
 		// auto-re-push does not pull it back up either.
+		readAt := time.Now()
 		if standby, busy := s.boxPlayState(); standby && !busy {
 			s.logger.Info("wake resume: box is in standby (deliberate power-off), not resuming")
 			return
@@ -257,13 +261,19 @@ func (s *Server) ResumeLastPlay() {
 		// (resumenet.go). Wait for the network first; a wait long enough to
 		// let the listener act re-asks the guards that could have changed.
 		if waited, _ := s.waitResumeNetwork("wake resume", boxURL); waited > 0 {
+			// The guards below look at the speaker anew.
+			readAt, wake.drops = time.Now(), s.deferredDropsNow()
 			if s.resumeOvertakenWhileWaiting("wake resume", time.Now().Add(-waited)) {
 				return
 			}
 		}
 
-		readAt := time.Now()
-		wake.drops = s.deferredDropsNow()
+		// The network check alone can take seconds.
+		if s.wentOffSince(readAt) || s.deferredDropsNow() != wake.drops {
+			s.logger.Info("wake resume: the speaker was switched off or stopped meanwhile, not resuming")
+			return
+		}
+
 		// Genuine power-on: an explicit "play it again", so drop the recent
 		// user-stop (the power-off emitted STOP_STATE) that would otherwise
 		// suppress this resume and the auto-re-push.
@@ -271,11 +281,6 @@ func (s *Server) ResumeLastPlay() {
 		s.lastUserStop = time.Time{}
 		s.lastUserStopMu.Unlock()
 
-		if s.boxHost != "" {
-			wctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-			_ = boxcli.WakeAndWait(wctx, s.boxHost, 6*time.Second, s.logger)
-			cancel()
-		}
 		// Box already playing? Then this DO_NOT_RESUME came from STR waking the
 		// box for a preset press (not a bare power-on), and that press already
 		// started playback. Skip so we do not re-push the same stream and cause a
@@ -302,6 +307,10 @@ func (s *Server) ResumeLastPlay() {
 				"captured", boxURL, "current", lastPlayURL(cur))
 			return
 		}
+		if s.resumedSince(wake.at) {
+			s.logger.Info("wake resume: the reconnect recovery has started the station already, standing down")
+			return
+		}
 		// Count the attempt and persist BEFORE the push: if this stream crashes
 		// the box, the incremented count is what the next boot loads (#381).
 		s.noteAutoResumeAttempt()
@@ -326,6 +335,12 @@ func (s *Server) ResumeLastPlay() {
 		// theirs and is never overwritten.
 		s.applyStartVolume("wake resume")
 	}()
+}
+
+// resumedSince reports that a resume pushed since t. The caller holds boxCmdMu.
+func (s *Server) resumedSince(t time.Time) bool {
+	_, at := s.play.resumeGuard()
+	return at.After(t)
 }
 
 // resumeIsStale reports whether a resume target captured at the START of a
@@ -406,6 +421,12 @@ func (s *Server) RecoverAfterReconnect() {
 		s.logger.Info("reconnect recovery: box just dropped to standby, not resuming (#197)")
 		return
 	}
+	// One resume per wake, as in ResumeLastPlay.
+	wake := s.wakeNow()
+	if s.deferredOwnsWake() {
+		go s.resumeDeferred(wake)
+		return
+	}
 	// The strict age gate depends on WHAT the box is stuck on and is applied
 	// below once the selection is known (reconnectResumeWindow); here only the
 	// generous outer bound shared with the power-on resume applies.
@@ -467,6 +488,10 @@ func (s *Server) RecoverAfterReconnect() {
 		if resumeIsStale(boxURL, capturedTS, cur) {
 			s.logger.Info("reconnect recovery: a newer play started while this recovery waited, standing down",
 				"captured", boxURL, "current", lastPlayURL(cur))
+			return
+		}
+		if s.resumedSince(wake.at) {
+			s.logger.Info("reconnect recovery: the power-on resume has started the station already, standing down")
 			return
 		}
 		// Count the attempt and persist BEFORE the push: if this stream crashes

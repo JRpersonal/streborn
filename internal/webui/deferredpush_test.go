@@ -554,12 +554,16 @@ func TestRestoredIsLoggedOnlyWhenTheSpeakerPlays(t *testing.T) {
 
 // powerOn is both resumes running on one power-on, as the agent starts them.
 func (r *pushRig) powerOn(hold time.Duration) {
+	r.powerOnWith(hold, func(context.Context, string) (bool, string) { return true, "" })
+}
+
+func (r *pushRig) powerOnWith(hold time.Duration, network func(context.Context, string) (bool, string)) {
 	timing := productionResumeTiming
 	timing.wakeSettle = hold
 	r.s.resumeTiming = &timing
 	r.s.deferredTimes = &deferredTiming{hold: hold, taken: time.Minute}
 	r.s.boxHost = "" // no wake call
-	r.s.resumeNetProbeFn = func(context.Context, string) (bool, string) { return true, "" }
+	r.s.resumeNetProbeFn = network
 	r.s.playStateFn = func() (standby, busy bool) {
 		np := r.box.state()
 		return np.Source == "STANDBY", false
@@ -622,17 +626,27 @@ func TestAQuickOffMeetsNoPowerOnResume(t *testing.T) {
 // buffering can be the firmware stuck on its last selection.
 func TestTheDeferredResumeLeavesAStationThatIsBeingFetched(t *testing.T) {
 	t.Parallel()
-	for _, fetched := range []bool{true, false} {
+	buffering := nowPlayingSnapshot{Source: "UPNP", Location: boxurl.StreamSlot(1), PlayStatus: "BUFFERING_STATE"}
+	for _, tc := range []struct {
+		fetched bool
+		on      nowPlayingSnapshot
+		plays   int
+	}{
+		{true, buffering, 0},
+		{false, buffering, 1},
+		{true, nowPlayingSnapshot{Source: "INVALID_SOURCE"}, 1}, // fetched and closed again
+		{true, nowPlayingSnapshot{Source: "UPNP", PlayStatus: "STOP_STATE"}, 1},
+	} {
 		r := newPushRig(t)
-		r.box.play(nowPlayingSnapshot{Source: "UPNP", Location: boxurl.StreamSlot(1), PlayStatus: "BUFFERING_STATE"})
+		r.box.play(tc.on)
 		at := time.Now().Add(-time.Hour)
-		if fetched {
+		if tc.fetched {
 			at = time.Now().Add(time.Minute)
 		}
 		r.s.streamActivityFn = func() (time.Time, time.Time) { return at, time.Time{} }
 		r.s.RunDeferredResume()
-		if n := r.plays(); (n == 0) != fetched {
-			t.Errorf("fetched %v: %d Play", fetched, n)
+		if n := r.plays(); n != tc.plays {
+			t.Errorf("fetched %v, on %s: %d Play, want %d", tc.fetched, tc.on.Source, n, tc.plays)
 		}
 	}
 }
@@ -652,5 +666,76 @@ func TestTheDeferredResumeRunsOnALateBusReport(t *testing.T) {
 	settled()
 	if n := r.plays(); n == 0 || r.armed() {
 		t.Errorf("%d Play, armed %v; want the station", n, r.armed())
+	}
+}
+
+// Switched off while the network is checked, which can take seconds on its own.
+func TestPowerOnResumeHearsASwitchOffDuringTheNetworkCheck(t *testing.T) {
+	t.Parallel()
+	r := newPushRig(t)
+	r.s.dropDeferredResume("test")
+	r.powerOnWith(20*time.Millisecond, func(context.Context, string) (bool, string) {
+		time.Sleep(clockTick)
+		r.goesOff()
+		r.s.NoteUserStop()
+		r.comesBack() // whatever the speaker reads afterwards
+		return true, ""
+	})
+	time.Sleep(500 * time.Millisecond)
+	if acts, _ := r.rec.snapshot(); len(acts) != 0 || !r.s.userStoppedRecently() {
+		t.Errorf("calls %v, stop still known %v", acts, r.s.userStoppedRecently())
+	}
+}
+
+// A stop right before the wake is the power-off bounce, also when the wait
+// outlasts the window the stop guards look back.
+func TestPowerOnResumeRemembersAStopFromBeforeItsWait(t *testing.T) {
+	t.Parallel()
+	var almostOver time.Time
+	for name, stop := range map[string]func(s *Server){
+		"standby": func(s *Server) {
+			s.standbyStop.mu.Lock()
+			s.standbyStop.lastStop = almostOver
+			s.standbyStop.mu.Unlock()
+		},
+		"stop": func(s *Server) { s.lastUserStopMu.Lock(); s.lastUserStop = almostOver; s.lastUserStopMu.Unlock() },
+	} {
+		r := newPushRig(t)
+		r.s.dropDeferredResume("test")
+		almostOver = time.Now().Add(-5700 * time.Millisecond)
+		stop(r.s)
+		r.powerOn(500 * time.Millisecond)
+		time.Sleep(900 * time.Millisecond)
+		if acts, _ := r.rec.snapshot(); len(acts) != 0 {
+			t.Errorf("%s: calls %v", name, acts)
+		}
+	}
+}
+
+// The bus reconnects during the wake: the reconnect recovery and the other
+// resumes start the station once, whichever of them is first.
+func TestAReconnectDuringTheWakeStartsTheStationOnce(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		armed bool
+		hold  time.Duration // the recovery looks after 2 s
+	}{
+		"armed":                        {true, 200 * time.Millisecond},
+		"the power-on resume first":    {false, 1500 * time.Millisecond},
+		"the reconnect recovery first": {false, 2500 * time.Millisecond},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newPushRig(t)
+			if !tc.armed {
+				r.s.dropDeferredResume("test")
+			}
+			r.powerOn(tc.hold)
+			r.s.RecoverAfterReconnect()
+			time.Sleep(3500 * time.Millisecond)
+			if n := r.plays(); n != 1 {
+				t.Errorf("%d Play", n)
+			}
+		})
 	}
 }

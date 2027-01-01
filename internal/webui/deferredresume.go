@@ -225,16 +225,13 @@ func (s *Server) resumeDeferred(wake deferredWake) {
 		return
 	}
 	readAt := time.Now()
-	why, unsure := s.speakerTakenSinceWake(d.boxURL, false)
+	why, unsure := s.speakerTakenSinceWake(d.boxURL, wake.at)
 	if unsure != "" {
 		// Never power it on (#487): on scm firmware a push does. The next
 		// switch-on brings the station.
 		s.keepDeferredResume(d, wake.drops)
 		s.logger.Info("deferred resume: not pushing, the speaker may be off", "because", unsure)
 		return
-	}
-	if why == "" && s.fetchedSince(wake.at) {
-		why = "it fetches a stream already"
 	}
 	if why != "" {
 		s.logger.Info("deferred resume: the speaker was given something else to play, standing down", "why", why)
@@ -320,9 +317,11 @@ func (s *Server) deferredDropsNow() uint64 {
 // UPnP stream other than ours that is running belongs to whoever sent it. A
 // speaker that does not answer does not lose the resume either.
 // unsure says why nothing may be pushed to it although nothing else was chosen:
-// it is in standby, or did not answer twice and may be. pushed: the resume has
-// been pushed, so the dropped stream playing is its own doing.
-func (s *Server) speakerTakenSinceWake(boxURL string, pushed bool) (why, unsure string) {
+// it is in standby, or did not answer twice and may be. The dropped stream
+// itself counts when it plays, or buffers on a fetch since wokeAt: bare buffering
+// can be the firmware stuck on its last selection. Zero wokeAt: the resume has
+// pushed it, so that is its own doing.
+func (s *Server) speakerTakenSinceWake(boxURL string, wokeAt time.Time) (why, unsure string) {
 	np, err := s.readBoxNowWithin(deferredResumeReadBudget)
 	if err != nil {
 		np, err = s.readBoxNowWithin(deferredResumeReadBudget)
@@ -340,7 +339,7 @@ func (s *Server) speakerTakenSinceWake(boxURL string, pushed bool) (why, unsure 
 	if loc := np.Location(); loc != "" && np.IsBusy() && !sameStream(loc, boxURL) {
 		return "another stream is playing", ""
 	}
-	if !pushed && np.Source == "UPNP" && np.Status() == "PLAY_STATE" {
+	if !wokeAt.IsZero() && np.Source == "UPNP" && (np.Status() == "PLAY_STATE" || np.IsBusy() && s.fetchedSince(wokeAt)) {
 		return "it plays the station already", ""
 	}
 	return "", ""
