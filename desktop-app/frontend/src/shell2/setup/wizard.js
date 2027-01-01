@@ -50,6 +50,7 @@ import { hideShownPasswords } from '../../showpassword.js';
 import { FACTORY, findModel, paintFind, selectedCandidate } from './find.js';
 import { announceState, discoveryPhase } from '../state.js';
 import { installBusy, installIntroHTML, installNoteHTML, installOutcome, outcomeStepState } from './install.js';
+import { guardPresses } from './press.js';
 import { confirmHTML, confirmLiveText, confirmLoop, newStrHost, strSnapshot } from './confirm.js';
 import './setup.css';
 
@@ -85,7 +86,7 @@ export const SETUP_PLACES = Object.freeze([
   { classic: 'New or factory-reset card (data-kind=factory-reset)', place: 'find', how: '"not on the network yet" radio; clicks the classic card' },
   { classic: 'Factory help, setup mode hint, Bose app buttons and QR codes, macOS hint', place: 'find', how: '#setupTargetSection moved below the list, shown with that choice' },
   { classic: 'Setup network push panel (#setupAPPushPanel)', place: 'find', how: 'inside the moved #setupTargetSection' },
-  { classic: 'Network install hero: name, language, time zone, Wi-Fi, hidden network, show password, Install (#setupPrimaryAction)', place: 'install', how: 'moved' },
+  { classic: 'Network install hero: name, language, time zone, Wi-Fi, hidden network, show password, Install (#setupPrimaryAction)', place: 'install', how: 'moved; its Install button stands in the footer' },
   { classic: '"Already runs STR" hero with Speaker settings (#setupStrSettings)', place: 'find', how: 'the STR rows open the speaker page' },
   { classic: 'Install progress, wait, failure, SSH repair, failure report, logs, firmware guide (#setupResult)', place: 'install', how: 'moved; to Confirm once the install is through' },
   { classic: 'Stereo pair question before the install (#setupResult)', place: 'install', how: 'moved with #setupResult' },
@@ -183,6 +184,15 @@ export function checkRoute(result) {
   return 'network';
 }
 
+// footInstalls: whether the Install step's button (the classic
+// #setupHeroInstall) stands in the footer, which is always in sight. Under the
+// form it sat below the fold of the default window. In the stick's route the
+// footer stays without it: there the stick is the way on.
+export function footInstalls({ step = '', route = 'network', missing = false, kind = '' } = {}) {
+  return step === 'install' && route === 'network' && !missing
+    && !installBusy(kind) && kind !== 'done' && kind !== 'stick';
+}
+
 // ---- pure models -----------------------------------------------------------
 
 // stepperModel: one entry per step. outcome holds what a step reached
@@ -238,6 +248,8 @@ const W = {
   // The STR speakers known when the install started (confirm.js strSnapshot).
   strAtStart: { hosts: new Set(), ids: new Set() },
   sig: {},
+  // The chosen speaker is not on the network right now (the Install step).
+  missing: false,
   bypass: false,
   // Search again on Find (phase 5): running, and what it came back with.
   search: { busy: false, result: '' },
@@ -328,9 +340,40 @@ function mount(view) {
   for (const n of [nodes.result, nodes.stick, nodes.awaitPanel]) body.appendChild(n);
   view.classList.add('w2-on');
   W.strAtStart = strHosts();
+  // Before every other click listener of the wizard.
+  const ask = document.getElementById('warnModal');
+  pressChanged = guardPresses([root, ask].filter(Boolean), {
+    meaning: footMeaning, placeOf: footPlace, active: () => state.view === 'setup' && !!state.ui2Shell,
+  });
   wire(root);
   observeInstall(nodes.result, nodes.awaitPanel);
+  // The classic card is drawn anew for another speaker, with a new button.
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(placeInstallButton).observe(nodes.primary, { childList: true });
+    // Every redraw, also the one hero.js does itself: its button turns from
+    // "Check again" into "Install".
+    const redrawn = new MutationObserver(() => pressChanged());
+    redrawn.observe(root, { childList: true, subtree: true });
+    if (ask) redrawn.observe(ask, { attributes: true, attributeFilter: ['class'] });
+  }
   document.addEventListener('click', leaveGuard, true);
+}
+
+// footMeaning names what the wizard's buttons do right now (press.js).
+let pressChanged = () => {};
+function footMeaning() {
+  const foot = byId('w2Foot');
+  const acts = foot ? [...foot.querySelectorAll('.w2-act')].map((b) => b.dataset.act) : [];
+  const hero = document.getElementById('setupHeroInstall');
+  // The dialog that asks before a firmware update can open under the pointer.
+  const ask = document.getElementById('warnModal');
+  return [W.step, W.installKind, ask && !ask.classList.contains('hidden') ? 'ask' : '', W.confirm.status, acts.join(), hero && hero.classList.contains('btn-primary') ? 'install' : ''].join('|');
+}
+
+// footPlace: each end of the footer is one place, however wide its button is.
+function footPlace(el) {
+  const end = el && el.closest ? el.closest('#w2Foot .w2-foot-left, #w2Foot .w2-foot-right') : null;
+  return end ? end.className : '';
 }
 
 function wire(root) {
@@ -659,10 +702,25 @@ function evaluateInstall() {
     { finishing: t('setup.installUpdateFinishing'), done: t('setup.installDone') },
   );
   if (kind === W.installKind) return;
+  const before = W.installKind;
   W.installKind = kind;
   if (kind === 'done') { goConfirm(); return; }
   W.outcome.install = outcomeStepState(kind);
   paint();
+  if (W.route === 'network') showOutcome(before, kind);
+}
+
+// showOutcome brings what the install says into view. While it runs the form
+// is away (setup.css) and the progress stands right under the steps, so the
+// title takes the focus from the button that is gone. What ends it without an
+// install (a failure, a refusal) stands under the form, which is back.
+function showOutcome(before, kind) {
+  if (installBusy(kind)) {
+    if (!installBusy(before)) focusTitle();
+    return;
+  }
+  const note = kind ? byId('w2InstallNote') : null;
+  if (note && note.scrollIntoView) note.scrollIntoView({ block: 'start' });
 }
 
 function goConfirm() {
@@ -814,7 +872,9 @@ function paint() {
     setHTML('w2InstallIntro', W.installKind ? '' : installIntroHTML(W.route, name, missing));
     setHTML('w2InstallNote', installNoteHTML(W.installKind, name));
   }
+  W.missing = missing;
   W.root.classList.toggle('is-missing', missing);
+  W.root.classList.toggle('is-installing', W.step === 'install' && W.route === 'network' && installBusy(W.installKind));
   // On its own setup Wi-Fi the speaker needs the home Wi-Fi, not the stick.
   const setupWifi = W.installKind === 'failed' && (document.getElementById('setupResult') || { dataset: {} }).dataset.code === 'speaker-setup-wifi';
   if (W.installKind === 'failed' && !setupWifi) W.stickEarned = true;
@@ -918,8 +978,16 @@ function paintFoot(name) {
   // button it was on (a hint that changed, Install unlocking under it).
   const foot = byId('w2Foot');
   const ae = typeof document !== 'undefined' ? document.activeElement : null;
-  const had = foot && ae && foot.contains(ae) && ae.dataset ? ae.dataset.act : '';
-  setHTML('w2Foot', (left || right) ? `<div class="w2-foot-left">${left}</div><div class="w2-foot-right">${right}</div>` : '');
+  const onInstall = !!ae && ae.id === 'setupHeroInstall';
+  const had = !onInstall && foot && ae && foot.contains(ae) && ae.dataset ? ae.dataset.act : '';
+  const html = (left || right) ? `<div class="w2-foot-left">${left}</div><div class="w2-foot-right">${right}</div>` : '';
+  if (foot && W.sig.w2Foot !== html) {
+    // The one Install button lives on over a redraw of the footer.
+    homeInstallButton();
+    setHTML('w2Foot', html);
+  }
+  placeInstallButton();
+  if (onInstall && document.activeElement !== ae && ae.isConnected && !ae.disabled) ae.focus();
   if (had && foot && !foot.contains(document.activeElement)) {
     const b = foot.querySelector(`.w2-act[data-act="${had}"]`);
     if (b) b.focus();
@@ -927,6 +995,40 @@ function paintFoot(name) {
     // the keyboard inside the wizard instead of the page.
     else focusTitle();
   }
+}
+
+// The Install button is the classic card's own (#setupHeroInstall), moved like
+// every classic node here: its click, its words (the firmware recheck) and its
+// lock stay hero.js's. placeInstallButton puts it where footInstalls says,
+// homeInstallButton back into its card.
+function heroCard() {
+  return document.querySelector('#setupPrimaryAction .setup-hero[data-kind="stock"]');
+}
+
+function homeInstallButton() {
+  const foot = byId('w2Foot');
+  const parked = foot && foot.querySelector('#setupHeroInstall');
+  if (!parked) return;
+  const card = heroCard();
+  // The card is gone, or was drawn anew with a button of its own.
+  if (!card || card.querySelector('#setupHeroInstall')) { parked.remove(); return; }
+  card.insertBefore(parked, card.querySelector('#setupHeroFwNote'));
+}
+
+function placeInstallButton() {
+  const right = W.root && W.root.querySelector('#w2Foot .w2-foot-right');
+  if (!right || !footInstalls({ step: W.step, route: W.route, missing: W.missing, kind: W.installKind })) {
+    homeInstallButton();
+    return;
+  }
+  const card = heroCard();
+  const btn = card && card.querySelector('#setupHeroInstall');
+  if (!btn) {
+    if (!card) homeInstallButton();
+    return;
+  }
+  homeInstallButton();
+  right.appendChild(btn);
 }
 
 // ---- leaving mid-install ---------------------------------------------------

@@ -569,7 +569,7 @@ Nothing is written to NAND.
 | FAT32 helper | Custom Go tool (`cmd/winformat`) | Avoids elevation prompts and shell quoting around `diskutil` / `format`. |
 | Distribution | Portable `.exe` + `.zip` (Windows), `.dmg` via `hdiutil` (macOS), `.tar.gz` with a per-user `install.sh` (Linux) | No installer framework. The Windows build is code-signed with a Certum "Open Source" certificate in a dedicated `sign-windows` release job; the macOS app and the DMG are Developer ID signed and notarized by Apple in the macOS build job, each with its own stapled ticket. |
 | CI | GitHub Actions, all actions SHA-pinned | Build provenance via Sigstore (`actions/attest-build-provenance`). |
-| Verification | SHA256 + Sigstore attestations, plus a Certum code signature on Windows and Apple notarization on macOS | Signed Windows builds show a verified publisher, notarized macOS builds open without a Gatekeeper warning. The Verify page still documents both warnings, because SmartScreen keeps warning until the signature accrues reputation, and a build can ship without an Apple ticket when the notary service stalls. |
+| Verification | SHA256 + Sigstore attestations, plus a Certum code signature on Windows and Apple notarization on macOS | Signed Windows builds show a verified publisher, notarized macOS builds open without a Gatekeeper warning. The release page still says what to click when a warning appears, because SmartScreen keeps warning until the signature accrues reputation, and a build can ship without an Apple ticket when the notary service stalls. |
 
 ## Network ports
 

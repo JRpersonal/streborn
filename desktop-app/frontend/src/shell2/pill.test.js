@@ -18,6 +18,9 @@ describe('speakerPillKind precedence', () => {
   it('tells a first install from a repair on a stock speaker', () => {
     expect(speakerPillKind(tile({ stock: true }))).toBe('boseOriginal');
     expect(speakerPillKind(tile({ stock: true, strNotRunning: true }))).toBe('strNotRunning');
+    // "Ready for STR" is not true of a firmware the install refuses.
+    expect(speakerPillKind(tile({ stock: true, firmwareTooOld: true }))).toBe('firmwareFirst');
+    expect(speakerPillKind(tile({ stock: true, strNotRunning: true, firmwareTooOld: true }))).toBe('strNotRunning');
   });
   it('then playing, standby of the current speaker, stereo pair, nothing', () => {
     expect(speakerPillKind(tile({ playing: true, inStereoPair: true }))).toBe('playing');

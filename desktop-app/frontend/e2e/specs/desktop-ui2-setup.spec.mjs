@@ -18,6 +18,7 @@ import { onHost } from '../helpers/mockclient.mjs';
 import { en } from '../helpers/i18n.mjs';
 import { ROSTER, SETUP_CHECK, STOCK_BOX } from '../../testkit/demo-data.mjs';
 import { installOutcome } from '../../testkit/scenario.mjs';
+import { settled } from '../helpers/press.mjs';
 
 const LR = ROSTER.livingRoom;
 const BR = ROSTER.bedroom;
@@ -66,6 +67,7 @@ async function passCheck(page) {
   await expect(go).toHaveText(W('check.toInstall', { name: KITCHEN.friendlyName }));
   await expect(go).not.toHaveAttribute('aria-disabled', 'true');
   await stepState(page, 'check', 'done');
+  await settled(page);
   await go.click();
   await expect(page.locator('#w2PanelInstall')).toBeVisible();
 }
@@ -73,6 +75,7 @@ async function passCheck(page) {
 async function toInstall(page) {
   await openWizard(page);
   await chooseKitchen(page);
+  await settled(page);
   await foot(page, 'next').click();
   await expect(title(page)).toHaveText(W('title.check', { name: KITCHEN.friendlyName }));
   await stepState(page, 'find', 'done');
@@ -106,6 +109,7 @@ test.describe('UI 2.0 setup wizard', () => {
     await expect(page.locator('#w2NextHint')).toHaveText(W('find.chooseHint'));
     await expect(foot(page, 'next')).toHaveAttribute('aria-describedby', 'w2NextHint');
     // aria-disabled keeps it in the tab order with its reason; a press does nothing.
+    await settled(page);
     await foot(page, 'next').click({ force: true });
     await expect(title(page)).toHaveText(W('title.find'));
     await chooseKitchen(page);
@@ -128,6 +132,7 @@ test.describe('UI 2.0 setup wizard', () => {
     await expect(page.locator('#w2Onboard #setupAPPushPanel')).toBeAttached();
     await mock.expectCalled('ProbeSetupAP');
     await expect(page.locator('#w2Foot')).toContainText(W('find.factoryHint'));
+    await settled(page);
     await foot(page, 'stick').click();
     await expect(title(page)).toHaveText(W('title.install', { name: W('newSpeaker') }));
     await stepState(page, 'check', 'skipped');
@@ -135,6 +140,7 @@ test.describe('UI 2.0 setup wizard', () => {
     await expect(page.locator('#w2PanelInstall #drivesList')).toBeVisible();
     await expect(page.locator('#w2InstallIntro')).toContainText(W('install.introStick', { name: W('newSpeaker') }));
     // Back leads to Find, the choice kept.
+    await settled(page);
     await foot(page, 'back').click();
     await expect(title(page)).toHaveText(W('title.find'));
     await expect(radio(page, '__factory')).toBeChecked();
@@ -183,6 +189,7 @@ test.describe('UI 2.0 setup wizard', () => {
     ] });
     await openWizard(page);
     await radio(page, '__factory').check();
+    await settled(page);
     await foot(page, 'stick').click();
     const install = page.locator('#w2PanelInstall');
     await expect(install.locator('.drive-row')).toHaveCount(2);
@@ -192,6 +199,7 @@ test.describe('UI 2.0 setup wizard', () => {
     await install.locator('.drive-row').nth(1).click();
     await expect(install.locator('#setupGo')).toBeEnabled();
     await expect(install.locator('#updateInfo')).toBeHidden();
+    await settled(page);
     await foot(page, 'back').click();
     await expect(title(page)).toHaveText(W('title.find'));
     await expect(radio(page, '__factory')).toBeChecked();
@@ -204,6 +212,7 @@ test.describe('UI 2.0 setup wizard', () => {
     await expect(page.locator('#w2InstallIntro')).toContainText(W('install.introNetwork', { name: KITCHEN.friendlyName }));
     // Before the install the Bose original has no agent.
     await mock.resetCalls();
+    await settled(page);
     await page.locator('#setupHeroInstall').click();
     await mock.expectCalled('InstallSpeaker', { pred: onHost(KITCHEN.host), times: 1 });
     await expect(title(page)).toHaveText(W('title.done', { name: KITCHEN.friendlyName }));
@@ -223,6 +232,7 @@ test.describe('UI 2.0 setup wizard', () => {
   test('4. set up another speaker starts over at Find', async ({ app }) => {
     const { page } = app;
     await toInstall(page);
+    await settled(page);
     await page.locator('#setupHeroInstall').click();
     await expect(title(page)).toHaveText(W('title.done', { name: KITCHEN.friendlyName }));
     await page.getByRole('button', { name: W('confirm.another') }).click();
@@ -247,6 +257,7 @@ test.describe('UI 2.0 setup wizard', () => {
     test('5. is said calmly in the step, and Confirm waits until the agent answers', async ({ app, mock }) => {
       const { page } = app;
       await toInstall(page);
+      await settled(page);
       await page.locator('#setupHeroInstall').click();
       const note = page.locator('#w2InstallNote .w2-note--calm');
       await expect(note).toContainText(W('install.finishingHead', { name: KITCHEN.friendlyName }));
@@ -285,6 +296,7 @@ test.describe('UI 2.0 setup wizard', () => {
     test('6. is not a failure: the step says so and Confirm finds STR', async ({ app }) => {
       const { page } = app;
       await toInstall(page);
+      await settled(page);
       await page.locator('#setupHeroInstall').click();
       await expect(page.locator('#w2InstallNote .w2-note--calm')).toContainText(W('install.strRunningHead', { name: KITCHEN.friendlyName }));
       await stepState(page, 'install', 'done');
@@ -307,6 +319,7 @@ test.describe('UI 2.0 setup wizard', () => {
     test('7. marks the step failed where it happened, opens the stick fallback, and Back works', async ({ app }) => {
       const { page } = app;
       await toInstall(page);
+      await settled(page);
       await page.locator('#setupHeroInstall').click();
       const note = page.locator('#w2InstallNote .w2-note--failed');
       await expect(note).toContainText(W('install.failedHead', { name: KITCHEN.friendlyName }));
@@ -316,6 +329,7 @@ test.describe('UI 2.0 setup wizard', () => {
       // The classic flow opens the USB stick for this code: the fallback, in the step.
       await expect(page.locator('#w2PanelInstall #setupStickDetails')).toHaveAttribute('open', '');
       await expect(foot(page, 'back')).not.toHaveAttribute('aria-disabled', 'true');
+      await settled(page);
       await foot(page, 'back').click();
       await expect(title(page)).toHaveText(W('title.check', { name: KITCHEN.friendlyName }));
     });
@@ -333,6 +347,7 @@ test.describe('UI 2.0 setup wizard', () => {
     test('8. holds Back, warns before leaving, and the install keeps running', async ({ app, mock }) => {
       const { page } = app;
       await toInstall(page);
+      await settled(page);
       await page.locator('#setupHeroInstall').click();
       await mock.expectCalled('InstallSpeaker', { times: 1 });
       await expect(page.locator('#w2InstallNote')).toContainText(W('install.runningBody'));
@@ -361,6 +376,7 @@ test.describe('UI 2.0 setup wizard', () => {
     test('8b. the verify passes the install reports take over the line from the checklist', async ({ app, mock }) => {
       const { page } = app;
       await toInstall(page);
+      await settled(page);
       await page.locator('#setupHeroInstall').click();
       await mock.expectCalled('InstallSpeaker', { pred: onHost(KITCHEN.host), times: 1 });
       const result = page.locator('#w2PanelInstall #setupResult');
@@ -384,8 +400,10 @@ test.describe('UI 2.0 setup wizard', () => {
     const { page } = app;
     await openWizard(page);
     await chooseKitchen(page);
+    await settled(page);
     await foot(page, 'next').click();
     await expect(step(page, 'check')).toHaveAttribute('aria-current', 'step');
+    await settled(page);
     await foot(page, 'back').click();
     await expect(title(page)).toHaveText(W('title.find'));
     await expect(radio(page, KITCHEN.host)).toBeChecked();
@@ -410,6 +428,7 @@ test.describe('UI 2.0 setup wizard', () => {
       const name = KITCHEN.friendlyName;
       await openWizard(page);
       await chooseKitchen(page);
+      await settled(page);
       await foot(page, 'next').click();
       const check = page.locator('#w2CheckBody .u-check');
       await expect(check).toHaveAttribute('data-case', 'routeA');
@@ -429,6 +448,7 @@ test.describe('UI 2.0 setup wizard', () => {
       await stepState(page, 'check', 'done');
       await expect(foot(page, 'install')).not.toHaveAttribute('aria-disabled', 'true');
       await expect(page.locator('#w2InstallHint')).toHaveCount(0);
+      await settled(page);
       await foot(page, 'install').click();
       await expect(title(page)).toHaveText(W('title.install', { name }));
       await stepState(page, 'check', 'done');
@@ -453,6 +473,7 @@ test.describe('UI 2.0 setup wizard', () => {
       const name = KITCHEN.friendlyName;
       await openWizard(page);
       await chooseKitchen(page);
+      await settled(page);
       await foot(page, 'next').click();
       const check = page.locator('#w2CheckBody .u-check');
       await expect(check).toHaveAttribute('data-case', 'ladder');
@@ -460,6 +481,7 @@ test.describe('UI 2.0 setup wizard', () => {
       await expect(check.locator('[data-check="skip"]')).toBeHidden();
       await expect(foot(page, 'install')).toHaveAttribute('aria-disabled', 'true');
       await expect(page.locator('#w2InstallHint')).toHaveText(W('check.lockedUpdate', { name }));
+      await settled(page);
       await foot(page, 'stick').click();
       await expect(title(page)).toHaveText(W('title.install', { name }));
       await stepState(page, 'check', 'skipped');
@@ -490,6 +512,7 @@ test.describe('UI 2.0 setup wizard', () => {
       const name = KITCHEN.friendlyName;
       await openWizard(page);
       await chooseKitchen(page);
+      await settled(page);
       await foot(page, 'next').click();
       const check = page.locator('#w2CheckBody .u-check');
       await expect(check).toHaveAttribute('data-case', 'ladder');
@@ -536,6 +559,7 @@ test.describe('UI 2.0 setup wizard', () => {
       const name = KITCHEN.friendlyName;
       await openWizard(page);
       await chooseKitchen(page);
+      await settled(page);
       await foot(page, 'next').click();
       const check = page.locator('#w2CheckBody .u-check');
       await expect(check).toHaveAttribute('data-case', 'routeA');
@@ -561,6 +585,7 @@ test.describe('UI 2.0 setup wizard', () => {
       await expect(page.locator('#ui2Sidebar')).toBeVisible();
       await openWizard(page);
       await chooseKitchen(page);
+      await settled(page);
       await foot(page, 'next').click();
       const again = page.locator('#w2CheckBody .u-check');
       await expect(again).toHaveAttribute('data-case', 'routeA');
@@ -595,6 +620,7 @@ test.describe('UI 2.0 setup wizard', () => {
       await openWizard(page);
       await chooseKitchen(page);
       await expect(foot(page, 'next')).not.toHaveAttribute('aria-describedby', /.+/);
+      await settled(page);
       await foot(page, 'next').click();
       const check = page.locator('#w2CheckBody .u-check');
       await expect(check).toHaveAttribute('data-case', 'loading');
@@ -637,6 +663,7 @@ test.describe('UI 2.0 setup wizard', () => {
       const { page } = app;
       const name = KITCHEN.friendlyName;
       await toInstall(page);
+      await settled(page);
       await page.locator('#setupHeroInstall').click();
       await page.getByRole('button', { name: W('install.waitConfirmLabel', { name }) }).click();
       await expect(title(page)).toHaveText(W('title.confirm', { name }));

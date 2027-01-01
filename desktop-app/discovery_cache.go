@@ -904,6 +904,10 @@ func (a *App) RefreshKnownBoxes() ([]BoxInfo, error) {
 	// speaker that answers on both :8888 and :17008 keeps its port from one
 	// refresh to the next instead of flipping (#1190).
 	probe := a.probeSTRFn
+	readStock := a.probeStockFn
+	if readStock == nil {
+		readStock = probeStock
+	}
 	open := a.portOpenFn
 	if open == nil {
 		open = portOpen
@@ -970,6 +974,14 @@ func (a *App) RefreshKnownBoxes() ([]BoxInfo, error) {
 					// whatever its Bose API does. The full search counts :22
 					// as an answer as well (discovery_silent.go).
 					bosePortOpen = open(kb.Host, 22, 1200)
+				}
+			}
+			if !probeOK && bosePortOpen && kb.Kind == "stock" && kb.FirmwareTooOld {
+				// "Firmware update first" goes once the speaker is on the new
+				// firmware. Only the speaker can say so, and only one that wears
+				// the badge is asked, once per refresh. No answer keeps it.
+				if s, ok := readStock(ctx, kb.Host); ok && !differentDevices(kb, s) {
+					kb.FirmwareTooOld = s.FirmwareTooOld
 				}
 			}
 			b, live, strConfirmed := classifyKnownBox(kb, probed, probeOK, bosePortOpen)

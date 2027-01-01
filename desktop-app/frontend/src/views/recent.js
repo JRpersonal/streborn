@@ -1180,7 +1180,7 @@ function ui2EmptyHTML() {
     const stock = (state.boxes || []).some((b) => b && b.kind === 'stock' && !b.offline);
     const st = listStateNow();
     return stock
-      ? noSpeakersState('none', { id: 'rcState', title: t('speaker.stockConfirmTitle'), body: t('speaker.stockTooltip'), actions: ['setup'], level: 3 })
+      ? noSpeakersState('noStr', { id: 'rcState', title: t('speaker.stockConfirmTitle'), body: t('speaker.stockTooltip'), actions: ['setup'], level: 3 })
       : noSpeakersState(st.phase, { id: 'rcState', error: st.error, level: 3 });
   }
   const boxes = recentSelectedBoxes();

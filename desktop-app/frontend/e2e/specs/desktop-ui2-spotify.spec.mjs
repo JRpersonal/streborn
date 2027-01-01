@@ -218,6 +218,6 @@ test.describe('classic layout', () => {
     await expect(page.locator('#sp2Root')).toHaveCount(0);
     await expect(page.locator('#spotifySyncBtn')).toBeVisible();
     // The keys pressed twice take a playlist too, named by the Twice tab (#1587).
-    await expect(page.locator('#spotifyPresetsTwice')).toHaveText(en('spotify.presetsTwice', { twice: en('preset.row2.tabTwice') }));
+    await expect(page.locator('#spotifyPresetsTwice')).toHaveText(en('spotify.presetsTwice', { twice: en('preset.row2.tabTwice'), musicTab: en('nav.music') }));
   });
 });

@@ -156,6 +156,12 @@ func (a *App) GetBoxFirmware(host string) (FirmwareInfo, error) {
 	if err != nil {
 		return fi, err
 	}
+	return fi, parseBoxFirmware(body, &fi)
+}
+
+// parseBoxFirmware fills fi from a speaker's /info document. fi keeps what it
+// had when the document does not parse.
+func parseBoxFirmware(body []byte, fi *FirmwareInfo) error {
 	var info struct {
 		DeviceID   string `xml:"deviceID,attr"`
 		Type       string `xml:"type"`
@@ -166,8 +172,10 @@ func (a *App) GetBoxFirmware(host string) (FirmwareInfo, error) {
 			Version  string `xml:"softwareVersion"`
 		} `xml:"components>component"`
 	}
-	if err := xml.Unmarshal(body, &info); err != nil {
-		return fi, fmt.Errorf("parse /info: %w", err)
+	// A Latin-1 umlaut in the speaker's name must not hide its firmware
+	// (toValidUTF8): the decoder refuses the whole document over it.
+	if err := xml.Unmarshal([]byte(toValidUTF8(string(body))), &info); err != nil {
+		return fmt.Errorf("parse /info: %w", err)
 	}
 	fi.Reachable = true
 	fi.Model = strings.TrimSpace(info.Type)
@@ -196,7 +204,7 @@ func (a *App) GetBoxFirmware(host string) (FirmwareInfo, error) {
 	}
 	fi.Short = shortFirmware(fi.Firmware)
 	fi.Outdated = fi.Short != "" && firmwareOlder(fi.Short, latestBoseFirmware)
-	return fi, nil
+	return nil
 }
 
 // shortFirmware reduces a "27.0.6.46330.5043500" version to its human "27.0.6".

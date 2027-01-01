@@ -436,8 +436,10 @@ async function startNetworkInstall(box) {
   const hidden = !!($('netWlanHidden') && $('netWlanHidden').checked);
   const wifiForBox = (ssid && pass.length >= 8) ? { ssid, pass, hidden } : null;
   let lead = `<div class="setup-ok">${escapeHtml(t('setup.netInstallOn', { name }))}</div>`;
-  if (ssid && !pass) {
-    lead += `<div class="setup-warn">${escapeHtml(t('setup.wlanNoPass'))}</div>`;
+  // Nothing of the Wi-Fi fields is sent then: the speaker stays on the Wi-Fi
+  // or the cable it is on. A fact, not a warning, and no word about a stick.
+  if (ssid && !wifiForBox) {
+    lead += `<div class="muted small setup-keeps-wifi">${escapeHtml(t('setup.netInstallKeepsWifi'))}</div>`;
   }
   try {
     // Half of a stereo pair from the Bose-app days: ask before touching it, so

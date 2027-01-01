@@ -45,6 +45,7 @@ import {
 } from '../../api.js';
 import { wifiStepOutcome, wifiStepRediscoverDelays, wifiStepLogDetail } from '../../wifistep.js';
 import { keepWifiCopy } from '../../wificopy.js';
+import { networkView } from '../../netview.js';
 import { takeShareOffer, wireShareOffer } from '../../share.js';
 import { deps } from './deps.js';
 import { currentHeroHold } from './shared.js';
@@ -76,6 +77,21 @@ async function retryStep(fn, attempts, delayMs) {
     if (i < attempts - 1) await sleep(delayMs);
   }
   return last;
+}
+
+// speakerOnCable asks the speaker itself whether it is on a network cable right
+// now. Only a clear answer counts: one that says Wi-Fi, one that cannot tell
+// them apart and none at all are all "no", so a speaker on Wi-Fi is never asked
+// for a Wi-Fi. It never holds the success page up for longer than ten seconds.
+async function speakerOnCable(box) {
+  const asked = retryStep(async () => {
+    const r = await boxFetch(box, '/api/box/settings', {});
+    if (!r || !r.ok) return false;
+    const { kind } = networkView((await r.json()).network);
+    return kind === 'none' ? false : kind;
+  }, 3, 2000);
+  const res = await Promise.race([asked, sleep(10000).then(() => ({ ok: false }))]);
+  return res.ok && res.value === 'wired';
 }
 
 // installWaitPanelLive is true while the "the speaker has not answered yet"
@@ -999,13 +1015,13 @@ async function verifyInstalledState(box, onState) {
         renderProvision();
       }
       if (!(wifiForBox && wifiForBox.ssid)) {
-        unplugLine = t('setup.unplugNoWifi');
         // No Wi-Fi step: the speaker is on a network it was given before STR
         // (the Bose app, its setup page). Let STR keep its own copy of it now,
         // store-only, so the offline rescue has one after a power cut
         // (wificopy.js). Nothing on the speaker's Wi-Fi changes; when the
         // copy cannot be kept, its Network settings say so quietly.
         keepWifiCopy(agentBox, 'install', KeepSpeakerWiFiCopy).catch(() => {});
+        if (await speakerOnCable(agentBox)) unplugLine = t('setup.unplugNoWifi');
       }
     }
     const failDetails = Object.values(failReasons)

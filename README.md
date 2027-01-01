@@ -1,6 +1,6 @@
 # STR, SoundTouch Reborn
 
-**Cloud free firmware project for Bose SoundTouch speakers.**
+**Brings Bose SoundTouch speakers back without the cloud. STR is an add-on: the Bose firmware stays untouched.**
 
 <p align="center">
   <a href="https://github.com/JRpersonal/streborn/actions/workflows/build.yml"><img src="https://github.com/JRpersonal/streborn/actions/workflows/build.yml/badge.svg" alt="CI"></a>

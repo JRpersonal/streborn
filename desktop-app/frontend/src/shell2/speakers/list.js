@@ -74,7 +74,7 @@ export { fixedGroupRoles };
 // An update from this app running on the speaker comes before all of them:
 // it restarts, so it looks offline or stock for a while (#1764).
 export const LIST_PILL_ORDER = Object.freeze([
-  'updateRunning', 'updateFinishing', 'notReachable', 'startingUp', 'strNotRunning', 'boseOriginal',
+  'updateRunning', 'updateFinishing', 'notReachable', 'startingUp', 'strNotRunning', 'firmwareFirst', 'boseOriginal',
   'playing', 'standby', 'updateReady', 'stereoPair', 'fixedGroup',
 ]);
 
@@ -90,6 +90,7 @@ const FLAG_OF = Object.freeze({
   notReachable: 'offline',
   startingUp: 'startingUp',
   strNotRunning: 'strNotRunning',
+  firmwareFirst: 'firmwareFirst',
   boseOriginal: 'stock',
   playing: 'playing',
   standby: 'standby',
@@ -207,6 +208,7 @@ export function speakerListModel(boxes, ctx = {}) {
       startingUp,
       stock,
       strNotRunning: r.pill === 'strNotRunning',
+      firmwareFirst: r.pill === 'firmwareFirst',
       playing: r.playing,
       standby: r.pill === 'standby',
       updateReady,
