@@ -267,6 +267,14 @@ install_boot_script() {
         rm -f "$_ibs_new" 2>/dev/null
         return 1
     fi
+    # A script cut off in the middle of a line can still parse. Exactly one byte
+    # is left when the last one is no line end; a tail that fails gives none and
+    # one that does not know -c gives more, and both let the script through.
+    _ibs_end=$(tail -c 1 "$_ibs_new" 2>/dev/null)
+    if [ "${#_ibs_end}" = 1 ]; then
+        rm -f "$_ibs_new" 2>/dev/null
+        return 1
+    fi
     # A script the box's own shell cannot parse must never become the boot
     # path. This is what catches a SOURCE that is itself half-written.
     sh -n "$_ibs_new" 2>/dev/null || { rm -f "$_ibs_new" 2>/dev/null; return 1; }
