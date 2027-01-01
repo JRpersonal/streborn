@@ -682,9 +682,12 @@ read-back lines are there so the next bundle settles it.
 
 **What got one owner past it** (January 2027, one speaker, confirmed by the
 owner): reflashing the same firmware, 27.0.6, from a USB stick. After it the
-ordinary STR install went through.
+ordinary STR install went through. The steps are the owner's report, port A
+and the button included; nobody here has repeated them.
 
-1. Put the firmware file in the root of the stick.
+1. Put the firmware file, `Update.stu` for the sm2 CineMate
+   ([`FIRMWARE-UPDATE.md`](FIRMWARE-UPDATE.md) has the download), in the root
+   of the stick.
 2. Unplug the speaker and put the stick in port A.
 3. Hold the SoundTouch button while plugging the power back in, and let go
    when the light is solid yellow.
