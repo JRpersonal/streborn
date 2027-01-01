@@ -274,6 +274,9 @@ type installPhase struct {
 	Host   string `json:"host"`
 	Phase  string `json:"phase"` // installing, verifying, engine, done, failed, waiting
 	Detail string `json:"detail,omitempty"`
+	// Unplug: the speaker ignored the restart and its owner has to cut the power
+	// now. Only strctl gets it here; the window has it on install:progress.
+	Unplug bool `json:"unplug,omitempty"`
 	// One verify pass: what the speaker said this time.
 	Attempt     int    `json:"attempt,omitempty"`
 	Reachable   bool   `json:"reachable,omitempty"`

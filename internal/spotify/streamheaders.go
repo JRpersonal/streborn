@@ -16,7 +16,8 @@
 // decoder that is set up already takes no second header set within one serial.
 //
 // So a connection starts with nothing, and gets
-//   - the song's own first pages, when a song starts next, or
+//   - the song's own first pages, when a song starts next: its headers at once,
+//     without waiting for a full batch (noAudioYet), or
 //   - the running song's header set, in front of the first page it is given
 //     (ensureStreamHeaders), or
 //   - the set on record when no page comes at all (headerFallback). A Portable
@@ -61,6 +62,68 @@ func (m *Manager) headerFallback(sink io.Writer) {
 		f.Flush()
 	}
 	m.logger.Info("spotify: no page for the speaker yet, sent it the headers on record so it keeps waiting", "headerBytes", len(hdr))
+}
+
+// noAudioYet reports whether sink is the speaker's connection and got no audio
+// yet. A song's header pages then go out as they come. In the
+// batch they waited for the audio behind them, up to maxFlushAge and longer when
+// that was slow, while headerFallback already stood down for the song: a
+// Portable left such a stream after 9.8 s without one byte, 2.6 s after the
+// song's first page, and came back 5 s later (2026-12-31).
+func (m *Manager) noAudioYet(sink io.Writer) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.sink == sink && m.sinkFirstAudioAt.IsZero()
+}
+
+// A connection's first audio goes out with openingLead in the batch, or once
+// maxFlushAge has passed since the song's first page, whichever is sooner. The
+// speaker's own log names a decoded buffer of 352800 bytes, 2 s of 16 bit stereo
+// at 44.1 kHz, and a minimum depth of 1.5, read here as seconds: 2 s fill it.
+// Such a lead does not outlast a 2 s batch, so until the speaker has its whole
+// lead (oggLeadCapSec) the batches are fillFlushAge old at most. An engine that
+// never gets ahead ends that after fillMax: no small writes for a whole song.
+const (
+	openingLead  = 2 * vorbisRate
+	fillFlushAge = 500 * time.Millisecond
+	fillMax      = 30 * time.Second
+)
+
+// firstAudioTo notes that sink is being sent its first audio.
+func (d *oggDrain) firstAudioTo(sink io.Writer) {
+	if d.leadCapSec > 0 {
+		d.fillSink, d.fillUntil = sink, time.Now().Add(fillMax)
+	}
+	if d.start.opening && d.start.sink == sink {
+		d.start.until = d.now().Add(openingKeep)
+	}
+}
+
+// flushAge is how old a batch for sink may get.
+func (d *oggDrain) flushAge(sink io.Writer) time.Duration {
+	if d.fillSink == sink && time.Now().Before(d.fillUntil) {
+		return fillFlushAge
+	}
+	return maxFlushAge
+}
+
+// flushOpening sends what is in the batch when the drain is about to wait for
+// the music's pace for the first time: the speaker has its whole lead with it,
+// and the usual batches begin. advance
+// is the page in hand, counted as delivered but not in the batch yet.
+func (d *oggDrain) flushOpening(sink io.Writer, advance int64) {
+	first := d.m.noAudioYet(sink)
+	if d.hdrSink != sink || d.fillSink != sink && !first {
+		return
+	}
+	if first {
+		d.firstAudioTo(sink)
+	}
+	d.fillSink = nil
+	if len(d.pending) > 0 {
+		d.flushTo(sink)
+		d.flushed -= advance
+	}
 }
 
 // ownSerial gives a song a stream serial of its own when it starts on a

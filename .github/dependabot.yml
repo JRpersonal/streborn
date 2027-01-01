@@ -120,11 +120,13 @@ updates:
           - "@playwright/test"
           - "@axe-core/playwright"
 
-  # The CI helper scripts (.github/scripts: mermaid + jsdom for the diagram
-  # check). Pinned through their own lockfile since 2026-10-04 so CI can use
-  # npm ci; this keeps those pins from going stale.
+  # The diagram check (tools/mermaid-check: mermaid + jsdom). Pinned through
+  # its own lockfile since 2026-10-04 so CI can use npm ci; this keeps those
+  # pins from going stale. It must not move back under .github: GitHub refuses
+  # npm pull requests for files there ("invalid or unauthorized changes",
+  # dependabot/dependabot-core#15721), so not one update arrived from there.
   - package-ecosystem: "npm"
-    directory: "/.github/scripts"
+    directory: "/tools/mermaid-check"
     schedule:
       interval: "monthly"
       time: "08:00"
@@ -136,7 +138,7 @@ updates:
       prefix: "ci"
       include: "scope"
     groups:
-      ci-scripts:
+      mermaid-check:
         update-types: ["minor", "patch"]
 
   # Keep GitHub Actions themselves up to date.

@@ -43,6 +43,8 @@ export function BoxSpeakerLevels(arg1:string,arg2:number):Promise<Record<string,
 
 export function BoxStoragePreflight(arg1:string,arg2:number):Promise<main.StoragePreflight>;
 
+export function BoxVolume(arg1:string,arg2:number):Promise<Record<string, any>>;
+
 export function BoxWifiScan(arg1:string,arg2:number):Promise<Array<string>>;
 
 export function BrowseLibrary(arg1:string,arg2:string,arg3:number,arg4:number):Promise<main.LibraryPage>;
@@ -417,7 +419,7 @@ export function SaveWebhookConfig(arg1:string,arg2:number,arg3:Record<string, an
 
 export function SavedSongs(arg1:Array<main.SavedSongsBox>):Promise<main.SavedSongsList>;
 
-export function SearchLibrary(arg1:string,arg2:string):Promise<main.LibrarySearchResult>;
+export function SearchLibrary(arg1:string,arg2:string,arg3:string):Promise<main.LibrarySearchResult>;
 
 export function SeekTrack(arg1:string,arg2:number,arg3:number):Promise<void>;
 

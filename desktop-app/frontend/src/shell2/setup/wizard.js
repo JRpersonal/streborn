@@ -46,6 +46,7 @@ import { escapeHtml, escapeAttr, confirmWarn } from '../../utils.js';
 import { BoxAgentVersion, BrowserOpenURL } from '../../api.js';
 import { handleDarkChecklistClick } from '../../darkafterupdate.js';
 import { renderSetupTargetPicker, installRunActive } from '../../views/setup.js';
+import { hideShownPasswords } from '../../showpassword.js';
 import { FACTORY, findModel, paintFind, selectedCandidate } from './find.js';
 import { announceState, discoveryPhase } from '../state.js';
 import { installBusy, installIntroHTML, installNoteHTML, installOutcome, outcomeStepState } from './install.js';
@@ -799,6 +800,8 @@ function paint() {
   }
   setHTML('w2Steps', stepperHTML(stepperModel(W.step, W.outcome)));
   W.root.querySelectorAll('.w2-panel[data-step]').forEach((p) => { p.hidden = p.dataset.step !== W.step; });
+  // Another step: a Wi-Fi password made visible in Install is hidden again.
+  if (W.root.dataset.step !== W.step) hideShownPasswords();
   W.root.dataset.step = W.step;
 
   if (W.step === 'find') paintFindStep();

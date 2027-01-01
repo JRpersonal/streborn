@@ -19,10 +19,10 @@ import (
 // logged on each press and release.
 const keyLogDedup = 3 * time.Second
 
-// keyTraceStandDown is how recently a decoded key event must have arrived for
-// the gabbo bare-frame heuristic (OnThumbActivity) to leave the webhook to the
-// key trace: generous against the trace's own lag, still shorter than any
-// deliberate second press.
+// keyTraceStandDown is how near to a bare frame's arrival a decoded key event
+// must have been read for the gabbo bare-frame heuristic (OnThumbActivity) to
+// leave the webhook to the key trace: generous against the trace's own lag,
+// still shorter than any deliberate second press.
 const keyTraceStandDown = 2 * time.Second
 
 // keyTraceWait bounds how long the bare-frame heuristic waits for the trace
@@ -297,23 +297,21 @@ func (h *presetWsHandler) notePowerKey(ev boxlog.KeyEvent) {
 	}
 }
 
-// keyTraceExplainsBareFrame reports whether the key trace just named the key
-// behind a bare userActivityUpdate as one of the transport keys (thumbs,
+// keyTraceExplainsBareFrame reports whether the key trace named the key
+// behind a bare userActivityUpdate that arrived at at as one of the transport keys (thumbs,
 // back, forward, play/pause). Then the frame is fully explained: the per-key
 // webhook already fired from OnKeyEvent, and the press was not a dead preset
 // key, so the bare-frame heuristic has nothing left to do. A preset key named
 // by the trace deliberately does NOT count: a lone frame after a PRESET_n
 // press is the #342 dead-key-layer signature and must keep scheduling the
-// re-sync.
-func (h *presetWsHandler) keyTraceExplainsBareFrame() bool {
+// re-sync. With both within reach the transport key wins: its own action has
+// run, and a second webhook is worse than a re-sync that waits for the next
+// press.
+func (h *presetWsHandler) keyTraceExplainsBareFrame(at time.Time) bool {
 	if h.keyTrace == nil {
 		return false
 	}
-	ev, ok := h.keyTrace.LastKeyEventWithin(keyTraceStandDown)
-	if !ok || !ev.Producer.Physical() {
-		return false
-	}
-	return webhooks.KeyTriggerID(ev.Name) != ""
+	return h.keyTrace.PhysicalKeyNear(at, keyTraceStandDown, func(name string) bool { return webhooks.KeyTriggerID(name) != "" })
 }
 
 // presetPressTrace is the part of the key trace a folder key's press check
@@ -360,15 +358,21 @@ func folderKeyPress(tr presetPressTrace, key int, wait time.Duration) func(since
 }
 
 // waitForKeyTrace waits, bounded by keyTraceWait, for the key trace to name a
-// transport key behind the bare frame that just settled. False means the
-// trace is not healthy, or it named nothing (or a preset key) in time.
-func (h *presetWsHandler) waitForKeyTrace() bool {
+// transport key behind the bare frame that arrived at at. False means the
+// trace is not healthy, or it named nothing (or a preset key) in time. The
+// frame may be decided long after it came in, so the trace is asked about that
+// moment and not about the last two seconds: those no longer held the key, and
+// its own action and the legacy one both ran.
+func (h *presetWsHandler) waitForKeyTrace(at time.Time) bool {
+	if h.keyTraceExplainsBareFrame(at) {
+		return true
+	}
 	if h.keyTrace == nil || !h.keyTrace.Healthy() {
 		return false
 	}
 	deadline := time.Now().Add(keyTraceWait)
 	for {
-		if h.keyTraceExplainsBareFrame() {
+		if h.keyTraceExplainsBareFrame(at) {
 			return true
 		}
 		if time.Now().After(deadline) {

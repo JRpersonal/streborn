@@ -183,14 +183,16 @@ test.describe('UI 2.0 preview', () => {
 test.describe('UI 2.0 preview, grouped', () => {
   test.use({ phoneGrouped: true });
 
-  test('the card says who plays along and the list keeps the minus', async ({ phone }) => {
+  test('the card says who plays along and the list takes it out with a cross', async ({ phone }) => {
     const { page } = phone;
     await preview(page);
     await expect(page.locator('#u2Status')).toHaveText(/with Kitchen/);
     await page.locator('#dev').click();
     const kitchen = page.locator('#peers .peerrow', { has: page.locator('a.peer', { hasText: 'Kitchen' }) });
-    await expect(kitchen.locator('.leavebtn')).toHaveText('−');
+    await expect(kitchen.locator('.leavebtn')).toHaveText('×');
     await expect(kitchen.locator('.leavebtn')).toHaveAttribute('aria-label', /Kitchen/);
+    // The group card takes a speaker out with the same cross.
+    await expect(page.locator('#members .leavebtn')).toHaveText(['×']);
     // The others can still join.
     const bedroom = page.locator('#peers .peerrow', { has: page.locator('a.peer', { hasText: 'Bedroom' }) });
     await expect(bedroom.locator('.joinbtn')).toHaveText('+');

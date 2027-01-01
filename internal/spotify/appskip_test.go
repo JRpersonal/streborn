@@ -76,8 +76,9 @@ func TestNoteTrackBoundaryCutFiresOnForeignSkip(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("mid-track cut with no STR cut armed must re-point the box")
 	}
-	if m.LastSkipBoundary().IsZero() {
-		t.Fatal("a foreign cut must stamp the skip boundary")
+	// A recall or skip of STR's own waits for ITS boundary and re-points for it.
+	if !m.LastSkipBoundary().IsZero() {
+		t.Fatal("a skip in the Spotify app was stamped as the boundary STR's own flows wait for")
 	}
 }
 

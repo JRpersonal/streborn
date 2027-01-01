@@ -28,7 +28,7 @@ var ErrStartSuperseded error = startSupersededError{}
 type startSupersededError struct{}
 
 func (startSupersededError) Error() string {
-	return "spotify: something newer was asked for while this start was still checking its account"
+	return "spotify: something newer was asked for before this start loaded"
 }
 
 // StartSuperseded is how the webui recognises the error without importing this
@@ -63,16 +63,24 @@ func (m *Manager) startOvertaken(ctx context.Context) bool {
 	return m.startOfLocked(ctx) != m.busy.asked
 }
 
-// standDown ends the start of uri here. The cut it armed (ArmRecallCut) waits
+// standDown ends the start of uri here, for what was asked for since.
+func (m *Manager) standDown(ctx context.Context, uri string) error {
+	m.mu.Lock()
+	by := m.busy.askedBy
+	m.mu.Unlock()
+	return m.standDownFor(ctx, uri, by)
+}
+
+// standDownFor is standDown with what ended the start, for the log. The cut it armed (ArmRecallCut) waits
 // for a song that will not come and goes with it, unless a newer start is under
 // way: then the cut is that one's.
-func (m *Manager) standDown(ctx context.Context, uri string) error {
+func (m *Manager) standDownFor(ctx context.Context, uri, by string) error {
 	m.mu.Lock()
 	if at, ok := ctx.Value(startWantedKey{}).(startMark); ok && at.starts == m.busy.starts {
 		m.skipCutUntil = time.Time{}
 	}
 	m.mu.Unlock()
-	m.logger.Info("spotify: something newer was asked for while this start was still checking its account; not loading it", "uri", uri,
+	m.logger.Info("spotify: something newer ended this start; not loading it", "endedBy", by, "uri", uri,
 		"loggedIn", anonymise.MaskAccount(m.activeAccount()))
 	return ErrStartSuperseded
 }

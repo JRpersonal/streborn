@@ -200,6 +200,7 @@ import { isPlaying, strBoxes } from './boxes.js';
 import { playButtonAction } from './playbutton.js';
 import { statusNowItem } from './shell2/playclaim.js';
 import { boxRecordChange } from './boxstate.js';
+import { hideShownPasswords } from './showpassword.js';
 
 // Group membership (who follows master X) and the shared zoneLive poll live
 // in groups.js: ONE implementation for the selector frames, the group chips
@@ -256,6 +257,7 @@ const LOCALE_FLAG_CC = {
   it: 'IT',
   ja: 'JP',
   uk: 'UA',
+  cs: 'CZ',
   'pt-BR': 'BR',
   // sv would upper-case to SV (El Salvador), da and nb to no country at all.
   sv: 'SE',
@@ -288,7 +290,7 @@ import { initStreamSourceView } from './views/streamsource.js';
 // VOTE_URL: the Ideas category sorted by votes, one discussion per open
 // backlog item (the footer's "Vote on what comes next").
 import { renderWishes, initWishesView, VOTE_URL } from './views/wishes.js';
-import { releaseNotesURL, repoURL } from './shell2/help/about.js';
+import { footerVersionHTML, releaseNotesURL, repoURL } from './shell2/help/about.js';
 // Which of a speaker's sources are line inputs a person can switch to, and what
 // each button is called (sourceinputs.js, vitest-covered).
 // Turning a refused preset transfer into a readable sentence is a pure
@@ -363,6 +365,7 @@ import {
   effectivePlayTarget,
   groupEditPendingHosts,
   favStationsJSON,
+  followReach,
   initMusicView,
   isFav,
   loadFavStore,
@@ -918,6 +921,7 @@ const SUPPORTED_LINE = {
   ja: 'すべての SoundTouch モデルに対応',
   uk: 'для всіх моделей SoundTouch',
   pl: 'dla wszystkich modeli SoundTouch',
+  cs: 'pro všechny modely SoundTouch',
   lt: 'visiems SoundTouch modeliams',
   lv: 'visiem SoundTouch modeļiem',
   tr: 'tüm SoundTouch modelleri için',
@@ -941,6 +945,7 @@ const TAGLINES = {
   ja: 'Bose SoundTouch スピーカーを Bose クラウドなしで使い続けられます。',
   uk: 'Користуйтеся колонками Bose SoundTouch і далі, без хмари Bose.',
   pl: 'Korzystaj dalej z głośników Bose SoundTouch, bez chmury Bose.',
+  cs: 'Používejte své reproduktory Bose SoundTouch dál, bez cloudu Bose.',
   lt: 'Toliau naudokitės savo Bose SoundTouch garsiakalbiais be Bose debesies.',
   lv: 'Turpiniet lietot savus Bose SoundTouch skaļruņus bez Bose mākoņa.',
   tr: 'Bose SoundTouch hoparlörlerinizi Bose bulutu olmadan kullanmaya devam edin.',
@@ -1013,6 +1018,7 @@ function renderNavDots() {
 function switchView(view) {
   const prevView = state.view;
   state.view = view;
+  hideShownPasswords();
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.view === view);
   });
@@ -1301,7 +1307,7 @@ async function renderFooter() {
   const releaseNotesUrl = releaseNotesURL(i);
   $('appFooter').innerHTML = `
     <div class="footer-left">
-      <div class="footer-dots"><span>ST Reborn</span><span>Version <a href="#" id="appVersionLink" class="footer-link" title="${escapeAttr(t('banner.whatsNew'))}"><b>${escapeHtml(i.version)}</b></a>${buildStr}</span>${i.author ? `<span>${escapeHtml(i.author)}</span>` : ''}</div>
+      <div class="footer-dots"><span>ST Reborn</span><span>${footerVersionHTML(i.version)}${buildStr}</span>${i.author ? `<span>${escapeHtml(i.author)}</span>` : ''}</div>
       <div class="footer-fine">${escapeHtml(t('footer.fine'))}</div>
     </div>
     <div class="footer-right footer-dots">${links.map((l) => `<span>${l}</span>`).join('')}</div>
@@ -2132,7 +2138,15 @@ async function refreshBoxPlaying(force) {
   // Offline tiles are excluded: every Status() against them just times out
   // and would delay the whole Promise.allSettled round for nothing.
   const polled = strBoxes(state.boxes).filter(b => b.deviceID && b.host && !b.offline);
-  if (!polled.length) return;
+  if (!polled.length) {
+    // Nobody left to ask: what the last round read is not what plays now.
+    if (Object.keys(state.boxPlaying || {}).length) {
+      for (const k of ['boxPlaying', 'boxPaused', 'boxPlayAction', 'boxNow', 'boxNowLine']) state[k] = {};
+      renderBoxSelect();
+      renderShellSpeakers();
+    }
+    return;
+  }
   const now = Date.now();
   if (state.boxPlayingBusy) {
     if (force) _boxPlayingRerun = true;
@@ -2581,6 +2595,7 @@ function updateBoxUiVisibility() {
   // come through this function.
   syncShellPlayer(hasBox);
   renderShellSpeakers();
+  followReach();
   const hint = $('boxHint');
   if (!hint) return;
   // Three states, not two. The third is somebody's FIRST time: their speaker is
@@ -2742,8 +2757,8 @@ function worldMapPreviewSVG() {
     + `<g fill="var(--brand,#e0531f)">`
     + pin(52, 34) + pin(72, 72) + pin(170, 36) + pin(186, 88) + pin(196, 30)
     + `<circle cx="112" cy="34" r="3" opacity="0.5">`          // "your pin", pulsing
-    + `<animate attributeName="r" values="3;10;3" dur="2.2s" repeatCount="indefinite"/>`
-    + `<animate attributeName="opacity" values="0.55;0;0.55" dur="2.2s" repeatCount="indefinite"/></circle>`
+    + `<animate attributeName="r" values="3;10;3" dur="2.2s" repeatCount="4"/>`
+    + `<animate attributeName="opacity" values="0.55;0;0.55" dur="2.2s" repeatCount="4"/></circle>`
     + pin(112, 34)
     + `</g></g></svg>`;
 }
@@ -2896,6 +2911,13 @@ const ROOM_NAMES_BY_LOCALE = {
     'Pokój gościnny', 'Korytarz', 'Przedpokój',
     'Ogród', 'Taras', 'Balkon', 'Warsztat',
     'Pokój hobby', 'Piwnica', 'Strych', 'Garaż',
+  ],
+  cs: [
+    'Obývací pokoj', 'Ložnice', 'Kuchyně', 'Jídelna',
+    'Koupelna', 'Pracovna', 'Kancelář', 'Dětský pokoj',
+    'Pokoj pro hosty', 'Chodba', 'Předsíň',
+    'Zahrada', 'Terasa', 'Balkon', 'Dílna',
+    'Hobby pokoj', 'Sklep', 'Půda', 'Garáž',
   ],
   lt: [
     'Svetainė', 'Miegamasis', 'Virtuvė', 'Valgomasis',

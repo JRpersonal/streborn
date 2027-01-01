@@ -13,7 +13,7 @@ func resetLedger() {
 	hour = map[string]int{}
 	totals = map[string]int{}
 	lastAt = map[string]time.Time{}
-	slotAt = map[slotKey]time.Time{}
+	slotAt = map[slotKey]stamps{}
 	mu.Unlock()
 }
 
@@ -253,8 +253,8 @@ func TestOwnSelectionWithin(t *testing.T) {
 		t.Fatal("an own /select must mark any key")
 	}
 	mu.Lock()
-	slotAt[slotKey{"select", 0}] = time.Now().Add(-time.Hour)
-	slotAt[slotKey{"presetkey", 2}] = time.Now().Add(-time.Hour)
+	slotAt[slotKey{"select", 0}] = stamps{time.Now().Add(-time.Hour)}
+	slotAt[slotKey{"presetkey", 2}] = stamps{time.Now().Add(-time.Hour)}
 	mu.Unlock()
 	if OwnSelectionWithin(2, time.Minute) || OwnSelectionWithin(4, time.Minute) {
 		t.Fatal("hour-old own commands still taken for an echo")
@@ -276,7 +276,7 @@ func TestSlotWrittenWithin(t *testing.T) {
 		t.Fatal("write on slot 6 leaked onto slot 5")
 	}
 	mu.Lock()
-	slotAt[slotKey{"addpreset", 6}] = time.Now().Add(-time.Hour)
+	slotAt[slotKey{"addpreset", 6}] = stamps{time.Now().Add(-time.Hour)}
 	mu.Unlock()
 	if SlotWrittenWithin(6, time.Minute) {
 		t.Fatal("hour-old write still reported inside a one-minute window")
@@ -309,9 +309,54 @@ func TestPresetWrittenWithin(t *testing.T) {
 		t.Fatal("a fresh single-slot write not seen")
 	}
 	mu.Lock()
-	slotAt[slotKey{"addpreset", 4}] = time.Now().Add(-time.Hour)
+	slotAt[slotKey{"addpreset", 4}] = stamps{time.Now().Add(-time.Hour)}
 	mu.Unlock()
 	if PresetWrittenWithin(time.Minute) {
 		t.Fatal("an hour-old single-slot write still seen")
+	}
+}
+
+// An echo looked at late belongs to the command it answers, also when STR has
+// sent another one since.
+func TestOwnSelectionAtKnowsEarlierCommands(t *testing.T) {
+	resetLedger()
+	first := time.Now().Add(-5 * time.Second)
+	mu.Lock()
+	slotAt[slotKey{"select", 0}] = stamps{first}
+	mu.Unlock()
+	NoteSlot("select", 0)
+	if !OwnSelectionAt(2, first.Add(300*time.Millisecond), 2*time.Second) {
+		t.Error("the echo of the command before the newest one counts as a person")
+	}
+	for range 3 * stampsKept {
+		NoteSlot("select", 0)
+	}
+	if n := len(slotAt[slotKey{"select", 0}]); n != stampsKept {
+		t.Errorf("%d stamps kept, want %d", n, stampsKept)
+	}
+}
+
+// OwnSelectionAt judges a frame by when it arrived: an echo looked at late is
+// still the echo, and a frame from before the command never is.
+func TestOwnSelectionAt(t *testing.T) {
+	resetLedger()
+	sent := time.Now().Add(-10 * time.Second)
+	mu.Lock()
+	slotAt[slotKey{"presetkey", 2}] = stamps{sent}
+	mu.Unlock()
+	for _, tc := range []struct {
+		name string
+		key  int
+		at   time.Time
+		want bool
+	}{
+		{"echo, looked at ten seconds later", 2, sent.Add(300 * time.Millisecond), true},
+		{"before the command", 2, sent.Add(-300 * time.Millisecond), false},
+		{"long after it", 2, sent.Add(3 * time.Second), false},
+		{"another key", 4, sent.Add(300 * time.Millisecond), false},
+	} {
+		if got := OwnSelectionAt(tc.key, tc.at, 2*time.Second); got != tc.want {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }

@@ -44,10 +44,11 @@ func (m *Manager) noteEngineKeyDenied(detail string) {
 	now := time.Now()
 	m.mu.Lock()
 	// A report after real audio has played is a new episode even inside the
-	// run gap: whatever was refused before, something played in between.
+	// run gap: whatever was refused before, something played in between. So is
+	// one of another engine run (noteKeyRefusalEpisode).
 	fresh := m.engineKeyDeniedAt.IsZero() || now.Sub(m.engineKeyDeniedAt) > keyRefusalRunGap ||
-		!m.engineKeyDeniedAt.After(m.keyRefusalClearedAt)
-	m.engineKeyDeniedAt = now
+		!m.engineKeyDeniedAt.After(m.keyRefusalClearedAt) || m.engineKeyDeniedRun.run != m.engineRun
+	m.engineKeyDeniedAt, m.engineKeyDeniedRun = now, m.engineRunNowLocked()
 	m.engineKeyDeniedMsg = detail
 	// From now on this engine is known to stop by itself, so the agent's own
 	// pause at the end of a refusal run is not needed.
@@ -118,10 +119,13 @@ const keyDeniedBackoffHint = "Spotify refused the audio key for several tracks i
 // a play that just failed, and those questions are about what happened, not
 // about what the apps should show.
 //
+// A held-back refusal (refusalhold.go) ends with this audio too, so the time is
+// also stamped while one is held.
+//
 // Cheap, because it runs on the drain path: a few field reads under the lock
 // the caller already holds. Caller holds m.mu.
 func (m *Manager) noteKeyRefusalStreamedLocked(now time.Time) bool {
-	if m.keyRefusalRun == 0 && !m.engineKeyDeniedAt.After(m.keyRefusalClearedAt) {
+	if m.keyRefusalRun == 0 && !m.engineKeyDeniedAt.After(m.keyRefusalClearedAt) && m.refusalHold == nil {
 		return false
 	}
 	showing := m.audioKeyRefusedLocked(now)

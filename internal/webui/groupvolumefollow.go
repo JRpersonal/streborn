@@ -393,6 +393,9 @@ type groupFollowState struct {
 	lastKnown bool
 	writes    []ownVolumeMark
 	again     ownVolumeMark
+	// wrote are the levels STR wrote within lateFrameWindow, whoever they were
+	// for, each once and the last one at the end (lastOwnWrite, wroteBefore).
+	wrote []ownVolumeMark
 	// given are the levels STR wrote in the last moments, confirmed or not.
 	given []ownVolumeMark
 	// steady is the last level that was not STR's to hold for a wake.
@@ -470,6 +473,9 @@ func (f *groupFollowState) noteWriteLocked(level int, now time.Time) {
 		}
 		f.writes = append(f.writes, ownVolumeMark{level: level, at: now, times: 1})
 	}
+	f.wrote = append(slices.DeleteFunc(f.wrote, func(w ownVolumeMark) bool {
+		return w.level == level || now.Sub(w.at) >= lateFrameWindow
+	}), ownVolumeMark{level: level, at: now})
 }
 
 func pruneOwnVolumeMarks(list []ownVolumeMark, now time.Time) []ownVolumeMark {
@@ -480,6 +486,37 @@ func pruneOwnVolumeMarks(list []ownVolumeMark, now time.Time) []ownVolumeMark {
 		}
 	}
 	return keep
+}
+
+// lateFrameWindow is how long after a write of STR's own a volume frame may
+// still tell of the level from before it. A SoundTouch 10 joining a group
+// delivered its frames 3 to 5 s late (2026-12-31).
+const lateFrameWindow = 10 * time.Second
+
+// lastOwnWrite returns the last level STR wrote into this speaker, and whether
+// that is recent enough for a volume frame to be older than it.
+func (s *Server) lastOwnWrite() (level int, recent bool) {
+	f := &s.groupFollow
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.wrote) == 0 {
+		return 0, false
+	}
+	w := f.wrote[len(f.wrote)-1]
+	return w.level, time.Since(w.at) < lateFrameWindow
+}
+
+// wroteBefore reports whether STR wrote level, for itself or for a client,
+// shortly before t and not again since. A frame with that level is then a late
+// one of that write. The marks of ownVolumeWritePending do not tell: they go
+// when the frames come in another order than the writes.
+func (s *Server) wroteBefore(level int, t time.Time) bool {
+	f := &s.groupFollow
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.ContainsFunc(f.wrote, func(w ownVolumeMark) bool {
+		return w.level == level && w.at.Before(t) && t.Sub(w.at) < lateFrameWindow
+	})
 }
 
 // ownVolumeWritePending reports whether level is the echo of one of STR's own
@@ -542,6 +579,9 @@ func (s *Server) NoteBoxVolumeKey(name string, released, hasRelease bool, at tim
 	// A person's hand on the volume: a watch after a restore leaves the
 	// level alone from here (echoOf).
 	s.newPlayLevel.noteUserVolumeAction()
+	if name == "VOLUME_UP" && !released {
+		s.newPlayLevel.noteKeyUp()
+	}
 	s.groupWake.forgetMuteLeft()
 	f := &s.groupFollow
 	f.mu.Lock()

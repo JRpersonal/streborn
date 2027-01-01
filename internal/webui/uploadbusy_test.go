@@ -86,7 +86,7 @@ func TestABusyStageIsNotAFullStorage(t *testing.T) {
 	s.logger = discardLogger()
 	s.ota.claimSwapStage()
 	body := patternBytes(64 << 10)
-	_, err := s.spillToRAMStage("", 0, nil, bytes.NewReader(body), sha256.New(), make([]byte, 4<<10), int64(len(body)), 30<<20, errInsufficientNAND)
+	_, err := s.spillToRAMStage(s.ota.takeTemp(""), nil, 0, nil, bytes.NewReader(body), sha256.New(), make([]byte, 4<<10), int64(len(body)), 30<<20, errInsufficientNAND)
 	if !errors.Is(err, errSwapStageBusy) {
 		t.Fatalf("err = %v, want errSwapStageBusy in it", err)
 	}
@@ -165,12 +165,16 @@ func TestAReceiveStopsWhenItsRetryTakesTheFile(t *testing.T) {
 	s.logger = discardLogger()
 	dst := filepath.Join(t.TempDir(), "streborn-armv7l")
 	var retry tempFile
+	late := 0
 	src := io.MultiReader(bytes.NewReader(patternBytes(8<<10)), readerFunc(func(p []byte) (int, error) {
 		if retry.st == nil {
 			retry = s.ota.takeTemp(dst + ".new")
 			mustWrite(t, dst+".new", []byte("retry"), 0o755)
 		}
-		return copy(p, "late bytes"), io.EOF
+		if late++; late == 5 {
+			return copy(p, "late bytes"), io.EOF
+		}
+		return copy(p, "late bytes"), nil
 	}))
 	_, err := s.receiveAgentBinary(dst, src, 16<<10, 1<<20)
 	if !errors.Is(err, errReceiveSuperseded) {
@@ -182,6 +186,9 @@ func TestAReceiveStopsWhenItsRetryTakesTheFile(t *testing.T) {
 	if b, _ := os.ReadFile(dst + ".new"); !bytes.HasPrefix(b, []byte("retry")) {
 		t.Errorf("the retry's file holds %q", b)
 	}
+	if late != 1 {
+		t.Errorf("the overtaken upload read on %d times, want it to end at once", late)
+	}
 }
 
 // A RAM-first update whose file a newer upload took does not install the mix.
@@ -189,9 +196,14 @@ func TestARAMFirstCopyIsNotInstalledOnceTheFileIsTaken(t *testing.T) {
 	t.Parallel()
 	body := patternBytes(5 << 20)
 	rig := newRAMFirstRig(t, 60<<20, 60<<10)
-	rig.fx.stageToNAND = func(_, tmp string, _ []byte) error {
-		rig.s.otaSt().takeTemp(tmp)
-		mustWrite(t, tmp, []byte("newer"), 0o755)
+	rig.fx.stageToNAND = func(_ string, out *os.File, _ []byte) error {
+		_ = out.Close()
+		newer, err := rig.s.otaSt().takeTemp(out.Name()).create()
+		if err != nil {
+			t.Error(err)
+		}
+		_, _ = newer.WriteString("newer")
+		_ = newer.Close()
 		return nil
 	}
 	_, err := rig.s.receiveAgentBinary(rig.dst, bytes.NewReader(body), int64(len(body)), 30<<20)
@@ -202,6 +214,77 @@ func TestARAMFirstCopyIsNotInstalledOnceTheFileIsTaken(t *testing.T) {
 	assertNoRAMFirstStages(t, rig.stageDir)
 	if b, _ := os.ReadFile(rig.dst + ".new"); string(b) != "newer" {
 		t.Errorf("the newer upload's file holds %q", b)
+	}
+}
+
+// The owner check and the rename are one step, and so are the owner check and
+// the new file: whoever takes the file while the lock is held is seen.
+func TestTheTempFileIsCheckedAndRenamedInOneStep(t *testing.T) {
+	t.Parallel()
+	for _, op := range []string{"install", "create", "remove", "discard", "stale"} {
+		dst := filepath.Join(t.TempDir(), "agent")
+		mustWrite(t, dst, []byte("old"), 0o755)
+		st := &otaState{}
+		first := st.takeTemp(dst + ".new")
+		mustWrite(t, first.path, []byte("first"), 0o755)
+		st.tempMu.Lock()
+		res := make(chan error, 1)
+		go func() {
+			switch op {
+			case "install":
+				res <- first.install(dst, 5, 5, nandWriteState{})
+				return
+			case "remove":
+				first.remove(5)
+				res <- errReceiveSuperseded
+				return
+			case "discard":
+				first.discard()
+				res <- errReceiveSuperseded
+				return
+			case "stale":
+				st.removeStaleTemp(first.path, 0)
+				res <- errReceiveSuperseded
+				return
+			}
+			f, err := first.create()
+			if err == nil {
+				_ = f.Close()
+			}
+			res <- err
+		}()
+		time.Sleep(100 * time.Millisecond)
+		st.receivesActive.Add(1)
+		st.takeTemp(dst + ".new")
+		st.tempMu.Unlock()
+		if err := <-res; !errors.Is(err, errReceiveSuperseded) {
+			t.Errorf("%s: err = %v, want errReceiveSuperseded", op, err)
+		}
+		if b, _ := os.ReadFile(dst); string(b) != "old" {
+			t.Errorf("%s: dst holds %q", op, b)
+		}
+		if b, _ := os.ReadFile(first.path); string(b) != "first" {
+			t.Errorf("%s: the file holds %q", op, b)
+		}
+	}
+}
+
+// A push over SSH is another process: it opens the file by its name and
+// truncates it. Such a file is not installed and not removed.
+func TestAFileAnotherProcessWritesIsNotInstalled(t *testing.T) {
+	t.Parallel()
+	dst := filepath.Join(t.TempDir(), "agent")
+	mustWrite(t, dst, []byte("old"), 0o755)
+	temp := (&ramFirstState{}).takeTemp(dst + ".new")
+	mustWrite(t, temp.path, []byte("ssh"), 0o755)
+	if err := temp.install(dst, 5, 5, nandWriteState{}); !errors.Is(err, errReceiveSuperseded) {
+		t.Errorf("err = %v", err)
+	}
+	if b, _ := os.ReadFile(dst); string(b) != "old" {
+		t.Errorf("dst holds %q", b)
+	}
+	if b, _ := os.ReadFile(temp.path); string(b) != "ssh" {
+		t.Errorf("the other one's file holds %q", b)
 	}
 }
 

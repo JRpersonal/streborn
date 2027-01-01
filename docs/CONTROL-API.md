@@ -12,9 +12,10 @@ speaker's own Bose API.
 Two rules do apply. Calls that change the speaker's configuration (alarms,
 Wi-Fi, max and start volume, favourites, display, Pandora, Deezer, key and
 group bindings, reboot) answer `403` unless the caller is in a private address
-range or in the speaker's own subnet; playback, volume, power, presets, groups
-and announcements have no such check. The same LAN rule covers the webhook
-settings (`/api/webhooks`, reading included, and `/api/webhooks/test`), and a
+range or in the speaker's own subnet; playback, volume, power, presets and
+groups have no such check. The same LAN rule covers announcements
+(`/api/announce` and `/api/announce/clip`) and the webhook settings
+(`/api/webhooks`, reading included, and `/api/webhooks/test`), and a
 request that came through a proxy (it carries `Forwarded`, `X-Forwarded-For`,
 `Via` or a similar header) counts as not being from the LAN.
 
@@ -74,7 +75,7 @@ as a plain-text line.
 | `POST` | `/api/play/<slot>` | - | Play STR preset slot `1`-`12` (`7`-`12` is the second row, see Presets). |
 | `POST` | `/api/pause` | - | Pause. |
 | `POST` | `/api/resume` | - | Resume. |
-| `POST` | `/api/stop` | - | Stop. |
+| `POST` | `/api/stop` | - | Stop. A radio station that is still loading ignores the first try; the answer comes at once and STR repeats the stop in the background for up to 20 s, unless something newer is started. `/api/pause` does the same. |
 | `POST` | `/api/next` | - | Next track (within a folder / playlist). |
 | `POST` | `/api/prev` | - | Previous track. |
 | `GET`  | `/api/position` | - | Where the speaker is inside the track: `{"ok":true,"positionSec":N,"durationSec":N,"seekable":bool}`. `durationSec` is `0` for radio. `seekable` says whether `/api/seek` would take a jump right now. |
@@ -94,8 +95,8 @@ as a plain-text line.
 
 | Method | Path | Body | Notes |
 | ------ | ---- | ---- | ----- |
-| `POST` | `/api/announce` | `{"text":"Dinner is ready","lang":"en","volume":30}` or `{"url":"http://192.0.2.5:5000/clip.mp3","volume":30}` | Speak a text or play a short audio clip on the speaker, then put back what was playing (a speaker in standby goes back to standby). `text` is spoken through Google Translate's TTS (the text leaves your LAN, see `docs/announce-tts.md`); `lang` is its language code, default `en`. `url` is any `http` or `https` audio file the agent fetches itself (at most 8 MB, 25 s); with both, `url` is played and `text` only names the clip. For a voice of your own, or to keep the text on your LAN, render the clip with a local TTS (for example Piper) and pass its address as `url`. `volume` (`1`-`100`, capped at the speaker's max volume) is optional and restored afterwards; leave it out to play at the current level. Body at most 8 KB. The audio is fetched before anything on the speaker is touched, then the answer comes at once and the announcement plays in the background: `{"ok":true,"queued":true,"bytes":N,"durationMs":N}`. `durationMs` is how long the clip plays, the short silent lead-in included, read off the MP3 frame headers; it is left out when the length cannot be told (a clip that is not MP3). Errors: `400` `text or url required` or `invalid json: ...` (plain text), `502` `{"error":"could not fetch announcement audio","detail":"..."}` (bad or non-`http(s)` URL, the source answered an error, a clip over 8 MB, TTS unreachable), `503` `box not configured`. With `"group":true` the announcement plays on every speaker of this speaker's group, see below. Details: [`docs/announce-tts.md`](announce-tts.md). |
-| `POST` | `/api/announce/clip?title=...&volume=30` | the audio itself, `Content-Type: audio/mpeg` (or another `audio/...`) | The same announcement with the clip in the body instead of behind a `url`, for an app that has the clip in hand (a voice message recorded on a phone) and does not want to serve it. At most 8 MB. `title` names it on the speaker, `volume` as above, `group=1` plays it on the whole group like `"group":true`. Only from the speaker's own network (`403` otherwise). Answers like `/api/announce`; `400` for an empty body or a volume outside `1`-`100`, `413` over 8 MB, `409` `{"error":"box-grouped",...}` on a speaker that follows a group or the other half of a stereo pair right now (it hears its main speaker's clip; send it there, or use `group=1`). The speakers of a group hand the clip to each other this way. |
+| `POST` | `/api/announce` | `{"text":"Dinner is ready","lang":"en","volume":30}` or `{"url":"http://192.0.2.5:5000/clip.mp3","volume":30}` | Speak a text or play a short audio clip on the speaker, then put back what was playing (a speaker in standby goes back to standby). `text` is spoken through Google Translate's TTS (the text leaves your LAN, see `docs/announce-tts.md`); `lang` is its language code, default `en`. `url` is any `http` or `https` audio file on your network or the internet the agent fetches itself (at most 8 MB, 25 s, five redirects), but not an address of the speaker itself (only a file on its own music stick); with both, `url` is played and `text` only names the clip. For a voice of your own, or to keep the text on your LAN, render the clip with a local TTS (for example Piper) and pass its address as `url`. `volume` (`1`-`100`, capped at the speaker's max volume) is optional and restored afterwards; leave it out to play at the current level. Body at most 8 KB. The audio is fetched before anything on the speaker is touched, then the answer comes at once and the announcement plays in the background: `{"ok":true,"queued":true,"bytes":N,"durationMs":N}`. `durationMs` is how long the clip plays, the short silent lead-in included, read off the MP3 or WAV headers; it is left out when the length cannot be told (any other format). A WAV that is not 16 bit PCM at 44100 Hz is converted to that first, up to about 90 seconds of speech; a compressed or damaged WAV is refused. Errors: `400` `text or url required` or `invalid json: ...` (plain text), `502` `{"error":"could not fetch announcement audio","detail":"..."}` (a non-`http(s)` URL, an address that is not allowed, too many redirects, a source that did not answer or did not return audio, a clip over 8 MB, a WAV that cannot be played or is too long to convert, TTS unreachable; the speaker's log has the details), `403` when the request does not come straight from the speaker's own network, `503` `box not configured`. With `"group":true` the announcement plays on every speaker of this speaker's group, see below. Details: [`docs/announce-tts.md`](announce-tts.md). |
+| `POST` | `/api/announce/clip?title=...&volume=30` | the audio itself, `Content-Type: audio/mpeg` (or another `audio/...`) | The same announcement with the clip in the body instead of behind a `url`, for an app that has the clip in hand (a voice message recorded on a phone) and does not want to serve it. At most 8 MB. `title` names it on the speaker, `volume` as above, `group=1` plays it on the whole group like `"group":true`. Only from the speaker's own network (`403` otherwise). Answers like `/api/announce`; `400` for an empty body or a volume outside `1`-`100`, `413` over 8 MB or for a WAV too long to convert, `415` for a WAV that cannot be played, `409` `{"error":"box-grouped",...}` on a speaker that follows a group or the other half of a stereo pair right now (it hears its main speaker's clip; send it there, or use `group=1`). The speakers of a group hand the clip to each other this way. |
 
 ### An announcement on a whole group
 
@@ -106,7 +107,7 @@ How each speaker gets it:
 - A speaker that plays along with the main speaker right now (a group in the firmware's own multiroom, or the other half of a stereo pair) hears the main speaker's clip through the group. With `volume` it is set to that level for the clip and put back after; the halves of a stereo pair keep their own balance.
 - Every other speaker of the saved group (asleep, playing something of its own, or in a group of the mirror kind) gets the clip from the main speaker and plays it on its own: it wakes if it has to, and goes back to what it did.
 
-The speakers start within moments of each other, not on the same sample; one that has to wake first starts a few seconds later. The answer comes once every speaker was reached or given up on (a few seconds at most) and adds a `group` part to the usual one:
+The speakers start within moments of each other, not on the same sample; one that has to wake first starts a few seconds later. The answer comes once every speaker was reached or given up on (a few seconds, longer when a long clip has to be sent) and adds a `group` part to the usual one:
 
 ```json
 {"ok":true,"queued":true,"bytes":48213,"durationMs":2840,
@@ -393,7 +394,7 @@ alone.
 | `GET`    | `/api/box/zone` | - | The live zone, plus `remembered` when none is live, `permanent` when the saved group is the durable kind, and `setAside` (`{"master","name","members":[...]}`) while a temporary group holds a permanent one aside. |
 | `POST`   | `/api/box/zone` | the whole group | Forms or REPLACES the group. Send the full member list every time. |
 | `DELETE` | `/api/box/zone` | - | Takes the live group apart. The saved group survives; add `?forget=1` to delete that too. |
-| `GET`    | `/api/box/zone/volume` | - | `{"grouped","stereo","members":[...],"average"}`. A member that did not answer reports `volume: -1` rather than disappearing. |
+| `GET`    | `/api/box/zone/volume` | - | `{"grouped","stereo","members":[...],"average"}`, plus `"permanent":true` on the main speaker of a permanent group. A member that did not answer reports `volume: -1` rather than disappearing. |
 | `POST`   | `/api/box/zone/volume` | `{"value":N}` or `{"ip":"...","value":N}` | Every member, or one of them. |
 | `POST`   | `/api/box/zone/mute` | `{"muted":true}`, `{}` or `{"ip":"...","muted":true}` | Mutes or unmutes every member, or one of them. An empty body toggles the group as one: it unmutes only when every member is muted. Answers `{"ok","muted","members":[{"ip","name","muted","answered","changed"}],"failed"}`; `muted` is true when every member that answered is muted. The GET of `/api/box/zone/volume` carries each member's `muted` flag. |
 

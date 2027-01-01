@@ -6,6 +6,8 @@
 // Extracted from views/setup.js.
 
 import { state } from '../../state.js';
+import { REFRESH_ICON } from '../../glyphs.js';
+import { fillSavedPassword, hidePassword, showPasswordButtonHTML, wireShowPassword } from '../../showpassword.js';
 import { $, escapeHtml, escapeAttr } from '../../utils.js';
 import { t, getLocale } from '../../i18n/index.js';
 import { langOptionsHtml } from '../settings.js';
@@ -160,13 +162,13 @@ export function renderPrimaryAction() {
           `<div class="muted small">${escapeHtml(t('setup.wifiFieldHint'))}</div>` +
           `<div class="wlan-row">` +
             `<select id="netWlanSelect"><option value="" disabled selected hidden>${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option></select>` +
-            `<button type="button" class="btn btn-icon-sm" id="netWlanRefresh" title="${escapeAttr(t('setup.wlanRefreshTitle'))}">&#x21bb;</button>` +
+            `<button type="button" class="btn btn-icon-sm" id="netWlanRefresh" title="${escapeAttr(t('setup.wlanRefreshTitle'))}">${REFRESH_ICON}</button>` +
           `</div>` +
           `<input type="text" id="netWlanSsid" autocomplete="off" placeholder="${escapeAttr(t('settingsView.wlanSsidPlaceholder'))}" />` +
           `<label style="display:block;margin:4px 0 0" title="${escapeAttr(t('settingsView.wlanHiddenHint'))}"><input type="checkbox" id="netWlanHidden" /> ${escapeHtml(t('settingsView.wlanHiddenToggle'))}</label>` +
           `<div class="wlan-row">` +
             `<input type="password" id="netWlanPass" placeholder="${escapeAttr(t('setup.wlanPassPlaceholder'))}" />` +
-            `<button type="button" class="btn btn-icon-sm" id="netWlanShowPass" title="${escapeAttr(t('settingsView.wlanShowPass'))}">&#128065;</button>` +
+            showPasswordButtonHTML('netWlanShowPass') +
           `</div>` +
         `</div>` +
         `</div>` +
@@ -179,13 +181,7 @@ export function renderPrimaryAction() {
     // Asked once when the card is drawn, so a speaker whose firmware is too
     // old shows the firmware update before anyone presses Install.
     checkHeroGate(b);
-    const showPass = $('netWlanShowPass');
-    if (showPass) showPass.onclick = () => {
-      const inp = $('netWlanPass');
-      if (!inp) return;
-      if (inp.type === 'password') { inp.type = 'text'; showPass.innerHTML = '&#128064;'; }
-      else { inp.type = 'password'; showPass.innerHTML = '&#128065;'; }
-    };
+    wireShowPassword($('netWlanShowPass'), $('netWlanPass'));
     const wsel = $('netWlanSelect');
     if (wsel) wsel.onchange = onCardWifiSelect;
     const wref = $('netWlanRefresh');
@@ -276,8 +272,7 @@ async function onCardWifiSelect() {
   if (!v || isMacOS) return;
   try {
     const pw = await TryWiFiPassword(v);
-    const passEl = $('netWlanPass');
-    if (pw && passEl) passEl.value = pw;
+    fillSavedPassword($('netWlanPass'), pw);
   } catch {}
 }
 
@@ -450,6 +445,7 @@ async function startNetworkInstall(box) {
     // a partner that has let go (see stereoinstall.js). A cancel returns through
     // the finally below, which hands the Install button back.
     if (await askAboutStereoPair(box) === 'cancel') return;
+    hidePassword($('netWlanPass')); // taken for the install, nothing left to check
     await waitForBoxAfterSetup({ ssid: '', pass: '', html: lead, knownBox: box, wifiForBox, nameForBox, langForBox, tzForBox, format24ForBox });
   } finally {
     networkInstallRunning = false;

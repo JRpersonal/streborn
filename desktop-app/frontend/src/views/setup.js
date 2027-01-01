@@ -24,6 +24,8 @@
 // wizard keep importing them from here.
 
 import { $, escapeHtml, escapeAttr } from '../utils.js';
+import { REFRESH_ICON } from '../glyphs.js';
+import { hideShownPasswords, showPasswordButtonHTML, wireShowPassword } from '../showpassword.js';
 import { t, getLocale } from '../i18n/index.js';
 import { COUNTRIES, optFlag } from '../localization.js';
 // langOptionsHtml + wireCombobox are exported by the settings view (the Bose
@@ -34,7 +36,6 @@ import { SuggestBoxLanguage } from '../api.js';
 import { deps, initSetupView } from './setup/deps.js';
 import { showAwaitBoxReadyPanel } from './setup/await.js';
 import {
-  togglePasswordVisibility,
   loadWifiProfiles,
   onWifiSelect,
   refreshDrives,
@@ -44,6 +45,7 @@ import {
 // The entry points other files import from here (main.js, views/boxpicker.js,
 // shell2/setup/wizard.js). They live in the topic modules now.
 export { loadWifiProfiles, refreshDrives, initSetupView };
+
 export { installRunActive } from './setup/hero.js';
 export { renderSetupTargetPicker } from './setup/picker.js';
 
@@ -111,12 +113,12 @@ function mountSetupShell() {
         <select id="wlanSelect">
           <option value="" disabled selected hidden>${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option>
         </select>
-        <button class="btn btn-icon-sm" id="wlanRefresh" title="${escapeAttr(t('setup.wlanRefreshTitle'))}">&#x21bb;</button>
+        <button class="btn btn-icon-sm" id="wlanRefresh" title="${escapeAttr(t('setup.wlanRefreshTitle'))}">${REFRESH_ICON}</button>
       </div>
       <input type="text" id="wlanSsid" placeholder="${escapeAttr(t('settingsView.wlanSsidPlaceholder'))}" />
       <div class="wlan-row">
         <input type="password" id="wlanPass" placeholder="${escapeAttr(t('setup.wlanPassPlaceholder'))}" />
-        <button class="btn btn-icon-sm" id="wlanShowPass" title="${escapeAttr(t('settingsView.wlanShowPass'))}">&#128065;</button>
+        ${showPasswordButtonHTML('wlanShowPass')}
       </div>
     </div>
     <div class="setup-section">
@@ -194,5 +196,6 @@ function mountSetupShell() {
     try { await loadWifiProfiles(); } finally { rb.classList.remove('spinning'); }
   };
   $('wlanSelect').onchange = onWifiSelect;
-  $('wlanShowPass').onclick = togglePasswordVisibility;
+  wireShowPassword($('wlanShowPass'), $('wlanPass'));
+  $('setupStickDetails').addEventListener('toggle', (e) => hideShownPasswords(e.currentTarget));
 }

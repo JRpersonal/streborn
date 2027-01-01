@@ -27,6 +27,9 @@ type FakeCDS struct {
 	// SearchFaults makes Search answer UPnPError 501 "Action Failed", the
 	// Synology and Windows Media Player shape (#1705).
 	SearchFaults bool
+	// WideSearchFaults makes only a query that names the artist or album fail,
+	// a server that indexes titles only.
+	WideSearchFaults bool
 	// BrowseFaults makes every Browse answer a SOAP fault too: a server that
 	// cannot be read at all.
 	BrowseFaults bool
@@ -83,7 +86,7 @@ func (f *FakeCDS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if strings.Contains(action, "#Search") {
 		f.searches++
-		if f.SearchFaults {
+		if f.SearchFaults || f.WideSearchFaults && strings.Contains(string(body), "upnp:artist") {
 			w.WriteHeader(http.StatusInternalServerError)
 			io.WriteString(w, faultBody)
 			return

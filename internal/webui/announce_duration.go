@@ -33,8 +33,11 @@ const (
 )
 
 // announceDurationMs is the playing length of an announcement clip in
-// milliseconds, or 0 when it cannot be told from the bytes (not MP3).
+// milliseconds, or 0 when it cannot be told from the bytes (neither MP3 nor WAV).
 func announceDurationMs(audio []byte, mime string) int64 {
+	if isWAVMime(mime) {
+		return wavDurationMs(audio)
+	}
 	if !isMP3Mime(mime) {
 		return 0
 	}

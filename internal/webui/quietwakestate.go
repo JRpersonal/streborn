@@ -34,6 +34,13 @@ type quietWakeState struct {
 	// took it down. The restore falls back to it when nothing better is
 	// known (wakelevel.go). Guarded by mu.
 	powerOn int
+	// knownPowerOn is the power-on level of the last wake that reported one. A
+	// wake can pass without its frame, and the firmware sets the same level
+	// again at the zone join: a level nobody knew for its own was then taken
+	// for a person's (heldPowerOn). held is the last level reported in this
+	// hold. Both guarded by mu.
+	knownPowerOn int
+	held         int
 	// since is when the current hold began: the first muting wake that found
 	// the level free (begin). A person's volume change after it is the
 	// listener's level for the restore to leave (restoreWokenLevel); anything
@@ -181,7 +188,7 @@ func (q *quietWakeState) begin() {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if !q.holdingLocked() {
-		q.powerOn = 0
+		q.powerOn, q.held = 0, 0
 		q.since = time.Now()
 		q.askedFor = false
 		q.phaseOver = false
@@ -211,12 +218,22 @@ func (q *quietWakeState) noteLevel(level int, asked bool) (held bool) {
 	if !q.holdingLocked() {
 		return false
 	}
+	from := q.held
+	q.held = max(level, 0)
 	if level <= 0 {
 		return true
 	}
 	if q.waking > 0 && q.powerOn == 0 && !asked {
-		q.powerOn = level
+		q.powerOn, q.knownPowerOn = level, level
 		return true
+	}
+	if q.powerOn == 0 && !asked {
+		// The wake passed without a power-on level. The one of an earlier wake
+		// is the firmware's again, and so is, with none known, a jump up from
+		// the mute that no volume key makes in one frame.
+		if level == q.knownPowerOn || (q.knownPowerOn == 0 && from == 0 && level > keyFrameSteps) {
+			return true
+		}
 	}
 	// After the wake phase only: during it the firmware is still coming up.
 	settled := q.waking == 0 || (q.phaseOver && q.muting == 0)
@@ -305,6 +322,14 @@ func (q *quietWakeState) forgetMuteLeft() (was bool) {
 	defer q.mu.Unlock()
 	was, q.muteLeft = q.muteLeft, false
 	return was
+}
+
+// lastPowerOn returns the power-on level of the last wake that reported one, 0
+// when none did since the agent started.
+func (q *quietWakeState) lastPowerOn() int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.knownPowerOn
 }
 
 // heldPowerOn returns the power-on level noteLevel kept, 0 when none.

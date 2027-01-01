@@ -13,9 +13,9 @@
 import { test, expect } from '../fixtures.mjs';
 import { KILL_ANIM } from '../helpers/a11y.mjs';
 import { settle } from '../helpers/clock.mjs';
-import { EN_KEYS, LOCALES, LONG, RTL } from '../helpers/i18n.mjs';
+import { bundle, EN_KEYS, LOCALES, LONG, RTL } from '../helpers/i18n.mjs';
 import { fitsX, noHorizontalOverflow } from '../helpers/layout.mjs';
-import { ROSTER } from '../../testkit/demo-data.mjs';
+import { APPINFO, ROSTER } from '../../testkit/demo-data.mjs';
 
 const LAYOUTS = [
   { name: 'classic', ui2: false },
@@ -152,4 +152,13 @@ test.describe('left to right', () => {
       });
     });
   }
+});
+
+test.describe('the classic layout in Czech', () => {
+  test.use({ ui2: false, appLocale: 'cs', viewport: { width: 1400, height: 900 } });
+  test('the footer version and the coffee card are translated', async ({ app }) => {
+    const cs = bundle('cs');
+    await expect(app.page.locator('#appFooter')).toContainText(cs['setup.versionLabel'].replace('{{version}}', APPINFO.version));
+    await expect(app.page.locator('#donateSide .donate-slogan')).toHaveText(cs['footer.donateSlogan']);
+  });
 });

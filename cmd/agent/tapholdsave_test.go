@@ -61,7 +61,7 @@ func newTapHoldRig(t *testing.T) *tapHoldRig {
 			tr.mu.Unlock()
 		},
 		grouped: func() (bool, bool) { return tr.grouped, tr.known },
-		tracePresses: func(int, time.Time) int {
+		tracePresses: func(int, time.Time, time.Time) int {
 			tr.mu.Lock()
 			defer tr.mu.Unlock()
 			tr.traceAsk++

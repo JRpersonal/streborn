@@ -117,6 +117,16 @@ type Server struct {
 	// whether this speaker has one, and which one STR's playback took the
 	// speaker away from, so Stop can hand it back (consoleinput.go).
 	consoleIn consoleInputState
+	// tvWake follows a soundbar the TV wakes right after the radio was
+	// switched off (tvwake.go). keySinceFn is the key trace's word on a
+	// person at the keys, activitySinceFn the bus's userActivityUpdate frames,
+	// tvReturnHook what the agent drops when STR selects the TV again,
+	// ownWriteFn a test seam (nil = ownBoxWriteSince).
+	tvWake          tvWake
+	keySinceFn      func(since time.Time) (key string, known bool)
+	activitySinceFn func(since time.Time) []time.Time
+	tvReturnHook    func()
+	ownWriteFn      func(offAt, since time.Time) string
 	// stationVol learns and applies a per-station volume offset
 	// (stationvolume.go, own mutex). stationVolumePath overrides its NAND
 	// file and stationVolT its clock for the tests (empty / nil =
@@ -499,8 +509,12 @@ type Server struct {
 	// spotifySkipSeq counts the Spotify skips handed to the queue, so a skip's
 	// recovery (spotifyRecoverAfterSkip) can tell that a newer press came in
 	// while it waited.
-	spotifySkipSeq  atomic.Uint64
-	spotifySkipOnce sync.Once
+	spotifySkipSeq atomic.Uint64
+	// spotifySkipsOpen counts the skips still under way: waiting for the
+	// worker, or issued and not yet checked by their recovery
+	// (spotifyRecoverAfterSkip). The drop recovery keeps off meanwhile.
+	spotifySkipsOpen atomic.Int32
+	spotifySkipOnce  sync.Once
 	// spotifyHeardPrev is Back on a Spotify playlist, from the remote and
 	// the apps alike: the song before inside the first seconds heard, a
 	// restart later (#1678, #1797, spotify HeardPrev). nil falls back to
@@ -621,6 +635,10 @@ type Server struct {
 	// track from its start instead of resuming mid-position. nil when Spotify is
 	// not configured.
 	spotifySetRecalling func()
+
+	// spotifyHoldKeyRefusal: see SpotifyEngine.HoldKeyRefusal. nil when
+	// Spotify is not configured.
+	spotifyHoldKeyRefusal func(account, uri string) (release func())
 	// spotifySuppressActivate holds go-librespot's auto-repoint (maybeActivate/
 	// repointBox) off for the given window. The hardware-skip recovery calls it so
 	// the competing #14 auto-attach cannot race the clean slot recall while the box
@@ -794,6 +812,11 @@ type Server struct {
 	// nativeResumeFn seams the speaker's own PLAY key that brings the native
 	// station back after a handover the speaker refused, for the tests.
 	nativeResumeFn func(context.Context) bool
+	// ownBoxKeyFn seams ownBoxKey, stopFollowTiming and stopFollowFollowerFn
+	// the watch after a stop or pause (stopfollow.go), for the tests.
+	ownBoxKeyFn          func(ctx context.Context, key string) error
+	stopFollowTiming     *stopFollowTiming
+	stopFollowFollowerFn func() (bool, string)
 	// ownKeyHook tells the gabbo classifier that STR itself is about to press
 	// a key on the speaker (boxws.NoteOwnKeyPress), so the userActivityUpdate
 	// the firmware answers with is not read as a person (#1394).
@@ -835,6 +858,8 @@ type Server struct {
 	// another speaker's agent (announce_group.go), for the tests. nil = the
 	// real POST /api/announce/clip on either agent port.
 	announcePushFn func(ctx context.Context, ip string, clip announceClip, group bool) announcePushResult
+	// announcePeerHTTP replaces announcePeerClient, for the tests; nil = production.
+	announcePeerHTTP *http.Client
 	// announceTiming is the announcement clock; nil = production (see
 	// announceTimes).
 	announceTiming *announceTiming
@@ -1095,6 +1120,9 @@ type Server struct {
 	// (#419). nil or all-zero (a firmware that never sends the frame) falls back
 	// to the conservative power-off handling.
 	userActivityFn func() time.Time
+	// lastUserCommand is when the last request arrived that asked something
+	// of the speaker (lastaction.go).
+	lastUserCommand atomic.Pointer[time.Time]
 
 	// Alarm snooze seams (alarmsnooze.go): nil means production, the tests
 	// set a faster clock and box-free implementations on their own server.
@@ -1362,6 +1390,9 @@ type Server struct {
 	announceMu    sync.Mutex
 	announceAudio []byte
 	announceMime  string
+	// announceHTTP replaces announceFetchClient in tests: the real one refuses
+	// loopback, and a test server is loopback. nil in production.
+	announceHTTP *http.Client
 
 	// spotifyAPIPlay is the last Spotify start of POST /api/spotify/play and
 	// how it ended, for its GET (spotifyplay_http.go).
@@ -2704,7 +2735,7 @@ func (s *Server) Run(ctx context.Context) error {
 	// keep alive requests.
 	srv := &http.Server{
 		Addr:              s.addr,
-		Handler:           corsMiddleware(newCrossOriginGuard(s.logger).handler(mux)),
+		Handler:           corsMiddleware(newCrossOriginGuard(s.logger).handler(s.noteUserCommands(mux))),
 		ReadHeaderTimeout: agentReadHeaderTimeout,
 		IdleTimeout:       agentIdleTimeout,
 	}

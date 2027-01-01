@@ -19,7 +19,7 @@ import { keyButtonHTML } from '../../shell2/keybtn.js';
 import { isPandoraFav } from '../../pandorafav.js';
 import { formatLength, isFolderKey, isLibraryFav, libraryFormat } from '../../libraryfav.js';
 import { stationCheckDot } from '../../searchflow.js';
-import { INFO_ICON } from '../../glyphs.js';
+import { INFO_ICON, PLAY_ICON } from '../../glyphs.js';
 
 // stationKey is a station's identity across renders: the directory's uuid, or
 // name and address for a station without one (the same identity the
@@ -165,7 +165,7 @@ export function stationRowHTML(s, i, ctx = {}) {
     + rowStatusHTML(ctx.status)
     + '</div>'
     + '<div class="ui2-st-actions">'
-    + `<button type="button" class="u-btn u-btn--icon ui2-st-btn" data-act="play" data-i="${i}" aria-label="${escapeAttr(t('ui2.radio.play', { name, speaker }))}" title="${escapeAttr(t('ui2.radio.play', { name, speaker }))}"><span aria-hidden="true">&#9654;</span></button>`
+    + `<button type="button" class="u-btn u-btn--icon ui2-st-btn" data-act="play" data-i="${i}" aria-label="${escapeAttr(t('ui2.radio.play', { name, speaker }))}" title="${escapeAttr(t('ui2.radio.play', { name, speaker }))}"><span aria-hidden="true">${PLAY_ICON}</span></button>`
     + `<button type="button" class="u-btn u-btn--icon ui2-st-btn ui2-st-fav${fav ? ' is-fav' : ''}" data-act="fav" data-i="${i}" aria-pressed="${fav ? 'true' : 'false'}" aria-label="${escapeAttr(favLabel)}" title="${escapeAttr(favLabel)}"><span aria-hidden="true">${fav ? '&#9733;' : '&#9734;'}</span></button>`
     + keyButtonHTML({ cls: 'ui2-st-key', attrs: `data-act="key" data-i="${i}"`, name, speaker })
     // A Pandora station has no stream data to show (#1663); an empty slot

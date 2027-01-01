@@ -29,7 +29,7 @@ export const SHARE_KINDS = ['url-template', 'copy', 'mailto', 'instance-prompt']
 // website build. English lives at the site root, every other language under
 // /<lang>/.
 export const SITE_LANGS = [
-  'en', 'de', 'fr', 'es', 'ja', 'uk', 'nl', 'pl', 'lt', 'lv', 'tr', 'ar',
+  'en', 'de', 'fr', 'es', 'ja', 'uk', 'nl', 'pl', 'cs', 'lt', 'lv', 'tr', 'ar',
   'zh-tw', 'zh-cn', 'ko', 'hi', 'sv', 'no', 'da', 'fi', 'it', 'pt-br',
 ];
 const SITE_ROOT = 'https://st-reborn.de';

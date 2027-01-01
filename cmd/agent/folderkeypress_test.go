@@ -100,7 +100,23 @@ func TestFolderKeyPressAsksTheKeyTrace(t *testing.T) {
 func TestSlotPressCarriesTheKeyTrace(t *testing.T) {
 	at := time.Now()
 	h := &presetWsHandler{}
-	if p := h.slotPress(5, at); !p.At.Equal(at) || p.KeyTrace != nil {
+	if p := h.slotPress(5, at, 0); !p.At.Equal(at) || p.KeyTrace != nil {
 		t.Fatalf("without a key trace: %+v", p)
+	}
+}
+
+// A selection frame that waited is looked up in the key trace from when it came
+// in: the person pressed the key before that, not before it took its turn.
+func TestTheTraceIsSearchedFromTheArrival(t *testing.T) {
+	const waited = 6 * time.Second
+	turn := time.Now()
+	pressed := turn.Add(-waited - 300*time.Millisecond)
+	tr := &fakePressTrace{healthy: true, traced: true, presses: map[string]time.Time{"PRESET_5": pressed}}
+	since := turn.Add(-2 * time.Second)
+	if _, found, _ := folderKeyPress(tr, 5, 0)(since); found {
+		t.Fatal("the press lies before the unshifted search")
+	}
+	if at, found, known := searchedEarlier(folderKeyPress(tr, 5, 0), waited)(since); !found || !known || !at.Equal(pressed) {
+		t.Fatalf("at=%v found=%v known=%v, want the press", at, found, known)
 	}
 }

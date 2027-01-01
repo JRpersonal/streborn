@@ -9,7 +9,7 @@
 // months without anyone noticing, because a broken block just renders as an
 // error box on github.com.
 //
-// Usage: node .github/scripts/check-mermaid.mjs <file.md> [file.md ...]
+// Usage: node tools/mermaid-check/check-mermaid.mjs <file.md> [file.md ...]
 
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';

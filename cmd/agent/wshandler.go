@@ -279,6 +279,8 @@ type presetWsHandler struct {
 	showDisplayMessage func(kind webui.DisplayMsgKind)
 	noteBoxHealthy     func()
 	appStoppedSince    func(time.Time) bool // pause or stop in the app or on the phone page
+	switchedOffSince   func(time.Time) bool // switched off in the app, on the phone page or by the sleep timer
+	ringOff            ringPowerOff         // newest standby the system log reported (pressovertaken.go)
 	// noteSpeakerRefusal counts a Spotify key the speaker refused (1036) and
 	// never played toward the restart hint (webui.NoteSpeakerRefusedStream,
 	// #2451). nil-safe.
@@ -362,7 +364,7 @@ type presetWsHandler struct {
 	// grab-back by the speaker's own Bose Spotify right after it is undone
 	// (webui nativespotifyguard.go). Wired to webui.Server.NoteKeyPress.
 	// nil-safe.
-	noteKeyPress func(slot int)
+	noteKeyPress func(slot int, arrived time.Time)
 	// noteSpotifyKeyOutcome and noteSpotifyKeyNoLogin tell the apps what a
 	// Spotify key press ended with, since a hardware press has no app answer
 	// of its own (webui keyoutcome.go, #2318). Wired to
@@ -437,9 +439,9 @@ type presetWsHandler struct {
 	// PlaySlotForKey): how a double press plays the second row. nil = off.
 	playSlotFn func(ctx context.Context, slot int) (string, error)
 	// Test seams for the double-press detector. nil = the real ones:
-	// ownSelection, the key trace's PhysicalPressesSince, a /getZone read.
+	// ownSelection, the key trace's PhysicalPressesBetween, a /getZone read.
 	ownSelectionFn func(key int) bool
-	tracePressesFn func(key int, since time.Time) int
+	tracePressesFn func(key int, since, until time.Time) int
 	zoneProbe      func(ctx context.Context) (bool, error)
 
 	// nowPlaying keeps the bus's last now-playing documents, and snapshotFn
@@ -691,27 +693,37 @@ func (h *presetWsHandler) OnPresetSelected(ctx context.Context, slot int, locati
 	if h.holdSaver != nil {
 		h.holdSaver.NoteSelection()
 	}
-	// Press time is taken while still on the gabbo read loop, so every
-	// stand-down check anchors to when the user actually pressed, not to when
-	// STR got around to the recall.
+	// Two times, and they must not be mixed up. arrivedAt is when the speaker's
+	// frame came in: whatever reads the key gesture (double press, tap+hold,
+	// the same press seen by the main speaker) measures with it, because on a
+	// speaker short of memory the frame can wait seconds behind another one
+	// (#3016). pressAt is now, when the press takes its turn: the recall's
+	// stand-down checks compare it with stops, power-offs and rejections that
+	// are stamped when THEY are handled. Anchored to arrivedAt, a stop from
+	// before the press but handled after it came in would end its recall. The
+	// stops and power-offs that do not come through this queue are stamped at
+	// once; pressOvertaken compares those with arrivedAt.
 	pressAt := time.Now()
+	arrivedAt := boxws.FrameTime(ctx, pressAt)
 	// A remote press the group's main speaker got at the same moment was
 	// meant for it: STR starts nothing here, and the main speaker's re-form
 	// takes this speaker over from whatever its firmware activated
 	// (groupoverride.go).
-	if h.holdSaver.masterOverridesSelection(pressAt) {
+	if h.holdSaver.masterOverridesSelection(arrivedAt) {
 		return
 	}
 	// The frame may be the tap of a tap+hold: note it with what played before
 	// it, before this press's recall changes anything (tapholdsave.go).
-	h.noteTap(slot, pressAt)
+	h.noteTap(slot, arrivedAt)
 	// A second press of the same key moments after the first plays the key's
 	// second-row preset (#1110, doublepress.go). The first press has already
 	// started row 1 by now; it is never held back waiting for a second one.
-	plan, row2, first := h.planPress(slot, pressAt)
-	// Row 2 notes its own slot when it starts (playRow2).
-	if h.noteKeyPress != nil && plan != planRow2 {
-		h.noteKeyPress(slot)
+	plan, row2, first := h.planPress(slot, arrivedAt)
+	// Row 2 notes its own slot when it starts (playRow2). A press that will not
+	// play must not arm the watch that undoes a grab-back by Bose Spotify: it
+	// would start the key after all.
+	if h.noteKeyPress != nil && plan != planRow2 && h.overtakenBy(arrivedAt) == "" {
+		h.noteKeyPress(slot, arrivedAt)
 	}
 	if plan != planSingle && h.row2Single.startedBy(slot, first) {
 		// A key with nothing on row 1 played its second row on the first
@@ -719,15 +731,18 @@ func (h *presetWsHandler) OnPresetSelected(ctx context.Context, slot int, locati
 		// buffering station off and restart it; the webhook stays with the
 		// first press as on every double press.
 		h.logger.Info("double press on key "+strconv.Itoa(slot)+": row 2 already starting from the first press (nothing on row 1)",
-			"key", slot, "slot", row2.Slot, "gapMs", pressAt.Sub(first).Milliseconds())
+			"key", slot, "slot", row2.Slot, "gapMs", arrivedAt.Sub(first).Milliseconds())
 		return
 	}
 	switch plan {
 	case planRow2:
+		if h.pressOvertaken(slot, arrivedAt) {
+			return
+		}
 		// Bumped here on the read loop, so the first press's recall stands
 		// down from this instant on. The webhook stays with the first press.
 		seq := h.pressSeq.Add(1)
-		go h.playRow2(row2PressContext(ctx, first), seq, slot, row2, pressAt.Sub(first), true, "second press within the window")
+		go h.playRow2(row2PressContext(ctx, first), seq, slot, row2, arrivedAt.Sub(first), true, "second press within the window")
 		return
 	case planConfirm:
 		// Inside a group one press can arrive as two frames. The first press's
@@ -784,6 +799,11 @@ func (h *presetWsHandler) ordinaryPress(ctx context.Context, pressAt time.Time, 
 			return
 		}
 	}
+	// Stopped or switched off while the press waited: the webhook above is the
+	// key's own, but nothing starts to play.
+	if h.pressOvertaken(slot, boxws.FrameTime(ctx, pressAt)) {
+		return
+	}
 	// A key with nothing on row 1 reports its press only because the
 	// reconcile keeps a placeholder on it (placeholderKeys, #1910). The
 	// placeholder is never played: there is no station behind it, and its
@@ -796,7 +816,7 @@ func (h *presetWsHandler) ordinaryPress(ctx context.Context, pressAt time.Time, 
 			return
 		}
 		seq := h.pressSeq.Add(1)
-		h.row2Single.note(slot, pressAt)
+		h.row2Single.note(slot, boxws.FrameTime(ctx, pressAt))
 		go h.playRow2(ctx, seq, slot, *row2, 0, false, "nothing on row 1, the key plays its second row")
 		return
 	}
@@ -956,14 +976,21 @@ func (h *presetWsHandler) presetOutcomeStandDown(ctx context.Context, pressAt ti
 }
 
 // slotPress describes a selection frame of slot for the webui's folder-key
-// recall: when it arrived, and the key trace's word on whether a person
-// pressed the key behind it.
-func (h *presetWsHandler) slotPress(slot int, pressAt time.Time) webui.SlotPress {
+// recall: when it took its turn, and the key trace's word on whether a person
+// pressed the key behind it. waited is how long the frame had been in by then:
+// the trace is searched that much further back, or the press of a frame that
+// waited behind a slow one would read as nobody's.
+func (h *presetWsHandler) slotPress(slot int, pressAt time.Time, waited time.Duration) webui.SlotPress {
 	press := webui.SlotPress{At: pressAt}
 	if h.keyTrace != nil && presets.IsBoxSlot(slot) {
-		press.KeyTrace = folderKeyPress(h.keyTrace, slot, keyTraceWait)
+		press.KeyTrace = searchedEarlier(folderKeyPress(h.keyTrace, slot, keyTraceWait), waited)
 	}
 	return press
+}
+
+// searchedEarlier is ask with its search starting by earlier.
+func searchedEarlier(ask func(time.Time) (time.Time, bool, bool), by time.Duration) func(time.Time) (time.Time, bool, bool) {
+	return func(since time.Time) (time.Time, bool, bool) { return ask(since.Add(-by)) }
 }
 
 // recallPreset is the slow half of a hardware preset press: the queue-preset
@@ -986,7 +1013,7 @@ func (h *presetWsHandler) recallPreset(ctx context.Context, seq uint64, pressAt 
 	// not the single-track UPnP play below. Let it claim the press; it returns
 	// true (and starts the queue) only for a queue preset, so every other preset
 	// type falls through to the existing behaviour unchanged.
-	if h.recallSlot != nil && h.recallSlot(ctx, slot, h.slotPress(slot, pressAt)) {
+	if h.recallSlot != nil && h.recallSlot(ctx, slot, h.slotPress(slot, pressAt, pressAt.Sub(boxws.FrameTime(ctx, pressAt)))) {
 		if h.noteRecentPreset != nil {
 			if p, ok := h.store.Get(slot); ok {
 				h.noteRecentPreset(p)
@@ -1376,8 +1403,9 @@ func (h *presetWsHandler) OnThumbActivity(ctx context.Context) {
 	// the trace is healthy. It stays active when the trace is silent (sm2
 	// without the analytics line, or a level not yet raised) and when the
 	// trace named a preset key.
+	at := boxws.FrameTime(ctx, time.Now())
 	go func() {
-		if h.waitForKeyTrace() {
+		if h.waitForKeyTrace(at) {
 			h.logger.Debug("bare user-activity explained by the key trace, legacy thumb path stands down")
 			return
 		}
@@ -1827,6 +1855,10 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 		}
 		return
 	}
+	// The apps hear of a refusal of the signed-in account only when no other
+	// one plays the key (spotify refusalhold.go).
+	release := h.spotify.HoldKeyRefusal(p.Account, p.URI)
+	defer release()
 	if !h.spotify.Ready() {
 		// Cold start: pressed right after boot, before go-librespot finished
 		// authenticating. Wait briefly instead of doing nothing (which left the
@@ -1954,6 +1986,7 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 	// (shuffle off, in-order); a shuffle preset starts on a fresh random track.
 	playAt := time.Now()
 	err := h.spotify.PlayAccount(playCtx, p.URI, p.Account, spotify.PlayOptions{Shuffle: p.Shuffle, Repeat: p.Repeat})
+	release()
 	if errors.Is(err, spotify.ErrSpotifyNotReachable) && !h.sessionlessStandDown(seq, gen, pressAt) {
 		// A login is there, Spotify was not reachable yet (a network still
 		// settling after a boot, an engine slow to log in). One more go,

@@ -5,7 +5,7 @@
 //
 //   const phone = phoneHandler({ indexHTML, iconPNG });
 //   await context.route('**/*', phone.handle);
-//   phone.calls      // [{ method, url, t }] every request it answered
+//   phone.calls      // [{ method, url, body, t }] every request it answered
 //   phone.unmocked   // Set of 'GET /api/x' paths it had no model for (answered {})
 //   phone.options    // mutable: grouped, view, overrides, presetRows, row2, playing
 //
@@ -35,7 +35,7 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
   async function handle(route) {
     const req = route.request();
     const u = new URL(req.url());
-    calls.push({ method: req.method(), url: req.url(), t: Date.now() });
+    calls.push({ method: req.method(), url: req.url(), body: req.postData(), t: Date.now() });
     const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
     if (u.origin === PHONE.ART_HOST) {
@@ -149,8 +149,8 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
     if (p === '/api/wifi') return json(options.wifi || PHONE.WIFI);
     if (p === '/api/box/zone' && req.method() === 'DELETE' && options.stereo) return json(options.stereo.undo(u.search));
     if (p === '/api/box/zone/volume' && options.stereo?.zone) return json(options.stereo.zone);
-    if (p === '/api/box/zone') return json(PHONE.zoneDoc(options.grouped));
-    if (p === '/api/box/zone/volume') return json(PHONE.zoneVolume(options.grouped));
+    if (p === '/api/box/zone') return json({ ...PHONE.zoneDoc(options.grouped), ...(options.permanent ? { permanent: true } : {}) });
+    if (p === '/api/box/zone/volume') return json({ ...PHONE.zoneVolume(options.grouped), ...(options.permanent && options.grouped ? { permanent: true } : {}) });
     if (p === '/api/box/sleep') return json({ active: false, minutes: 0 });
     if (p === '/api/box/start-volume') {
       return json(req.method() === 'POST' ? { ok: true } : { supported: true, volume: 30 });

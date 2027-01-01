@@ -20,6 +20,8 @@ import {
   stereoPairsOf,
   masterOf as zoneMasterOf,
 } from '../groups.js';
+import { TRASH_ICON } from '../glyphs.js';
+import { mainMarkHTML, permanentBadgeHTML } from '../groupmarks.js';
 import { clearConsoleHint } from '../consolehint.js';
 import { t } from '../i18n/index.js';
 import { holdFor, holdsByHost } from '../installhold.js';
@@ -339,7 +341,7 @@ export function renderBoxSelect() {
     const offMark = off
       ? `<span class="box-offline-mark" aria-label="${escapeAttr(offTitle)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12" aria-hidden="true"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path><path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg></span>`
       : '';
-    // An x on the greyed tile takes the entry off the list: the way out for an
+    // A wastebasket on the greyed tile takes the entry off the list: the way out for an
     // address the speaker no longer has, which nothing finds again across a
     // routed network (#1852). Only where the speaker is not reachable, and
     // never while an update from this app restarts it (speakerremove.js).
@@ -350,13 +352,13 @@ export function renderBoxSelect() {
     const rmTitle = removable ? t('speaker.removeFromListLabel', { name: getBoxLabel(b) }) : '';
     const rmCls = removable ? ' has-remove' : '';
     const rmBtn = removable
-      ? `<button type="button" class="box-remove" data-host="${b.host}" title="${escapeAttr(rmTitle)}" aria-label="${escapeAttr(rmTitle)}">&times;</button>`
+      ? `<button type="button" class="box-remove" data-host="${b.host}" title="${escapeAttr(rmTitle)}" aria-label="${escapeAttr(rmTitle)}">${TRASH_ICON}</button>`
       : '';
     const withRemove = (tileHTML) => (removable ? `<span class="box-wrap">${tileHTML}${rmBtn}</span>` : tileHTML);
     // The main speaker of a group is named as such, not only starred: a lone
     // star did not read as "this one leads" (Jens, 2026-09-06).
     const groupMark = isFramedMaster(b)
-      ? `<span class="box-group-master" title="${escapeAttr(t('multiroom.groupMasterTitle'))}">&#9733; ${escapeHtml(t('multiroom.mainBadge'))}</span>`
+      ? mainMarkHTML()
       : '';
     const active = tile.isCurrent && !isStock ? ' active' : '';
     const stockCls = isStock ? ' stock' : '';
@@ -510,7 +512,7 @@ export function renderBoxSelect() {
       // The main speaker's own zone answer carries the flag.
       const permanent = !isPair && masterBox && !!(((state.zoneLive || {})[masterBox.deviceID] || {}).permanent);
       const permBadge = permanent
-        ? ` <span class="box-group-perm" title="${escapeAttr(t('speaker.permanentTitle'))}">&#128257; ${escapeHtml(t('speaker.permanentBadge'))}</span>`
+        ? permanentBadgeHTML()
         : '';
       const groupLabel = groupName
         ? `<span class="box-group-label" title="${escapeAttr(isPair ? t('speaker.stereoPairTitle') : t('speaker.groupLabelTitle', { name: groupName }))}">${isPair ? pairIcon : zoneIcon} ${escapeHtml(isPair ? (pairDisplayName(framePair, renderBoxSelect) || t('multiroom.stereoHeading')) : groupName)}${permBadge}</span>`
@@ -585,7 +587,7 @@ export function renderBoxSelect() {
     chip.onclick = open;
     chip.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') open(e); };
   });
-  // The x of a greyed tile: ask, then take the entry off the list.
+  // The wastebasket of a greyed tile: ask, then take the entry off the list.
   sel.querySelectorAll('.box-remove').forEach(x => {
     const ask = (e) => {
       e.stopPropagation();
@@ -614,7 +616,7 @@ export function renderBoxSelect() {
   deps.renderFirewallBanner();
 }
 
-// removeFromListDialog is the x on a greyed tile: it says what removing means
+// removeFromListDialog is the wastebasket on a greyed tile: it says what removing means
 // (the entry goes, the speaker is not touched, a speaker that is found again
 // comes back) and, on a yes, takes the entry off the list. The outcome is a
 // toast: removed, or why the entry stays (the speaker answers again, an update

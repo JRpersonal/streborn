@@ -56,3 +56,22 @@ func TestScrubPII_InterfaceNames(t *testing.T) {
 		}
 	}
 }
+
+// The same key holds server names on one line and a yes or no on another
+// (#2967).
+func TestLibrarySearchKeepsYesAndNo(t *testing.T) {
+	for _, line := range []string{
+		`msg="library search" truncated=false incomplete=true ms=12`,
+		`msg="library search" truncated=false incomplete=false ms=12`,
+	} {
+		if out := ScrubPII(line); out != line {
+			t.Errorf("a yes or no was masked: %s", out)
+		}
+	}
+	for _, name := range []string{"AlexsNAS", "true-nas", "TrueNAS", `"true, AlexsNAS"`} {
+		line := `msg="library search" incomplete=` + name + ` ms=12`
+		if out := ScrubPII(line); !strings.Contains(out, "HOST#") || strings.Contains(strings.ToLower(out), "nas") {
+			t.Errorf("a server name stayed: %s", out)
+		}
+	}
+}

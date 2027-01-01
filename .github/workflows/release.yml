@@ -354,8 +354,13 @@ jobs:
         run: |
           mkdir -p out
           OUT="out/streborn-${{ matrix.suffix }}"
+          # No inlining in the two largest packages: about 410 KB less on
+          # flash. See AGENT_GCFLAGS in the Makefile; keep in sync with it and
+          # build.yml.
           go build \
             -trimpath \
+            -gcflags=github.com/JRpersonal/streborn/cmd/agent=-l \
+            -gcflags=github.com/JRpersonal/streborn/internal/webui=-l \
             -buildvcs=true \
             -ldflags="-s -w -X main.version=${VERSION} -X main.buildStamp=${BUILD_STAMP}" \
             -o "${OUT}" \
@@ -404,6 +409,11 @@ jobs:
             echo "agent ${OUT} executed: reports version=${GOT}"
           fi
           echo "agent ${OUT} contains version=${VER} build=${STAMP}"
+
+      # A -gcflags pattern that matches no package is silent, and the size guard
+      # has room enough to miss the 410 KB.
+      - name: Verify the agent was built without inlining
+        run: go run ./cmd/inlinecheck "out/streborn-${{ matrix.suffix }}"
 
       - name: SHA256
         run: |
@@ -2352,7 +2362,9 @@ jobs:
                  --arg sha "$(sha "${pi_file}")" --arg arch "${arch}" \
                  --arg file "${pi_file}" --arg purpose "${pi_purpose}" \
                  '.artifacts["pi_agent_" + $arch] = {url: ($base + "/" + $file), latest_url: ($latest + "/" + $file), sha256: $sha, platform: "linux", arch: $arch, filename: $file, purpose: $purpose}' \
-                 manifest.json > manifest.tmp && mv manifest.tmp manifest.json
+                 manifest.json > manifest.tmp
+              # On its own line: behind && a failed jq would not stop the step.
+              mv manifest.tmp manifest.json
             else
               echo "::warning::${pi_file} was not built; manifest has no pi_agent_${arch} entry"
             fi
@@ -2736,7 +2748,7 @@ jobs:
             startsWith(github.ref, 'refs/tags/') ||
             (github.event_name == 'workflow_dispatch' && github.event.inputs.version != '')
           )
-        uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
+        uses: peter-evans/repository-dispatch@3f40440ec41d4ddbb8d5547227de8c83cd0ca85d # v4.0.2
         with:
           token: ${{ secrets.WEBSITE_DISPATCH_PAT }}
           repository: JRpersonal/streborn-website

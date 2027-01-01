@@ -325,9 +325,10 @@ func TestRAMFirstNANDCopyFailureTakesTheSwapPath(t *testing.T) {
 	t.Parallel()
 	body := patternBytes(2 << 20)
 	rig := newRAMFirstRig(t, 60<<20, 60<<10)
-	rig.fx.stageToNAND = func(_, tmp string, _ []byte) error {
-		_ = os.WriteFile(tmp, body[:1<<20], 0o600) // a partial copy, as ENOSPC leaves it
-		return &os.PathError{Op: "write", Path: tmp, Err: syscall.ENOSPC}
+	rig.fx.stageToNAND = func(_ string, out *os.File, _ []byte) error {
+		_, _ = out.Write(body[:1<<20]) // a partial copy, as ENOSPC leaves it
+		_ = out.Close()
+		return &os.PathError{Op: "write", Path: out.Name(), Err: syscall.ENOSPC}
 	}
 	got, err := rig.s.receiveAgentBinary(rig.dst, bytes.NewReader(body), int64(len(body)), 30<<20)
 	if err != nil {
@@ -354,12 +355,11 @@ func TestRAMFirstNeverReplacesAnArmedSwapStage(t *testing.T) {
 	body := patternBytes(2 << 20)
 	rig := newRAMFirstRig(t, 60<<20, 60<<10)
 	armed := []byte("the armed swap's binary")
-	if err := os.WriteFile(rig.stage, armed, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	rig.s.ota.swapArmed.Store(true)
-	rig.fx.stageToNAND = func(_, tmp string, _ []byte) error {
-		return &os.PathError{Op: "write", Path: tmp, Err: syscall.ENOSPC}
+	rig.fx.stageToNAND = func(_ string, out *os.File, _ []byte) error {
+		mustWrite(t, rig.stage, armed, 0o600)
+		rig.s.ota.swapArmed.Store(true)
+		_ = out.Close()
+		return &os.PathError{Op: "write", Path: out.Name(), Err: syscall.ENOSPC}
 	}
 	got, err := rig.s.receiveAgentBinary(rig.dst, bytes.NewReader(body), int64(len(body)), 30<<20)
 	if !errors.Is(err, errInsufficientNAND) || got.ramStaged {

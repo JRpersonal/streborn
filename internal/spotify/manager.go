@@ -311,6 +311,7 @@ type Manager struct {
 	// reason (e.g. Spotify's audio-key denial on a non-Premium account, #311).
 	lastPlayFailLine string
 	lastPlayFailAt   time.Time
+	lastPlayFailRun  engineRunAccount // the run that said so
 	// lastSeekFailAt remembers when go-librespot last reported it could not seek to
 	// lastCtxResolveFailAt is when go-librespot last failed to resolve the
 	// continuation of a context ("failed resolving station"). That happens when
@@ -367,6 +368,7 @@ type Manager struct {
 	// engineStopsOnKeyDenial latches once the engine has shown it stops by
 	// itself, which makes the agent's refusal-run pause redundant.
 	engineKeyDeniedAt      time.Time
+	engineKeyDeniedRun     engineRunAccount // the run that said so
 	engineKeyDeniedMsg     string
 	engineStopsOnKeyDenial bool
 	// keyRefusalClearedAt is when the engine last delivered real audio after a
@@ -383,11 +385,13 @@ type Manager struct {
 	// for (a whole run of audio keys, not one track) to when that was first
 	// recorded. Kept on the NAND until the account plays; see accountrefused.go.
 	// nil until first use. refusedClearBusy keeps it to one clearing lookup at
-	// a time. refusalEpisodeAt is when the last episode was noted, so the two
-	// places that detect one cannot make it two.
-	refusedAccounts  map[string]time.Time
-	refusedClearBusy bool
-	refusalEpisodeAt time.Time
+	// a time. refusalEpisodeAt is when the last episode was noted, and
+	// refusalEpisodeRun in which engineRun, so the two places that detect one
+	// cannot make it two.
+	refusedAccounts   map[string]time.Time
+	refusedClearBusy  bool
+	refusalEpisodeAt  time.Time
+	refusalEpisodeRun uint64
 	// keyAcctLast / keyAcctLastAt: the last recall whose key account was known
 	// not to work, and what it played with instead (keyaccount.go), for the
 	// spotify_auth debug section.
@@ -421,6 +425,9 @@ type Manager struct {
 	// planLearn is the background read of the stored accounts' plans
 	// (accountplanlearn.go).
 	planLearn planLearnState
+	// profileNameMu is held while the accounts' names are asked for
+	// (accountnameprofile.go).
+	profileNameMu sync.Mutex
 	// speakerAccounts asks the other STR speakers about their Spotify accounts
 	// (householdspeakers.go); nil without a peer list.
 	speakerAccounts func(ctx context.Context) SpeakerAccounts
@@ -436,7 +443,11 @@ type Manager struct {
 	// bracket the latest one (runOnce). A run is live while its exit stamp is
 	// older than its start. The lost-session heal and ensureSession read them
 	// so neither restarts an engine that is already a fresh one.
-	engineRun       uint64
+	engineRun uint64
+	// accountSwitches counts the account switches begun, for accountOfRun: a
+	// running engine can answer as the new account before the switch is
+	// counted as a run of its own (switchInPlace).
+	accountSwitches uint64
 	engineStartedAt time.Time
 	engineExitedAt  time.Time
 	// restartAskedAt is when RestartEngineNow was last called. Until an
@@ -456,6 +467,11 @@ type Manager struct {
 	// actually plays (#14). nil until wired. lastActivate debounces it.
 	onActivate   func(context.Context)
 	lastActivate time.Time
+	// quietActivateAt is the lastActivate stamped without a re-point, by a
+	// recall or by a skip on a speaker that had just joined, and
+	// beforeQuietActivate the one it replaced: a skip's re-point goes by the
+	// latter (lastSkipRepointLocked).
+	quietActivateAt, beforeQuietActivate time.Time
 	// activateBackoff grows each time the box re-attaches to the Ogg stream in a
 	// rapid storm (the INVALID_SOURCE re-point loop: the box keeps dropping and
 	// re-fetching, heard as the song restarting every minute). While it is set,
@@ -482,6 +498,9 @@ type Manager struct {
 	// our Play loads the new shuffled track, so the first song started mid-song.
 	// During a recall, Play drives playback (track from its start) instead.
 	recallUntil time.Time
+	// recallStage is how far the recall in that window got with the song it
+	// starts (recallOwnsStreamLocked).
+	recallStage recallStage
 	// The recall staging gate (recallstaging.go): while a cold recall loads
 	// its context paused, the drain drops every page the engine still emits,
 	// until the resume's own track start arrives. stagingGen identifies the

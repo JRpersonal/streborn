@@ -28,6 +28,7 @@ export { loadMusicTabVolume, syncVolumeScopeOnZoneLive } from './volume.js';
 export { loadStickRegion, loadTaxonomy, localizeLanguageName } from './taxonomy.js';
 export { refreshStatus } from './status.js';
 export {
+  followReach,
   pollTrackPosition,
   refreshBalance,
   renderNowPlayingBar,

@@ -27,6 +27,7 @@ type fakePeer struct {
 	behaviour string // success, timeout, fail, old, current, refuse, netfail, outage
 	installed bool
 	installs  int
+	checking  int // POSTs refused with 409 first, as an older agent does while it checks
 	finished  bool
 	polls     int
 	inFlight  *int32 // shared across peers: installs running right now
@@ -109,6 +110,15 @@ func (p *fakePeer) handler() http.Handler {
 		}
 		var req struct{ Action string }
 		_ = json.NewDecoder(r.Body).Decode(&req)
+		if p.checking > 0 || p.behaviour == "updating" {
+			p.checking--
+			st := selfUpdateStatus{Current: p.version, State: "checking", Engine: "present"}
+			if p.behaviour == "updating" {
+				st.State = "downloading"
+			}
+			writeJSON(w, http.StatusConflict, st)
+			return
+		}
 		switch req.Action {
 		case "check":
 			st := selfUpdateStatus{Current: p.version, State: "idle", Latest: p.target, Engine: "present"}
@@ -313,6 +323,24 @@ func TestFleetPeerSuccessWaitsThroughRebootAndEngine(t *testing.T) {
 	row := runPeer(t, h, "10.0.0.2")
 	if row.State != fleetDone || row.Version != "v1.0.13" || row.Reason != "" {
 		t.Fatalf("row %+v", row)
+	}
+}
+
+// An older peer refuses everything while it looks for a new version. That is
+// waited out (#2796); a peer that really updates is not.
+func TestFleetPeerThatIsOnlyCheckingIsWaitedFor(t *testing.T) {
+	every := fleetCheckWaitEvery
+	t.Cleanup(func() { fleetCheckWaitEvery = every })
+	fleetCheckWaitEvery = time.Millisecond
+	h := newFleetHarness(t, "v1.0.12", map[string]*fakePeer{
+		"10.0.0.2": {name: "Kitchen", version: "v1.0.12", behaviour: "success", checking: 3},
+		"10.0.0.3": {name: "Office", version: "v1.0.12", behaviour: "updating"},
+	})
+	if row := runPeer(t, h, "10.0.0.2"); row.State != fleetDone || row.Version != "v1.0.13" {
+		t.Fatalf("checking peer: %+v", row)
+	}
+	if row := runPeer(t, h, "10.0.0.3"); row.State != fleetFailed || !strings.Contains(row.Reason, "busy with another update") {
+		t.Fatalf("updating peer: %+v", row)
 	}
 }
 
@@ -581,8 +609,8 @@ func TestPhoneCardOffersUpdateAllByDefault(t *testing.T) {
 
 func TestPhoneCardFleetStringsInEveryLocale(t *testing.T) {
 	bundles := strings.Count(indexHTML, "suHead:\"")
-	if bundles != 20 {
-		t.Fatalf("%d locale bundles carry the update card, want 20", bundles)
+	if bundles != 21 {
+		t.Fatalf("%d locale bundles carry the update card, want 21", bundles)
 	}
 	for _, key := range []string{"sfAll", "sfOnly", "sfAllLink", "sfThis", "sfNeeds", "sfWaiting", "sfCurrent",
 		"sfOld", "sfUnreach", "suEngineByUpd", "sfChecking", "sfReboot", "sfConfirm", "sfRunning", "sfSummary", "sfLoading",

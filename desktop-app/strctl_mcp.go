@@ -194,7 +194,7 @@ func toolError(msg string) map[string]any { return toolResult(msg, nil, true) }
 func (s *mcpServer) runCLI(args ...string) (int, string, string) {
 	var out, errOut bytes.Buffer
 	env := s.env
-	env.out, env.errOut, env.isTTY = &out, &errOut, false
+	env.out, env.errOut, env.isTTY, env.collected = &out, &errOut, false, true
 	code := runStrctl(append(args, "--json"), env)
 	return code, out.String(), strings.TrimSpace(errOut.String())
 }

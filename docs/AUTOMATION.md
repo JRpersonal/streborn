@@ -247,6 +247,11 @@ minutes; the run ends with one line per speaker (`done`, `failed`,
 `needsPerson`, `waiting`). `status` shows each speaker on STR with its
 Spotify engine, and the app window opens with your speakers in it.
 
+If a speaker ignores the restart, strctl asks on stderr, with `--json` too,
+to unplug it for about 10 seconds and waits two to three minutes for that. Do
+it while strctl keeps running; the install then goes on. `strctl mcp` cannot
+ask in the middle of a run.
+
 **When strctl stops for you.** A `person` line in the plan or a
 `needsPerson` / `waiting` line after the install carries one sentence that
 says exactly what to do (unplug a speaker for ten seconds, update its Bose

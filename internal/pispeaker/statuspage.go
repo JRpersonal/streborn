@@ -99,6 +99,17 @@ var statusTexts = map[string]map[string]string{
 		"langAuto":    "Automatycznie",
 		"langLabel":   "Język",
 	},
+	"cs": {
+		"name":        "Čeština",
+		"title":       "Reproduktor STR Raspberry Pi",
+		"intro":       "Toto Raspberry Pi se v počítačové aplikaci ST Reborn zobrazuje jako samostatný reproduktor. Otevřete aplikaci na počítači ve stejné síti, vyberte tento reproduktor a přes zvukový výstup Raspberry Pi můžete přehrávat internetové rádio nebo adresu streamu.",
+		"nowPlaying":  "Právě hraje:",
+		"nothing":     "Nic",
+		"unreachable": "Reproduktor není dostupný.",
+		"note":        "Hlasitost, ztlumení a pohotovostní režim fungují z aplikace. Spotify, skupiny ani aktualizace agenta z aplikace reproduktor Raspberry Pi nepodporuje.",
+		"langAuto":    "Automaticky",
+		"langLabel":   "Jazyk",
+	},
 	"sv": {
 		"name":        "Svenska",
 		"title":       "STR Raspberry Pi-högtalare",

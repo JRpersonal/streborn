@@ -6,6 +6,8 @@
 // discoverBoxes) via initMultiroomView, so it never imports back into main.js.
 
 import { state } from '../state.js';
+import { CROWN_ICON, PIN_ICON } from '../glyphs.js';
+import { mainMarkHTML, permanentBadgeHTML } from '../groupmarks.js';
 import { speakerIconHTML } from '../speakericon.js';
 import { up } from '../boxes.js';
 import { $, escapeHtml, escapeAttr, getBoxLabel, balanceLabel, groupFollowerNames, STEREO_ICON, GROUP_ICON } from '../utils.js';
@@ -363,11 +365,11 @@ export function renderMultiroom(fetchLive) {
     const xTip = t('multiroom.forgetPermanentTip');
     const xBtn = `<button class="box-group-x" data-dissolve="${escapeAttr(g.masterKey)}" data-dissolve-kind="stored" title="${escapeAttr(xTip)}" aria-label="${escapeAttr(xTip)}">&times;</button>`;
     const label = zoneLabel(g.masterBox);
-    // The main speaker's chip carries the same star as on a live frame, and
+    // The main speaker's chip carries the same crown as on a live frame, and
     // the note names it: a stored group listed its speakers as equals, so
     // nothing said which one the group forms from, nor that a play on any
     // OTHER member does not form it (Jens, 2026-09-07).
-    const masterMark = `<span class="box-group-master" title="${escapeAttr(t('multiroom.groupMasterTitle'))}">&#9733; ${escapeHtml(t('multiroom.mainBadge'))}</span>`;
+    const masterMark = mainMarkHTML();
     // The main speaker deliberately has no x of its own: taking IT out is
     // deleting the group, which is what the frame's x above already does.
     const memberX = (ip, name) => ip
@@ -410,7 +412,7 @@ export function renderMultiroom(fetchLive) {
         // apart from a temporary group or a plain member).
         const permanent = !pair && masterBox && !!(((state.zoneLive || {})[masterBox.deviceID] || {}).permanent);
         const permBadge = permanent
-          ? ` <span class="box-group-perm" title="${escapeAttr(t('speaker.permanentTitle'))}">&#128257; ${escapeHtml(t('speaker.permanentBadge'))}</span>`
+          ? permanentBadgeHTML()
           : '';
         // A stereo pair that is a member of this group is ONE chip, named
         // after the pair: both halves belong to the group (zoneOrPairMaster),
@@ -420,10 +422,10 @@ export function renderMultiroom(fetchLive) {
         const chips = members.map(b => {
           // Compared by HOST, not by deviceID: the ID is the untrustworthy
           // field here (see masterBoxForKey), and wherever it disagrees the
-          // star sat on no chip at all, so the frame showed a group with no
+          // crown sat on no chip at all, so the frame showed a group with no
           // main speaker in it.
           const isMaster = !pair && !!masterBox && b.host === masterBox.host;
-          const mark = isMaster ? `<span class="box-group-master" title="${escapeAttr(t('multiroom.groupMasterTitle'))}">&#9733; ${escapeHtml(t('multiroom.mainBadge'))}</span>` : '';
+          const mark = isMaster ? mainMarkHTML() : '';
           const memberPair = !pair && !isMaster ? pairOfBox(b, state.zoneLive) : null;
           if (memberPair) {
             const k = stereoPairKey(memberPair) || memberPair.id || b.host;
@@ -539,7 +541,7 @@ export function renderMultiroom(fetchLive) {
         const upd = outdated && !offline ? `<button class="zone-update-badge" data-update-id="${escapeAttr(b.deviceID)}">${escapeHtml(t('multiroom.updateFirst'))}</button>` : '';
         const offAttrs = offline ? ` aria-disabled="true" title="${escapeAttr(offlineWhy)}"` : '';
         return `<div class="zone-card${isMaster ? ' master' : ''}${selected ? ' selected' : ''}${outdated ? ' outdated' : ''}${offline ? ' offline' : ''}${pairCard ? ' pair' : ''}" data-id="${escapeAttr(b.deviceID)}"${pairCard ? ` data-unit-name="${escapeAttr(unitLabel(b))}"` : ''} role="button" tabindex="0"${offAttrs}>
-            <span class="zone-card-tick">${selected ? '&#10003;' : (isMaster ? '&#9733;' : '')}</span>
+            <span class="zone-card-tick">${selected ? '&#10003;' : (isMaster ? CROWN_ICON : '')}</span>
             <div class="zone-card-name">${speakerIconHTML(pairCard ? pairModels(b) : b.model)}${escapeHtml(pairCard ? unitLabel(b) : zoneLabel(b))} ${model}</div>
             <small class="zone-card-host">${escapeHtml(b.host)}</small>
             ${liveLine(b)}
@@ -758,7 +760,7 @@ export function renderMultiroom(fetchLive) {
        <label class="zone-permanent-card${state.zonePermanent ? ' on' : ''}">
          <input type="checkbox" id="zonePermanent"${state.zonePermanent ? ' checked' : ''}/>
          <span class="zone-permanent-body">
-           <span class="zone-permanent-title"><span class="zone-permanent-icon" aria-hidden="true">&#128257;</span>${escapeHtml(t('multiroom.permanentLabel'))}<span class="str-badge" title="${escapeAttr(t('common.strOnlyHint'))}">${escapeHtml(t('common.strOnly'))}</span></span>
+           <span class="zone-permanent-title"><span class="zone-permanent-icon" aria-hidden="true">${PIN_ICON}</span>${escapeHtml(t('multiroom.permanentLabel'))}<span class="str-badge" title="${escapeAttr(t('common.strOnlyHint'))}">${escapeHtml(t('common.strOnly'))}</span></span>
            <span class="muted small">${escapeHtml(permanentHelpText)}</span>
            <span class="muted small" id="zonePermanentHint"${state.zonePermanent ? '' : ' hidden'}>${escapeHtml(t('multiroom.permanentApplyHint'))}</span>
          </span>

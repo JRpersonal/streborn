@@ -102,6 +102,10 @@ type Client struct {
 	// read timeout, so the next "connected" phase marker logs at Debug instead
 	// of churning the NAND log. Only touched from the Run loop goroutine.
 	prevEndedIdle bool
+	// backlog is the frames read from the socket whose handlers have not
+	// finished (frametime.go). The thumb heuristic waits for them: the frame
+	// that explains a key frame may be among them.
+	backlog frameBacklog
 	// connected is true while runOnce holds a live socket. Read by Connected
 	// so a consumer with a second origin for a bus signal (cmd/agent's syslog
 	// ring) can tell whether the bus's own report may still arrive. Guarded
@@ -147,6 +151,9 @@ type Client struct {
 	// apart from a genuine stop. Guarded by mu.
 	lastInvalidSourceAt time.Time
 	lastPresetPressAt   time.Time
+	// lastPresetHandledAt is when that press took its turn. STR's own recall
+	// starts then, so the stop it causes is measured from here.
+	lastPresetHandledAt time.Time
 
 	// lastSkipFailAt is when the box last reported that its OWN skip on a UPnP
 	// source failed (QPLAY_SKIP_*_FAILED). That failure is followed by the
@@ -169,12 +176,13 @@ type Client struct {
 	// really did stop. Guarded by mu.
 	lastOwnCmdAt time.Time
 
-	// lastOwnKeyAt is when STR itself last pressed a key on the speaker through
+	// ownKeysAt is when STR itself last pressed keys on the speaker through
 	// its /key API (NoteOwnKeyPress, NoteOwnKeyEcho). Unlike a SOAP command, a key press makes
 	// the firmware emit a userActivityUpdate exactly like a person at the box
 	// does, so without this stamp STR's own STOP key vetoed its own excusal
-	// (#1394). Guarded by mu.
-	lastOwnKeyAt time.Time
+	// (#1394). The last few are kept (ownKeysKept): an echo handled late is
+	// compared with the key it answers, not with a newer one. Guarded by mu.
+	ownKeysAt []time.Time
 
 	// lastUpnpActiveAt is when STR's own source (UPNP) last stopped being the
 	// active source. The firmware's give-up after a failed self-activation
@@ -234,7 +242,7 @@ type Client struct {
 	// playing / preset event around it) as a thumb press and fire
 	// OnThumbActivity once, debounced. See noteExplainedActivity / noteUserActivity.
 	thumbMu        sync.Mutex
-	thumbPending   *time.Timer
+	thumbPending   []*thumbPress // lone frames not decided yet, oldest first
 	thumbExplained time.Time
 	thumbLastFire  time.Time
 	// lastUserActivityLog debounces the INFO log of an incoming userActivity
@@ -249,8 +257,11 @@ type Client struct {
 	// accompanied by such a frame, from the firmware spontaneously powering
 	// off STR's UPnP source with no user input at all (#419). Guarded by thumbMu.
 	lastUserActivityAt time.Time
+	// recentActivity are the newest of these frames, oldest first
+	// (UserActivitySince). Guarded by thumbMu.
+	recentActivity []time.Time
 	// lastUserActivityOwn is true when the most recent userActivityUpdate
-	// arrived right after one of STR's own key presses (lastOwnKeyAt), so it
+	// arrived right after one of STR's own key presses (ownKeysAt), so it
 	// is that key's echo and not a person. Guarded by thumbMu.
 	lastUserActivityOwn bool
 
@@ -423,6 +434,9 @@ const wsReadDeadline = 2*wsKeepaliveInterval + 3*time.Minute
 // the keepalive goroutine; a failed/blocked write closes the conn and the read
 // loop returns, triggering a clean reconnect.
 const wsWriteTimeout = 10 * time.Second
+
+// slowFrame is how long handling one frame may take before it is logged.
+const slowFrame = 500 * time.Millisecond
 
 // upnpRecentlyLocked reports whether STR's own source (UPNP) was the active
 // one just before a source change, directly or through the firmware's
@@ -826,6 +840,24 @@ func (c *Client) LastUserActivity() time.Time {
 	return c.lastUserActivityAt
 }
 
+// recentActivityMax bounds recentActivity. A volume ramp fills it, and then
+// the newest frames are the ones that count.
+const recentActivityMax = 16
+
+// UserActivitySince returns when the newest userActivityUpdate frames at or
+// after since arrived, oldest first, STR's own key echoes included.
+func (c *Client) UserActivitySince(since time.Time) []time.Time {
+	c.thumbMu.Lock()
+	defer c.thumbMu.Unlock()
+	var out []time.Time
+	for _, at := range c.recentActivity {
+		if !at.Before(since) {
+			out = append(out, at)
+		}
+	}
+	return out
+}
+
 // New creates a Client. url example: "ws://127.0.0.1:8080/".
 func New(logger *slog.Logger, url string, handler Handler) *Client {
 	return &Client{logger: logger, url: url, handler: handler}
@@ -974,23 +1006,41 @@ func (c *Client) runOnce(ctx context.Context) error {
 		}
 	}()
 
-	// Reader Loop
+	// The socket is read on its own goroutine so that every frame gets its
+	// arrival time even while an earlier one is still being handled
+	// (frametime.go). The handlers stay on this goroutine, one frame at a time
+	// and in order.
+	frames := make(chan arrivedFrame, frameQueueLen)
+	stopReading := make(chan struct{})
+	var readErr error // written before frames closes, read after
+	go func() {
+		defer close(frames)
+		readErr = c.readFrames(conn, frames, stopReading)
+	}()
+	defer func() {
+		// Returning only once the reader is gone: nothing of this connection
+		// can reach a handler after the next one is up.
+		close(stopReading)
+		_ = conn.Close()
+		for range frames {
+		}
+		c.backlog.clear()
+	}()
+
 	for {
-		if ctx.Err() != nil {
+		select {
+		case <-ctx.Done():
 			return ctx.Err()
+		case f, ok := <-frames:
+			if !ok {
+				// What arrived before the connection dropped has been handled
+				// by now, each frame with its own time.
+				return fmt.Errorf("read: %w", readErr)
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			c.handleArrived(ctx, f, len(frames))
 		}
-		// Read deadline sits above two keepalive intervals; the pong handler
-		// above refreshes it on every keepalive answer, so it only fires on a
-		// genuinely dead peer (no pong, no data). Reconnect stays clean:
-		// OnConnected resyncs box state on every reconnect.
-		_ = conn.SetReadDeadline(time.Now().Add(wsReadDeadline))
-		mt, data, err := conn.ReadMessage()
-		if err != nil {
-			return fmt.Errorf("read: %w", err)
-		}
-		if mt != websocket.TextMessage && mt != websocket.BinaryMessage {
-			continue
-		}
-		c.handleMessage(ctx, data)
 	}
 }

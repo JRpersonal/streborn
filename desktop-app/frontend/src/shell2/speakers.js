@@ -22,6 +22,7 @@
 // path; nothing here forms or dissolves a zone.
 
 import { t } from '../i18n/index.js';
+import { CROWN_ICON, PAUSE_ICON, PIN_ICON, PLAY_ICON, sized } from '../glyphs.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
 import { consoleHintDue } from '../consolehint.js';
 import { fixedGroupRoles, groupCandidates, groupMemberBoxes, groupMembersOf, inAnyStereoPair, masterOf, resolvePlayTarget } from '../groups.js';
@@ -428,7 +429,7 @@ export function rowNameTitle(row) {
   return row.title ? `${row.name}\n${row.title}` : row.name;
 }
 
-// groupMainWords names what the star on a fixed group's main speaker means,
+// groupMainWords names what the crown on a fixed group's main speaker means,
 // with the members it plays to: its tooltip and part of the row's accessible
 // name (the same words as Speakers > All speakers).
 export function groupMainWords(members) {
@@ -496,13 +497,13 @@ function playingMarkHTML() {
     + `${playingMarkSVG(14)}</span>`;
 }
 
-// groupMainMarkHTML is the star after the name of a fixed group's main
-// speaker, the same star the Multi-Room page puts on a group's main speaker.
+// groupMainMarkHTML is the crown after the name of a fixed group's main
+// speaker, the same crown the Multi-Room page puts on a group's main speaker.
 // The words are its tooltip; the pick button's accessible name says them too
-// (rowState), so the star itself is hidden from screen readers.
+// (rowState), so the crown itself is hidden from screen readers.
 function groupMainMarkHTML(row) {
   if (!row.groupMain) return '';
-  return `<span class="ui2-spk-main" data-kind="groupMain" aria-hidden="true" title="${escapeAttr(row.groupMain)}">&#9733;</span>`;
+  return `<span class="ui2-spk-main" data-kind="groupMain" aria-hidden="true" title="${escapeAttr(row.groupMain)}">${CROWN_ICON}</span>`;
 }
 
 // wifiId is the id of a row's Wi-Fi words, from its host like joinId.
@@ -632,7 +633,7 @@ function rowHTML(row, tabHost) {
       + ` data-host="${escapeAttr(row.host)}" data-port="${escapeAttr(row.port)}" tabindex="${tab}"`
       + ` aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}"${row.transportPending ? ' aria-busy="true"' : ''}`
       + (draw > SPEAKER_ICONS_MIN_PX ? ` style="--ui2-spk-draw: ${draw}px"` : '')
-      + '><span class="ui2-spk-tp-glyph" aria-hidden="true"></span></button>';
+      + '><span class="ui2-spk-tp-glyph" aria-hidden="true">' + sized(row.transport === 'play' ? PLAY_ICON : PAUSE_ICON, 18) + '</span></button>';
   }
   let act = '';
   const reviews = row.action === 'add' && !!row.review && !row.pending;
@@ -723,7 +724,7 @@ export function sidebarHTML(model, opts = {}) {
     // 2026-11-29).
     const count = m.grouped && m.groupSize > 1 ? ` (${m.groupSize})` : '';
     const fixed = m.grouped && m.groupFixed
-      ? `<li class="ui2-spk-fixed">${escapeHtml(t('ui2.speakers.groups.pillFixed'))}</li>`
+      ? `<li class="ui2-spk-fixed">${PIN_ICON} ${escapeHtml(t('ui2.speakers.groups.pillFixed'))}</li>`
       : '';
     // A group you control is one thing (discussion #2296): while it plays the
     // whole card wears the green of "Playing", the same tint a single speaker

@@ -43,7 +43,7 @@ func servedPage(t *testing.T) string {
 // The agent serves assets/index.html.gz, people edit assets/index.html, and the
 // Playwright and vitest suites read the latter. If they disagree the tests pass
 // on a page no speaker will ever get. The one difference is that the .gz has
-// the comment lines of the scripts emptied; phonepagecomments.test.js in the
+// the comment lines of the scripts and the style sheet emptied; phonepagecomments.test.js in the
 // frontend proves with a JavaScript parser that nothing else changed. Content is compared, not bytes, so a
 // newer Go that deflates differently does not fail this.
 func TestPhonePageGzMatchesTheSource(t *testing.T) {

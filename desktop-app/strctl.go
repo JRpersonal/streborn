@@ -74,7 +74,22 @@ func (o appOps) firmwareInfo(host string) (FirmwareInfo, error) { return o.a.Get
 func (o appOps) firmwareLadder(host string) bosefw.LadderPlan   { return o.a.GetFirmwareLadder(host) }
 func (o appOps) installGate(host string) StickFirmwareGate      { return o.a.InstallFirmwareGate(host) }
 func (o appOps) install(host string, port int, model, deviceID, name string, onPhase func(installPhase)) (InstallSpeakerOutcome, error) {
+	o.a.progressSink = unplugRequests(host, onPhase)
+	defer func() { o.a.progressSink = nil }()
 	return o.a.installSpeaker(host, port, model, deviceID, name, onPhase)
+}
+
+// unplugRequests passes on the moment an install starts asking for the
+// speaker's power to be cut, once per request: the install's progress repeats
+// it every few seconds.
+func unplugRequests(host string, onPhase func(installPhase)) func(InstallProgress) {
+	asking := false
+	return func(p InstallProgress) {
+		if p.Unplug && !asking {
+			onPhase(installPhase{Host: host, Phase: "installing", Unplug: true})
+		}
+		asking = p.Unplug
+	}
 }
 func (o appOps) planUpdate(boxes []BoxInfo, appSha string) UpdateAllPlan {
 	return planUpdateAll(boxes, appVersion, appBuild, appSha, o.a.BoxAgentVersion, o.a.BoxStoragePreflight)
@@ -121,7 +136,10 @@ func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 type strctlEnv struct {
 	out, errOut io.Writer
 	isTTY       bool
-	ops         strctlOps
+	// collected: errOut is read only after the command has ended (strctl mcp),
+	// so a request to act now must not go there.
+	collected bool
+	ops       strctlOps
 	// inNetwork reports whether host is in one of this computer's networks.
 	inNetwork func(host string) bool
 	// loadRelease fetches and verifies the release files and hands them to
@@ -745,6 +763,13 @@ func runInstall(env strctlEnv, opt cliOptions, t PlanTarget) Result {
 		if p.Attempt > 0 {
 			return // one verify pass, for the window's live line
 		}
+		if p.Unplug {
+			if !env.collected {
+				// With --json too: the install waits for this.
+				fmt.Fprintln(env.errOut, unplugNow(t))
+			}
+			return
+		}
 		progress(env, opt, "%s: %s %s", t.Name, p.Phase, p.Detail)
 	})
 	switch {
@@ -776,13 +801,23 @@ func runInstall(env strctlEnv, opt cliOptions, t PlanTarget) Result {
 	return r
 }
 
+// unplugNow asks for the power cut a running install waits for, in the words of
+// the app's setup.unplugForRestart.
+func unplugNow(t PlanTarget) string {
+	how := "Unplug it for about 10 seconds, then plug it back in."
+	if strings.Contains(strings.ToLower(t.Model), "portable") {
+		how = "Put it on its charger and hold AUX for about 10 seconds until it restarts."
+	}
+	return fmt.Sprintf("%s: the speaker is not responding to the restart. %s Leave strctl running, the install then goes on.", t.Name, how)
+}
+
 // installPersonStep is the sentence for an install code a person has to act
 // on, empty when the code is not one of them.
 func installPersonStep(code string, t PlanTarget) string {
 	switch code {
 	case "firmware-too-old":
 		return fmt.Sprintf("%s needs a newer Bose firmware before STR can be installed. Run \"strctl plan firmware --only %s\" or follow %s.", t.Name, t.Host, firmwareGuideURL)
-	case "control-unresponsive", "install-window-closed", "not-back-after-restart", "speaker-starting", "restarting-after-unlock":
+	case "control-unresponsive", "install-window-closed", "not-back-after-restart", "speaker-starting", "restarting-after-unlock", "speaker-did-not-restart":
 		return fmt.Sprintf("Unplug %s for ten seconds, plug it back in, wait two minutes, then run \"strctl install --yes --only %s\" again.", t.Name, t.Host)
 	case "speaker-not-set-up", speakerSetupWiFiCode:
 		return fmt.Sprintf("%s is not set up on the home Wi-Fi yet. Set it up with the Bose SoundTouch app first, then run strctl again.", t.Name)

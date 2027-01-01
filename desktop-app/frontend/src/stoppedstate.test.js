@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { isAnalogueInput, keepsLiveTitle, nowStateGlyph, nowStateLabel, presetMayLight, pressConfirmed, stateLineHTML } from './stoppedstate.js';
-import { PLAY_ICON } from './glyphs.js';
+import { PAUSE_ICON, PLAY_ICON, STOP_ICON } from './glyphs.js';
 import { titleSwapOffered } from './titleswap.js';
 import { srcOf } from './test/source.js';
 
@@ -54,11 +54,11 @@ describe('nowStateLabel', () => {
 
 describe('nowStateGlyph', () => {
   it('draws a stop square for stopped and pause bars for paused only', () => {
-    expect(nowStateGlyph('STOP_STATE')).toBe('&#9209;');
-    expect(nowStateGlyph('PAUSE_STATE')).toBe('&#9208;');
+    expect(nowStateGlyph('STOP_STATE')).toBe(STOP_ICON);
+    expect(nowStateGlyph('PAUSE_STATE')).toBe(PAUSE_ICON);
     expect(nowStateGlyph('PLAY_STATE')).toBe(PLAY_ICON);
     expect(nowStateGlyph('BUFFERING_STATE')).toBe(PLAY_ICON);
-    expect(nowStateGlyph('STOP_STATE', 'BLUETOOTH')).toBe('&#9209;');
+    expect(nowStateGlyph('STOP_STATE', 'BLUETOOTH')).toBe(STOP_ICON);
   });
 
   it('keeps the play arrow for an analogue input that reads "active"', () => {
@@ -140,7 +140,7 @@ describe('wiring', () => {
     expect(bar).toContain('stateLineHTML(stateLabel, endKey || label.key)');
     // The Play/Pause button still treats stopped like paused: Play resumes.
     // (playbutton.js, which also offers Play on a speaker with nothing loaded).
-    expect(bar).toContain('playButtonOffersPlay(ps, src)');
+    expect(bar).toContain('playButtonOffersPlay(ps, src, isUnreachable())');
   });
 
   it('the AUX/LOCAL branch still fills in "active" when no word was picked', () => {

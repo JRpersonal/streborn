@@ -30,7 +30,7 @@
 // wailsjs/go/main/App.d.ts and against the model itself, so a renamed Go
 // method turns that test red instead of silently answering null.
 export const MODELLED_BINDINGS = [
-  'AppInfo', 'AppVersion', 'BoxAgentVersion', 'BoxInstallReachable', 'BoxSettings', 'BrowseLibrary',
+  'AppInfo', 'AppVersion', 'BoxAgentVersion', 'BoxInstallReachable', 'BoxSettings', 'BoxVolume', 'BrowseLibrary',
   'CheckAppUpdate', 'CheckFirewall', 'CheckStereoBeforeInstall', 'ConsumeStableNameNotice', 'ConsumeWingetUpgradeFailure',
   'CopyPresetKeysAcrossBoxes', 'CopyPresetsAcrossBoxes', 'DeletePreset',
   'CurrentWiFi', 'DeezerHousehold', 'DiscoverBoxes', 'DissolvePairBeforeInstall', 'DissolveZone', 'FavoriteRemovals', 'FormZone',
@@ -296,6 +296,7 @@ export function installDesktopMock({ scenario, demo }) {
     GetDonateCard: () => state.donateCard || '',
     SetDonateCard: ([look]) => { state.donateCard = look; },
     BoxSettings: ([h]) => settingsFor(h),
+    BoxVolume: ([h]) => { const v = settingsFor(h).volume; return { value: v.actual, target: v.actual, muted: v.muted }; },
     BoxAgentVersion: ([h]) => {
       const b = boxByHost(h);
       const v = { version: (b && b.version) || appInfo.version, build: (b && b.build) || appInfo.build };
@@ -573,7 +574,13 @@ export function installDesktopMock({ scenario, demo }) {
       }
       throw new Error(`browse metadata: no container ${id}`);
     },
-    SearchLibrary: () => clone(demo.librarySearch),
+    // With a server's udn only that server's hits, as the backend does.
+    SearchLibrary: ([, , udn]) => {
+      const out = clone(demo.librarySearch);
+      const srv = udn && demo.mediaServers.find((m) => m.udn === udn);
+      if (srv) out.items = out.items.filter((it) => it.server === srv.friendlyName);
+      return out;
+    },
     // No speaker in the demo fleet has a USB stick in it.
     LibraryUSBNotices: () => [],
     // A folder play: the speaker plays its first track.

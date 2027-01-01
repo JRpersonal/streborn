@@ -65,6 +65,23 @@ describe('loadRecentCards', () => {
   });
 });
 
+describe('the now-playing mark of a speaker listed as offline (#1587)', () => {
+  const xml = '<nowPlaying source="INTERNET_RADIO"><ContentItem location="http://radio.example/rock"><itemName>Rock FM</itemName></ContentItem></nowPlaying>';
+  it('does not come back with an answer that was still on its way', async () => {
+    api.RecentPlayed.mockResolvedValue([ENTRY]);
+    state.nowName = '';
+    api.Status.mockImplementation(async () => { state.currentBox = { ...KITCHEN, offline: true }; return xml; });
+    await recent.refreshRecentList();
+    expect(state.nowName).toBe('');
+  });
+  it('follows the speaker while it is there', async () => {
+    api.RecentPlayed.mockResolvedValue([ENTRY]);
+    api.Status.mockResolvedValue(xml);
+    await recent.refreshRecentList();
+    expect(state.nowName).toBe('Rock FM');
+  });
+});
+
 describe('the note above the list (preview)', () => {
   it('names the speakers and offers Try again', () => {
     const html = recent.unansweredNoteHTML(['Office', 'Bedroom']);

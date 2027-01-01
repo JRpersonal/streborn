@@ -31,7 +31,15 @@ export function groupVolumeTitle(t, ui2) {
   return ui2 ? `${what}\n${t('ui2.slider.wheelHint')}` : what;
 }
 
-// groupVolumeRowHTML is the row: the group's mute, the slider and its label.
+// volStepHTML is a - (by -1) or + (by 1) button beside a slider of the group.
+// name says whose level it moves: several of them can be on screen at once.
+export function volStepHTML(t, by, name, attrs) {
+  const label = `${t(by < 0 ? 'controls.volumeDown' : 'controls.volumeUp')}: ${name}`;
+  return `<button type="button" class="btn btn-mini vol-step" data-by="${by}" ${attrs} aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">${by < 0 ? '&#8722;' : '+'}</button>`;
+}
+
+// groupVolumeRowHTML is the row: the group's mute, the slider between its -
+// and + buttons, and its label.
 // The speaker glyph in front of the slider used to be a picture only; it is
 // the group's mute now (#2113), drawn as not muted until group.js has read
 // the speakers (paintGroupMute). UI 2.0 hides it in the player, where the
@@ -39,7 +47,9 @@ export function groupVolumeTitle(t, ui2) {
 export function groupVolumeRowHTML(t, ui2) {
   const name = t('group.volumeLabel');
   return `<div class="group-vol-row">${muteButtonHTML(groupMuteView(t, false), 'group-mute', `id="${GROUP_MUTE_ID}"`)}`
+    + volStepHTML(t, -1, name, 'id="groupVolDown"')
     + `<input type="range" id="${GROUP_VOLUME_ID}" min="0" max="100" step="1" aria-label="${escapeAttr(name)}" title="${escapeAttr(groupVolumeTitle(t, ui2))}" />`
+    + volStepHTML(t, 1, name, 'id="groupVolUp"')
     + `<label class="group-vol-label muted small" for="${GROUP_VOLUME_ID}">${escapeHtml(name)}</label>`
     + `<span class="group-vol-val muted small" id="${GROUP_VOLUME_VALUE_ID}" aria-hidden="true"></span></div>`;
 }

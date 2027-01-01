@@ -46,7 +46,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -193,11 +192,50 @@ func (s *Server) groupAnnouncePlanNow(ctx context.Context) groupAnnouncePlan {
 }
 
 // groupAnnounceBudget bounds everything a group announcement waits for before
-// it answers: the plan reads, the members' volume reads and the pushes.
+// it answers: the plan reads, the members' volume reads and the pushes. The
+// time the clip itself takes to travel comes on top (groupAnnounceLimit).
 const groupAnnounceBudget = 6 * time.Second
 
-// announcePushAttempt bounds one push to one port of one member.
+// announcePushAttempt bounds one push to one port of one member, without the
+// time the clip takes to travel (announcePushLimit). It is also the whole time
+// a member has to accept the connection, so one that is off is given up on as
+// fast for a long clip as for a short one.
 const announcePushAttempt = 3 * time.Second
+
+const (
+	// announcePushRate is the slowest transfer, in bytes a second, a push
+	// waits for. A Portable takes about 600 KB/s (docs/FIRMWARE-NOTES.md), and
+	// the members of a group share the sender's Wi-Fi.
+	announcePushRate = 250 << 10
+	// announceTransferMax caps the time one clip gets to travel.
+	announceTransferMax = 27 * time.Second
+)
+
+// announceTransfer is how long a clip of size bytes may take to travel once.
+func announceTransfer(size int) time.Duration {
+	d := time.Duration(size) * time.Second / announcePushRate
+	if d > announceTransferMax {
+		d = announceTransferMax
+	}
+	return d
+}
+
+// announcePushLimit bounds one push of size bytes. A main speaker that is
+// handed a group announcement answers only once it has sent the clip on, so
+// there the clip travels twice.
+func announcePushLimit(size int, group bool) time.Duration {
+	d := announcePushAttempt + announceTransfer(size)
+	if group {
+		d += announceTransfer(size)
+	}
+	return d
+}
+
+// groupAnnounceLimit is groupAnnounceBudget for a clip of size bytes. It
+// leaves room for the longest push, the hand-over to the main speaker.
+func groupAnnounceLimit(size int) time.Duration {
+	return groupAnnounceBudget + 2*announceTransfer(size)
+}
 
 // announceHopHeader marks a group announcement one speaker handed to its
 // group's main speaker. The main speaker never hands it on again, so two
@@ -207,7 +245,7 @@ const announceHopHeader = "X-STR-Announce-Hop"
 // announceToGroup plays clip on the group of this speaker and writes the
 // answer. hop is set when another speaker handed it here.
 func (s *Server) announceToGroup(w http.ResponseWriter, r *http.Request, clip announceClip, hop bool) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), groupAnnounceBudget)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), groupAnnounceLimit(len(clip.audio)))
 	defer cancel()
 	plan := s.groupAnnouncePlanNow(ctx)
 	if plan.leaderIP != "" || plan.leaderID != "" {
@@ -333,8 +371,13 @@ func groupMemberFromPush(m boxapi.ZoneMember, res announcePushResult) groupAnnou
 }
 
 // announcePeerClient is the client for the pushes: guarded at dial time like
-// every request aimed at another speaker (boxGetPeer).
-var announcePeerClient = netutil.GuardedClient(announcePushAttempt)
+// every request aimed at another speaker (boxGetPeer). Only the connection has
+// a fixed limit here; each push brings its own (announcePushLimit).
+var announcePeerClient = func() *http.Client {
+	c := netutil.GuardedClient(announcePushAttempt)
+	c.Timeout = 0
+	return c
+}()
 
 // pushAnnounceClip posts clip to the agent of the speaker at ip, on either
 // agent port (the chassis decides which one answers). group asks that agent
@@ -354,21 +397,25 @@ func (s *Server) pushAnnounceClip(ctx context.Context, ip string, clip announceC
 	if group {
 		q.Set("group", "1")
 	}
-	var lastErr error
-	for _, port := range s.agentPorts(ip) {
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+	client := announcePeerClient
+	if s.announcePeerHTTP != nil {
+		client = s.announcePeerHTTP
+	}
+	attempt := func(port string) (announcePushResult, error) {
+		actx, cancel := context.WithTimeout(ctx, announcePushLimit(len(clip.audio), group))
+		defer cancel()
+		req, err := http.NewRequestWithContext(actx, http.MethodPost,
 			"http://"+net.JoinHostPort(ip, port)+"/api/announce/clip?"+q.Encode(), bytes.NewReader(clip.audio))
 		if err != nil {
-			return announcePushResult{err: err}
+			return announcePushResult{}, err
 		}
 		req.Header.Set("Content-Type", clip.mime)
 		if group {
 			req.Header.Set(announceHopHeader, "1")
 		}
-		resp, err := announcePeerClient.Do(req)
+		resp, err := client.Do(req)
 		if err != nil {
-			lastErr = err
-			continue
+			return announcePushResult{}, err
 		}
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 		resp.Body.Close()
@@ -377,7 +424,15 @@ func (s *Server) pushAnnounceClip(ctx context.Context, ip string, clip announceC
 		if resp.StatusCode == http.StatusOK {
 			s.noteAgentPort(ip, port)
 		}
-		return announcePushResult{status: resp.StatusCode, body: out}
+		return announcePushResult{status: resp.StatusCode, body: out}, nil
+	}
+	var lastErr error
+	for _, port := range s.agentPorts(ip) {
+		res, err := attempt(port)
+		if err == nil {
+			return res
+		}
+		lastErr = err
 	}
 	if lastErr == nil {
 		lastErr = errors.New("no agent answered")
@@ -430,7 +485,16 @@ func (s *Server) handleAnnounceClip(w http.ResponseWriter, r *http.Request) {
 	if title == "" {
 		title = "Announcement"
 	}
-	clip := announceClip{audio: audio, mime: announceClipMime(r.Header.Get("Content-Type")), title: title, volume: volume}
+	audio, mime, err := playableAnnounceClip(s.logger, audio, announceClipMime(r.Header.Get("Content-Type")))
+	if err != nil {
+		code := http.StatusUnsupportedMediaType
+		if errors.Is(err, errAnnounceWAVTooLong) {
+			code = http.StatusRequestEntityTooLarge
+		}
+		http.Error(w, err.Error(), code)
+		return
+	}
+	clip := announceClip{audio: audio, mime: mime, title: title, volume: volume}
 	if q.Get("group") == "1" {
 		s.announceToGroup(w, r, clip, r.Header.Get(announceHopHeader) == "1")
 		return
@@ -443,13 +507,12 @@ func (s *Server) handleAnnounceClip(w http.ResponseWriter, r *http.Request) {
 }
 
 // announceClipMime is the MIME of a posted clip: the request's audio type,
-// audio/mpeg for anything that does not name one.
+// audio/mpeg for anything that does not name a known one.
 func announceClipMime(ct string) string {
-	mt, _, err := mime.ParseMediaType(ct)
-	if err != nil || !strings.HasPrefix(mt, "audio/") {
-		return "audio/mpeg"
+	if mt := announceAudioType(ct); mt != "" {
+		return mt
 	}
-	return mt
+	return "audio/mpeg"
 }
 
 // announceFollowerRefusal refuses a clip on a speaker that follows a group

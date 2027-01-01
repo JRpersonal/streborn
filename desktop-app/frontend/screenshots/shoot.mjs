@@ -26,7 +26,7 @@ const BASE = `http://127.0.0.1:${PORT}/`;
 
 // All shipped UI locales. Override with SHOOT_LANGS=ar,de (comma-separated) to
 // re-shoot only some languages without regenerating the whole set.
-const ALL_LANGS = ['en', 'de', 'fr', 'es', 'it', 'ja', 'uk', 'nl', 'pl', 'lt', 'lv', 'tr', 'ar', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
+const ALL_LANGS = ['en', 'de', 'fr', 'es', 'it', 'ja', 'uk', 'nl', 'pl', 'cs', 'lt', 'lv', 'tr', 'ar', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
 const LANGS = (process.env.SHOOT_LANGS && process.env.SHOOT_LANGS.trim())
   ? process.env.SHOOT_LANGS.split(',').map((s) => s.trim()).filter(Boolean)
   : ALL_LANGS;
@@ -42,11 +42,11 @@ const UI2_VIEWS = ['app-ui2-dark', 'app-ui2-light', 'app-ui2-contrast', 'app-ui2
 // theme: SHOOT_VIEWS=ui2p2 shoots all ten.
 const UI2P2_VIEWS = ['radio', 'radiorows', 'library', 'recent', 'spotify'].flatMap((v) => [`app-ui2p2-${v}-dark`, `app-ui2p2-${v}-light`]);
 // Phase 3, the Speakers area (#1287): the list, the page of one speaker on
-// each of its five tabs, Groups with the stereo pair and the fixed group, and
+// five of its tabs, Groups with the stereo pair and the fixed group, and
 // a confirmation before something is taken apart (restart on the speaker
 // page, undoing the pair on Groups). Each in the dark and the light theme, at
 // the smallest window (min, 1000 x 700) and a wide one (wide, 1600 x 1000):
-// SHOOT_VIEWS=ui2p3 shoots all forty. A name without the width
+// SHOOT_VIEWS=ui2p3 shoots all 36. A name without the width
 // (app-ui2p3-sound-dark) shoots the app's default window, 1240 x 740.
 const UI2P3_SCREENS = ['list', 'overview', 'sound', 'network', 'keys', 'maintenance', 'groups', 'confirm', 'confirmpair'];
 const UI2P3_VIEWS = UI2P3_SCREENS.flatMap((v) => ['min', 'wide'].flatMap((w) => [`app-ui2p3-${v}-${w}-dark`, `app-ui2p3-${v}-${w}-light`]));
@@ -265,11 +265,14 @@ async function driveUi2Phase2(page, which) {
 }
 
 // driveUi2Phase3 opens one screen of the Speakers area: the list, the page
-// of the speaker you control (its row in the list) on one of its five tabs,
+// of the speaker you control (its row in the list) on one of its tabs,
 // Groups, or a confirmation (restart on Maintenance, undoing the stereo pair
 // on Groups), left open for the shot.
 async function driveUi2Phase3(page, which) {
   await page.click('#ui2Tabs .ui2-nav-item[data-view="speakers"]');
+  // The Speakers tab opens on the settings of the speaker you control; the
+  // list is behind "All speakers".
+  await page.click('#ui2SpkAll');
   await page.waitForSelector('#view-speakers .spl-open', { timeout: 9000 });
   const top = () => page.evaluate(() => { const m = document.getElementById('ui2Main'); if (m) m.scrollTop = 0; });
   if (which === 'list') {

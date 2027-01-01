@@ -71,7 +71,7 @@ flowchart LR
 | **Speaker (agent)** | the radio station's server | while a station plays |
 | **Speaker (agent)** | station websites | to fetch the logo shown on the display |
 | **Speaker (agent)** | a few well-known hosts | one time check after a power cut: the speaker has no clock battery, and a wrong clock breaks HTTPS and Spotify |
-| **Speaker (agent)** | github.com | only when you start a speaker self-update from the phone page (see [`SELF-UPDATE.md`](./SELF-UPDATE.md)) |
+| **Speaker (agent)** | github.com | while somebody has the phone page open: to look for a newer STR, at most once a day per phone by itself and whenever More is opened or a check or update is tapped there; and for a speaker self-update you start from it (see [`SELF-UPDATE.md`](./SELF-UPDATE.md)) |
 | **Speaker (agent)** | api.deezer.com, opml.radiotime.com | resolving a Deezer link or a TuneIn station you play |
 | **Speaker (go-librespot)** | Spotify | while Spotify plays |
 | **Speaker (Bose firmware)** | Pandora, iHeartRadio, Deezer | only while one of those services plays, with the login the speaker already holds |
@@ -325,7 +325,7 @@ layers are real: nothing in a lower layer imports anything above it.
 ```mermaid
 flowchart TB
   subgraph M2["Module streborn-app, the desktop application"]
-    UI["frontend: Vite 8, vanilla JS, no framework,<br/>Vitest, ESLint, Stylelint, 14 locales"]
+    UI["frontend: Vite 8, vanilla JS, no framework,<br/>Vitest, ESLint, Stylelint, 21 locales"]
     WAILS["Wails v2, generated Go bindings"]
     APPGO["package main: install, OTA, discovery,<br/>diagnostic bundle, SSH, TAP unlock"]
     EMB["agentbin: go:embed of<br/>the ARM agent and the ARM engine"]
@@ -517,7 +517,7 @@ Nothing is written to NAND.
 |---|---|---|
 | Stick agent language | Go 1.26 (both modules: `github.com/JRpersonal/streborn` and the desktop module `streborn-app`) | Static single binary cross-compiles to `linux/arm/v7` from any host. No runtime on the speaker beyond BusyBox. |
 | Desktop backend | Go via Wails v2 (`github.com/wailsapp/wails/v2`); own module, imports the shared top-level packages `discovery/`, `dlna/`, `radiobrowser/`, `sticksetup/`, `wifiprofiles/` | Same language as the agent. Go forbids importing the agent module's `internal/`, which is why the shared packages are top-level. |
-| Desktop frontend | Vite 8 + vanilla JS (no framework), i18n layer with 14 locales (EN, DE, ES, FR, IT, JA, LT, LV, NL, PL, TR, UK, AR, ZH-Hant), including right-to-left layout for Arabic | Keeps the binary small and the build chain dependency-light. No React/Vue tax for the UI. |
+| Desktop frontend | Vite 8 + vanilla JS (no framework), i18n layer with 21 locales (one JSON bundle each), including right-to-left layout for Arabic | Keeps the binary small and the build chain dependency-light. No React/Vue tax for the UI. |
 | mDNS | `github.com/grandcat/zeroconf` | Pure Go, dual stack, works on all three desktop OSes and on the speaker. |
 | WebSocket | `github.com/gorilla/websocket` | Reuses the gabbo subprotocol the Bose firmware expects on `:8080`. |
 | Radio source | `radio-browser.info` HTTP API | Free, no key, community-maintained. Replaces the dead Bose TuneIn integration. The stream proxy also reads the live ICY `StreamTitle` so the app can show the current track. |
@@ -993,6 +993,7 @@ the app. The complete picture of what talks to what:
 | Desktop app | Station homepages, for stations you play or keep on a key | The head of a station's homepage, to find the large icon the station declares (tried before any other logo on a key or a Recently-played entry, never for search or browse results). A plain page request to the station's own public homepage host; nothing else is sent. |
 | Desktop app webview | `icons.duckduckgo.com` | Only a radio station's own domain, to fetch its logo when the station ships no usable artwork. No user data, no account, no identifier. When DuckDuckGo also has nothing, a local letter monogram is drawn with no network call. Google's favicon service was deliberately not used. |
 | Phone remote, via the speaker agent | The station homepage's declared icon (for the stations on your keys only) and `icons.duckduckgo.com` (through the speaker's `/art` proxy); the station's own logo host and homepage `/favicon.ico` (from the phone's browser) | Only a radio station's own public domain, to show the same key logo the desktop app shows. The DuckDuckGo request is made by the speaker, which turns DuckDuckGo's grey "no icon" answer into a miss. LAN hosts are never looked up: IP addresses, single-label names and `.local`/home-network names stay off the request. No user data, no account, no identifier. |
+| Speaker (agent) | `github.com` (STR's releases, and the file host GitHub redirects to) | The phone page open on a speaker asks that speaker to look for a newer STR: by itself at most once a day per phone, and when More is opened or a check is tapped. "Update all speakers" has each speaker look for itself. The speaker reads two small public files (`update.json` and its signature); an update you start also downloads the agent and the Spotify engine. Plain file requests: no account, no device ID; GitHub sees your home's public IP address, as with any download. A speaker whose page nobody opens does not ask. The page shows a newer version only for the speaker it is open on. Details: [`SELF-UPDATE.md`](./SELF-UPDATE.md). |
 | Website (`st-reborn.de`) | GoatCounter | Privacy-friendly, cookieless page analytics: no cookies, no cross-site tracking, the visitor IP is not stored. |
 
 Bose's software update endpoint (`worldwide.bose.com`) is **not**

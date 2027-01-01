@@ -126,7 +126,7 @@ for (const ui2 of [true, false]) {
     });
 
     test.describe('grouped, one speaker\'s level cannot be read', () => {
-      test.use({ scenario: { ...GROUPED, bindings: { BoxSettings: { byHost: { [BR.host]: { error: 'timeout' } } } } } });
+      test.use({ scenario: { ...GROUPED, bindings: { BoxVolume: { byHost: { [BR.host]: { error: 'timeout' } } } } } });
 
       test('the group slider leaves that speaker where it is', async ({ app, mock }) => {
         const { page } = app;
@@ -160,13 +160,12 @@ for (const ui2 of [true, false]) {
         if (ui2) await page.locator('#ui2LevelsBtn').click();
         const row = page.locator(MEMBER);
         await expect(row).toBeVisible();
-        if (ui2) await page.keyboard.press('Escape');
-        await mock.set('BoxSettings', { delayMs: 4000, value: { ...SETTINGS, volume: { ...SETTINGS.volume, actual: 7 } } });
+        await mock.set('BoxVolume', { delayMs: 4000, value: { value: 7, target: 7, muted: false } });
         await mock.resetCalls();
         // Up to the read the next zone poll starts.
-        for (let i = 0; i < 40 && !await mock.count('BoxSettings', onHost(BR.host)); i++) await runFor(page, 500);
-        expect(await mock.count('BoxSettings', onHost(BR.host))).toBe(1);
-        const { drag } = await grab(page, '#groupVolume');
+        for (let i = 0; i < 40 && !await mock.count('BoxVolume', onHost(BR.host)); i++) await runFor(page, 500);
+        expect(await mock.count('BoxVolume', onHost(BR.host))).toBe(1);
+        const { drag } = await grab(page, MEMBER);
         await drag(60);
         await page.mouse.up();
         await runFor(page, 5_000);
@@ -266,7 +265,7 @@ test.describe('the group slider after another slider moved one of its speakers, 
   test.describe('that speaker did not take the level', () => {
     test.use({ scenario: { ...GROUPED, bindings: { SetBoxVolume: { byHost: { [LR.host]: { error: 'timeout' } } } } } });
 
-    test('it is left alone, its level is unknown', async ({ app, mock }) => {
+    test('it steps from where it is, not from the level it did not take', async ({ app, mock }) => {
       const { page } = app;
       await settle(page, 12_000);
       await musicTo(page, 10);
@@ -274,7 +273,7 @@ test.describe('the group slider after another slider moved one of its speakers, 
       await page.locator('#groupVolume').press('ArrowLeft');
       await runFor(page, 200);
       expect(await mock.count('SetBoxVolume', onHost(BR.host))).toBe(1);
-      expect(await mock.count('SetBoxVolume', onHost(LR.host))).toBe(0);
+      expect((await mock.calls('SetBoxVolume')).filter(onHost(LR.host)).map((c) => c.args[2])).toEqual([SETTINGS.volume.actual - 1]);
     });
   });
 

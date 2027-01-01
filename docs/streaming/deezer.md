@@ -259,7 +259,7 @@ Open details:
    `lastRetryCode`. With 3330 the card says Deezer rejected the login and
    that it cannot be renewed without Bose.
 
-UI: the Deezer card (desktop Spotify & Deezer view, phone More tab) shows
+UI: the Deezer card (desktop Music services view, phone More tab) shows
 the speaker's Deezer state, Check again and Disconnect, says that a new
 sign-in is not possible without Bose, and tells the owner to unplug the
 speaker for ten seconds when its Deezer client is stuck (the last account
@@ -290,7 +290,7 @@ the speaker before that. Two things happen earlier since 2026-11-27
 A `Sources.xml` the owner copied off a stock speaker by hand is the same
 kind of file as the app's copy.
 
-### Putting a saved login back from a file (built, untested with a real login)
+### Putting a saved login back from a file (built, confirmed by a user)
 
 The seed in step 2 covers a normal install. For everything else the Deezer
 card shows **Restore from a backup file** while Deezer is not working on the
@@ -304,8 +304,9 @@ in with the login. Results: `written`, `already-kept`, `no-login`, `no-ssh`,
 
 The file may come from another speaker of the same home, which is the way
 out for a speaker whose login an older STR blanked while a second speaker
-still holds one. Whether Deezer accepts one token on two speakers is as
-unmeasured here as for Copy below.
+still holds one. A user confirmed it on 2026-12-31 (v1.26.4, discussion #2124):
+restored from a backup file on a second SoundTouch 10, the login plays on both
+speakers.
 
 ### Copying a kept login within a home (built, untested on hardware)
 
@@ -671,7 +672,7 @@ same thread and would do as well.
 | A1 keep the existing login across an install | done, field check open | none | a stock, Deezer-linked speaker for the field check |
 | A2 build (login, forensics, Deezer links, hold-to-save) | login form removed, the rest kept | a Deezer card (state, Check again, Disconnect) in the Spotify view and on the phone's More tab, Deezer links in the station search | nothing |
 | A1 recreate (remove + sourcesUpdated) and retry code | done, confirmed with a fake token | Check again on the card | a kept login |
-| Put a saved login back from a backup file | built, mechanism run on an ST10 with a dummy file, untested with a real login | one button on the card while Deezer is not working | a speaker that lost its login and a backup of it |
+| Put a saved login back from a backup file | built, confirmed by a user with a real login on a second ST10 (#2124) | one button on the card while Deezer is not working | a speaker that lost its login and a backup of it |
 | Copy a kept login to another speaker of the home, on the owner's press | built, untested on hardware | a compact list of the home's Deezer logins on the card, Copy and "Use the older login" where they apply | two speakers with the same account, one keeping a login |
 | Back up replaced logins, put an older one back | built | "Use the older login" on the card | nothing |
 | Route B | about a week | a source in Find | ruled out (decryption) |

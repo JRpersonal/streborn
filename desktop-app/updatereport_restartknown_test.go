@@ -200,8 +200,10 @@ func TestOnlyTheRestartParagraphsNameHoursWithoutPower(t *testing.T) {
 	}
 }
 
-// The unlock's restarts go out over :17000, so they have their own ledger, and
-// only a "sys reboot" that was actually written counts.
+// The unlock's restarts go out over :17000 and have their own ledger. Writing
+// "sys reboot" is NOT a restart: the ledger is marked only when the speaker is
+// actually seen to go down (H1), so sendTAPReboot only reports the write and
+// touches nothing, and noteTAPReboot is what records a confirmed restart.
 func TestTAPRebootLedger(t *testing.T) {
 	const host = "192.0.2.99"
 	tapReboots.Delete(host)
@@ -211,16 +213,19 @@ func TestTAPRebootLedger(t *testing.T) {
 		t.Fatal("nothing was sent yet")
 	}
 
-	// A connection that cannot be written to: no restart went out.
+	// A connection that cannot be written to: sendTAPReboot reports the failure.
 	c1, c2 := net.Pipe()
 	_ = c2.Close()
-	sendTAPReboot(&tapConn{conn: c1}, host)
+	if sendTAPReboot(&tapConn{conn: c1}, host) {
+		t.Fatal("a sys reboot that could not be written must report false")
+	}
 	_ = c1.Close()
 	if tapRebootSentSince(host, start) {
-		t.Fatal("a sys reboot that could not be written must not count as a restart")
+		t.Fatal("writing a sys reboot must not, by itself, count as a restart")
 	}
 
-	// A live connection: the restart went out.
+	// A live connection: the write succeeds, but STR still has not seen the
+	// speaker go down, so it must NOT claim a restart yet.
 	a, b := net.Pipe()
 	defer a.Close()
 	defer b.Close()
@@ -229,9 +234,17 @@ func TestTAPRebootLedger(t *testing.T) {
 		_, _ = b.Read(buf)
 		_, _ = b.Write([]byte("->"))
 	}()
-	sendTAPReboot(&tapConn{conn: a}, host)
+	if !sendTAPReboot(&tapConn{conn: a}, host) {
+		t.Fatal("a written sys reboot must report true")
+	}
+	if tapRebootSentSince(host, start) {
+		t.Fatal("a written sys reboot is not yet a restart STR has seen")
+	}
+
+	// Only when the speaker is seen down (noteTAPReboot) is the restart recorded.
+	noteTAPReboot(host)
 	if !tapRebootSentSince(host, start) {
-		t.Fatal("a written sys reboot is a restart STR knows of")
+		t.Fatal("a confirmed restart is one STR knows of")
 	}
 	if tapRebootSentSince(host, time.Now().Add(time.Minute)) {
 		t.Fatal("a restart before the given time must not count")
@@ -243,11 +256,11 @@ func TestTAPRebootLedger(t *testing.T) {
 // unlock's own memory of the restart.
 func TestUnlockRestartAdviceNeedsASentRestart(t *testing.T) {
 	adv := funcBody(t, readInstallSrc(t), "func (a *App) installUnlockOrAdvise(")
-	if strings.Contains(adv, "rebootedByUs = true") {
-		t.Error("rebootedByUs must not be assumed; it needs a sys reboot that went out")
+	if strings.Contains(adv, "restartSent = true") {
+		t.Error("restartSent must not be assumed; it needs a sys reboot that went out")
 	}
-	if !strings.Contains(adv, "rebootedByUs = tapRebootSentSince(host, unlockStart)") {
-		t.Error("rebootedByUs must come from the :17000 restart ledger")
+	if !strings.Contains(adv, "restartSent = tapRebootSentSince(host, unlockStart)") {
+		t.Error("restartSent must come from the :17000 restart ledger")
 	}
 	ens := funcBody(t, readSource(t, "sshunlock.go"), "func (a *App) ensureSSHOpen(")
 	sent, mark := strings.Index(ens, "tapRebootSentSince(host, start)"), strings.Index(ens, "markUnlockReboot(host)")

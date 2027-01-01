@@ -38,6 +38,8 @@ import {
   renderNowPlayingBar,
   renderQueueControls,
   resetTrackProgress,
+  statusAsk,
+  takeStatusAnswer,
   trackPos,
 } from './nowplaying.js';
 import { refreshPresetsIfChanged } from './presets.js';
@@ -123,8 +125,10 @@ export async function refreshStatus() {
   // loaded with, so a key reassigned from the phone showed the old station
   // until the speaker was reselected.
   if (scope.controls) refreshPresetsIfChanged();
+  const ask = statusAsk();
   try {
     const xml = await Status(state.currentBox.host, state.currentBox.port);
+    if (!takeStatusAnswer(ask)) return;
     _statusFailCount = 0; // the box answered: it is reachable at its current IP
     // What a Spotify key press of the last two minutes ended with in the
     // background (keyoutcome.js), read from the same answer, only while the
@@ -370,6 +374,10 @@ export async function refreshStatus() {
       }
     } else {
       state.spotifyNow = null;
+      // The refusal was about the playback that ended: the next Spotify key
+      // must not show it until the speaker has answered about that key
+      // (#1077). Its speaker name stays for the key's note (keynote.js).
+      if (state.spotifyRefusal) state.spotifyRefusal.over = true;
     }
     // The tile adopts state.nowIcon (and persists it) only while the active
     // preset still has no stored art. That render used to come for free from

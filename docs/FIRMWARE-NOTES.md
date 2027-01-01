@@ -337,6 +337,34 @@ its agent is reachable directly once `run.sh` opens `:8888` with an
 `detect_series_one` returns 1 for the *whitelisted* chassis
 (`taigan`/`spotty`/`scm`), not for `rhino`.
 
+## An ST10 can lose the firewall rule that lets its own LAN in
+
+On `rhino` (ST10) Bose's daemon `Firewall -4i wlan0
+/etc/init.d/Firewalls/update_iptables` rebuilds the whole filter table and
+takes the subnets from `ip addr show dev wlan0`. The INPUT chain it writes ends
+in
+
+```
+-A INPUT -i wlan0 -p tcp -m tcp --dport 17008 -j DROP
+-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A INPUT -s <own subnet> -i wlan0 -j ACCEPT
+-A INPUT -i wlan0 -j DROP
+```
+
+Measured on one ST10 on 2026-12-31: Wi-Fi dropped for a second during boot, and
+the chain came out without the third line. The speaker kept playing and
+answered on STR's own ports and ping, while `:8090`, `:8080`, `:8091`,
+`:17000`, SSH, discovery and groups were dead from the LAN for as long as the
+chain stood. That the daemon does not always run the script again when the
+address returns is an inference from this one case.
+
+`run.sh` repairs it in its 30 s firewall pass (`fw_heal_lan_accept`): a
+`-i IFACE -j DROP` with no ACCEPT for the interface's current subnet above it
+gets exactly the missing line, directly above the DROP. Chains without such a
+DROP are left alone. The setup log says "accept rule put back above its DROP",
+and `net_reachability.lan_accept_repair` in the diagnostic gives the last
+repair and the last failed try of the current boot.
+
 ## Bose internal HTTP buffer cap
 
 Bose's internal HTTP library (used by `BoseApp` on `:8090` and the
@@ -457,6 +485,16 @@ doc, which makes this table the authoritative list:
   volume exceeds the current one. Unverified on 27.0.6: STR never
   writes mute, so nothing depends on it. Recorded so nobody trusts it
   untested.
+- **A zone join raises a quiet member to a floor.** A SoundTouch 10
+  (rhino, 27.0.6) that joins a zone below level 10 is set to 10 by its
+  firmware at the moment of the join, whether it stood at 0 or at 3; at 12
+  it stays at 12 (measured 2026-12-31, two rounds each). The same 10 is its
+  power-on level. A mute set before the join is lifted together with that
+  jump, so muting cannot hide it, and a level written before the join does
+  not last. What is left is one write right after the `zoneUpdated` frame.
+  That frame, and the volume frames, can reach STR seconds late while the
+  speaker is still waking up (2.8 s seen), so a volume frame may tell of a
+  level that is already gone.
 
 ### Endpoints the doc does not know exist
 
@@ -569,6 +607,93 @@ main speaker, and after fifteen minutes without a new failure, which is
 checked when the fault list is read. It is a notice, not an error: the group
 plays on. Nothing of its own is read or written: the syslog reader and the
 gabbo zone frame already deliver both halves.
+
+## A CineMate 220 whose install access opens late, or not at all
+
+On a CineMate 220 (`/info` type `Cinemate`, `sm2`, `lisa`, firmware 27.0.6)
+the stick-free unlock over `:17000` failed on every attempt from 2026-12-27 to
+12-31, with `:22` closed for 180 s and, on 12-31, for 240 s after the restart.
+`:22` was seen open once: in the failure report gathered about two seconds
+after the stock addresses had been written back and the next restart sent
+(2026-12-29 12:03). So the injected command does run on this chassis. What
+starts it is **not known**: a late run from the first start, the write of the
+stock addresses, or the second restart all fit.
+
+The write ORDER over `:17000` decides what survives the restart, the same rule
+measured on a poisoned SoundTouch 20 (gesellix/Bose-SoundTouch#471, documented
+in `telnet_bootstrap_marge.go`): **`envswitch boseurls set` commits the running
+configuration layer as it stands when it runs, and a `sys configuration` write
+issued AFTER it does not survive the next start.** `margeServerUrl` and
+`swUpdateUrl` have an `envswitch` form; `statsServerUrl` and `bmxRegistryUrl`
+have none, so they can only be written with `sys configuration` and only persist
+if an `envswitch` is committed after them.
+
+That rule explains the PARTIAL leftovers. The restore STR used to send
+(`envswitch` first, then the four `sys configuration` lines) left exactly
+`statsServerUrl` and `bmxRegistryUrl` on the unlock's `str-setup.invalid` after
+the restart, and those are precisely the two that have no `envswitch` form and
+so depend on a commit after them: measured that way at the start of the next
+attempt five times. The unlock's OWN injection writes already end with
+`envswitch`, so the injected `margeServerUrl` is committed and survives the
+first start, which is why the injection fires at all; it is the restore, not the
+unlock, whose order lost those two stock values.
+
+One attempt (12-29 11:38) is **not** explained by the write order: it began with
+the WHOLE injection back, all five values, not just the two orderless ones, and
+`:22` was closed, eleven minutes after the restart. Other attempts (11:24 and
+12:00) began fully stock. That does not show that the old restore worked: 11:24
+fits a speaker that never restarted, 12:00 probably followed a factory reset.
+
+STR now sends the restore's four `sys configuration` stock writes first and an
+`envswitch` last (it still opens with one too, so a dropped session leaves the
+persistent layer clean), so the stock addresses are committed. The restore is
+only treated as done once all four addresses read back stock, not when the
+write merely returned without an error (envswitch can answer without "OK":
+gesellix/Bose-SoundTouch#515); a restore that cannot be confirmed is retried,
+and if it still cannot the install says the cloud addresses may be wrong rather
+than that they were put back.
+
+A restart counts only once STR has seen the speaker go down: ten seconds
+without an answer on `:8090` and `:17000`, since a real one is silent for 36 s
+and more (table below) and a gap in the Wi-Fi is not. At least one logged attempt never
+went down after `sys reboot`. If the speaker is still up 25 s after the command
+it is sent again; a silence that is running at that moment is waited out first.
+If it stays up after that too, the install asks the owner to
+unplug it for ten seconds. This happens at the FIRST start, while the injection
+is written, because only a start with the injection in place can run it. The
+closing restart, after the restore, is sent again once but asks nobody: a power
+cut would no longer open the access then. "Still restarting" and the read-backs
+are reported only for a restart that was seen. `:22` is watched without a gap
+(`unlockwatch.go`); look for "install access (port 22)" and "read the addresses
+back" in a report.
+
+Measured after one `sys reboot` over `:17000` from standby, looked at once per
+second (2027-01-01), seconds after the command. Each port had one unbroken
+silence:
+
+| Model | `:8090` silent | `:17000` silent | both silent |
+|---|---|---|---|
+| Portable | 0.5 to 56 | 0.5 to 36.8 | about 36 s |
+| SoundTouch 10 | 3.5 to 62 | 2.5 to 62 | about 58 s |
+
+What first OPENS `:22` on this chassis is still **not proven**: a late run from
+the first start, or the closing restart, both fit the one sighting. The new
+read-back lines are there so the next bundle settles it.
+
+**What got one owner past it** (January 2027, one speaker, confirmed by the
+owner): reflashing the same firmware, 27.0.6, from a USB stick. After it the
+ordinary STR install went through. The steps are the owner's report, port A
+and the button included; nobody here has repeated them.
+
+1. Put the firmware file, `Update.stu` for the sm2 CineMate
+   ([`FIRMWARE-UPDATE.md`](FIRMWARE-UPDATE.md) has the download), in the root
+   of the stick.
+2. Unplug the speaker and put the stick in port A.
+3. Hold the SoundTouch button while plugging the power back in, and let go
+   when the light is solid yellow.
+4. When the update is done, set up the Wi-Fi again, then install STR.
+
+Why it helped is not known.
 
 ## A CineMate that joins a group can hang on DOWNLOAD
 
@@ -1215,6 +1340,12 @@ A key empty in both keeps the hold-to-save reading.
 
 ## Per-logical-stream retention in the Ogg/HTTP path
 
+**Read this first.** The cause named below was disproved a day later: the
+Spotify engine kept the audio of the current track, the speaker did not. The
+engine lets go of it since then, and the seam described here is off by default
+(`docs/streaming/spotify.md`, "Long tracks"). The measurements stay, and so
+does the part about files the speaker fetches itself.
+
 **Symptom.** Spotify through STR (go-librespot raw Ogg Vorbis passthrough,
 served over HTTP to the box's UPnP renderer) plays ordinary playlists for
 hours with flat memory, but a single very long track (an hour of rain
@@ -1270,6 +1401,44 @@ stop or a power-off in the minute before the reboot reaches the firmware.
 Field test without waiting for the leak: `touch /mnt/nv/streborn/memguard-test`
 on a speaker that plays; the next guard check (within 60 s) removes the flag
 and acts as if memory were critically low.
+
+## Memory lost around source switches (#3016)
+
+**Symptom.** A SoundTouch 20 (FW 27.0.6, 122484 kB) in use with Spotify keys,
+skips and playlist changes lost its free memory in steps until the memory
+guard restarted it, 24 minutes after a boot.
+
+**Known, from that speaker's diagnostic files:**
+
+- The loss is probably not in STR's processes. Between 10:34 and 10:47 `MemAvailable`
+  fell from 24.2 to 11.5 MB while the agent and the engine together became
+  smaller. (Resident sizes shrink under memory pressure as well, so this is a
+  strong hint and not a proof.)
+- It is not new: the same speaker did the same on STR 1.26.4 the day before,
+  24.2 to 12.8 MB between 11:13 and 11:23.
+- It does not follow the audio. Three songs of about 9 MB each, played through
+  without a touch, left it where it was (19.5, 19.7 and 19.1 MB over ten
+  minutes), and ten skips in two minutes from the Spotify app cost about what
+  the engine grew by.
+- It falls in steps, at source switches. 1.26.4 shows two: the one above, and
+  one at 10:44 that cost the speaker's side about 12 MB, half of it hidden by
+  an engine that became smaller. Both windows hold preset keys or skips that
+  took the source through `INVALID_SOURCE`, after a long hold of the display. At the
+  end of such a hold the flip thread works off what BoseApp queued meanwhile
+  (`Dispatched 560>=200 before pend`). A 660 s hold on 1.27.0 that ended
+  without that line lost nothing.
+- The first play after a wake costs 6 to 15 MB on every speaker looked at, and
+  that is not a loss: it stays there.
+
+**Not known:** which process or RAM file system takes it, and whether the
+source switches or STR's own display hold are behind it. The `memory use` log line
+and the `memory_use` section of the diagnostic file (`cmd/agent/memuse.go`)
+name the biggest processes and RAM file systems at every new low of the free
+memory and right before the guard restarts the speaker.
+
+**What the guard does meanwhile.** It waits while the speaker is in use: music, a
+key or an app command in the last two minutes holds the restart, for five
+minutes at most and never at or below 4 MB.
 
 ## Play after Pause freezes a directly played file
 
@@ -1411,6 +1580,33 @@ within 5 s). A server without them makes the relay read up to byte n, which
 ran at ~600 KB/s to the Portable, and the speaker abandons a ranged request
 after 10 s, headers sent or not. So the relay marks such a server as one
 that cannot jump (the state a failed jump leaves, `seekfail.go`).
+
+## A 22050 Hz mono WAV hangs APServer
+
+**Symptom.** A WAV announcement from a home speech engine, and the speaker
+stops answering: STR's agent, DNS, `:8090` and Spotify starve. Only a restart
+helps.
+
+**Measured (2027-01-01, SoundTouch Portable taigan, FW 27.0.6, uncompressed
+16 bit WAV over UPnP):** APServer loops at 95 % CPU and logs
+`APServer Decoder: Could not obtain first-frame 1` and `ERROR_NO_DECODED_DATA`.
+
+| Rate and channels | Length | Result |
+|---|---|---|
+| 22050 Hz mono | 2 s, 10 s | hangs |
+| 22050 Hz stereo | 2 s | plays |
+| 44100 Hz mono | 2 s | plays |
+| 44100 Hz stereo | 0.4 s, 1 s, 2 s | plays |
+
+Not measured: 16000, 24000 and 48000 Hz, 8 and 24 bit, float. 16000, 22050 and
+24000 Hz mono are what speech engines such as Piper write.
+
+**What STR does.** An announcement reaches the speaker only as 16 bit PCM at
+44100 Hz, mono or stereo, behind a plain 44 byte header. Any other uncompressed
+WAV is converted to that, and a compressed or damaged one is refused
+(`internal/webui/announce_wav.go`, log line "announce: WAV ready for the
+speaker"). This covers announcements only: a WAV played from a media server, a
+music stick or by address still goes to the speaker as it is.
 
 ## NetManager owns wpa_supplicant, and the conf file holds no credential
 

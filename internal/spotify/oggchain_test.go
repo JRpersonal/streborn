@@ -284,7 +284,7 @@ func newDrainHarness(t *testing.T, chain *oggChain, flushBytes int) (*Manager, *
 	m := newStallTestManager()
 	m.engineHotUntil = time.Now().Add(time.Hour)
 	fs := &fakeSink{}
-	m.sink = fs
+	m.sink, m.sinkFirstAudioAt = fs, time.Now() // a speaker that plays already
 	chain.publish = func(s chainSnapshot) {
 		m.mu.Lock()
 		m.chainSnap = s

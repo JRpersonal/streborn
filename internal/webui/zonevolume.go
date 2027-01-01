@@ -256,7 +256,32 @@ func (s *Server) zoneVolumeGet(w http.ResponseWriter, r *http.Request) {
 			resp["stereoName"] = nm
 		}
 	}
+	// The phone page titles the card "Permanent group" and pins it from this.
+	// Until this field existed the page asked for it and never got it.
+	if !stereo && s.leadsPermanentGroup(members) {
+		resp["permanent"] = true
+	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// leadsPermanentGroup reports whether the live group is the permanent one
+// stored on this speaker. Only its main speaker stores it, so a follower never
+// says so, and neither does a speaker that plays along in somebody else's group
+// while it keeps a permanent one of its own.
+func (s *Server) leadsPermanentGroup(live []zoneMemberVolume) bool {
+	if s.zones == nil {
+		return false
+	}
+	doc, ok := s.zones.Get()
+	if !ok || !doc.Permanent || doc.Stereo {
+		return false
+	}
+	for _, m := range live {
+		if m.IsSelf && m.IsMaster {
+			return true
+		}
+	}
+	return false
 }
 
 // groupView is the ONE answer to "which speakers is this one grouped with".

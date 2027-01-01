@@ -863,7 +863,7 @@ func TestBoxInfoAndNowPlayingXML(t *testing.T) {
 // carry: each table has every string, and the served page embeds them so the
 // browser (or the picker) can choose its language.
 func TestStatusPageSpeaksEveryAppLanguage(t *testing.T) {
-	langs := []string{"ar", "da", "de", "en", "es", "fi", "fr", "it", "ja", "lt", "lv", "nb", "nl", "pl", "pt-BR", "sv", "tr", "uk", "zh-Hans", "zh-Hant"}
+	langs := []string{"ar", "cs", "da", "de", "en", "es", "fi", "fr", "it", "ja", "lt", "lv", "nb", "nl", "pl", "pt-BR", "sv", "tr", "uk", "zh-Hans", "zh-Hant"}
 	keys := []string{"name", "title", "intro", "nowPlaying", "nothing", "unreachable", "note", "langAuto", "langLabel"}
 	if len(statusTexts) != len(langs) {
 		t.Errorf("status page has %d languages, want %d", len(statusTexts), len(langs))

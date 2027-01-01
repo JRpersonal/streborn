@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { setLocale, t, tIn } from './i18n/index.js';
-import { GROUP_VOLUME_ID, groupVolumeRowHTML, groupVolumeTitle } from './groupvolrow.js';
+import { GROUP_VOLUME_ID, groupVolumeRowHTML, groupVolumeTitle, volStepHTML } from './groupvolrow.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(join(here, rel), 'utf8');
@@ -50,6 +50,16 @@ describe('the group volume row', () => {
     expect(html).toContain('>A &quot;b&quot; &lt;c&gt;</label>');
   });
 
+  it('puts minus before and plus after the slider, named by what they move', () => {
+    const html = groupVolumeRowHTML(t, true);
+    const at = ['id="groupVolDown"', `id="${GROUP_VOLUME_ID}"`, 'id="groupVolUp"'].map((x) => html.indexOf(x));
+    expect(at.every((i) => i > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(html).toContain('aria-label="Quieter: Group volume"');
+    expect(html).toContain('aria-label="Louder: Group volume"');
+    expect(volStepHTML(t, 1, 'A "b" <c>', '')).toContain('aria-label="Louder: A &quot;b&quot; &lt;c&gt;"');
+  });
+
   it('follows the language', () => {
     expect(groupVolumeRowHTML((k) => tIn('fr', k), true)).toContain('>Volume du groupe</label>');
   });
@@ -81,6 +91,9 @@ describe('the player shows the name', () => {
   it('no longer hides the caption in the player', () => {
     expect(css).not.toMatch(/\.ui2-player-groupvol \.group-vol-row > \.muted\s*\{\s*display:\s*none/);
     expect(css).not.toMatch(/\.ui2-player-groupvol[^{]*\.group-vol-label[^{]*\{[^}]*display:\s*none/);
-    expect(css).toMatch(/\.ui2-player-groupvol \.group-vol-label \{[^}]*position: absolute;/);
+    // Over the slider's own row, so the player keeps its height, and in its
+    // grid, so the row is never narrower than the name.
+    expect(css).toMatch(/\.ui2-player-groupvol \.group-vol-label \{[^}]*grid-area: 1 \/ 1 /);
+    expect(css).toMatch(/\.ui2-player-groupvol \.group-vol-row \{[^}]*min-width: min-content;/);
   });
 });

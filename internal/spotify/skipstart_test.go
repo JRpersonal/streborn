@@ -5,6 +5,10 @@ package spotify
 import (
 	"bytes"
 	"context"
+	"io"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -184,5 +188,44 @@ func TestAKeptStartStandsDownForARecallAndAPause(t *testing.T) {
 	feed(d, realisticTrack(2, 5))
 	if d.start.active {
 		t.Fatal("a recall's track start was kept")
+	}
+}
+
+// The connection that got the kept start has the song's headers: the fallback,
+// 8 s after the attach, must not send a set into the middle of the song.
+func TestTheHeaderFallbackStaysOutOfAKeptStart(t *testing.T) {
+	m, d, _, _ := skipDrain(t)
+	bin := filepath.Join(t.TempDir(), "engine")
+	if err := os.WriteFile(bin, []byte("stub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m.binPath = bin
+	m.NoteSkip()
+	b := realisticTrack(2, 200)
+	feed(d, b[:15])
+	w := &lockedResponse{}
+	ctx, cancel := context.WithCancel(context.Background())
+	served := make(chan struct{})
+	old := m.sink
+	go func() {
+		defer close(served)
+		m.ServeOgg(w, httptest.NewRequest("GET", "/spotify/stream.ogg", nil).WithContext(ctx))
+	}()
+	t.Cleanup(func() { cancel(); <-served })
+	var sink io.Writer
+	for end := time.Now().Add(5 * time.Second); sink == nil || sink == old; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("ServeOgg did not attach")
+		}
+		m.mu.Lock()
+		sink = m.sink
+		m.mu.Unlock()
+	}
+	feed(d, b[15:40])
+	m.headerFallback(sink) // what ServeOgg's timer does
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if got := w.buf.Bytes(); !bytes.HasPrefix(got, concatPages(b[:15])) || bytes.Count(got, b[2]) != 1 {
+		t.Fatalf("the song's headers went out %d times", bytes.Count(got, b[2]))
 	}
 }

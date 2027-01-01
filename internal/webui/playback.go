@@ -555,7 +555,15 @@ func (s *Server) playSlot(ctx context.Context, slot int) (playResult, *playRefus
 	// The level comes back only after a failed recall has stopped the resumed
 	// station, so that station is never heard either way.
 	playSent := func(bool) {}
+	// Before the wake: the app looks at /spotify/info from the click on.
+	release := func() {}
+	if p.Type == "spotify" && p.URI != "" && s.spotifyHoldKeyRefusal != nil {
+		release = s.spotifyHoldKeyRefusal(p.Account, p.URI)
+	}
 	defer func() {
+		if !recallDelivered {
+			release()
+		}
 		if wokeFromStandby && !recallDelivered {
 			s.undoWakeAutoResume(slot)
 		}
@@ -713,7 +721,7 @@ func (s *Server) playSlot(ctx context.Context, slot int) (playResult, *playRefus
 		if err := s.startSpotifyContextLocked(ctx, playCtx, spotifyStart{
 			slot: slot, streamURL: boxurl.SpotifySlot(slot),
 			uri: p.URI, name: p.Name, art: p.Art, account: p.Account,
-			shuffle: p.Shuffle, repeat: p.Repeat,
+			shuffle: p.Shuffle, repeat: p.Repeat, release: release,
 		}, recallStart); err != nil {
 			s.logger.Warn("spotify preset recall (app): the speaker did not take the stream", "slot", slot, "err", err)
 			return playResult{}, playFailed("Spotify stream could not be played", err)

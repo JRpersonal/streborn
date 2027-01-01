@@ -319,7 +319,7 @@ func (h *presetWsHandler) OnSourceChanged(_ context.Context, from, to string) {
 	// on with another account leaves the speaker alone
 	switch to {
 	case "AUX", "BLUETOOTH", "AIRPLAY", "PRODUCT":
-		h.spotify.NoteInputChosen()
+		h.spotify.NoteInputChosen(to)
 	}
 	// the alarm clock: STANDBY ends a ringing alarm, AUX may snooze it
 	if h.onAlarmSource != nil {
@@ -376,6 +376,13 @@ func (h *presetWsHandler) rescueFirstPress(slot int, origin string) {
 		}
 	} else if h.playingNow != nil && h.playingNow(ctx) {
 		h.logger.Info("first press rescue: the speaker is playing after all, standing down", "slot", slot)
+		return
+	}
+	// Stopped or switched off since the press: the music is not wanted any more.
+	// Asked last, the looks above take a moment.
+	if by := h.overtakenBy(activated); by != "" {
+		h.firstPress.forget(activated)
+		h.logger.Info("first press rescue: overtaken, standing down", "slot", slot, "by", by)
 		return
 	}
 	if err := boxcli.PresetKey(ctx, h.boxHost, slot, "p"); err != nil {

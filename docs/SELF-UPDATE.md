@@ -12,6 +12,23 @@ tap, a confirmation, and the speaker downloads the release, installs it
 and restarts. The page keeps polling through the restart and reports
 "Updated to vX.Y.Z" when the speaker is back with its Spotify engine.
 
+The Listen tab also says in one line that a newer STR is out
+(discussion #2796); a tap leads to the card and installs nothing. For it
+the page asks the speaker to check at most once a day per phone and
+speaker while it is in front, about eight seconds after the speaker's
+first answer or after its internet is back, and not at all when the
+speaker already checked that day or is being updated. Closing the line
+hides it until the next version. The state is kept in the browser
+(`str.su.note`), so each speaker, being its own origin, has its own, and
+the line speaks only for the speaker the page is open on.
+
+That check is quiet (`{"action":"check","quiet":true}`): the status the
+card shows stays as it is, and a failure answers 502 and is shown
+nowhere. No check holds up an update: an install is taken while one runs,
+and a second check joins the first (`selfupdate_check.go`). Older agents
+answer 409 to everything during a check; both ways of updating all
+speakers wait that out for up to 50 seconds.
+
 When the engine is missing for any reason (it is deleted to make room on
 tight speakers), the card offers **Install the Spotify engine**, which
 fetches the engine of the release the speaker runs.
@@ -138,8 +155,10 @@ phone ──POST install──▶  │
   update and comes back on its old version starts that update over by
   itself, once, and only within an hour (`selfupdate_again.go`, #2821).
 - **No background traffic.** The speaker talks to GitHub only when the
-  owner opens the card or taps a button, plus the engine step that
-  finishes an update the owner started.
+  owner opens the card or taps a button, at most once a day per phone
+  while somebody has the phone page open (the line on Listen), plus the
+  engine step that finishes an update the owner started. A speaker nobody
+  looks at never asks.
 - **TLS.** The chain is checked with the clock tolerance the radio relay
   uses. A speaker whose trust store lacks the issuer still downloads,
   because what gets installed is decided by the signature, not by TLS.

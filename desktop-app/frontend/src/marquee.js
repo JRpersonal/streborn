@@ -31,6 +31,13 @@
 // ClearType and the moving text goes soft. main.js marks a Mac with
 // PLATFORM_MAC_CLASS on <html>.
 //
+// A sharp screen (2 or more device pixels per CSS pixel, Windows at 200 % and
+// up) takes the transform as well, on every system. Losing ClearType does not
+// show at that pixel size, and the `left` run costs the most just there: on a
+// 4K notebook at 300 % a long title kept one CPU core busy for its three loops.
+// Measured at 3 device pixels per CSS pixel (headless Edge, renderer / GPU
+// process): 26 % / 16 % of a core with `left`, 5 % / 7 % with the transform.
+//
 // The loops are counted by the browser (animation-iteration-count in
 // style.css), the end is its animationend. While the window is in the
 // background the animation is removed (windowfront.js); back in front it
@@ -118,14 +125,17 @@ export function marqueeTiming(overflow) {
 // (the animation's own linear timing) on the compositor. No keyframe sets
 // will-change, and once the animation is gone (parked, background, reduced
 // motion) nothing is left translated: the line stands at its start.
-export function marqueeKeyframes({ steps, from, to }, { transform = false } = {}) {
+// Right to left (rtl) the rest of the title lies to the left of the line, so
+// it moves to the right; to the left it moved out of sight.
+export function marqueeKeyframes({ steps, from, to }, { transform = false, rtl = false } = {}) {
+  const end = `${rtl ? '' : '-'}${steps}px`;
   if (transform) {
     return [
       `@keyframes ${MARQUEE_ANIMATION} {`,
       '  0% { transform: translateX(0); }',
       `  ${from}% { transform: translateX(0); }`,
-      `  ${to}% { transform: translateX(-${steps}px); }`,
-      `  100% { transform: translateX(-${steps}px); }`,
+      `  ${to}% { transform: translateX(${end}); }`,
+      `  100% { transform: translateX(${end}); }`,
       '}',
     ].join('\n');
   }
@@ -133,8 +143,8 @@ export function marqueeKeyframes({ steps, from, to }, { transform = false } = {}
     `@keyframes ${MARQUEE_ANIMATION} {`,
     '  0% { left: 0; animation-timing-function: linear; }',
     `  ${from}% { left: 0; animation-timing-function: steps(${steps}); }`,
-    `  ${to}% { left: -${steps}px; animation-timing-function: linear; }`,
-    `  100% { left: -${steps}px; }`,
+    `  ${to}% { left: ${end}; animation-timing-function: linear; }`,
+    `  100% { left: ${end}; }`,
     '}',
   ].join('\n');
 }
@@ -150,9 +160,18 @@ const KEYFRAMES_ID = 'track-marquee-keyframes';
 // from views/setup/shared.js isMacOS); the marquee then moves with transform.
 export const PLATFORM_MAC_CLASS = 'platform-mac';
 
+// SHARP_SCREEN_DPR is how many device pixels a CSS pixel needs for the moving
+// text to look the same without ClearType.
+export const SHARP_SCREEN_DPR = 2;
+
 // marqueeUsesTransform says whether this window moves the line with
-// transform (a Mac) rather than left.
-export function marqueeUsesTransform(doc = typeof document !== 'undefined' ? document : undefined) {
+// transform (a Mac, or a sharp screen) rather than left. Asked at every start,
+// so a window moved to another screen follows with its next title.
+export function marqueeUsesTransform(
+  doc = typeof document !== 'undefined' ? document : undefined,
+  dpr = globalThis.devicePixelRatio,
+) {
+  if (dpr >= SHARP_SCREEN_DPR) return true;
   return !!(doc && doc.documentElement && doc.documentElement.classList
     && doc.documentElement.classList.contains(PLATFORM_MAC_CLASS));
 }
@@ -218,7 +237,8 @@ export function runMarquee(key, box, now = clock(), playing = true) {
   }
   const rec = plan.action === 'start' ? { text, startedAt: now, parked: false } : lines.get(key);
   lines.set(key, rec);
-  installKeyframes(marqueeKeyframes(timing, { transform: marqueeUsesTransform() }));
+  const rtl = typeof getComputedStyle === 'function' && getComputedStyle(box).direction === 'rtl';
+  installKeyframes(marqueeKeyframes(timing, { transform: marqueeUsesTransform(), rtl }));
   inner.style.setProperty('--track-scroll', timing.steps + 'px');
   inner.style.setProperty('--track-dur', loopSec + 's');
   if (plan.delayMs) inner.style.setProperty('--track-delay', plan.delayMs + 'ms');

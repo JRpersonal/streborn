@@ -161,7 +161,7 @@ export function shellMarkup() {
         <div class="ui2-player-levels u-pop-anchor">
           <button type="button" class="u-btn u-btn--secondary ui2-levels-btn" id="ui2LevelsBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="ui2LevelsPop">
             <span class="ui2-output-kicker">${escapeHtml(t('ui2.player.levels'))}</span>
-            <span class="ui2-output-text" id="ui2LevelsText"></span>
+            <span class="ui2-output-line" dir="auto"><span class="ui2-output-text" id="ui2LevelsText"></span> <span class="ui2-output-more" id="ui2LevelsMore" dir="ltr"></span></span>
           </button>
           <div class="u-popover ui2-player-pop" id="ui2LevelsPop" role="dialog" aria-labelledby="ui2LevelsTitle" hidden>
             ${popHead('ui2LevelsTitle', 'ui2.player.levelsTitle')}

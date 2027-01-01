@@ -398,3 +398,37 @@ func waitSeek(t *testing.T, eng *pauseKeepEngine) int64 {
 	t.Fatal("the resume never sent the engine back to where the room stopped")
 	return 0
 }
+
+// STR's pause and resume right after a song began, while its start is kept for a
+// speaker that fetches again (skipstart.go): the resumed speaker goes on where
+// the room was and does not get the song's start in front of that.
+func TestAPauseRightAfterTheStartResumesWithoutTheStart(t *testing.T) {
+	m, d, eng, _ := pauseKeepHarness(t)
+	playThrough(t, m, d, 2, 0.5)
+	if !d.start.active {
+		t.Fatal("no kept start, the test proves nothing")
+	}
+	eng.posMs.Store(2_000)
+	m.PauseForUser(context.Background())
+	m.mu.Lock()
+	at := m.pauseMark.at
+	m.mu.Unlock()
+	m.SpeakerPaused(at)
+	detach(m)
+	resumed := make(chan bool, 1)
+	go func() { resumed <- m.ResumeForUser(context.Background()) }()
+	got := float64(waitSeek(t, eng)) / 1000
+	_, after := songPages(got)
+	feed(d, after[:10])
+	if !<-resumed {
+		t.Fatal("the resume did not find the pause from STR")
+	}
+	box := &fakeSink{}
+	m.mu.Lock()
+	m.attachSinkLocked(box, time.Now())
+	m.mu.Unlock()
+	feed(d, after[10:12])
+	if first := firstAudioSec(t, box.buf.Bytes()); first < got-0.1 || first > got+1 {
+		t.Fatalf("the speaker's first audio after the resume is at %.1f s of the song, want %.1f s", first, got)
+	}
+}

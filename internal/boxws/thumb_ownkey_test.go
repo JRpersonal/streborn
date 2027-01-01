@@ -75,7 +75,7 @@ func TestRealUserActivityStillFiresThumbAfterAnOldOwnKey(t *testing.T) {
 		h := &recHandler{}
 		c := &Client{logger: slog.New(slog.NewTextHandler(io.Discard, nil)), handler: h}
 		c.mu.Lock()
-		c.lastOwnKeyAt = time.Now().Add(-ownKeyEchoWindow - time.Second)
+		c.ownKeysAt = []time.Time{time.Now().Add(-ownKeyEchoWindow - time.Second)}
 		c.mu.Unlock()
 
 		c.handleMessage(context.Background(), []byte(frame))

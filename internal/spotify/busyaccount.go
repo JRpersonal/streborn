@@ -204,7 +204,9 @@ type busyState struct {
 	startedAt                time.Time
 	// yieldedSeq is the newest recall that left its session to another device
 	// (recallReclaim); STR's own repeat of it must not take the session.
-	yieldedSeq uint64
+	// yieldedAccount is the account that session belongs to.
+	yieldedSeq     uint64
+	yieldedAccount string
 	// keyChoice is the last forward decision that played a key with another
 	// account, for the apps' key note (KeyAccountBusySince).
 	keyChoice   keyAccountChoice
@@ -234,6 +236,9 @@ type busyState struct {
 	// intents counts what the user chose on the speaker
 	// (noteUserIntentLocked), for a reverse decision that takes a while.
 	intents uint64
+	// choice names the newest of intents, askedBy the newest of asked, for the
+	// line of a start they end (standDown).
+	choice, askedBy string
 	// activateFiredAt is when the box was last pointed at the stream by the
 	// activation callback (maybeActivate, armRepoint, the continuation).
 	activateFiredAt time.Time
@@ -1037,18 +1042,27 @@ type takeoverSnapshot struct {
 
 // noteUserIntentLocked counts a choice the user made on the speaker (a stop, a
 // key or play, another source), so a reverse decision that takes a while can
-// see that the speaker is wanted for something else. Caller holds m.mu.
-func (m *Manager) noteUserIntentLocked() { m.busy.intents++ }
+// see that the speaker is wanted for something else. what names it for the log;
+// asked is whether it also overtakes a start that is still checking its account
+// (startwanted.go). Caller holds m.mu.
+func (m *Manager) noteUserIntentLocked(what string, asked bool) {
+	m.busy.intents++
+	m.busy.choice = what
+	if asked {
+		m.busy.asked++
+		m.busy.askedBy = what
+	}
+}
 
 // NoteInputChosen is told when the speaker went to an input STR does not play
 // (AUX, Bluetooth, TV): a reverse decision still under way must not take the
 // speaker back from it.
-func (m *Manager) NoteInputChosen() {
+func (m *Manager) NoteInputChosen(input string) {
 	if m == nil {
 		return
 	}
 	m.mu.Lock()
-	m.noteUserIntentLocked()
+	m.noteUserIntentLocked("the speaker reported its input "+input, false)
 	m.mu.Unlock()
 }
 

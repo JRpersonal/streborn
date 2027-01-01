@@ -102,7 +102,7 @@ the run, the timestamps of each source and of the last clear. For the apps
 the speaker also keeps
 a sticky, per-account record (`internal/spotify/accountrefused.go`,
 discussion #1671): each refusal episode (either trip above, deduplicated
-within the 30 s run gap) asks the engine once which account is logged in
+within the 30 s run gap of one engine run) asks the engine once which account is logged in
 and stores it in `sp-accounts/refused.json` beside `names.json` and
 `plans.json`, written only when an account is added or removed. The first
 audio page the Ogg drain sees for that account (real decoded audio, which a
@@ -278,6 +278,16 @@ read from state that already exists: the restart a cross-account recall just
 made, or a recall in flight while the logged-in account gates as free (the
 gate refuses that account's own keys before a recall is marked, so it can only
 be another account's key). A recall on the account that stays keeps its notice.
+A press that is to play the key with another account than the one signed in
+holds those fields back from its start (`refusalhold.go`): a refused Premium
+account shows no free plan, and the busy check keeps the switch waiting for
+seconds (discussion #1077, issue 46). The hold ends with the first audio of
+that account, at once when Spotify refuses that one too, 15 seconds after the
+engine took the play when no audio comes, and a minute after the press
+whatever happens. When Spotify is not reachable yet it stays for up to 15
+seconds more, for the second try the press gets. A play that fails for any
+other reason ends the hold but shows no refusal: the one on record is the
+other account's.
 
 Under the notice a folded "Why, and what you can try" says the reason,
 what still plays, and how to ask Spotify. A free account (`product`
@@ -932,19 +942,64 @@ drain also paused the engine for want of a speaker; in one of the four skips
 the resume came 3.3 s after the new connection was open.
 
 The drain now keeps a copy of a skipped-to song from its BOS on, for 5 s or
-256 KB. The pages still go their normal way, so a speaker that is not
+256 KB. The first song on a connection is kept too, a key's included, until 3 s
+after that connection's first audio (`openingKeep`): the connection gets a lead of
+10 s at once, and a speaker that replaces it directly would hear the song from
+there. The pages still go their normal way, so a speaker that is not
 re-pointed (the re-point is debounced) sees no difference. The first other
 connection inside the window gets the copy ahead of the live pages, once,
 without the header pages when `ServeOgg` has sent it that song's set already.
 At the byte bound the drain stops reading until the connection opens or the
 window ends, so no page falls between the copy and the live audio. The engine
-is not paused while the window is open. A recall, STR's pause, another skip, a
-seek and the next song end the keep.
+is not paused while the window is open. A recall (for a skip's keep), STR's pause,
+another skip, a seek and the next song end the keep. A song that starts at a
+position (a key that resumes at 60 s) is kept from there. A connection that replaces
+another one later than that goes on where the engine is, with a lead of its own.
 
-In a bundle: `spotify: the speaker fetched the stream again after the skip,
-handed it the new song from its start`, with `keptKB` and `keptSec`, right
+In a bundle: `spotify: the speaker fetched the stream again at the
+start of a song, handed it the song from its first page`, with `keptKB` and `keptSec`, right
 behind `box attached to Ogg stream`. `keptSec` is what the room would have
 missed. Not measured on a speaker yet.
+
+A skip in the Spotify app that meets a speaker with at most 3 s of audio on its
+connection does not re-point it (`freshSpeaker`, discussion #1761): hearing that
+out is shorter than a second fetch, and the re-point took the new song away
+again after it had begun to play. The old song's unsent batch is thrown away and
+the new song goes to the connection that is waiting. In a bundle: `Spotify-app
+skip on a speaker that has just joined`.
+The 3 s are audio sent, counted when the new song's boundary is reached, and not
+the time since the speaker joined: a speaker gets some ten seconds ahead at once,
+so in practice this is a skip before or with its first audio. Any later one is
+re-pointed.
+
+A recall owns the song changes of its window only until its own song has started,
+or not at all when it resumes the song the engine holds (`recallOwnsStreamLocked`).
+A skip in the Spotify app after that is read ahead for and re-pointed like any
+other, and does not count as the boundary the recall's own re-push waits for.
+
+Where the time of a re-point goes: `spotify: speaker pointed at the stream`
+(`stateMs` and `sourceMs` are the two now_playing reads, `pushMs` the rest) and
+`upnp: the speaker took a stream` (`setURIms`, `playMs`, one per push). Gaps of
+the engine from 2 s on have a line too, `spotify: a gap in the engine's audio`.
+
+### The drop recovery leaves a skip alone (`webui/resume_standby.go`)
+
+A remote key makes the speaker let go of the stream, and the drop recovery
+(`maybeRePush`) is armed by that like by any dropout. Its decision was made on
+readings up to 1.2 s old: a Portable (2027-01-01) was re-attached 20 ms after
+its play state was read as idle, the key was recalled over it, and the new song
+gave way to another one after some 8 s (two of eight skips). Now everything is
+checked right before the recall. While a skip is under way
+(`spotifySkipsOpen`, from the press until `spotifyRecoverAfterSkip` is done) or
+the speaker has held the stream again for less than 10 s, the recovery looks
+again every 2 s (`re-push: not recalling now, looking again shortly`, with
+`why`). A speaker that stays silent is recalled after that. A recovery armed by
+an older drop also gives a newer one its own 2 s first.
+
+The engine names no track in `/status` while it fetches the song skipped to
+(`buffering` is set), which is not an engine whose session moved away: the
+skip's own recovery keeps that song (`engineLoadingSong`) instead of loading
+the playlist again.
 
 ### Pause and resume from STR keep the song's place (`pausekeep.go`)
 
@@ -1340,8 +1395,8 @@ latched, and the plan remembered for the key's account. The `presets` section
 of `/api/debug/state` carries the same masked `account` per key, so a bundle
 shows which keys belong to which account without naming anyone.
 
-`/v1/me` is still the only source of the account's display name
-(`accountnames.go`). So when the engine reports the plan but no name is
+The account's display name (`accountnames.go`) comes from the profile view
+(next section) or from `/v1/me`. So when the engine reports the plan but no name is
 remembered for that account, the check makes one `/v1/me` call per
 engine process for the name alone (honouring the 429 quiet window). The
 `product` in that answer is ignored: the engine's report gates. Once the
@@ -1375,6 +1430,46 @@ once per engine process, ending at the first name or answer. Only if the burst
 ends without one does the schedule above take over. This is the one place the
 name is asked for without a `/spotify/info` read: the person who just
 connected the account is looking at the accounts card right then.
+
+### Where an account's name comes from without the Web API (`accountnameprofile.go`)
+
+Older accounts have a user name somebody chose, newer ones a random id. For
+those the apps need the display name, and `/v1/me` answers 429 for days. The
+agent therefore also reads Spotify's client service, with the engine's session
+token (`POST /token`, a Login5 token):
+
+`GET https://spclient.wg.spotify.com/user-profile-view/v3/profile/<id>?playlist_limit=0&artist_limit=0&episode_limit=0`
+
+The JSON answer has `uri` (`spotify:user:<id>`), `name`, `image_url`, counts and
+`is_current_user`. It names any account, so one token serves every login stored
+on the speaker, and it does not matter who is logged in when the answer comes.
+
+Evidence (read 2026-12-31; Spotify documents the endpoint nowhere):
+
+- librespot has it as `get_user_profile` (`core/src/spclient.rs`), sent with its
+  Login5 token, and says there that these endpoints work without a client token.
+- SpotOn (`API/SpClient.pm`, `getDisplayName`) sends a Login5 token of the
+  librespot client id and nothing else, which is what STR sends.
+- RyoTunes for Windows (`profile_name.go`) uses go-librespot and added it for this
+  very case, `/v1/me` answering 429. Boombrick and Spotimy use it on go-librespot
+  too, for the names of other people as well.
+- Without a token, or with a bad one, it answers 401; a made-up path answers 404.
+
+Not confirmed: an answer to a token of STR's own engine, a rate limit of its own,
+and whether `uri` always carries the id STR knows (the answer also has a
+`public_id`). The log says how it answered: `asked for an account's name`,
+`source=profile-view`, `answer=200`, `200, no name`, `200, not this account`,
+`profile-view-403`, or how the connection ended. `source=engine-token` means the
+engine handed out no token and Spotify was not asked. The line carries no
+account, name or address.
+
+When: in the plan round (`accountplanlearn.go`), a minute after the engine
+logged in or 5 s after a login was copied here, and before a due `/v1/me` retry.
+It waits while music starts. Each account without a name is asked once in six
+hours at most; a refusal other than 404 ends the round, because the next account
+would hear the same. A 429 here starts no quiet window for the Web API. An empty
+name, or one that only repeats the id, is not kept, and the apps go on showing
+"Account 316r7m…".
 
 ### Where a key's name and cover come from (`serve.go`, `webui/spotify_key_label.go`)
 
@@ -1885,7 +1980,14 @@ that account (`accountOfRun`), the refusal is recorded at once and the
 account is chosen again; if that now gives `fallback-to-stored-account`, the
 same press switches to that account and plays the key. Never a second play
 under the refused account, and only once per press: the replay's result is
-final. Log line: "Spotify refused the key's own account on this press;
+final. A failed play counts as refused only by what the engine reported since
+that play began and in the same engine run (`playDenialHint`; the replay asks
+for the same account only, an engine restart within the press is fine): the
+refusal of an account left seconds before used to be taken for it, and the
+working account switched to was stored as refused. A speaker that still holds such a wrong
+record drops it through the daily retry above, with the account's first audio:
+one try a day, used up as well when that play fails for another reason.
+Log line: "Spotify refused the key's own account on this press;
 playing the key once more with a stored account that can".
 
 Each recall that passes over a key's account writes one INFO line
@@ -2079,8 +2181,39 @@ newer one: it is asked about again until 10 s after the transfer. Who may be
 taken back from is otherwise unchanged (`reclaimIsSafe`). A key, a stop, another
 source or an input chosen since the transfer ends the take-back, and also going
 on with another account. The last repeat of a start the speaker did not play
-(`recallintent.WithLastResort`) stands down when the start left its session to
-another device.
+(`recallintent.WithLastResort`) asks once more who plays when the start left its
+session to another device, and stands down unless nothing plays there any more. A
+device that holds the session without playing gets up to 10 s to start, as above.
+It keeps its caller's deadline: the app path holds the lock of every other
+command to the speaker meanwhile.
+
+Measured on the Portable, the account last used on an ST10 that its power key had
+switched off, key press to first audio: 21 s twice before; 8.6 s with the first
+version; 17.0 s and 8.0 s with the final one. The 17.0 s run was the first start
+after an agent update. The take-back itself took 4 s there as well, but the
+speaker had left the stream before the first audio:
+
+| After the attach | What happened |
+|---|---|
+| 0 s | stream open, no byte sent (`headerBytes` in the attach line is the set on record, not what was sent) |
+| 7.3 s | the song's first page (BOS), kept in the batch; `headerFallback` stands down for it |
+| 8 s | the fallback would have sent the headers on record |
+| 9.8 s | the speaker leaves (`forwardedKB=0 pages=0`) |
+| 14.8 s | the speaker attaches again, audio about 2 s later |
+
+Now a song's header pages go out as they come to a connection that has no audio
+yet (`noAudioYet`). The first audio goes out with 2 s of music in the batch
+(`openingLead`), or `maxFlushAge` (2 s) after the song's first page, whichever is
+sooner. The clock has to start with the first page: the first version started it
+with the first audio page, which the Portable's engine brings 1.5 to 2.1 s later,
+and its audio came 3.5 and 4.1 s after the first page instead of 2.0 s (ST10:
+1.5 and 1.0 s). The speaker stayed on the stream in that version, with the first
+audio 10 s after the attach. Its log names a decoded buffer of 352800 bytes (2 s
+of 16 bit stereo at 44.1 kHz) and `minBufferDepth` 1.5, taken to be seconds (`capSize`
+is 384000 on another speaker, 2 s at 48 kHz). Until
+the speaker has its whole lead (`oggLeadCapSec`), batches are 0.5 s old at most
+(`fillFlushAge`), so a small first batch is not followed by a 2 s gap; after that,
+or after 30 s with an engine that never gets ahead, they are as before.
 
 The other speaker's side: its power key pauses the engine there, and a paused
 engine stays the account's active device until another one takes over. The

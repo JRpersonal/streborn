@@ -123,7 +123,7 @@ test.describe('Find, a music server known', () => {
     lib.release();
     await openFind(page);
     await expect(page.locator('#lblFind')).toHaveText('Find stations & music');
-    const want = { any: 'Station or music', stations: 'Station name', lib: 'Music library' };
+    const want = { any: 'Station or track', stations: 'Station name', lib: 'Artist or track' };
     for (const [scope, ph] of Object.entries(want)) {
       await page.locator('#libField').selectOption(scope);
       await expect(page.locator('#q')).toHaveAttribute('placeholder', ph);
@@ -217,9 +217,41 @@ test.describe('Find in German at 320px', () => {
     await page.locator('#libField').selectOption('stations');
     await expect(page.locator('#q')).toHaveAttribute('placeholder', 'Sendername');
     await page.locator('#libField').selectOption('lib');
-    await expect(page.locator('#q')).toHaveAttribute('placeholder', 'Musikbibliothek');
+    await expect(page.locator('#q')).toHaveAttribute('placeholder', 'Interpret, Titel');
   });
 });
+
+// The box is narrowest beside a long Search button on a 320px phone. Arial (or
+// Liberation Sans, same widths) stands in for the phone's own font, so the
+// answer does not depend on the machine. A search field keeps room at its end
+// for the clear cross even while it is empty.
+const CLEAR_CROSS = 15;
+for (const lang of ['en', 'de', 'nl', 'fr', 'es', 'pl', 'cs', 'tr', 'ar', 'ja', 'lt', 'lv', 'uk', 'zh', 'pt', 'sv', 'da', 'nb', 'fi', 'it', 'zh-Hant']) {
+  test.describe(`Find at 320px, ${lang}`, () => {
+    test.use({ phoneLang: lang, viewport: { width: 320, height: 700 } });
+
+    test('the search box words are not cut off (#1587)', async ({ phone }) => {
+      const { page } = phone;
+      await openFind(page);
+      await page.addStyleTag({ content: '*{font-family:Arial,"Liberation Sans",sans-serif !important}' });
+      for (const scope of ['any', 'stations', 'lib']) {
+        await page.locator('#libField').selectOption(scope);
+        const { text, need, room } = await page.locator('#q').evaluate((q) => {
+          const s = getComputedStyle(q);
+          const span = document.createElement('span');
+          span.style.cssText = `position:absolute;white-space:pre;font-size:${s.fontSize}`;
+          span.textContent = q.placeholder;
+          document.body.append(span);
+          const need = span.getBoundingClientRect().width;
+          span.remove();
+          return { text: q.placeholder, need, room: q.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) };
+        });
+        expect(need, `"${text}" is cut off`).toBeLessThanOrEqual(room - CLEAR_CROSS);
+        if (process.env.E2E_SHOTS) await page.locator('.srch').first().screenshot({ path: `${process.env.E2E_SHOTS}/box-${lang}-${scope}.png` });
+      }
+    });
+  });
+}
 
 test.describe('Find, no music server', () => {
   test.use({ phoneOverrides: { '/api/library/servers': { body: [] } } });

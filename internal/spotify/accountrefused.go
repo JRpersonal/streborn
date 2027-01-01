@@ -179,14 +179,29 @@ func (m *Manager) refusalAccount() string {
 // Taken on the event's own path, under m.mu, before anything else can restart
 // the engine.
 type engineRunAccount struct {
-	run  uint64
-	user string
+	run      uint64
+	switches uint64 // accountSwitches
+	user     string
+	at       time.Time
+}
+
+// covers reports whether something the engine said at t, in the run said, was
+// said since r was taken and in the same engine run.
+func (r engineRunAccount) covers(t time.Time, said engineRunAccount) bool {
+	return r.coversAccount(t, said) && said.run == r.run
+}
+
+// coversAccount is covers for a press rather than one play: the engine may have
+// restarted since r was taken, as long as it did not change the account.
+func (r engineRunAccount) coversAccount(t time.Time, said engineRunAccount) bool {
+	return !t.IsZero() && !t.Before(r.at) && said.switches == r.switches &&
+		(said.run == r.run || said.user == "" || said.user == r.user)
 }
 
 // accountOfRun names the account of an event that happened in the engine run
 // at: the engine's fresh answer (refusalAccount) while that run is still the
-// one that answers, otherwise the account at had already seen, "" when it had
-// seen none.
+// one that answers and no account switch has begun since, otherwise the
+// account at had already seen, "" when it had seen none.
 //
 // The lookup runs in the background, a moment after the event. A recall that
 // switches accounts restarts the engine in that moment (a key of another
@@ -199,13 +214,13 @@ type engineRunAccount struct {
 func (m *Manager) accountOfRun(at engineRunAccount) string {
 	user := m.refusalAccount()
 	m.mu.Lock()
-	same := m.engineRun == at.run
+	same := m.engineRun == at.run && m.accountSwitches == at.switches
 	m.mu.Unlock()
 	if same {
 		return user
 	}
 	if user != at.user {
-		m.logger.Info("spotify: the engine restarted before it said which account the event was about; going by the account it ran as",
+		m.logger.Info("spotify: the engine restarted or changed the account before it said which account the event was about; going by the account it ran as",
 			"ran", anonymise.MaskAccount(at.user), "now", anonymise.MaskAccount(user))
 	}
 	return at.user
@@ -221,14 +236,16 @@ func (m *Manager) accountOfRun(at engineRunAccount) string {
 // The two callers can both fire for one episode (an engine that logs each
 // refused track AND reports the stop), so a second call within the run gap of
 // the first is the same episode and asks nothing. Unless real audio played in
-// between: then it is a new episode, and the account is recorded again.
+// between: then it is a new episode, and the account is recorded again. So is
+// one in another engine run, which can be another account's. The run and not
+// accountSwitches, which counts a switch while the engine being left still talks.
 func (m *Manager) noteKeyRefusalEpisode() {
 	now := time.Now()
 	m.mu.Lock()
 	same := !m.refusalEpisodeAt.IsZero() && now.Sub(m.refusalEpisodeAt) < keyRefusalRunGap &&
-		m.refusalEpisodeAt.After(m.keyRefusalClearedAt)
-	m.refusalEpisodeAt = now
-	at := engineRunAccount{run: m.engineRun, user: m.productUser}
+		m.refusalEpisodeAt.After(m.keyRefusalClearedAt) && m.refusalEpisodeRun == m.engineRun
+	m.refusalEpisodeAt, m.refusalEpisodeRun = now, m.engineRun
+	at := m.engineRunNowLocked()
 	m.mu.Unlock()
 	if same {
 		return
@@ -270,7 +287,7 @@ func (m *Manager) noteAccountStreamed() {
 	if ask {
 		m.refusedClearBusy = true
 	}
-	at := engineRunAccount{run: m.engineRun, user: m.productUser}
+	at := m.engineRunNowLocked()
 	m.mu.Unlock()
 	if noticeCleared {
 		m.logger.Info("spotify: the engine plays audio again after Spotify refused the audio key; the refusal notice is cleared")

@@ -104,3 +104,17 @@ func TestDialGuardLANAllowsOnlyOtherDevicesOnTheLAN(t *testing.T) {
 		}
 	}
 }
+
+// An IPv6 address may name its interface ("fe80::1%eth0"). net.ParseIP does
+// not read that form, and an address the guard cannot read must not pass.
+func TestDialGuardsReadAnAddressWithAZone(t *testing.T) {
+	for _, addr := range []string{"[::1%lo]:8888", "[fe80::1%wlan0]:80", "[::%lo]:80"} {
+		var b *BlockedTargetError
+		if err := DialGuardSSRF("tcp6", addr, nil); !errors.As(err, &b) {
+			t.Errorf("DialGuardSSRF(%s) = %v, want a refusal", addr, err)
+		}
+		if err := DialGuardOutbound("tcp6", addr, nil); !errors.As(err, &b) {
+			t.Errorf("DialGuardOutbound(%s) = %v, want a refusal", addr, err)
+		}
+	}
+}

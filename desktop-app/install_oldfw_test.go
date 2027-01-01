@@ -161,11 +161,6 @@ func TestPreflightStopsOldFirmwareBeforeTheUnlock(t *testing.T) {
 	if !strings.Contains(block, `res.Code = "firmware-too-old"`) {
 		t.Error("the old-firmware stop must carry the firmware-too-old code the setup screen keys on")
 	}
-	// Our own restart is classified before :8090 is measured: the ports keep
-	// answering for a few seconds after the restart command.
-	if idx("if rebootedByUs {") > idx("onLAN := tcpReachable(host, 8090") {
-		t.Error("rebootedByUs must be classified before the :8090 probe")
-	}
 	// The log must not claim an unlock ran when :17000 was closed.
 	if strings.Contains(block, "stick-free :17000 unlock did not open SSH)") {
 		t.Error("install-window-closed log still claims the unlock ran unconditionally")

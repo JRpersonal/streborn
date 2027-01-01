@@ -19,14 +19,15 @@
 //   - errors in place: a track that does not start says so in its own row, a
 //     server that does not answer in the level it was asked for;
 //   - nothing disappears: play a track or a folder, shuffle and repeat, a
-//     track or a folder on a key, the folder filter, the search across every
-//     server, adding a server by address, putting a server on the speakers and
+//     track or a folder on a key, the folder filter, the search of one
+//     server or all of them, adding a server by address, putting a server on the speakers and
 //     the notes about servers that refuse or stay dark all have a place here.
 
 import './library.css';
+import { PLAY_ICON, REPEAT_ICON, REPEAT_ONE_ICON, SHUFFLE_ICON, sized } from '../glyphs.js';
 import { t } from '../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
-import { PLUS_ICON, keyButtonHTML, keyButtonName } from './keybtn.js';
+import { KEY_PLUS, keyButtonHTML, keyButtonName } from './keybtn.js';
 import { statusHTML } from './state.js';
 
 // The feedback line and the empty, loading and error states moved to
@@ -42,18 +43,17 @@ const ICONS = {
   server: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="14" width="16" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="6.5" r="1.2" fill="currentColor"/><circle cx="8" cy="17.5" r="1.2" fill="currentColor"/></svg>',
   folder: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   track: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M9 17V5l10-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16.5" cy="15.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
-  play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',
+  play: sized(PLAY_ICON, 18),
   back: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  shuffle: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  repeat: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  repeatOne: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 10.5l1.5-1v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  shuffle: sized(SHUFFLE_ICON, 20),
+  repeat: sized(REPEAT_ICON, 20),
+  repeatOne: sized(REPEAT_ONE_ICON, 20),
 };
 const chevron = '<span class="lib2-chev" aria-hidden="true">&rsaquo;</span>';
 
 // libraryTrail is the crumb list for where the view is: the media servers,
-// then every step of the open server's stack. While the search across every
-// server shows its results, they are one more step at the end, so the trail
-// still says where Back leads. The last crumb is the current level and is not
+// then every step of the open server's stack. While the search shows its
+// results, they are one more step at the end, so the trail still says where Back leads. The last crumb is the current level and is not
 // a link.
 //
 //   stack     libState.stack ([{ id, title }], the server root first)
@@ -125,8 +125,9 @@ export function countLine(nFolders, nTracks) {
 }
 
 // headerHTML is the top of the view on every level: the title, which speaker
-// plays what is started here, and the search across every media server.
-export function headerHTML({ speaker = '', search = null, fields = [] } = {}) {
+// plays what is started here, and the search. searchLabel names what the field
+// searches (one server or all), searchScope says it in a line under the row.
+export function headerHTML({ speaker = '', search = null, fields = [], searchLabel = '', searchScope = '' } = {}) {
   const target = speaker
     ? `<p class="lib2-target">${escapeHtml(t('ui2.library.playsOn', { name: speaker }))}</p>`
     : `<p class="lib2-target lib2-target--none">${escapeHtml(t('ui2.library.noSpeaker'))}</p>`;
@@ -136,12 +137,13 @@ export function headerHTML({ speaker = '', search = null, fields = [] } = {}) {
       `<option value="${escapeAttr(v)}"${search.field === v ? ' selected' : ''}>${escapeHtml(t(k))}</option>`).join('');
     searchRow = `
       <div class="lib2-search" role="search">
-        <label class="u-sr-only" for="libWholeQ">${escapeHtml(t('ui2.library.searchLabel'))}</label>
+        <label class="u-sr-only" for="libWholeQ">${escapeHtml(searchLabel || t('ui2.library.searchLabel'))}</label>
         <input type="search" class="lib2-input" id="libWholeQ" placeholder="${escapeAttr(t('library.wholeSearchPlaceholder'))}" value="${escapeAttr(search.query || '')}">
         <label class="lib2-search-in" for="libWholeField">${escapeHtml(t('library.searchIn'))}</label>
         <select class="lib2-select" id="libWholeField">${opts}</select>
         <button type="button" class="u-btn u-btn--secondary" id="libWholeBtn">${escapeHtml(t('library.wholeSearchBtn'))}</button>
-      </div>`;
+      </div>${searchScope ? `
+      <p class="lib2-note lib2-search-scope">${escapeHtml(searchScope)}</p>` : ''}`;
   }
   return `
     <div class="lib2-head">
@@ -273,7 +275,7 @@ export function folderActionsHTML({ speaker = '', folder = '', shuffle = false, 
         <div class="lib2-folder-btns">
           <div class="lib2-folder-main">
             <button type="button" class="u-btn u-btn--primary lib2-play-folder"${named(playName)}>${ICONS.play}<span>${escapeHtml(play)}</span></button>
-            <button type="button" class="u-btn u-btn--secondary lib2-key-folder"${named(keyName)}>${PLUS_ICON}<span>${escapeHtml(key)}</span></button>
+            <button type="button" class="u-btn u-btn--secondary lib2-key-folder"${named(keyName)}>${KEY_PLUS}<span>${escapeHtml(key)}</span></button>
           </div>
           <div class="lib2-folder-modes">
             ${shuffleButtonHTML(shuffle)}

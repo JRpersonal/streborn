@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -76,9 +77,82 @@ func TestSearchServersMergesEveryServerAndNamesTheMissingOnes(t *testing.T) {
 
 func TestSearchLibraryIgnoresAnEmptyQuery(t *testing.T) {
 	a := &App{}
-	out, err := a.SearchLibrary("   ", dlna.SearchAny)
+	out, err := a.SearchLibrary("   ", dlna.SearchAny, "")
 	if err != nil || len(out.Items) != 0 || out.Searched != 0 {
 		t.Fatalf("got %+v, %v; want nothing asked", out, err)
+	}
+}
+
+// Discussion #2967: with one server opened in the Library, a hit from another
+// server showed up. The search asks only the server it is given; without one
+// it asks all of them.
+func TestSearchLibraryAsksOnlyTheChosenServer(t *testing.T) {
+	old := librarySearchFn
+	t.Cleanup(func() { librarySearchFn = old })
+	var mu sync.Mutex
+	var asked []string
+	librarySearchFn = func(_ context.Context, srv dlna.Server, _, _ string) serverSearch {
+		mu.Lock()
+		asked = append(asked, srv.FriendlyName)
+		mu.Unlock()
+		return serverSearch{Path: searchPathSearch, Items: []dlna.Item{
+			{ID: "1", Title: "Limelight", Class: "object.item.audioItem.musicTrack", StreamURL: "http://192.0.2.1/" + srv.UDN},
+		}}
+	}
+	a := &App{libraryServers: map[string]dlna.Server{
+		"uuid:nas":       {UDN: "uuid:nas", FriendlyName: "NAS"},
+		"uuid:soundbar":  {UDN: "uuid:soundbar", FriendlyName: "Soundbar"},
+		"uuid:media-box": {UDN: "uuid:media-box", FriendlyName: "Media box"},
+	}}
+	out, err := a.SearchLibrary("limelight", dlna.SearchAny, "uuid:nas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(asked) != 1 || asked[0] != "NAS" || out.Searched != 1 || len(out.Items) != 1 || out.Items[0].Server != "NAS" {
+		t.Fatalf("asked %v, got %+v; want the NAS only", asked, out)
+	}
+	asked = nil
+	out, err = a.SearchLibrary("limelight", dlna.SearchAny, "")
+	if err != nil || len(asked) != 3 || out.Searched != 3 || len(out.Items) != 3 {
+		t.Fatalf("asked %v, got %+v, %v; want all three", asked, out, err)
+	}
+	// A server that is gone is an error, never a silent search of the others.
+	asked = nil
+	if _, err = a.SearchLibrary("limelight", dlna.SearchAny, "uuid:gone"); err == nil || len(asked) != 0 {
+		t.Fatalf("asked %v, err %v; want an error and nothing asked", asked, err)
+	}
+}
+
+// Discussion #2967: MinimServer searched its whole library and had nothing for
+// "Xz"; the walk after it stopped at its read budget, and the app said that
+// MinimServer cannot search by itself. Its own empty answer is complete, that
+// of any other server is not (the FRITZ!Box quirk of #666).
+func TestLibrarySearchOneEmptyMinimServerAnswerIsComplete(t *testing.T) {
+	children := map[string]dlnatest.Container{}
+	var root dlnatest.Container
+	for i := 0; i < librarySearchMaxBrowses+10; i++ {
+		id := fmt.Sprintf("c%d", i)
+		root.Folders = append(root.Folders, dlnatest.Folder{ID: id, Title: id})
+		children[id] = dlnatest.Container{Tracks: []dlnatest.Track{{ID: "t" + id, Title: "Filler", URL: "http://192.0.2.10/" + id}}}
+	}
+	children["0"] = root
+	for _, c := range []struct {
+		model      string
+		faults     bool
+		wideFaults bool
+		incomplete bool
+	}{
+		{"MinimServer", false, false, false},
+		{"MinimServer", true, false, true}, // no answer from its Search: the walk is all there is
+		{"MinimServer", false, true, true}, // only the title-only retry answered
+		{"FRITZ!Box", false, false, true},
+	} {
+		srv := fakeLibraryServer(t, "server", &dlnatest.FakeCDS{SearchFaults: c.faults, WideSearchFaults: c.wideFaults, Children: children})
+		srv.ModelName = c.model
+		res := librarySearchOne(context.Background(), srv, "xz", dlna.SearchAny)
+		if res.Err != nil || len(res.Items) != 0 || res.Path != searchPathWalk || res.Incomplete != c.incomplete {
+			t.Errorf("%+v: got %+v", c, res)
+		}
 	}
 }
 

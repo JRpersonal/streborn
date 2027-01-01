@@ -37,8 +37,8 @@ import (
 
 // === Sanitization ===
 
-var ipv4Regex = regexp.MustCompile(`\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b`)
-var macRegex = regexp.MustCompile(`(?i)\b([0-9A-F]{2}[:-]){5}[0-9A-F]{2}\b`)
+var ipv4Regex = byLine(`\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b`, 0, anyDigit+"."+anyDigit+"."+anyDigit+"|"+anyDigit+"."+anyDigit+anyDigit+"."+anyDigit+"|"+anyDigit+"."+anyDigit+anyDigit+anyDigit+"."+anyDigit)
+var macRegex = byLine(`(?i)\b([0-9A-F]{2}[:-]){5}[0-9A-F]{2}\b`, 0, anyHex+anyHex+anySep+anyHex+anyHex+anySep+anyHex+anyHex+anySep+anyHex+anyHex+anySep+anyHex+anyHex+anySep+anyHex+anyHex)
 
 // hexRunRegex matches a whole run of hex digits and dashes rather than a bare
 // 12-hex group, because the group alone cannot see what it is sitting in.
@@ -55,7 +55,7 @@ var macRegex = regexp.MustCompile(`(?i)\b([0-9A-F]{2}[:-]){5}[0-9A-F]{2}\b`)
 // Bose speaker's UPnP UDN is BO5EBO5E-F00D-F00D-FEED-<the MAC>, so its last
 // group must still be hashed, and hashed to the same token as the deviceID
 // beside it.
-var hexRunRegex = regexp.MustCompile(`(?i)\b[0-9A-F][0-9A-F-]*[0-9A-F]\b`)
+var hexRunRegex = byLine(`(?i)\b[0-9A-F][0-9A-F-]*[0-9A-F]\b`, 0, anyHex+anyHex+anyHex+anyHex+anyHex+anyHex+anyHex+anyHex+anyHex+anyHex+anyHex+anyHex)
 
 // uuidShapeRegex is the 8-4-4-4-12 form.
 var uuidShapeRegex = regexp.MustCompile(`(?i)^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$`)
@@ -148,7 +148,7 @@ func scrubHexRuns(s string) string {
 // wrote) and must hand back untouched for the same reason: an SSID# tag, the
 // older agent tag "ssid:<hex>", and the bare field name ssidTag, which the
 // bare-key alternative would otherwise read as "ssid" followed by a value.
-var ssidRedactRegex = regexp.MustCompile(`(?im)<SSID-REDACTED>|SSID#[0-9a-f]{8}\b|\bssid:[0-9a-f]{8}\b|\bssidTag\b|\b(?:ssid|password|passphrase|psk)\s*=\s*"[^"\n]*(?:"|$)|\bseeding\s+'[^\n]*'|\bseeding\s+'[^\n]*$|\b(?:ssid|ssid_name|wpa-psk\s+\S+|psk=)[^\s]*`)
+var ssidRedactRegex = byLine(`(?im)<SSID-REDACTED>|SSID#[0-9a-f]{8}\b|\bssid:[0-9a-f]{8}\b|\bssidTag\b|\b(?:ssid|password|passphrase|psk)\s*=\s*"[^"\n]*(?:"|$)|\bseeding\s+'[^\n]*'|\bseeding\s+'[^\n]*$|\b(?:ssid|ssid_name|wpa-psk\s+\S+|psk=)[^\s]*`, 2, "ssid|password|passphrase|psk|seeding")
 
 const ssidRedacted = "<SSID-REDACTED>"
 
@@ -249,12 +249,16 @@ var nameTagRegex = regexp.MustCompile(`<(name|nameUpdated)>([^<]+)</(?:name|name
 // "name") are not over-scrubbed.
 var friendlyNameJSONRegex = regexp.MustCompile(`(?i)("friendlyName"\s*:\s*")([^"]*)(")`)
 
+// friendlyNameJSONHint is the cheap first look: the value may run over several
+// lines, so the pattern itself needs the whole text.
+var friendlyNameJSONHint = byLine(`(?i)"friendlyName"`, 0, `"friendlyname"`)
+
 // userPathRegex masks the account segment of user-home paths in bundled logs:
 // macOS /Users/<name>/, Windows C:\Users\<name>\ (also the JSON-escaped \\
 // form), Linux /home/<name>/. The OS account name is often the user's real
 // first name, and it shipped verbatim in public bundles via lines like
 // "logFile=/Users/<name>/Library/..." until v0.9.7.
-var userPathRegex = regexp.MustCompile(`(?i)([/\\]+(?:Users|home)[/\\]+)([^/\\\s"',;]+)`)
+var userPathRegex = byLine(`(?i)([/\\]+(?:Users|home)[/\\]+)([^/\\\s"',;]+)`, 0, "users|home")
 
 // userPathSpacedRegex is the same segment when the account name contains a
 // space, which the pattern above truncates at that space: 9 of the 72 bundles
@@ -264,7 +268,7 @@ var userPathRegex = regexp.MustCompile(`(?i)([/\\]+(?:Users|home)[/\\]+)([^/\\\s
 // A name with a space is only accepted when a path separator follows it, so a
 // match cannot run off into the rest of a log line, and at most two spaces are
 // allowed: enough for "First Last" or "First Middle Last", not a sentence.
-var userPathSpacedRegex = regexp.MustCompile(`(?i)([/\\]+(?:Users|home)[/\\]+)([^/\\\s"',;]+(?: [^/\\\s"',;]+){1,2})([/\\])`)
+var userPathSpacedRegex = byLine(`(?i)([/\\]+(?:Users|home)[/\\]+)([^/\\\s"',;]+(?: [^/\\\s"',;]+){1,2})([/\\])`, 0, "users|home")
 
 // localNames are the strings this machine knows identify its own owner: the OS
 // account name and the name of the home directory.
@@ -344,7 +348,7 @@ func replaceFold(s, old, new string) string {
 // bundles in #971 carried a Spotify identity in clear, one of them a
 // spotify:user: URI in firstname.lastname shape, because the /sources pass that
 // judges account fields never runs over log text.
-var spotifyUserRegex = regexp.MustCompile(`(?i)(spotify:user:)([A-Z0-9._%+#-]+)`)
+var spotifyUserRegex = byLine(`(?i)(spotify:user:)([A-Z0-9._%+#-]+)`, 0, "spotify:user:")
 
 // accountLogRegex catches an account id written as a log attribute, which is
 // the shape the structured passes cannot see: account=..., username=...,
@@ -379,7 +383,7 @@ var spotifyUserRegex = regexp.MustCompile(`(?i)(spotify:user:)([A-Z0-9._%+#-]+)`
 // was then read as that lone backslash, and the account id went out with only
 // the backslash masked and its escape broken (#1314). The escape now belongs
 // to the key, and maskAttrValues leaves the closing one in place.
-var accountLogKeyRegex = regexp.MustCompile(`(?im)"?\b(?:account|sourceAccount|owner|canonical|loggedIn)"?\s*[:=]\s*(?:\\*")?`)
+var accountLogKeyRegex = byLine(`(?im)"?\b(?:account|sourceAccount|owner|canonical|loggedIn)"?\s*[:=]\s*(?:\\*")?`, 2, "account|owner|canonical|loggedin")
 
 // The second family. Every name here is one the code actually emits, and the
 // list is the whole protection: a key that is not in it is not masked, however
@@ -404,7 +408,7 @@ var accountLogKeyRegex = regexp.MustCompile(`(?im)"?\b(?:account|sourceAccount|o
 // account under a more specific key (keyaccount.go: keyAccount, playsAs), plus
 // the service-prefixed spellings, so a new emitter that picks the obvious name
 // is covered before anybody remembers this list.
-var userNameLogKeyRegex = regexp.MustCompile(`(?im)"?\b(?:username|userName|user_name|userId|user_id|canonicalUsername|canonical_username|canonical_user_name|sessionUser|wantAccount|login|user|keyAccount|playsAs|spotifyUser|spotifyUsername|spotify_user|spotifyAccount|deezerUser|deezerAccount|accountName|account_name)"?\s*[:=]\s*(?:\\*")?`)
+var userNameLogKeyRegex = byLine(`(?im)"?\b(?:username|userName|user_name|userId|user_id|canonicalUsername|canonical_username|canonical_user_name|sessionUser|wantAccount|login|user|keyAccount|playsAs|spotifyUser|spotifyUsername|spotify_user|spotifyAccount|deezerUser|deezerAccount|accountName|account_name)"?\s*[:=]\s*(?:\\*")?`, 2, "user|canonical|account|login|playsas")
 
 // labelAccountKeys and identityAccountKeys are the same two families for a
 // STRUCTURED document, where the key is a JSON field name rather than text in
@@ -529,7 +533,7 @@ func keyIsProse(keyMatch string) bool {
 // a login or a mail address is masked, whichever service logs it.
 // Group 1 is everything up to the value, group 2 an optional opening quote,
 // group 3 the value, which ends at the closing quote, bracket or line end.
-var firmwareReturnedAccountRegex = regexp.MustCompile(`(?i)(\b[A-Za-z_]*(?:user_?name|user_?id|account|login|e_?mail)[A-Za-z_]*\b[^\[\n]{0,80}\[\s*returned value\s*[:=]\s*)("?)([^"\]\n]*)`)
+var firmwareReturnedAccountRegex = byLine(`(?i)(\b[A-Za-z_]*(?:user_?name|user_?id|account|login|e_?mail)[A-Za-z_]*\b[^\[\n]{0,80}\[\s*returned value\s*[:=]\s*)("?)([^"\]\n]*)`, 3, "user|account|login|mail")
 
 // firmwareEmptyReturns are results that name nobody. They stay readable, since
 // "no account linked" is exactly what a reader wants to learn from the line.
@@ -547,7 +551,7 @@ var firmwareEmptyReturns = map[string]bool{"": true, "(null)": true, "null": tru
 // may contain a comma or a bracket, so there is no safer place to stop, and
 // running on past a quote would eat the rest of a document
 // (project_scrub_encoded_json_trap).
-var firmwareLoginPasswordRegex = regexp.MustCompile(`(?i)(\bpwd?\s*[:=]\s*)[^\s"\\][^"\\\n]*`)
+var firmwareLoginPasswordRegex = byLine(`(?i)(\bpwd?\s*[:=]\s*)[^\s"\\][^"\\\n]*`, 2, "pw")
 
 // firmwareServiceSecretRegex catches the login token of a music service in the
 // line STSCertified writes for every account it knows,
@@ -559,14 +563,20 @@ var firmwareLoginPasswordRegex = regexp.MustCompile(`(?i)(\bpwd?\s*[:=]\s*)[^\s"
 // reached a public bundle on v1.26.2 (#2895). Only a value of eight characters
 // or more goes, so "token: missing" stays readable, and <secret-redacted>
 // starts with a bracket and is left alone.
-var firmwareServiceSecretRegex = regexp.MustCompile(`(?i)((?:\b|\\[nrt])(?:secret|token|access_?token|refresh_?token|arl)\s*[:=]\s*)[A-Za-z0-9+/_.~|%=-]{8,}`)
+var firmwareServiceSecretRegex = byLine(`(?i)((?:\b|\\[nrt])(?:secret|token|access_?token|refresh_?token|arl)\s*[:=]\s*)[A-Za-z0-9+/_.~|%=-]{8,}`, 2, "secret|token|arl")
 
 // MaskServiceSecrets drops the login tokens of music services from a log.
 func MaskServiceSecrets(s string) string {
 	return firmwareServiceSecretRegex.ReplaceAllString(s, "${1}<secret-redacted>")
 }
 
+// firmwareReturnHint is the cheap first look; few texts hold a traced call.
+var firmwareReturnHint = byLine(`(?i)returned value`, 0, "returned value")
+
 func scrubFirmwareReturnedAccounts(s string) string {
+	if !firmwareReturnHint.MatchString(s) {
+		return s
+	}
 	return firmwareReturnedAccountRegex.ReplaceAllStringFunc(s, func(m string) string {
 		sub := firmwareReturnedAccountRegex.FindStringSubmatch(m)
 		val := strings.TrimSpace(sub[3])
@@ -613,8 +623,8 @@ var bareJSONKeyRegex = regexp.MustCompile(`^"[A-Za-z_]+"\s*:\s*$`)
 // back as a quoted string, so the document stays valid JSON: a scrub over
 // encoded JSON must never cost the document its syntax. Objects, arrays,
 // booleans and null are handed back as they are.
-func maskAttrValues(s string, keyRe *regexp.Regexp, mask func(key, val string) string) string {
-	locs := keyRe.FindAllStringIndex(s, -1)
+func maskAttrValues(s string, keyRe *lineRegexp, mask func(key, val string) string) string {
+	locs := keyRe.findAll(s)
 	if len(locs) == 0 {
 		return s
 	}
@@ -691,7 +701,7 @@ func maskAttrValues(s string, keyRe *regexp.Regexp, mask func(key, val string) s
 // friendlyName="Living Room" was not: the pattern matched an empty value up
 // to the opening quote and left the name itself standing. Measured in a real
 // bundle on 2026-09-29. pair= carries a speaker name the same way.
-var friendlyNameLogRegex = regexp.MustCompile(`(?im)(\b(?:friendlyName|pair)[:=]"?)([^"\n]*?)("|\s+[A-Za-z][A-Za-z0-9_]*[:=]|$)`)
+var friendlyNameLogRegex = byLine(`(?im)(\b(?:friendlyName|pair)[:=]"?)([^"\n]*?)("|\s+[A-Za-z][A-Za-z0-9_]*[:=]|$)`, 1, "friendlyname|pair")
 
 // friendlyNameChangeLineRegex catches the agent's network-name log lines, where
 // the speaker name rides under a generic key the pattern above cannot key on:
@@ -720,7 +730,7 @@ var friendlyNameLogRegex = regexp.MustCompile(`(?im)(\b(?:friendlyName|pair)[:=]
 //
 // Those phrases can sit anywhere in the message, so the anchor may be followed
 // by the rest of it before the closing quote.
-var friendlyNameChangeLineRegex = regexp.MustCompile(`(?i)((?:friendly ?name (?:updated|change)|refreshed config from box|device name changed|box name applied|speaker name)[^"\\\n]*\\?"?)((?:[ \t]+[A-Za-z_][A-Za-z0-9_.]*=(?:\\?"[^"\\\n]*\\?"|[^\s"\\]+))+)`)
+var friendlyNameChangeLineRegex = byLine(`(?i)((?:friendly ?name (?:updated|change)|refreshed config from box|device name changed|box name applied|speaker name)[^"\\\n]*\\?"?)((?:[ \t]+[A-Za-z_][A-Za-z0-9_.]*=(?:\\?"[^"\\\n]*\\?"|[^\s"\\]+))+)`, 0, "friendly|refreshed config from box|device name changed|box name applied|speaker name")
 
 // friendlyNameAttrRegex is one name-bearing attribute inside the tail that
 // friendlyNameChangeLineRegex isolated.
@@ -762,7 +772,7 @@ func scrubFriendlyNameChanges(s string) string {
 // A JSON unicode escape (\u0026 for an ampersand) is part of the name, so a
 // line still inside encoded JSON text is masked whole. The replacement adds no
 // quote or backslash, so a log line embedded in a JSON string stays valid.
-var spotifyPeerDeviceRegex = regexp.MustCompile(`(?i)(\b(?:playback was transferred to|accepted zeroconf from|refused zeroconf from|failed creating new session from) )((?:[^"\\\n]|\\u[0-9a-f]{4})+)`)
+var spotifyPeerDeviceRegex = byLine(`(?i)(\b(?:playback was transferred to|accepted zeroconf from|refused zeroconf from|failed creating new session from) )((?:[^"\\\n]|\\u[0-9a-f]{4})+)`, 0, "playback was transferred to |zeroconf from |failed creating new session from ")
 
 // scrubSpotifyPeerDevices hashes the device names spotifyPeerDeviceRegex
 // isolates. The engine's own placeholder for a nameless device stays readable.
@@ -785,7 +795,7 @@ func scrubSpotifyPeerDevices(s string) string {
 // attached to a public issue shipped "hostname:SoundTouch-Kitchen" in clear
 // (2026-09-29). The vendor default is SoundTouch-<6 hex of the MAC>, which is
 // an identifier too, so both shapes are masked.
-var boseHostnameRegex = regexp.MustCompile(`(?i)(SoundTouch-)([A-Za-z0-9_][A-Za-z0-9_-]{1,40})`)
+var boseHostnameRegex = byLine(`(?i)(SoundTouch-)([A-Za-z0-9_][A-Za-z0-9_-]{1,40})`, 0, "soundtouch-")
 
 // scrubAccounts hashes the account identities that only appear as free text.
 // allDigitsRegex is a numeric service id (Deezer reports one).
@@ -922,7 +932,7 @@ func scrubAccounts(s string) string {
 // same hole one level down and was not unwrapped: a container key can carry a
 // spotify:user:<name> URI, so an account identity survived inside it. Third
 // time an encoded value has got out this way (#971, hole 6).
-var proxyPayloadRegex = regexp.MustCompile(`(/stream/raw\?u=|/playback/container/)([A-Za-z0-9+/_-]+={0,2})`)
+var proxyPayloadRegex = byLine(`(/stream/raw\?u=|/playback/container/)([A-Za-z0-9+/_-]+={0,2})`, 0, "/stream/raw?u=|/playback/container/")
 
 // scrubProxyPayloads rewrites the addresses hidden INSIDE those payloads.
 //
@@ -1014,10 +1024,12 @@ func scrubIdentitiesUnguarded(s string) string {
 		sub := nameTagRegex.FindStringSubmatch(m)
 		return "<" + sub[1] + ">NAME#" + hashShort(sub[2]) + "</" + sub[1] + ">"
 	})
-	s = friendlyNameJSONRegex.ReplaceAllStringFunc(s, func(m string) string {
-		sub := friendlyNameJSONRegex.FindStringSubmatch(m)
-		return sub[1] + "NAME#" + hashShort(sub[2]) + sub[3]
-	})
+	if friendlyNameJSONHint.MatchString(s) {
+		s = friendlyNameJSONRegex.ReplaceAllStringFunc(s, func(m string) string {
+			sub := friendlyNameJSONRegex.FindStringSubmatch(m)
+			return sub[1] + "NAME#" + hashShort(sub[2]) + sub[3]
+		})
+	}
 	s = friendlyNameLogRegex.ReplaceAllStringFunc(s, func(m string) string {
 		sub := friendlyNameLogRegex.FindStringSubmatch(m)
 		val := strings.TrimSpace(sub[2])
@@ -1055,8 +1067,8 @@ func scrubIdentitiesUnguarded(s string) string {
 // login. The separator may be a plain ampersand, its JSON escape (backslash
 // u0026) or the HTML entity.
 var (
-	urlUserinfoRegex  = regexp.MustCompile(`(?i)\b((?:https?|rtsp|rtmp|mms|icy)://)[^\s/@"'<>\\]+@`)
-	urlCredParamRegex = regexp.MustCompile(`(?i)([?&;]|\\u0026|&amp;)(password|passwd|pass|pwd|passcode|token|access_token|auth|authkey|auth_token|apikey|api_key|secret|username|user|login|email|sid)=([^&\s"'<>\\#]+)`)
+	urlUserinfoRegex  = byLine(`(?i)\b((?:https?|rtsp|rtmp|mms|icy)://)[^\s/@"'<>\\]+@`, 0, "@")
+	urlCredParamRegex = byLine(`(?i)([?&;]|\\u0026|&amp;)(password|passwd|pass|pwd|passcode|token|access_token|auth|authkey|auth_token|apikey|api_key|secret|username|user|login|email|sid)=([^&\s"'<>\\#]+)`, 0, "pass|pwd|token|auth|apikey|api_key|secret|user|login|email|sid")
 )
 
 // Webhook addresses: the path or query of one is its password (Home
@@ -1065,8 +1077,8 @@ var (
 // it sat in the public diagnostic files of everybody who uses webhooks. Found
 // on 2026-12-23. The server stays, it says where the call went.
 var (
-	webhookLogRegex = regexp.MustCompile(`(\bcomp=webhooks target=\\*"?https?://[^\s/"\\?]+)(?:[/?](?:[^\s"\\]|\\u[0-9a-fA-F]{4})*)?(\\*"?)(?:( err=\\*"[A-Za-z]+ \\*"https?://[^\s/"\\?]+)(?:[/?](?:[^\s"\\]|\\u[0-9a-fA-F]{4})*)?)?`)
-	webhookIDRegex  = regexp.MustCompile(`(?i)(/api/webhook/|\bhooks\.nabu\.casa/)[^\s"'<>\\?&]+`)
+	webhookLogRegex = byLine(`(\bcomp=webhooks target=\\*"?https?://[^\s/"\\?]+)(?:[/?](?:[^\s"\\]|\\u[0-9a-fA-F]{4})*)?(\\*"?)(?:( err=\\*"[A-Za-z]+ \\*"https?://[^\s/"\\?]+)(?:[/?](?:[^\s"\\]|\\u[0-9a-fA-F]{4})*)?)?`, 0, "comp=webhooks target=")
+	webhookIDRegex  = byLine(`(?i)(/api/webhook/|\bhooks\.nabu\.casa/)[^\s"'<>\\?&]+`, 0, "/api/webhook/|hooks.nabu.casa/")
 )
 
 func scrubURLCredentials(s string) string {

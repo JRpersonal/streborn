@@ -74,6 +74,10 @@ export function BoxStoragePreflight(arg1, arg2) {
   return window['go']['main']['App']['BoxStoragePreflight'](arg1, arg2);
 }
 
+export function BoxVolume(arg1, arg2) {
+  return window['go']['main']['App']['BoxVolume'](arg1, arg2);
+}
+
 export function BoxWifiScan(arg1, arg2) {
   return window['go']['main']['App']['BoxWifiScan'](arg1, arg2);
 }
@@ -822,8 +826,8 @@ export function SavedSongs(arg1) {
   return window['go']['main']['App']['SavedSongs'](arg1);
 }
 
-export function SearchLibrary(arg1, arg2) {
-  return window['go']['main']['App']['SearchLibrary'](arg1, arg2);
+export function SearchLibrary(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SearchLibrary'](arg1, arg2, arg3);
 }
 
 export function SeekTrack(arg1, arg2, arg3) {

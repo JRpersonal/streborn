@@ -51,11 +51,15 @@ jobs:
       # The speaker agent ships built with GOEXPERIMENT=nojsonv2 (binary size,
       # see the Cross Compile job), so its packages are also tested that way:
       # the default run above uses the json/v2-backed encoding/json, which is
-      # not what runs on the speaker.
+      # not what runs on the speaker. The same goes for the two packages that
+      # ship without inlining (AGENT_GCFLAGS in the Makefile).
       - name: go test (agent as shipped, nojsonv2)
         env:
           GOEXPERIMENT: nojsonv2
-        run: go test ./cmd/... ./internal/... -count=1
+        run: |
+          go test ./cmd/... ./internal/... -count=1 \
+            -gcflags=github.com/JRpersonal/streborn/cmd/agent=-l \
+            -gcflags=github.com/JRpersonal/streborn/internal/webui=-l
 
   # The race detector, scoped to the packages where goroutines actually
   # share state (stream proxying, webui zone-verify fan-out, marge
@@ -233,9 +237,18 @@ jobs:
       - name: busybox ash parse gate
         run: |
           sudo apt-get update && sudo apt-get install -y busybox-static
+          bad=0
           for f in usb-stick/*.sh usb-stick/shim/*.sh usb-stick/tests/*.sh usb-stick/rc.local setup/run.sh; do
-            busybox sh -n "$f" && echo "ok: $f"
+            # Not `sh -n ... && echo`: bash -e ignores a failure on the left of
+            # &&, so only the last file of the list could fail this step.
+            if busybox sh -n "$f"; then
+              echo "ok: $f"
+            else
+              echo "::error file=$f::the speaker's shell cannot parse this script"
+              bad=1
+            fi
           done
+          exit "$bad"
 
       # Behaviour gate, not a syntax one. Both checks above pass happily on a
       # verdict function that answers the wrong question, which is exactly what
@@ -390,7 +403,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22  # jsdom 30 (pinned in .github/scripts) needs Node 22+
+          node-version: 22  # jsdom 31 (pinned in tools/mermaid-check) needs Node 22.22.2+
 
       # A mermaid block GitHub cannot parse renders as a grey error box, and
       # nothing in the build ever said so. Eight of the fourteen diagrams in
@@ -401,14 +414,14 @@ jobs:
       - name: Check every mermaid block
         run: |
           set -e
-          # Versions come from .github/scripts/package-lock.json (npm ci).
-          npm ci --prefix .github/scripts --no-audit --no-fund
+          # Versions come from tools/mermaid-check/package-lock.json (npm ci).
+          npm ci --prefix tools/mermaid-check --no-audit --no-fund
           mapfile -t files < <(git ls-files '*.md' | xargs grep -l '```mermaid' || true)
           if [ ${#files[@]} -eq 0 ]; then
             echo "no markdown with mermaid blocks"; exit 0
           fi
           echo "checking: ${files[*]}"
-          node .github/scripts/check-mermaid.mjs "${files[@]}"
+          node tools/mermaid-check/check-mermaid.mjs "${files[@]}"
 
   frontend:
     name: Frontend build
@@ -633,12 +646,22 @@ jobs:
           VERSION: ${{ steps.vars.outputs.version }}
         run: |
           mkdir -p dist
+          # No inlining in the two largest packages: about 410 KB less on
+          # flash. See AGENT_GCFLAGS in the Makefile; keep in sync with it and
+          # release.yml.
           go build -trimpath \
+            -gcflags=github.com/JRpersonal/streborn/cmd/agent=-l \
+            -gcflags=github.com/JRpersonal/streborn/internal/webui=-l \
             -ldflags="-s -w -X main.version=${VERSION}" \
             -o "dist/streborn-${{ matrix.suffix }}" \
             ./cmd/agent
           sha256sum "dist/streborn-${{ matrix.suffix }}" \
             > "dist/streborn-${{ matrix.suffix }}.sha256"
+
+      # A -gcflags pattern that matches no package is silent, and the size guard
+      # has room enough to miss the 410 KB.
+      - name: Verify the agent was built without inlining
+        run: go run ./cmd/inlinecheck "dist/streborn-${{ matrix.suffix }}"
 
       # Size guard for the binary that actually ships to speakers. v1.17.0
       # broke Spotify on models with 27 MB of NAND because the agent plus the

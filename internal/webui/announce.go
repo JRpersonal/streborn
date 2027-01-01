@@ -8,7 +8,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -121,12 +120,20 @@ type nowPlayingSnapshot struct {
 // handleAnnounceAudio serves the most recently fetched announcement audio to the
 // box exactly once, with a Content-Length so the player stops at the end. This is
 // deliberately NOT the radio stream proxy: that reconnects on EOF (for endless
-// live radio) and would loop a finite announcement. Loopback-only by nature; the
-// box pulls it over UPnP.
+// live radio) and would loop a finite announcement. Loopback only: the speaker's
+// own player is the one reader. The speakers of a group never fetch it, they get
+// the clip posted (pushAnnounceClip) or hear it through the firmware's group.
+//
+// What is served is audio by type whatever was stored, with sniffing off, so
+// nothing fetched can ever open as a page of the speaker's own origin.
 func (s *Server) handleAnnounceAudio(w http.ResponseWriter, r *http.Request) {
+	if host, _, _ := net.SplitHostPort(r.RemoteAddr); !net.ParseIP(host).IsLoopback() {
+		http.Error(w, "loopback only", http.StatusForbidden)
+		return
+	}
 	s.announceMu.Lock()
 	audio := s.announceAudio
-	mime := s.announceMime
+	mime := announceAudioType(s.announceMime)
 	s.announceMu.Unlock()
 	if len(audio) == 0 {
 		http.Error(w, "no announcement queued", http.StatusNotFound)
@@ -136,6 +143,7 @@ func (s *Server) handleAnnounceAudio(w http.ResponseWriter, r *http.Request) {
 		mime = "audio/mpeg"
 	}
 	w.Header().Set("Content-Type", mime)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(audio)))
 	w.Header().Set("Accept-Ranges", "none")
 	_, _ = w.Write(audio)
@@ -151,9 +159,14 @@ func (s *Server) handleAnnounceAudio(w http.ResponseWriter, r *http.Request) {
 // restored afterwards. group plays it on every speaker of this speaker's group
 // (announce_group.go); without it only this speaker plays it, as always. This
 // is the expert/automation entry point (Home Assistant, scripts); the desktop
-// app wraps it.
+// app wraps it. LAN only, like handleAnnounceClip: it makes the speaker fetch
+// an address of the caller's choosing.
 func (s *Server) handleAnnounce(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
+		return
+	}
+	if !isLocalRequest(r) {
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	if s.renderer == nil || s.boxHost == "" {
@@ -184,10 +197,10 @@ func (s *Server) handleAnnounce(w http.ResponseWriter, r *http.Request) {
 	// Fetch the audio up front (TLS terminated here; the box's UPnP player cannot
 	// fetch https itself). Do this before touching playback so a bad URL fails
 	// without having interrupted anything.
-	audio, mime, err := fetchAnnounceAudio(r.Context(), body.Text, lang, body.URL)
+	audio, mime, err := s.fetchAnnounceAudio(r.Context(), body.Text, lang, body.URL)
 	if err != nil {
 		s.logger.Warn("announce: fetch failed", "err", err)
-		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "could not fetch announcement audio", "detail": err.Error()})
+		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "could not fetch announcement audio", "detail": announceFetchReason(err)})
 		return
 	}
 	title := body.Text
@@ -263,9 +276,9 @@ func groupAnnounceHush(durMs int64) time.Duration {
 
 // announceAnswer is the POST /api/announce reply, sent once the audio is
 // fetched and the announcement queued. durationMs says how long the clip plays
-// (lead-in included), read off the MP3 frame headers of the bytes already in
-// memory (announce_duration.go), so an automation can wait for the end; it is
-// left out when it cannot be told.
+// (lead-in included), read off the MP3 frame headers or the WAV header of the
+// bytes already in memory (announce_duration.go), so an automation can wait for
+// the end; it is left out when it cannot be told.
 func announceAnswer(size int, durMs int64) map[string]any {
 	answer := map[string]any{"ok": true, "queued": true, "bytes": size}
 	if durMs > 0 {
@@ -453,7 +466,7 @@ func (s *Server) readVolume(ctx context.Context) int {
 
 // announceSetVolume writes the box volume for an announcement and its restore.
 func (s *Server) announceSetVolume(ctx context.Context, vol int) error {
-	s.noteOwnVolumeWrite(vol)
+	s.noteStrLevelWrite(vol)
 	s.clipKick.noteVolumeWrite()
 	if s.announceSetVolumeFn != nil {
 		return s.announceSetVolumeFn(ctx, vol)
@@ -1074,80 +1087,6 @@ func (s *Server) lastPlayCopy() (lastPlayInfo, bool) {
 func isAbsoluteHTTP(loc string) bool {
 	l := strings.ToLower(strings.TrimSpace(loc))
 	return strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://")
-}
-
-// fetchAnnounceAudio resolves the announcement to raw audio bytes: a caller URL
-// is fetched as-is; otherwise text is spoken via Google Translate TTS, chunked to
-// its length limit and the MP3 parts concatenated.
-func fetchAnnounceAudio(ctx context.Context, text, lang, rawURL string) ([]byte, string, error) {
-	var urls []string
-	if rawURL != "" {
-		if !strings.HasPrefix(rawURL, "http://") && !strings.HasPrefix(rawURL, "https://") {
-			return nil, "", fmt.Errorf("url must be http(s)")
-		}
-		urls = []string{rawURL}
-	} else {
-		for _, chunk := range chunkText(text, ttsChunkLimit) {
-			urls = append(urls, googleTTSURL(chunk, lang))
-		}
-	}
-	var all []byte
-	mime := "audio/mpeg"
-	for _, u := range urls {
-		remaining := maxAnnounceBytes - len(all)
-		b, ct, err := fetchAudioURL(ctx, u, remaining)
-		if err != nil {
-			return nil, "", err
-		}
-		all = append(all, b...)
-		if rawURL != "" && ct != "" {
-			mime = ct
-		}
-	}
-	if len(all) == 0 {
-		return nil, "", fmt.Errorf("empty audio")
-	}
-	return all, mime, nil
-}
-
-// googleTTSURL builds a keyless Google Translate TTS request for one text chunk.
-func googleTTSURL(text, lang string) string {
-	q := url.Values{}
-	q.Set("ie", "UTF-8")
-	q.Set("client", "tw-ob")
-	q.Set("tl", lang)
-	q.Set("q", text)
-	return "https://translate.google.com/translate_tts?" + q.Encode()
-}
-
-// fetchAudioURL GETs an audio URL with a browser-ish User-Agent (Google Translate
-// rejects some clients) and a size cap.
-func fetchAudioURL(ctx context.Context, u string, limit int) ([]byte, string, error) {
-	if limit <= 0 {
-		return nil, "", fmt.Errorf("announcement too large")
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
-	if err != nil {
-		return nil, "", err
-	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (STR announcement)")
-	cl := &http.Client{Timeout: 25 * time.Second}
-	resp, err := cl.Do(req)
-	if err != nil {
-		return nil, "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, "", fmt.Errorf("audio source returned %d", resp.StatusCode)
-	}
-	b, err := io.ReadAll(io.LimitReader(resp.Body, int64(limit)+1))
-	if err != nil {
-		return nil, "", err
-	}
-	if len(b) > limit {
-		return nil, "", fmt.Errorf("announcement too large")
-	}
-	return b, resp.Header.Get("Content-Type"), nil
 }
 
 // chunkText splits text into <=limit-byte pieces on word boundaries so each fits

@@ -159,7 +159,7 @@ func (m *Manager) takeLookAheadLocked() lookAheadReq {
 func (m *Manager) lookAheadBlockedLocked(now time.Time) bool {
 	return m.sink == nil ||
 		now.Before(m.skipCutUntil) ||
-		now.Before(m.recallUntil) ||
+		m.recallOwnsStreamLocked(now) ||
 		now.Before(m.pausedSkipUntil) ||
 		m.resumeGate != nil ||
 		now.Before(m.pauseHoldUntil)
