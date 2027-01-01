@@ -65,6 +65,10 @@ for (const theme of ['dark', 'light']) {
           expect(c.color).toBe(accent);
           expect(c.w).toBeGreaterThanOrEqual(c.font + 2);
         }
+        // "Main:" stands apart from the speaker's name, in its size.
+        const word = await card.locator('.box-group-master').evaluate((el) => [getComputedStyle(el, '::after').content, getComputedStyle(el).fontSize, getComputedStyle(el.parentElement).fontSize]);
+        expect(word[0]).toBe('":"');
+        expect(word[1]).toBe(word[2]);
         const fixed = card.locator('.u-pill').first();
         expect(await look(fixed)).toMatchObject({ color: muted, border: 'rgba(0, 0, 0, 0)' });
         expect((await look(page.locator('.ui2-spk-fixed'))).color).toBe(muted);
