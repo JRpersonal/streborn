@@ -245,6 +245,9 @@ func TestTheDeferredPushWaitsForQuiet(t *testing.T) {
 		stir(r)
 		r.s.RunDeferredResume()
 		<-done
+		// Another report's run can be the one that pushes.
+		eventually(func() bool { return r.plays() > 0 })
+		time.Sleep(50 * time.Millisecond)
 		if at := pushedAt.Load(); at == nil || at.Sub(stirred) < hold {
 			t.Errorf("%s: pushed at %v, want %v after %v", name, at, hold, stirred)
 		}
