@@ -44,7 +44,8 @@ import (
 //	               with the account logged in now, which can open a public
 //	               playlist but not the key's account's private ones, and
 //	               the same tap as for loginRejected brings the account in.
-//	               Listed only while somebody is logged in.
+//	               Listed while somebody is logged in, and while nobody is
+//	               although the speaker keeps a login (savedloginblocked.go).
 //
 // Each entry also says whether a key saved under the account plays anyway
 // (keysPlay): the recall plays such a key with another account the speaker
@@ -77,6 +78,8 @@ type BlockedAccount struct {
 	// another account the speaker knows to work: the choice a recall makes
 	// now (chooseKeyAccount). It does not hold for a key with the account's
 	// own list (Liked Songs), which the app tells apart by the key's URI.
+	// For a noLogin account on a signed-out speaker it is also true when a
+	// start would sign in with a login kept here: nothing says it fails.
 	KeysPlay bool `json:"keysPlay,omitempty"`
 }
 
@@ -132,6 +135,9 @@ func (m *Manager) blockedAccounts(active string) []BlockedAccount {
 	// After the unlock: chooseKeyAccount and accountWorks take m.mu.
 	for i := range out {
 		out[i].KeysPlay = m.keyPlaysElsewhere(out[i].Account, active)
+		if active == "" && out[i].Kind == blockedNoLogin {
+			out[i].KeysPlay = m.savedLoginBlocked(active) == ""
+		}
 	}
 	return out
 }

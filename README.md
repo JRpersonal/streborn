@@ -6,6 +6,7 @@
   <a href="https://github.com/JRpersonal/streborn/actions/workflows/build.yml"><img src="https://github.com/JRpersonal/streborn/actions/workflows/build.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/JRpersonal/streborn/releases/latest"><img src="https://img.shields.io/github/v/release/JRpersonal/streborn" alt="Latest release"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/JRpersonal/streborn"><img src="https://api.securityscorecards.dev/projects/github.com/JRpersonal/streborn/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://www.bestpractices.dev/projects/15200"><img src="https://www.bestpractices.dev/projects/15200/badge" alt="OpenSSF Best Practices"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/JRpersonal/streborn?cacheSeconds=3600" alt="License"></a>
   <a href="https://st-reborn.de"><img src="https://img.shields.io/badge/website-st--reborn.de-blue" alt="Website st-reborn.de"></a>
 </p>
@@ -68,9 +69,9 @@ Independent community projects that build on STR:
 
 ## Further reading
 
-- **Security, privacy and verifying a download:** [`docs/SECURITY-OVERVIEW.md`](./docs/SECURITY-OVERVIEW.md), threat model in [`docs/THREAT-MODEL.md`](./docs/THREAT-MODEL.md), speakers in a network of their own in [`docs/VLAN-SETUP.md`](./docs/VLAN-SETUP.md).
+- **Security, privacy and verifying a download:** [`docs/SECURITY-OVERVIEW.md`](./docs/SECURITY-OVERVIEW.md), threat model in [`docs/THREAT-MODEL.md`](./docs/THREAT-MODEL.md), assurance case in [`docs/ASSURANCE-CASE.md`](./docs/ASSURANCE-CASE.md), speakers in a network of their own in [`docs/VLAN-SETUP.md`](./docs/VLAN-SETUP.md).
 - **Smart home:** start with [`docs/SMART-HOME.md`](./docs/SMART-HOME.md) (what is possible, with scenarios). Details in [`docs/HOME-ASSISTANT.md`](./docs/HOME-ASSISTANT.md), [`docs/CONTROL-API.md`](./docs/CONTROL-API.md), [`docs/AUTOMATION.md`](./docs/AUTOMATION.md).
-- **Developers:** [`CONTRIBUTING.md`](./CONTRIBUTING.md) (build, repository layout) and [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
+- **Developers:** [`CONTRIBUTING.md`](./CONTRIBUTING.md) (build, tests, repository layout), [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) and [`GOVERNANCE.md`](./GOVERNANCE.md) (who decides).
 - **What comes next:** the [Ideas](https://github.com/JRpersonal/streborn/discussions/categories/ideas) wish list, ordered by votes. What 1.0 meant: [`docs/ROADMAP.md`](./docs/ROADMAP.md).
 - **Credits:** [`docs/ACKNOWLEDGEMENTS.md`](./docs/ACKNOWLEDGEMENTS.md) and [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md).
 

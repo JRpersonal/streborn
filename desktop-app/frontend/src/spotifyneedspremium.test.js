@@ -43,14 +43,19 @@ describe('a key whose account has no login, while the logged-in account is free'
     expect(keyBlockWord({ kind: 'needsPremium' }, t)).toBe('Needs Premium');
   });
 
-  it('is not marked when the speaker plays it with another account, for its own list, or with a working login', () => {
+  it('is not marked when the speaker plays it with another account or with a working login', () => {
     expect(keyBlock(key(4, GONE), blockInfoFromReply(reply([{ account: GONE, kind: 'noLogin', keysPlay: true }, FREE_BLOCKED])))).toBeNull();
-    expect(keyBlock(key(4, GONE, LIKED), info)).toBeNull();
-    // The logged-in account plays (not listed), or Spotify refuses a Premium one.
+    // The logged-in account plays (not listed).
     expect(keyBlock(key(4, GONE), blockInfoFromReply(reply([{ account: GONE, kind: 'noLogin' }])))).toBeNull();
-    expect(keyBlock(key(4, GONE), blockInfoFromReply(reply([{ account: GONE, kind: 'noLogin' }, { account: FREE, kind: 'refused', premium: true }])))).toBeNull();
     // An account the speaker does not list at all.
     expect(keyBlock(key(4, OTHER), info)).toBeNull();
+  });
+
+  it('waits for its own account when Premium is not what is missing (#2737)', () => {
+    // Its own Liked Songs, which never play with another account, and a
+    // logged-in Premium account Spotify refuses.
+    expect(keyBlock(key(4, GONE, LIKED), info)).toEqual({ kind: 'noLogin' });
+    expect(keyBlock(key(4, GONE), blockInfoFromReply(reply([{ account: GONE, kind: 'noLogin' }, { account: FREE, kind: 'refused', premium: true }])))).toEqual({ kind: 'noLogin' });
   });
 
   it('keeps the older marks as they were, and blockInfoFromReply as it was without noLogin', () => {

@@ -49,10 +49,10 @@ test.describe('phone: a key that needs Premium', () => {
     await expect(mark(page, 4)).toHaveAttribute('title', WHY);
     await expect(tile(page, 4).locator('.num .vh')).toHaveText(', Needs Premium,');
     // The free account's own key keeps its mark; a Liked Songs key, which
-    // never plays with another account, and a key the speaker plays with
-    // another account get no "Needs Premium".
+    // never plays with another account, waits for its own account (#2737), and a key
+    // the speaker plays with another account gets no mark.
     await expect(mark(page, 2)).toHaveAttribute('data-kind', 'free');
-    await expect(mark(page, 3)).toHaveCount(0);
+    await expect(mark(page, 3)).toHaveAttribute('data-kind', 'noLogin');
     await expect(mark(page, 5)).toHaveCount(0);
     await expect(mark(page, 1)).toHaveCount(0);
     if (process.env.SHOOT_DIR) {

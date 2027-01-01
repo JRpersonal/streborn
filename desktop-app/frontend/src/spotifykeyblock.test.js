@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  accountBoundURI, blockInfoFromReply, keyBlock, keyBlockBadgeHTML, keyBlockSignature, keyBlockTip, keyBlockWord,
+  accountBoundURI, blockInfoFromReply, keyBlock, keyBlockBadgeHTML, keyBlockSignature, keyBlockTip, keyBlockWord, loginWaits,
 } from './spotifykeyblock.js';
 import {
   KEY_BLOCK_MAX_AGE_MS, KEY_LOGIN_WAIT_MS, askKeyBlocks, expireKeyBlocks, keyBlockOn, keyBlocksSigOn, noteSpotifyInfo,
@@ -287,7 +287,8 @@ describe('phone remote copy of the key rule', () => {
     ${extract('spBlockInfoFromReply')}
     ${extract('spKeyBlock')}
     ${extract('spAccountBlock')}
-    return { bound: spAccountBoundURI, info: spBlockInfoFromReply, block: spKeyBlock };`)();
+    ${extract('spLoginWaits')}
+    return { bound: spAccountBoundURI, info: spBlockInfoFromReply, block: spKeyBlock, waits: spLoginWaits };`)();
 
   const replies = [
     null,
@@ -305,6 +306,14 @@ describe('phone remote copy of the key rule', () => {
     reply([{ account: ANNA, kind: 'noLogin' }, { account: CARL, kind: 'noLogin', keysPlay: true }, { account: BEN, kind: 'refused', free: true }], BEN),
     reply([{ account: ANNA, kind: 'noLogin' }, { account: BEN, kind: 'refused', premium: true }], BEN),
     reply([{ account: ANNA, kind: 'noLogin' }], BEN),
+    // #2722: a rejected login next to a working account.
+    reply([{ account: ANNA, kind: 'loginRejected' }], BEN),
+    // #2737: nobody signed in, and what the logins kept there can do.
+    { ...reply([{ account: ANNA, kind: 'noLogin' }, { account: BEN, kind: 'refused', free: true }]), savedLoginBlocked: 'free' },
+    { ...reply([{ account: ANNA, kind: 'noLogin' }]), savedLoginBlocked: 'refused' },
+    reply([{ account: ANNA, kind: 'noLogin', keysPlay: true }]),
+    reply([{ account: ANNA, kind: 'noLogin' }]),
+    { ...reply([{ account: ANNA, kind: 'noLogin' }], BEN), savedLoginBlocked: 'free' },
   ];
   const keys = [
     null, key(1, ANNA), key(2, BEN), key(3, CARL), key(4, ''), key(5, 'someoneelse'),
@@ -322,6 +331,15 @@ describe('phone remote copy of the key rule', () => {
         expect(phone.block(k, phone.info(r)), `${JSON.stringify(k)} on ${JSON.stringify(r)}`).toEqual(keyBlock(k, blockInfoFromReply(r)));
       }
     }
+  });
+
+  it('reads again soon for exactly the keys the app does', () => {
+    for (const r of replies) {
+      for (const k of keys) {
+        expect(phone.waits([k], phone.info(r)), `${JSON.stringify(k)} on ${JSON.stringify(r)}`).toBe(loginWaits([k], blockInfoFromReply(r)));
+      }
+    }
+    expect(extract('askKeyBlocks')).toContain('var waits = spLoginWaits(lastPresetList, spBlockInfo);');
   });
 
   it('knows the same account-bound lists', () => {

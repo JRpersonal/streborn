@@ -25,13 +25,25 @@ Include:
 - your assessment of impact
 - whether you wish to be credited
 
-STR is maintained in spare time, so there is no formal SLA.
-Reports get attention as quickly as the maintainer can manage,
-typically within a few days.
+You can also use GitHub's private form: **Security > Report a vulnerability**
+in this repository.
 
-Critical findings will be patched and a short advisory published in
-GitHub Releases. Reporters who follow responsible disclosure are
-credited unless they prefer to stay anonymous.
+## What happens with a report
+
+1. **Answer.** STR is maintained in spare time, so there is no formal SLA.
+   I answer as quickly as I can, typically within a few days.
+2. **Check.** I reproduce the issue, on a speaker if it needs one, and tell
+   you whether I see it as a vulnerability and how serious it is. If it is
+   already listed as a known limitation in
+   [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md), I say so.
+3. **Fix.** The fix comes with a regression test where that is possible and
+   ships in a normal release. Only the latest release gets fixes. A critical
+   issue goes first.
+4. **Publish.** After the release I publish a
+   [security advisory](https://github.com/JRpersonal/streborn/security/advisories)
+   with the affected versions, the fixed version and any workaround. Please
+   keep the details private until then.
+5. **Credit.** The advisory names you, unless you prefer to stay anonymous.
 
 ## Threat Model
 
@@ -77,7 +89,7 @@ The attestation proves:
 
 ### Repository
 
-- Branch protection on `main`: pull request required, status checks must pass, signed commits required, force push forbidden, admin enforcement enabled.
+- Branch protection on `main`: pull request required, status checks must pass, force push forbidden, admin enforcement enabled. Signed commits are not required.
 - Two factor authentication required for all maintainers, hardware key preferred.
 - Personal access tokens minimized; OIDC used for CI auth where possible.
 - Dependabot enabled for Go modules, npm packages, and GitHub Actions.
@@ -94,7 +106,7 @@ The attestation proves:
 - `npm ci` is used (never `npm install`) to ensure the lockfile is honored.
 - Build artifacts are attested using `actions/attest-build-provenance`.
 - SHA256 sums are generated and uploaded alongside artifacts.
-- All shipped binaries are compiled from source by the workflow, including the small speaker shim (built from `usb-stick/shim/shim.c`); the repo ships no opaque prebuilt binaries.
+- All shipped binaries are compiled from source by the workflow, including the small speaker shim (built from `usb-stick/shim/shim.c`). The repository tracks only an empty stub, `usb-stick/str-shim.so`; the release workflow fills it.
 
 ### Release
 
@@ -142,6 +154,7 @@ The full breakdown is in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md#telemetry
 
 ## Changelog
 
+- 2026 Dec 30: described how a report is handled, added GitHub's private report form, and corrected one statement: signed commits are not required on `main`.
 - 2026 May 15: initial security policy.
 - 2026 Jun 03: documented the privacy/telemetry posture, added OpenSSF Scorecard, and listed the per-push checks (golangci-lint, govulncheck, CodeQL, Secret Scanning + Push Protection).
 - 2026 Jun 12: corrected the privacy section (app-side radio search, Spotify sidecar), documented the pre-1.0 SSH posture, noted the update-check endpoint, fixed the attestation example to the versioned asset name.
