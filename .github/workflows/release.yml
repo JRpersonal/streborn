@@ -2583,7 +2583,7 @@ jobs:
               echo "**macOS:** this build is ad-hoc signed and not notarized, so Gatekeeper warns on first launch." ;;
           esac
           echo
-          echo "Any warning you do see, and the exact click path past it, is shown on the download card at st-reborn.de."
+          echo "If Windows shows a blue SmartScreen window on first start, choose **More info**, then **Run anyway**. If macOS asks about devices on your local network, choose **Allow**, otherwise the app finds no speakers."
           # VirusTotal: linked to the permanent per-hash report so it survives and
           # matches what the website renders from manifest.json's sha256. Only when
           # VT_API_KEY is set (the upload step above ran), else the links would 404.
