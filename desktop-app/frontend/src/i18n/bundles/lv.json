@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} skan skaļrunī {{name}}.",
   "deezer.linkFailed": "Neizdevās palaist: {{err}}",
   "deezer.linkNotLinked": "Šim skaļrunim nav Deezer konta, un bez Bose mākoņa jaunu savienot nav iespējams. Atskaņo Deezer no tālruņa caur Bluetooth vai caur AirPlay, ja skaļrunim tas ir.",
-  "deezer.linkUnavailable": "Skaļruņa Deezer pieteikšanās pašlaik nedarbojas. Pārbaudi Spotify & Deezer skata Deezer sadaļu.",
+  "deezer.linkUnavailable": "Skaļruņa Deezer pieteikšanās pašlaik nedarbojas. Pārbaudi Deezer sadaļu cilnē „Mūzikas pakalpojumi”.",
   "deezer.linkUnresolved": "Šī nav Deezer atskaņošanas saraksta, albuma vai dziesmas saite. Atver to pārlūkā un nokopē adresi no adreses joslas.",
   "deezer.home.title": "Deezer pieteikšanās tavās mājās",
   "deezer.home.hint": "Pieteikšanās nonāk citā skaļrunī tikai tad, kad nospied Kopēt. Pati pieteikšanās nekad netiek parādīta.",

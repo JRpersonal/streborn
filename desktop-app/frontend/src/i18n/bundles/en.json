@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} plays on {{name}}.",
   "deezer.linkFailed": "It did not start: {{err}}",
   "deezer.linkNotLinked": "This speaker has no Deezer account, and a new one can't be linked without the Bose cloud. Play Deezer from your phone over Bluetooth, or AirPlay where the speaker has it.",
-  "deezer.linkUnavailable": "The speaker's Deezer login does not work right now. Check the Deezer section of the Spotify & Deezer view.",
+  "deezer.linkUnavailable": "The speaker's Deezer login does not work right now. Check the Deezer section under Music services.",
   "deezer.linkUnresolved": "This is not a Deezer playlist, album or track link. Open it in a browser and copy the address from the address bar.",
   "deezer.home.title": "Deezer logins in your home",
   "deezer.home.hint": "A login goes to another speaker only when you press Copy. The login itself is never shown.",

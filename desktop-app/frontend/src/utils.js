@@ -6,7 +6,7 @@
 // object on purpose, so utils can be imported anywhere without
 // circular-import risk.
 
-import { t } from './i18n/index.js';
+import { getLocale, t } from './i18n/index.js';
 import { formatClock } from './format.js';
 import { labelOf as getBoxLabel, needsPowerCycle } from './boxes.js';
 import { libraryFileGoneName, libraryFileGoneNotice, libraryServerOffName, libraryServerOffNotice } from './libraryserveroff.js';
@@ -232,9 +232,12 @@ export function rowsHTML(list, render) {
   return out;
 }
 
-export function formatNumber(n) {
+// formatNumber groups the digits the way the app's language does (1,234 /
+// 1.234 / 1 234). Always the digits 0 to 9: every other number in the app is
+// written with them, in Arabic too.
+export function formatNumber(n, locale = getLocale()) {
   if (!n || isNaN(n)) return '0';
-  return Number(n).toLocaleString('de-DE');
+  return Number(n).toLocaleString(locale || 'en', { numberingSystem: 'latn' });
 }
 
 export function debounce(fn, ms) {

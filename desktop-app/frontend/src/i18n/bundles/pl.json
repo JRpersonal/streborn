@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} gra na {{name}}.",
   "deezer.linkFailed": "Nie udało się uruchomić: {{err}}",
   "deezer.linkNotLinked": "Ten głośnik nie ma konta Deezer, a bez chmury Bose nie da się połączyć nowego. Odtwarzaj Deezera z telefonu przez Bluetooth albo przez AirPlay, jeśli głośnik go ma.",
-  "deezer.linkUnavailable": "Logowanie Deezera na głośniku teraz nie działa. Sprawdź sekcję Deezer w widoku Spotify & Deezer.",
+  "deezer.linkUnavailable": "Logowanie Deezera na głośniku teraz nie działa. Sprawdź sekcję Deezer na karcie Serwisy muzyczne.",
   "deezer.linkUnresolved": "To nie jest link do playlisty, albumu ani utworu z Deezera. Otwórz go w przeglądarce i skopiuj adres z paska adresu.",
   "deezer.home.title": "Logowania Deezer w twoim domu",
   "deezer.home.hint": "Logowanie trafia na inny głośnik tylko wtedy, gdy naciśniesz Kopiuj. Samo logowanie nigdy nie jest pokazywane.",

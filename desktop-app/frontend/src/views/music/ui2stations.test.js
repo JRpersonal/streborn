@@ -55,10 +55,10 @@ describe('station rows', () => {
 
   it('keeps the technical data out of the row and in the closed details panel', () => {
     const main = html.slice(0, html.indexOf('ui2-st-details'));
-    for (const tech of ['256 kbit/s', 'MP3', '4.210', 'example.com/rock', 'Germany']) expect(main).not.toContain(tech);
+    for (const tech of ['256 kbit/s', 'MP3', '4,210', 'example.com/rock', 'Germany']) expect(main).not.toContain(tech);
     const details = html.slice(html.indexOf('ui2-st-details'));
     expect(details).toContain(' hidden>');
-    for (const tech of ['256 kbit/s', 'MP3', '4.210', 'http://example.com/rock/hi', 'Germany', 'https://rock.example']) {
+    for (const tech of ['256 kbit/s', 'MP3', '4,210', 'http://example.com/rock/hi', 'Germany', 'https://rock.example']) {
       expect(details).toContain(tech);
     }
     expect(html).toMatch(/aria-expanded="false" aria-controls="ui2StDetails3"/);
