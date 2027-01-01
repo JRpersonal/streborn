@@ -14,6 +14,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '../fixtures.mjs';
 import { onHost } from '../helpers/mockclient.mjs';
 import { settle, runFor } from '../helpers/clock.mjs';
+import { NEXT_STATUS } from '../helpers/statuspoll.mjs';
 import { KILL_ANIM, WCAG_TAGS } from '../helpers/a11y.mjs';
 import { minSize, noHorizontalOverflow } from '../helpers/layout.mjs';
 import { en } from '../helpers/i18n.mjs';
@@ -512,7 +513,7 @@ test.describe('the classic Library', () => {
     await page.evaluate(([h, it]) => {
       window.__strMock.state.item[h] = { name: it.title, location: it.streamURL, art: '' };
     }, [LR.host, LATE]);
-    await expect(row(LATE)).toHaveClass(/is-now/, { timeout: 15_000 });
+    await expect(row(LATE)).toHaveClass(/is-now/, NEXT_STATUS);
     await expect(row(BLUE)).not.toHaveClass(/is-now/);
   });
 });

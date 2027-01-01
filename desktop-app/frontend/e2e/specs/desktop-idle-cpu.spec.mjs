@@ -27,6 +27,7 @@
 
 import { test, expect } from '../fixtures.mjs';
 import { settle, runFor } from '../helpers/clock.mjs';
+import { NEXT_STATUS } from '../helpers/statuspoll.mjs';
 import { openUi2View } from '../helpers/ui2nav.mjs';
 
 const SETTLE_MS = 30_000;
@@ -214,7 +215,7 @@ for (const ui2 of [false, true]) {
             if (st.playing[h] === 'PAUSE_STATE') st.item[h] = { ...(st.item[h] || {}), name: 'Another Station With A Name' };
           }
         });
-        await expect(page.locator('.status-bar .now')).toHaveAttribute('title', /Another Station/, { timeout: 15_000 });
+        await expect(page.locator('.status-bar .now')).toHaveAttribute('title', /Another Station/, NEXT_STATUS);
         await expect(inner).toHaveClass(/parked/);
         await expect(inner).not.toHaveClass(/scrolling/);
         await page.locator('#pauseBtn').click();
