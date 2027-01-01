@@ -40,13 +40,15 @@ test('an engine without a flex gap and inset still gets a tidy page', async ({ p
   expect(key.x + key.width - (dots.x + dots.width)).toBeLessThan(3);
   expect(dots.y - key.y).toBeLessThan(3);
 
-  // The speaker card: symbol, name and arrow beside each other.
+  // The speaker card: the name over the playing mark, the arrow beside them.
   const logo = await box(page, 'header img'), card = await box(page, '#dev'), name = await box(page, '#devName');
   const spk = await box(page, '#dev .spk'), chev = await box(page, '#dev .chev'), power = await box(page, '#powerBtn');
   expect(card.x - (logo.x + logo.width)).toBeCloseTo(10, 0);
   expect(power.x - (card.x + card.width)).toBeCloseTo(10, 0);
-  expect(spk.x + spk.width).toBeLessThanOrEqual(name.x);
+  expect(spk.x).toBeCloseTo(name.x, 0);
+  expect(spk.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
   expect(chev.x).toBeGreaterThan(name.x);
+  expect(Math.abs(chev.y + chev.height / 2 - (card.y + card.height / 2))).toBeLessThan(1.5);
   expect(card.height).toBeLessThan(60);
 
   // The volume card: one row, nothing touches.
