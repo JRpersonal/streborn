@@ -1,20 +1,29 @@
 package webui
 
-// tvwake.go: a soundbar the TV wakes stays on the TV (#3004).
+// tvwake.go: a soundbar the TV wakes goes back to the radio by itself (#3004).
 //
 // A SoundTouch 300 played radio, was switched off, and the television woke it
 // within seconds. The bus showed STANDBY -> PRODUCT, and 2.3 to 2.5 s later
 // PRODUCT -> LOCAL_INTERNET_RADIO with the station from before: the firmware
-// finishes its own resume of the last source on top of the TV input. Two field
-// bundles held fourteen such wakes. Five, 3.9 to 10.9 s after the power-off,
-// went back to the radio; nine, 4.1 to 30.4 s after it, stayed on the TV. STR
-// had sent nothing and no key was logged at any of them.
+// seems to finish its own resume of the last source on top of the TV input.
+// Three field bundles held 24 such wakes. Nine, 3.9 to 13.8 s after the
+// power-off, went back to the radio; fifteen, 3.7 to 30.4 s after it, stayed on
+// the TV. STR had sent nothing and no key was logged at any of them.
 //
-// So STR selects the TV input again, once per wake, and only when everything
-// fits that picture: the gaps (tvWake.source), the same station, no key, no
-// play or command of STR's, no group (tvReturnStandDown). A person choosing the
-// station looks the same on the bus, so every doubt leaves the radio playing.
-// Each decision is one INFO line, the ones to do nothing included.
+// STR only WATCHES this and selects nothing. Selecting the TV input again looks
+// like the obvious repair, but the same owner did it by hand after such a
+// switch, on STR's page and with the Bose remote: the soundbar showed TV, and
+// the television lost its picture and reported no signal on the HDMI port the
+// soundbar hangs on. Selecting TV while the radio had been playing all along
+// kept the picture. STR's page sends the very /select STR would send by itself,
+// so doing it unasked can take away a picture that is there. Why the television
+// follows is not in the speaker's log (HDMI-CEC is the likely way); whether it
+// also does a second after the switch is not measured.
+//
+// So each such switch gets one INFO line: whether it fits the speaker's own
+// resume, with the input it left, or what speaks against that. The checks are
+// the ones a repair would need: the gaps (tvWake.source), the same station, no
+// key, no play or command of STR's, no group (tvReturnDoubt).
 //
 // The key trace alone does not prove that nobody pressed: in the same bundles a
 // preset key pressed on the TV input left no key line. The bus did send a
@@ -22,11 +31,7 @@ package webui
 // one too, 56 to 269 ms after the source change, so that one is granted to the
 // wake and any other frame counts as a person. Whether the speaker's own switch
 // to the radio sends one is NOT known: the log drops a second frame within 3 s.
-// Should it do so, STR never steps in, and the line says which frame it was.
-//
-// Known gap: a press that itself wakes the soundbar, with that one activity
-// frame and no key line, is taken for the TV's wake. STR then selects the TV
-// input once over the station that was asked for; the next press works.
+// The line here tells, by naming the frame or by finding none.
 
 import (
 	"bytes"
@@ -42,7 +47,7 @@ import (
 
 const (
 	// tvWakeOffMax is how long after the power-off the TV's wake still counts.
-	// Measured: 3.9 to about 11 s.
+	// Measured: 3.9 to 13.8 s.
 	tvWakeOffMax = 15 * time.Second
 	// tvWakeBackMin and tvWakeBackMax bound the time from the wake to the
 	// speaker's own switch to the radio. Measured: 2.3 to 2.5 s.
@@ -63,10 +68,8 @@ const (
 	// change with the speaker on, about 20 ms before it.
 	tvWakeFrameBefore = 100 * time.Millisecond
 	tvWakeFrameAfter  = 500 * time.Millisecond
-	// tvSelectTimeout bounds the /select, which holds the command lock.
-	tvSelectTimeout = 4 * time.Second
-	// tvReturnMax is the latest moment after the switch to step in. A speaker
-	// that answers slower than that is left alone.
+	// tvReturnMax is the latest moment after the switch to judge it. What a
+	// speaker that answers slower than that plays says nothing about it.
 	tvReturnMax = 5 * time.Second
 )
 
@@ -102,6 +105,9 @@ type tvReturn struct {
 	offAt, wokeAt, backAt   time.Time
 	changes                 uint64
 	offToWake, wakeToSwitch time.Duration
+	// keepFromStop: Stop must not hand the TV input back after this switch,
+	// because it came when the speaker's own resume does.
+	keepFromStop bool
 }
 
 // nowPlaying keeps the station from a <nowPlaying> document of the bus.
@@ -153,16 +159,21 @@ func (w *tvWake) source(from, account, to string, now time.Time) (b tvReturn, wh
 	}
 	b = tvReturn{account: account, station: woke.station, offAt: woke.at, wokeAt: wokeAt, backAt: now,
 		changes: w.changes, wakeToSwitch: now.Sub(wokeAt)}
+	inGap := b.wakeToSwitch >= tvWakeBackMin && b.wakeToSwitch <= tvWakeBackMax
+	// Whatever is missing below leaves open whose switch it was, and the doubt
+	// goes against selecting the TV. That includes an unknown station: after an
+	// agent restart only the source is known until the next radio document.
+	b.keepFromStop = inGap
 	if woke.at.IsZero() {
 		return b, "STR did not see the speaker being switched off", true
 	}
 	b.offToWake = wokeAt.Sub(woke.at)
 	switch {
 	case woke.station == "":
-		why = "no radio station played when it was switched off"
+		why = "no radio station is known to have played when it was switched off"
 	case b.offToWake > tvWakeOffMax:
-		why = "it was off for longer than the speaker's own resume explains"
-	case b.wakeToSwitch < tvWakeBackMin || b.wakeToSwitch > tvWakeBackMax:
+		why = "it was off for longer than before any measured switch of the speaker's own"
+	case !inGap:
 		why = "the switch did not come when the speaker's own resume does"
 	}
 	return b, why, true
@@ -182,10 +193,6 @@ func (s *Server) SetKeySinceFn(fn func(since time.Time) (key string, known bool)
 // (boxws.Client.UserActivitySince).
 func (s *Server) SetActivitySinceFn(fn func(since time.Time) []time.Time) { s.activitySinceFn = fn }
 
-// SetTVReturnHook wires what the agent drops when STR puts the speaker back on
-// the TV: the first-press rescue, which would press the station's key again.
-func (s *Server) SetTVReturnHook(fn func()) { s.tvReturnHook = fn }
-
 // noteTVWakeSource is the source edge of NoteBoxSourceLeft. Runs on the bus
 // read loop: the decision gets its own goroutine.
 func (s *Server) noteTVWakeSource(from, account, to string) {
@@ -193,11 +200,20 @@ func (s *Server) noteTVWakeSource(from, account, to string) {
 	if !ok {
 		return
 	}
+	if b.keepFromStop {
+		// STR did not take the speaker off the TV, so Stop has no input to hand
+		// back: that would be the same selection, with nobody asking for the TV.
+		// Done here, so a Stop before the judgement finds it gone too. A station
+		// a person starts within that gap loses the hand-back as well: nothing
+		// at this moment tells the two apart, and a Stop that only stops is the
+		// smaller harm.
+		s.consoleIn.forgetLeft()
+	}
 	if why != "" {
 		s.logTVLeftAlone(b, why)
 		return
 	}
-	go s.returnToTV(b)
+	go s.judgeTVReturn(b)
 }
 
 func (b tvReturn) logArgs(more ...any) []any {
@@ -208,55 +224,29 @@ func (s *Server) logTVLeftAlone(b tvReturn, why string) {
 	s.logger.Info("tv wake: the speaker went from the TV to the radio, leaving it there", b.logArgs("reason", why)...)
 }
 
-// returnToTV decides about b once a late key report had its chance, and selects
-// the TV input again when nothing speaks against it.
-func (s *Server) returnToTV(b tvReturn) {
+// judgeTVReturn says in one line whether b fits the speaker's own resume, once a
+// late key report had its chance. It only reads: see the file comment for why
+// the TV input is not selected.
+func (s *Server) judgeTVReturn(b tvReturn) {
 	time.Sleep(tvKeyLag)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	why := s.tvReturnStandDown(ctx, b)
+	why := s.tvReturnDoubt(ctx, b)
+	if why == "" {
+		// The reads took a moment in which somebody may have acted.
+		why = s.tvReturnBusy(b)
+	}
 	if why != "" {
 		s.logTVLeftAlone(b, why)
 		return
 	}
-	item, ok := s.consoleInputItem(ctx, consoleInput{source: "PRODUCT", account: b.account})
-	if !ok {
-		s.logTVLeftAlone(b, "which TV input it was on cannot be told")
-		return
-	}
-	// A play holds this lock while it pushes. Taken only for the last look and
-	// the /select, so a play asked for now comes after it and wins.
-	if !s.boxCmdMu.TryLock() {
-		s.logTVLeftAlone(b, "STR is starting something on the speaker")
-		return
-	}
-	if why = s.tvReturnBusy(b); why != "" {
-		s.boxCmdMu.Unlock()
-		s.logTVLeftAlone(b, why)
-		return
-	}
-	// As when the listener picks an input (handleBoxSource): the station that
-	// ends now is not one to bring back.
-	s.NoteUserStop()
-	if s.tvReturnHook != nil {
-		s.tvReturnHook()
-	}
-	sctx, scancel := context.WithTimeout(ctx, tvSelectTimeout)
-	err := s.selectConsoleItem(sctx, item)
-	scancel()
-	s.boxCmdMu.Unlock()
-	args := b.logArgs("account", b.account, "afterSwitchMs", time.Since(b.backAt).Milliseconds())
-	if err != nil {
-		s.logger.Warn("tv wake: the speaker went from the TV back to the radio by itself and refused the TV input", append(args, "err", err)...)
-		return
-	}
-	s.logger.Info("tv wake: the speaker went from the TV back to the radio by itself, selected the TV input again",
-		append(args, "reached", s.waitForSource(ctx, "PRODUCT"))...)
+	s.logger.Info("tv wake: the speaker went from the TV back to the radio by itself, leaving it there because selecting the TV input can take the TV's picture away",
+		b.logArgs("account", b.account, "afterSwitchMs", time.Since(b.backAt).Milliseconds())...)
 }
 
-// tvReturnStandDown says why the speaker must be left on the radio, "" when it
-// must not. The checks without a request to the speaker come first.
-func (s *Server) tvReturnStandDown(ctx context.Context, b tvReturn) string {
+// tvReturnDoubt says what speaks against the speaker's own resume, "" for
+// nothing. The checks without a request to the speaker come first.
+func (s *Server) tvReturnDoubt(ctx context.Context, b tvReturn) string {
 	if why := s.tvReturnBusy(b); why != "" {
 		return why
 	}
