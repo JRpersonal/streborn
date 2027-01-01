@@ -379,6 +379,48 @@ test.describe('the last tap counts', () => {
     expect(await page.evaluate(() => window.pendingStart.slot)).toBe(0);
   });
 
+  const statusReads = (handler) => handler.calls.filter((c) => new URL(c.url).pathname === '/api/status').length;
+
+  test('a key that started goes dark once a row has been started after it', async ({ phone }) => {
+    const { page, handler } = phone;
+    await answers(page, '/api/play/3', {});
+    await answers(page, '/api/play', {});
+    await listen(page);
+    await freeze(page);
+    const key = page.locator('#presets .preset').nth(2);
+    await expect(key).not.toHaveClass(/active/);
+    await key.click();
+    await expect(key).toHaveClass(/active/);
+    await recentRow(page, 'Jazz24').locator('.rec-play').click();
+    await expect(status(page)).toContainText('Jazz24');
+    const before = statusReads(handler);
+    await page.clock.runFor(2000);
+    await expect.poll(() => statusReads(handler)).toBeGreaterThan(before);
+    await expect(key).not.toHaveClass(/active/);
+  });
+
+  test('a late success has the status read again and leaves the newer station noted', async ({ phone }) => {
+    const { page, handler } = phone;
+    handler.options.favorites = ['KEXP', 'KCRW'].map((name) => ({ stationuuid: name, name, url: `http://example.com/${name}` }));
+    const got = await answers(page, '/api/play', { hold: true }, {});
+    await find(page);
+    const done = await answered(page);
+    await freeze(page);
+    const favs = page.locator('#favResults .fav-play');
+    await favs.nth(0).click();
+    await page.clock.runFor(10);
+    await favs.nth(1).click();
+    await expect(status(page)).toContainText('KCRW');
+    // The newer start's own reads are over, and a hidden page has no regular ones.
+    await page.clock.runFor(4000);
+    await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' }); window.reads = 0; window.refreshStatus = () => { window.reads += 1; }; });
+    await got.release();
+    await done(2);
+    expect(await page.evaluate(() => window.lastPlayedStation.name)).toBe('KCRW');
+    await page.clock.runFor(1500);
+    expect(await page.evaluate(() => window.reads)).toBe(1);
+  });
+
   test('a SiriusXM station whose address comes too late is not started', async ({ phone }) => {
     const { page, handler } = phone;
     handler.options.overrides = { ...handler.options.overrides,

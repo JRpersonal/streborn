@@ -6933,10 +6933,11 @@ function showPairFollowerNotice(d) {
 // Should it play all the same, the speaker's own status says so.
 async function postPlay(path, body) {
   rowNoteClear();
-  var run = rowLast;
+  var run = rowLast, sent = Date.now();
   var r = await apiDetail(path, 'POST', body);
   if (rowLast !== run) {
-    if (r.ok) { forgetStationPlay(); setTimeout(refreshStatus, 1500); }
+    // A station noted since then is the newer start's own.
+    if (r.ok) { if (lastPlayedStationAt < sent) forgetStationPlay(); setTimeout(refreshStatus, 1500); }
     return { ok: false, handled: true, late: true, status: r.status, data: r.data };
   }
   if (r.ok) return { ok: true, handled: false, status: r.status, data: r.data };
@@ -6959,7 +6960,7 @@ async function playSlot(n, tile, name) {
   setLit(n);
   hideMoveOffer();
   setNow((name ? T.starting + ' ' + name : T.starting), T.pleaseWait);
-  var pend = pendingStart = { slot: n, until: Date.now() + PENDING_START_MS };
+  pendingStart = { slot: n, until: Date.now() + PENDING_START_MS };
   forgetStationPlay();
   var res = await apiDetail('/api/play/' + n, 'POST');
   if (res.ok) {
@@ -6969,8 +6970,7 @@ async function playSlot(n, tile, name) {
       setTimeout(refreshStatus, ms);
     });
   } else if (rowLast !== run) {
-    // Something else was started since: only this key's own frame goes.
-    if (pendingStart === pend) { clearPendingStart(); setLit(0); }
+    // Something else was started since, and took this key's frame (startLock).
   } else if (res.status === 409 && isPairFollowerRefusal(res.data)) {
     clearPendingStart();
     showPairFollowerNotice(res.data);
@@ -14642,6 +14642,7 @@ async function startLock(key, play) {
   if (rowStarts[key]) return;
   var run = rowLast = {};
   rowStarts = {};
+  clearPendingStart(); // a key tapped before is no longer on its way
   rowStarts[key] = run;
   var after = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
   try { await Promise.all([Promise.race([play(), after(30000)]), after(600)]); }
