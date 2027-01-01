@@ -1,5 +1,10 @@
 # Announcements / TTS (#125)
 
+In Home Assistant the [STR integration](HOME-ASSISTANT.md) does this for you: use
+its text to speech on the speaker. This page describes what happens on the
+speaker and how to call it yourself. Overview for a smart home:
+[SMART-HOME.md](SMART-HOME.md).
+
 STR can play a short spoken announcement on a speaker, interrupting whatever is
 playing and resuming it afterwards (the cloud-free replacement for the firmware's
 `/speaker` notification endpoint, which is dead post-shutdown). It is exposed both
@@ -10,7 +15,7 @@ home automation.
 ## How it works
 
 ```
-desktop app / curl ──POST /api/announce {text|url, lang, volume}──▶ stick agent
+desktop app / curl ──POST /api/announce {text|url, lang, volume, group}──▶ stick agent
    (via boxDo: self-heals :8888 <-> :17008, BCO boxes only answer :17008)
         agent: fetch TTS audio ──▶ snapshot now-playing + volume
                                 ──▶ stop the current source
@@ -144,6 +149,9 @@ address as `url` instead of `text`:
 curl -s -X POST "http://192.0.2.10:8888/api/announce" \
      -d '{"url":"http://192.0.2.5:5000/clips/dinner.mp3","volume":30}'
 ```
+
+Some speakers answer on `:17008` instead of `:8888`
+([which port](CONTROL-API.md#which-port)).
 
 The agent fetches the file itself (at most 8 MB) and plays it the same way as
 TTS text, with the same interrupt and resume. The text then never leaves your

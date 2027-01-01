@@ -56,7 +56,9 @@ STR carries is a reviewed edit.
 **Why STR ships them.** Some SoundTouch speakers were manufactured with a
 certificate store that is missing widely used authorities, so they refuse most
 https radio stations. That file belongs to the speaker's read-only firmware, a
-factory reset cannot change it, and Bose's update servers are gone. The agent
+factory reset cannot change it, and Bose makes no new firmware. Its last images
+are still on its download server, but STR knows of none that brings a longer
+list. The agent
 composes a bundle in memory from the speaker's own store plus these roots and
 points its own connections at it. Nothing on the speaker is modified, and what
 the Bose firmware trusts is left exactly as Bose shipped it. See

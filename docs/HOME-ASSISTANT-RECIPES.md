@@ -2,8 +2,19 @@
 
 Copy-and-paste configuration for a Home Assistant (HA) instance that drives STR
 speakers through STR's local REST API ([`CONTROL-API.md`](./CONTROL-API.md)).
-No custom component and no HACS are needed, everything below is plain YAML plus
-two small Python scripts.
+Everything below is plain YAML plus two small Python scripts.
+
+**Look at the STR integration first.** It is in the HACS store
+([`HOME-ASSISTANT.md`](./HOME-ASSISTANT.md)) and replaces part of this page:
+
+| Recipe | With the integration |
+|---|---|
+| 1. Speaker sensor, 2. Commands, 3. Preset dropdown | not needed: each speaker is a media player with its presets in the source list |
+| 4. Presets in Apple Home | still useful for one switch per preset. It builds on 1 to 3 |
+| 5. Announcements | Home Assistant's text to speech on the media player is enough for a simple message. The recipe adds quiet hours, a chime, clips rendered in advance and a whole group at once |
+| 6. Example automation | works with the recipe from 5 |
+
+The overview of everything for a smart home is [`SMART-HOME.md`](./SMART-HOME.md).
 
 [`HOME-ASSISTANT.md`](./HOME-ASSISTANT.md) explains which local surfaces exist.
 This page is the worked setup on top of it:
@@ -16,9 +27,8 @@ This page is the worked setup on top of it:
 
 Tested with Home Assistant 2026.11 in Docker and STR 1.9.x on six speakers
 (SoundTouch 10, 30 and Portable). Announcements were verified on a SoundTouch
-Portable. Two parts need agent 1.10.0 or newer: the now-playing JSON
-(`GET /api/nowplaying`) and the clip length in the announcement's answer
-(`durationMs`). Both recipes fall back to the older behaviour on an older agent.
+Portable. Use STR 1.10.0 or newer on the speakers. The recipes still fall back to
+a simpler behaviour on an older version.
 Replace the example addresses `192.0.2.x` with your own.
 
 ## Before you start
@@ -286,7 +296,7 @@ The call answers as soon as the speaker's agent has fetched the clip, with
 `{"ok":true,"queued":true,"bytes":N,"durationMs":N}`; it does not wait for the
 clip to finish. `durationMs` is how long the clip plays, its short silent
 lead-in included. It is missing when the length cannot be told (a clip that is
-not MP3, or an agent from 1.9.2 or older). What was playing resumes afterwards,
+neither MP3 nor WAV, or STR older than 1.10.0). What was playing resumes afterwards,
 and a speaker in standby is woken for the clip and sent back to standby.
 
 The recipes here only use `url`, with speech generated inside your network.
@@ -862,8 +872,8 @@ volume, and at more than about a second it starts to feel like waiting.
   send the announcement to any of them with `"group": true` in the body: every
   speaker of the group plays it and goes back to what it did.
 - **The next speaker starts too early or waits too long.** The wait comes from
-  `durationMs`. Without it (a clip that is not MP3, or an agent from 1.9.2 or
-  older) the script waits a fixed 10 s. Convert clips to MP3 to get the exact
+  `durationMs`. Without it (a clip that is neither MP3 nor WAV, or STR older than
+  1.10.0) the script waits a fixed 10 s. Convert clips to MP3 to get the exact
   length.
 - **Apple Home shows old presets.** Reload the HomeKit Bridge (step 4).
 - **The dropdown shows `Other` although a preset plays.** The speaker reports a
