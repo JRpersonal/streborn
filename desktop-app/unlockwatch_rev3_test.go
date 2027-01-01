@@ -527,6 +527,36 @@ func TestSilenceAtTheEndOfTheBudgetIsWaitedOut(t *testing.T) {
 	}
 }
 
+// A look takes seconds and can be running when the restart is sent. The speaker
+// is dark when it ends, and that outage is the restart's.
+func TestLookRunningWhileTheRestartIsSentStillCounts(t *testing.T) {
+	const host = "fake-straddle"
+	defer tapReboots.Delete(host)
+	w := &sshWatch{host: host, tag: "test", logger: slog.New(slog.NewTextHandler(io.Discard, nil)), began: time.Now(), downHold: 10 * time.Second}
+	w.recordLive(true, time.Now(), "x")
+	lookBegan := time.Now()
+	time.Sleep(20 * time.Millisecond)
+	w.rebootSent()
+	time.Sleep(20 * time.Millisecond)
+	w.recordLive(false, lookBegan, "x")
+	if w.restartSeen() {
+		t.Error("counted after a single look")
+	}
+	w.recordLive(false, time.Now().Add(11*time.Second), "x")
+	if !w.restartSeen() {
+		t.Error("the outage right after the restart was not counted as that restart")
+	}
+
+	// Windows' clock moves in steps, so a look can carry the command's own time.
+	w.recordLive(true, time.Now(), "x")
+	w.rebootSent()
+	w.recordLive(false, w.rebootAt, "x")
+	w.recordLive(false, w.rebootAt.Add(11*time.Second), "x")
+	if !w.restartSeen() {
+		t.Error("an outage first seen in the same clock step was not counted")
+	}
+}
+
 // A speaker that never went down has been looked at all that time already, so
 // the first start's wait is not added on top.
 func TestIgnoredRestartDoesNotLengthenTheFirstStart(t *testing.T) {

@@ -203,6 +203,12 @@ func (w *sshWatch) recordLive(up bool, at time.Time, phase string) {
 	} else {
 		if w.silentSince.IsZero() {
 			w.silentSince = at
+			if at.Before(w.rebootAt) {
+				// This look was already running when the restart was sent, and the
+				// speaker can go dark half a second later. Dated to the look's
+				// start, the whole outage would count as older than the restart.
+				w.silentSince = time.Now()
+			}
 		}
 		if at.Sub(w.silentSince) < w.downHold {
 			w.mu.Unlock()
@@ -217,7 +223,7 @@ func (w *sshWatch) recordLive(up bool, at time.Time, phase string) {
 		changed = true
 	}
 	w.up = up
-	credit := !up && w.silentSince.After(w.rebootAt) && !w.rebootAt.IsZero() && !w.rebootCredited
+	credit := !up && !w.silentSince.Before(w.rebootAt) && !w.rebootAt.IsZero() && !w.rebootCredited
 	if credit {
 		w.rebootCredited = true
 	}
@@ -267,7 +273,8 @@ func (w *sshWatch) restartSeen() bool {
 func (w *sshWatch) restartUndecided() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return !w.rebootCredited && (w.looking || w.silentSince.After(w.rebootAt))
+	silent := !w.silentSince.IsZero() && !w.silentSince.Before(w.rebootAt)
+	return !w.rebootCredited && (w.looking || silent)
 }
 
 func (w *sshWatch) currentPhase() string {
