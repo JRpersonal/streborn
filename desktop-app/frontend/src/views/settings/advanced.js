@@ -163,6 +163,7 @@ export function renderAdvancedSections() {
           <option value="it">Italiano</option>
           <option value="nl">Nederlands</option>
           <option value="pl">Polski</option>
+          <option value="cs">Čeština</option>
           <option value="pt">Português</option>
           <option value="tr">Türkçe</option>
           <option value="uk">Українська</option>

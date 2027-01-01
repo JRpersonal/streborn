@@ -21,7 +21,7 @@ import { srcOf } from './test/source.js';
 setLocale('en');
 
 const here = dirname(fileURLToPath(import.meta.url));
-const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
+const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'cs', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
 const bundle = (l) => JSON.parse(readFileSync(join(here, 'i18n', 'bundles', `${l}.json`), 'utf8'));
 const page = readFileSync(join(here, '..', '..', '..', 'internal', 'webui', 'assets', 'index.html'), 'utf8');
 
@@ -79,7 +79,7 @@ describe('a key whose account has no login, while the logged-in account is free'
     expect(page).toContain("if (block.kind === 'needsPremium') return [T.kbPremiumWhy];");
     const dict = page.slice(page.indexOf('var I18NK = {'), page.indexOf('\n};', page.indexOf('var I18NK = {')));
     const lines = dict.split('\n').slice(1);
-    expect(lines).toHaveLength(20);
+    expect(lines).toHaveLength(21);
     for (const l of lines) {
       expect(l, l.slice(0, 6)).toMatch(/kbPremium:"[^"]*Premium[^"]*"/);
       expect(l, l.slice(0, 6)).toMatch(/kbPremiumWhy:"[^"]*\(STR\)[^"]*"/);

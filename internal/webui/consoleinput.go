@@ -120,6 +120,7 @@ func isConsoleModel(model string) bool {
 // records, never blocks.
 func (s *Server) NoteBoxSourceLeft(from, fromAccount, to string) {
 	s.consoleIn.note(from, fromAccount, to, time.Now())
+	s.noteTVWakeSource(from, fromAccount, to)
 }
 
 // note is NoteBoxSourceLeft's bookkeeping.

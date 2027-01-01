@@ -226,7 +226,7 @@ test.describe('Find in German at 320px', () => {
 // answer does not depend on the machine. A search field keeps room at its end
 // for the clear cross even while it is empty.
 const CLEAR_CROSS = 15;
-for (const lang of ['en', 'de', 'nl', 'fr', 'es', 'pl', 'tr', 'ar', 'ja', 'lt', 'lv', 'uk', 'zh', 'pt', 'sv', 'da', 'nb', 'fi', 'it', 'zh-Hant']) {
+for (const lang of ['en', 'de', 'nl', 'fr', 'es', 'pl', 'cs', 'tr', 'ar', 'ja', 'lt', 'lv', 'uk', 'zh', 'pt', 'sv', 'da', 'nb', 'fi', 'it', 'zh-Hant']) {
   test.describe(`Find at 320px, ${lang}`, () => {
     test.use({ phoneLang: lang, viewport: { width: 320, height: 700 } });
 

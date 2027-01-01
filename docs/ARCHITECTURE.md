@@ -325,7 +325,7 @@ layers are real: nothing in a lower layer imports anything above it.
 ```mermaid
 flowchart TB
   subgraph M2["Module streborn-app, the desktop application"]
-    UI["frontend: Vite 8, vanilla JS, no framework,<br/>Vitest, ESLint, Stylelint, 14 locales"]
+    UI["frontend: Vite 8, vanilla JS, no framework,<br/>Vitest, ESLint, Stylelint, 21 locales"]
     WAILS["Wails v2, generated Go bindings"]
     APPGO["package main: install, OTA, discovery,<br/>diagnostic bundle, SSH, TAP unlock"]
     EMB["agentbin: go:embed of<br/>the ARM agent and the ARM engine"]
@@ -517,7 +517,7 @@ Nothing is written to NAND.
 |---|---|---|
 | Stick agent language | Go 1.26 (both modules: `github.com/JRpersonal/streborn` and the desktop module `streborn-app`) | Static single binary cross-compiles to `linux/arm/v7` from any host. No runtime on the speaker beyond BusyBox. |
 | Desktop backend | Go via Wails v2 (`github.com/wailsapp/wails/v2`); own module, imports the shared top-level packages `discovery/`, `dlna/`, `radiobrowser/`, `sticksetup/`, `wifiprofiles/` | Same language as the agent. Go forbids importing the agent module's `internal/`, which is why the shared packages are top-level. |
-| Desktop frontend | Vite 8 + vanilla JS (no framework), i18n layer with 14 locales (EN, DE, ES, FR, IT, JA, LT, LV, NL, PL, TR, UK, AR, ZH-Hant), including right-to-left layout for Arabic | Keeps the binary small and the build chain dependency-light. No React/Vue tax for the UI. |
+| Desktop frontend | Vite 8 + vanilla JS (no framework), i18n layer with 21 locales (one JSON bundle each), including right-to-left layout for Arabic | Keeps the binary small and the build chain dependency-light. No React/Vue tax for the UI. |
 | mDNS | `github.com/grandcat/zeroconf` | Pure Go, dual stack, works on all three desktop OSes and on the speaker. |
 | WebSocket | `github.com/gorilla/websocket` | Reuses the gabbo subprotocol the Bose firmware expects on `:8080`. |
 | Radio source | `radio-browser.info` HTTP API | Free, no key, community-maintained. Replaces the dead Bose TuneIn integration. The stream proxy also reads the live ICY `StreamTitle` so the app can show the current track. |

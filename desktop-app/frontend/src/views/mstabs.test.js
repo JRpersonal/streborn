@@ -154,7 +154,7 @@ describe('the status on each tab', () => {
     const keys = Object.keys(bundles.en).filter((k) => k.startsWith('musicServices.tab.'));
     expect(keys.sort()).toEqual(['connected', 'needsPremium', 'noAnswer', 'notConnected', 'ownServer', 'refused', 'settingUp', 'signInAgain', 'usOnly']
       .map((k) => `musicServices.tab.${k}`));
-    expect(Object.keys(bundles)).toHaveLength(20);
+    expect(Object.keys(bundles)).toHaveLength(21);
     for (const [lang, b] of Object.entries(bundles)) {
       for (const k of keys) {
         expect(b[k], `${lang} ${k}`).toBeTruthy();

@@ -257,6 +257,9 @@ type Client struct {
 	// accompanied by such a frame, from the firmware spontaneously powering
 	// off STR's UPnP source with no user input at all (#419). Guarded by thumbMu.
 	lastUserActivityAt time.Time
+	// recentActivity are the newest of these frames, oldest first
+	// (UserActivitySince). Guarded by thumbMu.
+	recentActivity []time.Time
 	// lastUserActivityOwn is true when the most recent userActivityUpdate
 	// arrived right after one of STR's own key presses (ownKeysAt), so it
 	// is that key's echo and not a person. Guarded by thumbMu.
@@ -835,6 +838,24 @@ func (c *Client) LastUserActivity() time.Time {
 	c.thumbMu.Lock()
 	defer c.thumbMu.Unlock()
 	return c.lastUserActivityAt
+}
+
+// recentActivityMax bounds recentActivity. A volume ramp fills it, and then
+// the newest frames are the ones that count.
+const recentActivityMax = 16
+
+// UserActivitySince returns when the newest userActivityUpdate frames at or
+// after since arrived, oldest first, STR's own key echoes included.
+func (c *Client) UserActivitySince(since time.Time) []time.Time {
+	c.thumbMu.Lock()
+	defer c.thumbMu.Unlock()
+	var out []time.Time
+	for _, at := range c.recentActivity {
+		if !at.Before(since) {
+			out = append(out, at)
+		}
+	}
+	return out
 }
 
 // New creates a Client. url example: "ws://127.0.0.1:8080/".

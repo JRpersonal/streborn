@@ -194,7 +194,7 @@ describe('the new words', () => {
   const ph = (s) => (String(s).match(/\{\{\s*\w+\s*\}\}/g) || []).sort().join('|');
 
   it('are in all 16 bundles with the same placeholders and no dashes', () => {
-    expect(langs).toHaveLength(20);
+    expect(langs).toHaveLength(21);
     for (const f of langs) {
       const b = JSON.parse(readFileSync(dir + f, 'utf8'));
       for (const k of KEYS) {

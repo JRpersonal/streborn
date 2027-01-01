@@ -84,7 +84,7 @@ describe('webhookOverview: the list under the key map', () => {
 });
 
 describe('note strings', () => {
-  const bundles = ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'tr', 'uk', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi', 'ar', 'lt', 'lv'];
+  const bundles = ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'cs', 'tr', 'uk', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi', 'ar', 'lt', 'lv'];
   const keys = ['settingsView.webhookNoteLabel', 'settingsView.webhookNotePlaceholder', 'settingsView.webhookOverviewHeading', 'settingsView.webhookAutoHa'];
   it('are in every language, without long dashes', () => {
     for (const loc of bundles) {

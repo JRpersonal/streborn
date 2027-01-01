@@ -19,8 +19,8 @@ func TestPhoneRemoteNowPlayingServiceReadsAsTheSource(t *testing.T) {
 		t.Fatal("no I18NKS dictionary")
 	}
 	lines := strings.Split(page[i:i+strings.Index(page[i:], "\n};")], "\n")[1:]
-	if len(lines) != 20 {
-		t.Errorf("%d languages, want 20", len(lines))
+	if len(lines) != 21 {
+		t.Errorf("%d languages, want 21", len(lines))
 	}
 	phrase := regexp.MustCompile(`viaService:"([^"]*)"`)
 	for _, l := range lines {

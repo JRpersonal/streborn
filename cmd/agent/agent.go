@@ -695,6 +695,8 @@ func (a *agent) buildMarge() error {
 	// the log could only say the process was gone. See crashforensics.go.
 	noteAgentStart(bootReason, logger)
 	webui.RegisterDebugSection("last_exit", lastExitSnapshot)
+	// What holds the memory now and what held it on the way down (memuse.go).
+	webui.RegisterDebugSection("memory_use", memUseSnapshot)
 	// STR's own splash on the Portable's OLED after an install, an update or
 	// a box boot (internal/oled; a no-op on every other panel and when the
 	// user switched it off). Decided here because the OTA marker is consumed
@@ -1752,6 +1754,11 @@ func (a *agent) buildBoxLink() error {
 	// Where the trace names the volume key, that is what proves a person
 	// pressed it; a trace that stopped proves nothing either way.
 	webuiSrv.SetVolumeKeyTraceHealthyFn(keyTrace.Healthy)
+	// A soundbar the TV wakes and that goes back to the radio by itself is put
+	// back on the TV only when nobody pressed a key (webui/tvwake.go).
+	webuiSrv.SetKeySinceFn(keyTrace.KeySince)
+	webuiSrv.SetActivitySinceFn(wsClient.UserActivitySince)
+	webuiSrv.SetTVReturnHook(wsHandler.firstPress.cancel)
 	webui.RegisterDebugSection("group_volume_follow", func() any { return webuiSrv.GroupVolumeFollowSnapshot() })
 	// The per-station volume offsets the speaker learned, read-only.
 	webui.RegisterDebugSection("station_volume", func() any { return webuiSrv.StationVolumeSnapshot() })

@@ -288,7 +288,7 @@ describe('shown once', () => {
 describe('the bundles', () => {
   it('every bundle carries every key, with its placeholders and without dashes', () => {
     const files = Object.entries(BUNDLES);
-    expect(files.length).toBe(20);
+    expect(files.length).toBe(21);
     for (const [file, b] of files) {
       for (const k of KEYS) {
         expect(b[k], `${file} ${k}`).toBeTruthy();

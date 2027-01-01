@@ -375,8 +375,8 @@ describe('bundles', () => {
     'multiroom.stereoNotReachable': ['{{names}}'],
   };
 
-  it('has every new key in all twenty bundles, translated, with its placeholder', () => {
-    expect(Object.keys(bundles)).toHaveLength(20);
+  it('has every new key in all twenty-one bundles, translated, with its placeholder', () => {
+    expect(Object.keys(bundles)).toHaveLength(21);
     for (const [code, b] of Object.entries(bundles)) {
       for (const [k, ph] of Object.entries(NEW)) {
         expect(typeof b[k], `${code} ${k}`).toBe('string');

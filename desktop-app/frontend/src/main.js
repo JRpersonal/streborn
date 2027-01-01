@@ -257,6 +257,7 @@ const LOCALE_FLAG_CC = {
   it: 'IT',
   ja: 'JP',
   uk: 'UA',
+  cs: 'CZ',
   'pt-BR': 'BR',
   // sv would upper-case to SV (El Salvador), da and nb to no country at all.
   sv: 'SE',
@@ -920,6 +921,7 @@ const SUPPORTED_LINE = {
   ja: 'すべての SoundTouch モデルに対応',
   uk: 'для всіх моделей SoundTouch',
   pl: 'dla wszystkich modeli SoundTouch',
+  cs: 'pro všechny modely SoundTouch',
   lt: 'visiems SoundTouch modeliams',
   lv: 'visiem SoundTouch modeļiem',
   tr: 'tüm SoundTouch modelleri için',
@@ -943,6 +945,7 @@ const TAGLINES = {
   ja: 'Bose SoundTouch スピーカーを Bose クラウドなしで使い続けられます。',
   uk: 'Користуйтеся колонками Bose SoundTouch і далі, без хмари Bose.',
   pl: 'Korzystaj dalej z głośników Bose SoundTouch, bez chmury Bose.',
+  cs: 'Používejte své reproduktory Bose SoundTouch dál, bez cloudu Bose.',
   lt: 'Toliau naudokitės savo Bose SoundTouch garsiakalbiais be Bose debesies.',
   lv: 'Turpiniet lietot savus Bose SoundTouch skaļruņus bez Bose mākoņa.',
   tr: 'Bose SoundTouch hoparlörlerinizi Bose bulutu olmadan kullanmaya devam edin.',
@@ -2908,6 +2911,13 @@ const ROOM_NAMES_BY_LOCALE = {
     'Pokój gościnny', 'Korytarz', 'Przedpokój',
     'Ogród', 'Taras', 'Balkon', 'Warsztat',
     'Pokój hobby', 'Piwnica', 'Strych', 'Garaż',
+  ],
+  cs: [
+    'Obývací pokoj', 'Ložnice', 'Kuchyně', 'Jídelna',
+    'Koupelna', 'Pracovna', 'Kancelář', 'Dětský pokoj',
+    'Pokoj pro hosty', 'Chodba', 'Předsíň',
+    'Zahrada', 'Terasa', 'Balkon', 'Dílna',
+    'Hobby pokoj', 'Sklep', 'Půda', 'Garáž',
   ],
   lt: [
     'Svetainė', 'Miegamasis', 'Virtuvė', 'Valgomasis',
