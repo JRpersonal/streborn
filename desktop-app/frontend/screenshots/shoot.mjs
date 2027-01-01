@@ -42,11 +42,11 @@ const UI2_VIEWS = ['app-ui2-dark', 'app-ui2-light', 'app-ui2-contrast', 'app-ui2
 // theme: SHOOT_VIEWS=ui2p2 shoots all ten.
 const UI2P2_VIEWS = ['radio', 'radiorows', 'library', 'recent', 'spotify'].flatMap((v) => [`app-ui2p2-${v}-dark`, `app-ui2p2-${v}-light`]);
 // Phase 3, the Speakers area (#1287): the list, the page of one speaker on
-// each of its five tabs, Groups with the stereo pair and the fixed group, and
+// five of its tabs, Groups with the stereo pair and the fixed group, and
 // a confirmation before something is taken apart (restart on the speaker
 // page, undoing the pair on Groups). Each in the dark and the light theme, at
 // the smallest window (min, 1000 x 700) and a wide one (wide, 1600 x 1000):
-// SHOOT_VIEWS=ui2p3 shoots all forty. A name without the width
+// SHOOT_VIEWS=ui2p3 shoots all 36. A name without the width
 // (app-ui2p3-sound-dark) shoots the app's default window, 1240 x 740.
 const UI2P3_SCREENS = ['list', 'overview', 'sound', 'network', 'keys', 'maintenance', 'groups', 'confirm', 'confirmpair'];
 const UI2P3_VIEWS = UI2P3_SCREENS.flatMap((v) => ['min', 'wide'].flatMap((w) => [`app-ui2p3-${v}-${w}-dark`, `app-ui2p3-${v}-${w}-light`]));

@@ -25,6 +25,12 @@ describe('formatNumber', () => {
     }
   });
 
+  it('keeps them where the language itself would write other digits', () => {
+    // Plain 'ar' already gives 0 to 9 here; Egypt's Arabic does not by itself.
+    expect((1234567).toLocaleString('ar-EG')).not.toMatch(/[0-9]/);
+    expect(formatNumber(1234567, 'ar-EG').replace(/[^\p{Nd}]/gu, '')).toBe('1234567');
+  });
+
   it('shows 0 for nothing and for no number', () => {
     for (const v of [0, null, undefined, 'x']) expect(formatNumber(v)).toBe('0');
   });

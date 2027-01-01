@@ -1,9 +1,10 @@
-// shell2/help/about.js: the links of the About section, as pure functions.
+// shell2/help/about.js: the links of the About section and the footer's
+// version.
 //
 // The release-notes logic lived inside main.js renderFooter. It moved here so
 // the classic footer and the UI 2.0 Help and info page open the same page for
 // the same build: renderFooter calls releaseNotesURL too, with identical
-// output. Pure: no DOM, no state, nothing at import.
+// output. No DOM and nothing at import; only the texts follow the app's language.
 
 import { t } from '../../i18n/index.js';
 import { siteLang } from '../../shareRegistry.js';
