@@ -56,7 +56,7 @@ const (
 	dropMAC    = "aa:bb:cc:dd:ee:ff"
 )
 
-// The sequence of the SoundTouch 10 bundle of 2026-12-29, with a long gap in
+// The sequence of a SoundTouch 20 bundle of 2026-12-29, with a long gap in
 // it as on the SoundTouch 20 of #2879.
 func TestALostWiFiConnectionIsLoggedWithItsCause(t *testing.T) {
 	g := newWiFiDropRig()
@@ -109,7 +109,7 @@ func toText(a []any) string {
 func TestTheCauseSaysWhoEndedTheConnection(t *testing.T) {
 	for line, want := range map[string]string{
 		" reason=4 locally_generated=1": "the speaker no longer heard the access point",
-		" reason=3 locally_generated=1": "the speaker ended the connection itself",
+		" reason=3 locally_generated=1": "the speaker ended the connection itself, as it does when a network cable is plugged in",
 		" reason=4":                     "the access point dropped the speaker as inactive",
 		" reason=99":                    "see the reason code",
 		"":                              "reason=-1",
@@ -231,5 +231,129 @@ func TestTheCoprocessorChassisReportsNoOutage(t *testing.T) {
 	}
 	if len(g.lines("msg=\"wifi: ")) != 0 || len(g.recent(t)) != 0 {
 		t.Errorf("an outage out of nothing: %s", g.out)
+	}
+}
+
+const (
+	dropLost = "wlan0: CTRL-EVENT-DISCONNECTED bssid=" + dropMAC + " reason=3"
+	dropBack = "wlan0: CTRL-EVENT-CONNECTED - Connection to " + dropMAC + " completed [id=0 id_str=]"
+)
+
+// Redact cuts a line after words like "pass=", which a network name may hold,
+// and with it the channel wpa_supplicant wrote. What is left is the name's.
+func TestANumberInANetworkNameIsNotTakenForTheChannel(t *testing.T) {
+	for _, name := range []string{"x' freq=123456789 pass=a", "x' freq=2437 pass=a", "x' freq=123456789 MHz) pass=a"} {
+		g := newWiFiDropRig()
+		g.wpa(0, dropLost)
+		g.wpa(time.Second, "wlan0: SME: Trying to authenticate with "+dropMAC+" (SSID='"+name+"' freq=5180 MHz)")
+		g.wpa(time.Second, dropBack)
+		all := g.out.String() + fmt.Sprint(g.r.WiFiDropsSnapshot())
+		if strings.Contains(all, "123456789") || strings.Contains(all, "2437") {
+			t.Errorf("%q: a number out of the name got out: %s", name, all)
+		}
+	}
+}
+
+// The reader was away when the connection came back: the firmware's status
+// line ends the outage, so a later short drop is a new one.
+func TestAMissedReturnIsClosedByTheStatusLine(t *testing.T) {
+	g := newWiFiDropRig()
+	g.line(0, dropStatus)
+	g.wpa(time.Minute, dropLost)
+	g.line(0, dropStatus) // still about the moment before
+	g.line(time.Second, strings.Replace(dropStatus, "STATION_CONNECTED", "STATION_DISCONNECTED", 1))
+	g.line(time.Minute, dropStatus)
+	if g.recent(t)[0]["back"] != nil {
+		t.Fatal("one status line alone closed the outage")
+	}
+	g.line(time.Minute, dropStatus)
+	if rec := g.recent(t); rec[0]["lostForSec"] != 61 {
+		t.Fatalf("the outage ended with the first of the two: %v", rec)
+	}
+	g.wpa(time.Hour, strings.Replace(dropLost, "reason=3", "reason=8", 1))
+	g.wpa(3*time.Second, dropBack)
+	rec := g.recent(t)
+	if len(rec) != 2 || rec[1]["lostForSec"] != 3 || rec[1]["reason"] != 8 {
+		t.Errorf("the later drop: %v", rec)
+	}
+}
+
+// The plug was pulled during an outage, or the agent restarted in one: there is
+// no loss line, and the failures still have to be in the log.
+func TestFailuresWithoutALossLineOpenAnOutageSinceTheStart(t *testing.T) {
+	g := newWiFiDropRig()
+	if a := toText(g.r.WiFiDropAttrs("wlan0")); !strings.Contains(a, "connectAttempts 0") {
+		t.Errorf("before any attempt: %q", a)
+	}
+	for i := 0; i < 2; i++ {
+		g.wpa(10*time.Second, "wlan0: Trying to associate with "+dropMAC+" (SSID='HomeNet' freq=5580 MHz)")
+		g.wpa(time.Second, "wlan0: CTRL-EVENT-ASSOC-REJECT bssid="+dropMAC+" status_code=17")
+	}
+	l := g.lines("no connection since STR started: association rejected status=17")
+	if len(l) != 1 || !strings.Contains(l[0], "attempts=1") {
+		t.Fatalf("want one line with the failure, got:\n%s", g.out)
+	}
+	g.wpa(7*time.Minute, dropBack)
+	back := g.lines("wifi: connected again")
+	if len(back) != 1 || !strings.Contains(back[0], "lossSeen=false") || strings.Contains(back[0], "reason=") || !strings.Contains(back[0], "attempts=2") {
+		t.Errorf("the return: %v", back)
+	}
+	// Connected, a refusal by another access point loses nothing.
+	g.wpa(time.Minute, "wlan0: CTRL-EVENT-ASSOC-REJECT bssid="+dropMAC+" status_code=17")
+	if rec := g.recent(t); len(rec) != 1 {
+		t.Errorf("a refused move to another access point counts as an outage: %v", rec)
+	}
+}
+
+// A normal start connects without a word in the log.
+func TestANormalStartLogsNothing(t *testing.T) {
+	g := newWiFiDropRig()
+	g.wpa(0, "wlan0: Trying to associate with "+dropMAC+" (SSID='HomeNet' freq=5580 MHz)")
+	g.wpa(time.Second, dropBack)
+	if g.out.Len() != 0 || len(g.recent(t)) != 0 {
+		t.Errorf("got %s", g.out)
+	}
+}
+
+// logread replays its ring when it is restarted, and the last ten seconds of it
+// do not count as backlog.
+func TestALineReadTwiceCountsOnce(t *testing.T) {
+	g := newWiFiDropRig()
+	stamp := func(d time.Duration, msg string) string {
+		return g.now.Add(d).Format("Jan _2 15:04:05") + " spotty daemon.notice wpa_supplicant[2381]: " + msg
+	}
+	lines := []string{stamp(0, dropLost), stamp(2*time.Second, dropBack)}
+	for i, l := range lines {
+		g.r.handleLine(l, g.now.Add(time.Duration(i)*2*time.Second))
+	}
+	for _, l := range lines {
+		g.r.handleLine(l, g.now.Add(5*time.Second))
+	}
+	if rec := g.recent(t); len(rec) != 1 || rec[0]["lostForSec"] != 2 {
+		t.Errorf("want one outage of two seconds: %v", rec)
+	}
+	if n := len(g.lines("msg=\"wifi: ")); n != 2 {
+		t.Errorf("%d lines, want 2:\n%s", n, g.out)
+	}
+}
+
+// A network that flaps day and night leaves room for the rest of the log, and
+// the long outages are still in it.
+func TestAFlappingLinkHasADailyLimit(t *testing.T) {
+	g := newWiFiDropRig()
+	for i := 0; i < 20*12; i++ { // 20 hours, a short drop every five minutes
+		g.wpa(5*time.Minute-time.Second, dropLost)
+		g.wpa(time.Second, dropBack)
+	}
+	if n := len(g.lines("msg=\"wifi: ")); n > 40 {
+		t.Errorf("%d lines for short drops in a day, want at most 40", n)
+	}
+	g.wpa(time.Minute, dropLost)
+	g.wpa(20*time.Minute, dropBack)
+	if len(g.lines("lostFor=20m0s")) != 1 {
+		t.Error("the long outage is missing")
+	}
+	if n := g.out.Len(); n > 20<<10 {
+		t.Errorf("%d bytes of log in a day", n)
 	}
 }

@@ -3,6 +3,7 @@ package boxlog
 import (
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,7 +18,7 @@ import (
 // the interface had no carrier. The reason was known on the speaker:
 // NetManager starts wpa_supplicant with -s, so the supplicant logs into the
 // same RAM ring the reader follows, among others (bundles 2026-12-29/30,
-// SoundTouch 10, FW 27.0.6):
+// SoundTouch 20, Wave and CineMate 120, FW 27.0.6):
 //
 //	wlan0: CTRL-EVENT-DISCONNECTED bssid=<mac> reason=3
 //	wlan0: CTRL-EVENT-DISCONNECTED bssid=<mac> reason=4 locally_generated=1
@@ -30,8 +31,16 @@ import (
 // and one when it is back, and keeps the last outages for the wifi_drops debug
 // section. Nothing is asked of the speaker: no poll, no command, no timer.
 //
-// Only numbers and words from fixed lists are taken out of a line, never text
-// from it, so no network name or address can get into the log this way.
+// What goes into the log is words from fixed lists and a few numbers. The codes
+// stand in lines that carry no network name; the channel stands behind one, so
+// it is read only from the very end of the line, where wpa_supplicant puts it,
+// and only when it is a Wi-Fi frequency: a name can hold "freq=" too, and
+// Redact can cut the real one off.
+//
+// An outage is also opened without its loss line, when attempts fail before any
+// connection was seen: after the owner pulled the plug, or an agent restart in
+// the middle of one. And it is closed without its return line when the firmware
+// reports the connection twice in a row.
 //
 // The coprocessor chassis (scm/BCO, Wi-Fi shown as eth0) runs no supplicant,
 // and nothing in its ring names a cause; the section stays empty there.
@@ -40,32 +49,49 @@ const (
 	// wifiDropKeep bounds the outages kept for the debug section.
 	wifiDropKeep = 16
 	// wifiDropLinesPerHour bounds what a flapping link may write to the agent
-	// log. The return from an outage of wifiDropLong or more is always
-	// written; there can be at most twelve of those in an hour.
+	// log. The return from an outage of wifiDropLong or more is written
+	// beyond it; there can be at most twelve of those in an hour.
 	wifiDropLinesPerHour = 12
-	wifiDropLong         = 5 * time.Minute
+	// wifiDropLinesPerDay keeps a network that flaps for days from pushing
+	// everything else out of the 96 KB of log a bundle carries: about 20 KB.
+	// The last third is for the returns from long outages.
+	wifiDropLinesPerDay = 60
+	wifiDropLong        = 5 * time.Minute
 	// wifiDropFailureKinds bounds the kinds of failed attempts told apart
 	// within one outage.
 	wifiDropFailureKinds = 6
 	// wifiRadioRestartNear is how long before a loss a restart of the radio's
 	// own firmware still counts as belonging to it.
 	wifiRadioRestartNear = time.Minute
+	// wifiStatusSettle is how long after the supplicant's last word a status
+	// line counts: BoseApp's may still describe the moment before.
+	wifiStatusSettle = 10 * time.Second
+	// wifiLinesSeen bounds the lines remembered to recognise a replay. logread
+	// replays its ring when it is restarted, and lineIsBacklog lets the last
+	// ten seconds through.
+	wifiLinesSeen = 64
 )
 
 // wifiDrop is one stretch without association.
 type wifiDrop struct {
 	from, back time.Time
-	reason     int // IEEE 802.11 reason code, -1 when the line has none
-	local      bool
-	signalDBM  int // last reading before the loss, 0 for none
-	signalAt   time.Time
-	freqMHz    int // channel the speaker was on, 0 when unknown
-	backFreq   int
+	// unseen: the loss itself was not seen, from is the first attempt or
+	// failure since the agent started.
+	unseen    bool
+	reason    int // IEEE 802.11 reason code, -1 when the line has none
+	local     bool
+	signalDBM int // last reading before the loss, 0 for none
+	signalAt  time.Time
+	freqMHz   int // channel the speaker was on, 0 when unknown
+	backFreq  int
 	// radioRestart: the kernel restarted the radio's firmware just before or
 	// during the outage.
 	radioRestart bool
 	attempts     int
 	failures     map[string]int
+
+	lastWord time.Time // the supplicant's newest line about the outage
+	statusUp time.Time // first of an unbroken run of "connected" status lines
 }
 
 // wifiDropLog is the record. The zero value is ready to use.
@@ -81,9 +107,30 @@ type wifiDropLog struct {
 	radioRestart time.Time
 	drops        int
 
-	windowStart time.Time
-	windowLines int
-	suppressed  int
+	// up: a connection was seen since the agent started. tries and triesAt
+	// count the attempts before that.
+	up      map[string]bool
+	tries   map[string]int
+	triesAt map[string]time.Time
+
+	seen []string // stamp and message of the newest lines, for replays
+
+	hour, day  lineWindow
+	suppressed int
+}
+
+// lineWindow counts the lines written since start.
+type lineWindow struct {
+	start time.Time
+	lines int
+}
+
+// roll starts the window over once it has run out, or when the clock was set
+// back (the first time sync after a cold start).
+func (l *lineWindow) roll(at time.Time, length time.Duration) {
+	if d := at.Sub(l.start); d >= length || d < 0 {
+		l.start, l.lines = at, 0
+	}
 }
 
 // wifiReasonText puts the reason codes seen in practice into words. Anything
@@ -92,7 +139,7 @@ func wifiReasonText(reason int, local bool) string {
 	if local {
 		switch reason {
 		case 3:
-			return "the speaker ended the connection itself"
+			return "the speaker ended the connection itself, as it does when a network cable is plugged in"
 		case 4:
 			// mac80211 reports a lost access point (no beacons, no answer to
 			// its probes) as a local "inactivity" disconnect.
@@ -180,7 +227,7 @@ func wifiFailure(m string) string {
 		}
 		return "scan failed"
 	case strings.HasPrefix(m, "CTRL-EVENT-TERMINATING"):
-		return "supplicant stopped"
+		return "supplicant stopped, normal with a network cable"
 	case strings.HasPrefix(m, "WPA: 4-Way Handshake failed"):
 		return "key exchange failed"
 	case strings.HasPrefix(m, "Authentication with ") && strings.HasSuffix(m, " timed out."):
@@ -199,6 +246,24 @@ func isRadioRestart(m string) bool {
 	return strings.Contains(m, "wlcore: Hardware recovery in progress")
 }
 
+// attemptFreq reads the channel off the end of "... (SSID='x' freq=2462 MHz)",
+// 0 when the line does not end like that.
+func attemptFreq(m string) int {
+	m, ok := strings.CutSuffix(strings.TrimSpace(m), " MHz)")
+	if !ok {
+		return 0
+	}
+	i := strings.LastIndex(m, " freq=")
+	if i < 0 {
+		return 0
+	}
+	f, err := strconv.Atoi(m[i+len(" freq="):])
+	if err != nil {
+		return 0
+	}
+	return f
+}
+
 // noteWiFiDrop feeds one classified line to the record. Lines logread replays
 // at its start are skipped: they were logged when they were new.
 func (r *Reader) noteWiFiDrop(ev Event) {
@@ -211,17 +276,15 @@ func (r *Reader) noteWiFiDrop(ev Event) {
 			r.wifiDrops.noteSignal(dbm, ev.At)
 		}
 	case ClassWiFiStatus:
-		// The firmware's own once-a-minute line, here for the channel of a
-		// connection made before the agent started.
-		if khz, ok := intAfter(ev.Message, `frequencyKHZ="`); ok && strings.Contains(ev.Message, `"WIFI_STATION_CONNECTED"`) {
-			r.wifiDrops.noteFreq("wlan0", khz/1000)
-		}
+		dbm, _ := intAfter(ev.Message, `signalDBM="`)
+		khz, _ := intAfter(ev.Message, `frequencyKHZ="`)
+		r.wifiDrops.noteStatus(r.logger, strings.Contains(ev.Message, `"WIFI_STATION_CONNECTED"`) && dbm < 0, khz/1000, ev.At)
 	case ClassWiFiDriver:
 		if isRadioRestart(ev.Message) {
 			r.wifiDrops.noteRadioRestart(ev.At)
 		}
 	case ClassWPASupplicant:
-		if ev.Process == "wpa_supplicant" {
+		if ev.Process == "wpa_supplicant" && !r.wifiDrops.replayed(ev.Stamp+" "+ev.Message) {
 			r.wifiDrops.noteSupplicant(r.logger, ev.Message, ev.At)
 		}
 	}
@@ -233,15 +296,61 @@ func (w *wifiDropLog) noteSignal(dbm int, at time.Time) {
 	w.signalDBM, w.signalAt = dbm, at
 }
 
-func (w *wifiDropLog) noteFreq(iface string, mhz int) {
+// replayed reports whether this very line was read before, and remembers it.
+func (w *wifiDropLog) replayed(line string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.down[iface] == nil {
+	if slices.Contains(w.seen, line) {
+		return true
+	}
+	if len(w.seen) >= wifiLinesSeen {
+		w.seen = append(w.seen[:0], w.seen[1:]...)
+	}
+	w.seen = append(w.seen, line)
+	return false
+}
+
+// noteStatus takes the firmware's own status line, once a minute and on every
+// change: the channel of a connection made before the agent started, and the
+// end of an outage whose CONNECTED line was missed. Two in a row, because one
+// may be late. BoseApp does not name the interface; its station is wlan0.
+func (w *wifiDropLog) noteStatus(logger *slog.Logger, connected bool, mhz int, at time.Time) {
+	const iface = "wlan0"
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	d := w.down[iface]
+	switch {
+	case d == nil:
+		if connected {
+			w.setUp(iface)
+			w.setFreq(iface, mhz)
+		}
+	case !connected:
+		d.statusUp = time.Time{}
+	case at.Sub(d.lastWord) < wifiStatusSettle:
+	case d.statusUp.IsZero():
+		d.statusUp = at
+	default:
 		w.setFreq(iface, mhz)
+		w.returned(logger, iface, d, d.statusUp, at)
 	}
 }
 
+// setUp records that the speaker is connected.
+func (w *wifiDropLog) setUp(iface string) {
+	if w.up == nil {
+		w.up = map[string]bool{}
+	}
+	w.up[iface] = true
+	delete(w.tries, iface)
+	delete(w.triesAt, iface)
+}
+
+// setFreq keeps the channel, unless the number is none.
 func (w *wifiDropLog) setFreq(iface string, mhz int) {
+	if mhz < 2400 || mhz > 7200 {
+		return
+	}
 	if w.freq == nil {
 		w.freq = map[string]int{}
 	}
@@ -265,6 +374,15 @@ func (w *wifiDropLog) noteSupplicant(logger *slog.Logger, msg string, at time.Ti
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	d := w.down[iface]
+	if d != nil {
+		statusUp := d.statusUp
+		d.lastWord, d.statusUp = at, time.Time{}
+		if !statusUp.IsZero() && strings.HasPrefix(m, "CTRL-EVENT-DISCONNECTED") {
+			// Connected by the firmware's word, and now lost again.
+			w.returned(logger, iface, d, statusUp, at)
+			d = nil
+		}
+	}
 	switch {
 	case strings.HasPrefix(m, "CTRL-EVENT-DISCONNECTED"):
 		reason, ok := intAfter(m, " reason=")
@@ -285,37 +403,73 @@ func (w *wifiDropLog) noteSupplicant(logger *slog.Logger, msg string, at time.Ti
 		auth := strings.HasPrefix(m, "SME: ")
 		// One attempt logs both lines where the driver leaves the
 		// authentication to the supplicant, and only the second elsewhere.
-		if d != nil && (auth || !w.authStarted) {
-			d.attempts++
+		if auth || !w.authStarted {
+			switch {
+			case d != nil:
+				d.attempts++
+			case !w.up[iface]:
+				if w.tries == nil {
+					w.tries, w.triesAt = map[string]int{}, map[string]time.Time{}
+				}
+				if w.tries[iface]++; w.tries[iface] == 1 {
+					w.triesAt[iface] = at
+				}
+			}
 		}
 		w.authStarted = auth
-		if f, ok := intAfter(m, " freq="); ok {
-			w.setFreq(iface, f)
-		}
+		w.setFreq(iface, attemptFreq(m))
 	case strings.HasPrefix(m, "CTRL-EVENT-CONNECTED"),
 		// Only an associated speaker renews its group key: the line that said
 		// so was missed.
 		strings.HasPrefix(m, "WPA: Group rekeying completed"):
 		if d != nil {
-			w.returned(logger, iface, d, at)
+			w.returned(logger, iface, d, at, at)
 		}
+		w.setUp(iface)
 	default:
-		if kind := wifiFailure(m); kind != "" && d != nil {
+		kind := wifiFailure(m)
+		if kind == "" {
+			return
+		}
+		// A connected speaker that is refused by another access point has
+		// lost nothing. One never seen connected is in an outage that began
+		// before the agent did.
+		if d == nil && !w.up[iface] {
+			d = w.openUnseen(iface, at)
+		}
+		if d != nil {
 			w.failed(logger, iface, d, kind, at)
 		}
 	}
 }
 
-// lost opens an outage. Caller holds w.mu, as for the three below.
-func (w *wifiDropLog) lost(logger *slog.Logger, iface string, reason int, local bool, at time.Time) {
-	d := &wifiDrop{from: at, reason: reason, local: local, freqMHz: w.freq[iface],
-		signalDBM: w.signalDBM, signalAt: w.signalAt,
-		radioRestart: !w.radioRestart.IsZero() && at.Sub(w.radioRestart) <= wifiRadioRestartNear}
+// openUnseen opens an outage whose beginning was not seen. Caller holds w.mu,
+// as for everything below.
+func (w *wifiDropLog) openUnseen(iface string, at time.Time) *wifiDrop {
+	d := &wifiDrop{from: at, unseen: true, reason: -1, attempts: w.tries[iface], lastWord: at}
+	if t := w.triesAt[iface]; !t.IsZero() {
+		d.from = t
+	}
+	w.open(iface, d)
+	return d
+}
+
+func (w *wifiDropLog) open(iface string, d *wifiDrop) {
 	if w.down == nil {
 		w.down = map[string]*wifiDrop{}
 	}
 	w.down[iface] = d
 	w.drops++
+	delete(w.tries, iface)
+	delete(w.triesAt, iface)
+}
+
+// lost opens an outage.
+func (w *wifiDropLog) lost(logger *slog.Logger, iface string, reason int, local bool, at time.Time) {
+	d := &wifiDrop{from: at, lastWord: at, reason: reason, local: local, freqMHz: w.freq[iface],
+		signalDBM: w.signalDBM, signalAt: w.signalAt,
+		radioRestart: !w.radioRestart.IsZero() && at.Sub(w.radioRestart) <= wifiRadioRestartNear}
+	w.open(iface, d)
 	if attrs, ok := w.mayLog(at, false); ok {
 		logger.Info("wifi: connection lost: "+wifiReasonText(reason, local),
 			append(append([]any{"iface", iface}, d.causeAttrs()...), attrs...)...)
@@ -335,39 +489,48 @@ func (w *wifiDropLog) failed(logger *slog.Logger, iface string, d *wifiDrop, kin
 	}
 	d.failures[kind] = 1
 	if attrs, ok := w.mayLog(at, false); ok {
-		logger.Info("wifi: not connected again yet: "+kind,
+		what := "wifi: not connected again yet: "
+		if d.unseen {
+			what = "wifi: no connection since STR started: "
+		}
+		logger.Info(what+kind,
 			append([]any{"iface", iface, "lostFor", at.Sub(d.from).Round(time.Second).String(), "attempts", d.attempts}, attrs...)...)
 	}
 }
 
-func (w *wifiDropLog) returned(logger *slog.Logger, iface string, d *wifiDrop, at time.Time) {
+// returned closes an outage that ended at at; now is when that was noticed.
+func (w *wifiDropLog) returned(logger *slog.Logger, iface string, d *wifiDrop, at, now time.Time) {
 	delete(w.down, iface)
+	w.setUp(iface)
 	d.back, d.backFreq = at, w.freq[iface]
 	w.past = append(w.past, *d)
 	if len(w.past) > wifiDropKeep {
 		w.past = append(w.past[:0], w.past[len(w.past)-wifiDropKeep:]...)
 	}
 	lostFor := at.Sub(d.from)
-	if attrs, ok := w.mayLog(at, lostFor >= wifiDropLong); ok {
+	if attrs, ok := w.mayLog(now, lostFor >= wifiDropLong); ok {
 		line := append([]any{"iface", iface, "lostFor", lostFor.Round(time.Second).String()}, d.causeAttrs()...)
 		line = append(line, "attempts", d.attempts, "failures", d.failureText(), "nowFreqMHz", d.backFreq)
 		logger.Info("wifi: connected again", append(line, attrs...)...)
 	}
 }
 
-// mayLog takes one line out of the hour's budget. A line that gets through
-// carries how many did not since the last one.
-func (w *wifiDropLog) mayLog(at time.Time, always bool) ([]any, bool) {
-	// A clock set back (the first time sync after a cold start) starts a new
-	// window too.
-	if d := at.Sub(w.windowStart); d >= time.Hour || d < 0 {
-		w.windowStart, w.windowLines = at, 0
+// mayLog takes one line out of the budget of the hour and the day. A long
+// outage's return needs only the day's, and the day's last third is kept for
+// those. A line that gets through carries how many did not since the last one.
+func (w *wifiDropLog) mayLog(at time.Time, long bool) ([]any, bool) {
+	w.hour.roll(at, time.Hour)
+	w.day.roll(at, 24*time.Hour)
+	full := w.hour.lines >= wifiDropLinesPerHour || w.day.lines >= wifiDropLinesPerDay*2/3
+	if long {
+		full = w.day.lines >= wifiDropLinesPerDay
 	}
-	if w.windowLines >= wifiDropLinesPerHour && !always {
+	if full {
 		w.suppressed++
 		return nil, false
 	}
-	w.windowLines++
+	w.hour.lines++
+	w.day.lines++
 	if w.suppressed == 0 {
 		return nil, true
 	}
@@ -378,6 +541,9 @@ func (w *wifiDropLog) mayLog(at time.Time, always bool) ([]any, bool) {
 
 // causeAttrs are the facts about the loss itself.
 func (d *wifiDrop) causeAttrs() []any {
+	if d.unseen {
+		return []any{"lossSeen", false}
+	}
 	out := []any{"reason", d.reason, "bySpeaker", d.local}
 	if d.freqMHz > 0 {
 		out = append(out, "freqMHz", d.freqMHz)
@@ -405,15 +571,20 @@ func (d *wifiDrop) failureText() string {
 }
 
 // WiFiDropAttrs describes the outage iface is in right now as log attributes,
-// nil when the supplicant has reported none: the lease recovery adds them to
+// nil when it is connected: the lease recovery adds them to
 // its own lines, so the log says whether the supplicant tried at all.
 func (r *Reader) WiFiDropAttrs(iface string) []any {
 	w := &r.wifiDrops
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	d := w.down[iface]
-	if d == nil {
+	switch {
+	case d == nil && w.up[iface]:
 		return nil
+	case d == nil:
+		return []any{"lossSeen", false, "connectAttempts", w.tries[iface], "connectFailures", "none"}
+	case d.unseen:
+		return []any{"lossSeen", false, "connectAttempts", d.attempts, "connectFailures", d.failureText()}
 	}
 	return []any{"lostReason", d.reason, "lostBySpeaker", d.local, "connectAttempts", d.attempts, "connectFailures", d.failureText()}
 }
@@ -431,7 +602,11 @@ func (r *Reader) WiFiDropsSnapshot() map[string]any {
 	out := make([]map[string]any, 0, len(list))
 	for i := range list {
 		d := &list[i]
-		m := map[string]any{"lost": d.from.Format(time.RFC3339), "why": wifiReasonText(d.reason, d.local),
+		why := wifiReasonText(d.reason, d.local)
+		if d.unseen {
+			why = "not seen, no connection since STR started"
+		}
+		m := map[string]any{"lost": d.from.Format(time.RFC3339), "why": why,
 			"attempts": d.attempts, "failures": d.failureText()}
 		attrs := d.causeAttrs()
 		for j := 0; j+1 < len(attrs); j += 2 {

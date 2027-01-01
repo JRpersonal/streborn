@@ -1695,7 +1695,8 @@ never in the conf file.
 ### Why a connection was lost is in the syslog ring
 
 NetManager starts the supplicant with `-s`, so its messages land in the ring
-`logread -f` already delivers. Seen in SoundTouch 10 bundles of 2026-12-29/30:
+`logread -f` already delivers. Seen in SoundTouch 20, Wave and CineMate 120
+bundles of 2026-12-29/30 (agent v1.26.2):
 
 | Line | Meaning |
 | --- | --- |
@@ -1704,7 +1705,7 @@ NetManager starts the supplicant with `-s`, so its messages land in the ring
 | `... reason=3 locally_generated=1` | the speaker ended it itself, here NetManager moving to the network cable |
 
 The reader turns them into `wifi: connection lost`, `wifi: not connected again
-yet` and `wifi: connected again` in the agent log and the `wifi_drops` debug
+yet` (or `wifi: no connection since STR started`) and `wifi: connected again` in the agent log and the `wifi_drops` debug
 section (`internal/boxlog/wifidrop.go`, #2879). Scans do not reach the ring, so
 `attempts=0` means that no access point was tried, not that nobody looked. The
 coprocessor chassis (Wi-Fi shown as `eth0`) has no supplicant, and no bundle has
