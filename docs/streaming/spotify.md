@@ -190,10 +190,11 @@ nothing plays it instead: `savedLoginBlocked` with nobody signed in, a refused
 account signed in, or a key with the account's own Liked Songs, which never
 plays with another account. With a free account signed in it stays "Needs
 Premium". A key saved without an account wears the same word under
-`savedLoginBlocked`. The phone page marks the same keys. A login mark is read
-again every few seconds only while nobody is signed in or the account signed in
-is blocked (`loginWaits`); with a playing account signed in, somebody else's
-Liked Songs may keep the mark for good, and the usual five minutes apply.
+`savedLoginBlocked`. The phone page marks the same keys. While a key waits for
+a login, `/spotify/info` is read again every few seconds (`loginWaits`). A
+`noLogin` key counts for that only while nobody is signed in or the account
+signed in is blocked: next to a playing account, somebody else's Liked Songs
+may keep the mark for good, and the usual five minutes apply.
 
 A key saved without an account (saved while the phone played to the speaker's
 native entry, not the "(STR)" one) plays with the account logged in now. When

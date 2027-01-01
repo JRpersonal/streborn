@@ -306,6 +306,8 @@ describe('phone remote copy of the key rule', () => {
     reply([{ account: ANNA, kind: 'noLogin' }, { account: CARL, kind: 'noLogin', keysPlay: true }, { account: BEN, kind: 'refused', free: true }], BEN),
     reply([{ account: ANNA, kind: 'noLogin' }, { account: BEN, kind: 'refused', premium: true }], BEN),
     reply([{ account: ANNA, kind: 'noLogin' }], BEN),
+    // #2722: a rejected login next to a working account.
+    reply([{ account: ANNA, kind: 'loginRejected' }], BEN),
     // #2737: nobody signed in, and what the logins kept there can do.
     { ...reply([{ account: ANNA, kind: 'noLogin' }, { account: BEN, kind: 'refused', free: true }]), savedLoginBlocked: 'free' },
     { ...reply([{ account: ANNA, kind: 'noLogin' }]), savedLoginBlocked: 'refused' },

@@ -100,6 +100,13 @@ describe('the keys of a speaker whose kept logins cannot play', () => {
     expect(soon('nobody', REPLY)).toBe(true);
   });
 
+  it('a rejected login is read again soon, also next to a working account (#2722)', () => {
+    const ask = vi.fn().mockResolvedValue(null);
+    noteSpotifyInfo('h', { account: 'x', canRecall: true, product: 'premium', blockedAccounts: [{ account: PREM, kind: 'loginRejected' }] }, 1000);
+    expect(keyBlockOn('h', key(3, PREM))).toEqual({ kind: 'login' });
+    expect(askKeyBlocks({ host: 'h', port: 1 }, [key(3, PREM)], 1000 + KEY_LOGIN_WAIT_MS, ask)).toBe(true);
+  });
+
   it('a save on an older agent takes it for a missing login', () => {
     expect(keySaveNotice({ canRecall: true, info: blockInfoFromReply(REPLY), account: GONE, uri: LIST })).toBe('no-login');
     expect(keySaveNotice({ canRecall: true, info: blockInfoFromReply(REPLY), account: '', uri: LIST })).toBe('needs-login');

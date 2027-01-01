@@ -160,14 +160,16 @@ function accountBlock(preset, info) {
 }
 
 // loginWaits reports whether a key waits for a tap in the Spotify app that is
-// likely to come soon: one of its login marks, while nobody is signed in or
-// the account signed in is blocked. With a playing account signed in, a key of
-// somebody else's Liked Songs may keep its mark for good, and must not keep
-// the speaker on the short re-read.
-const LOGIN_KINDS = ['login', 'noLogin', 'nobody'];
+// likely to come soon: one of its login marks (#2722). "Not logged in" on a
+// key whose account is missing here counts only while nobody is signed in or
+// the account signed in is blocked: next to a playing account, a key of
+// somebody else's Liked Songs may keep it for good, and must not keep the
+// speaker on the short re-read.
 export function loginWaits(presets, info) {
-  if (!info || (info.account && !info.blocked.some((b) => b.account === info.account))) return false;
-  return (presets || []).some((p) => LOGIN_KINDS.includes((keyBlock(p, info) || {}).kind));
+  if (!info) return false;
+  const plays = !!info.account && !info.blocked.some((b) => b.account === info.account);
+  const kinds = plays ? ['login', 'nobody'] : ['login', 'nobody', 'noLogin'];
+  return (presets || []).some((p) => kinds.includes((keyBlock(p, info) || {}).kind));
 }
 
 // The notices a Spotify save adds after "saved" (keySaveNotice), and the

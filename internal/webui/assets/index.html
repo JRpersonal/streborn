@@ -5414,11 +5414,12 @@ function spAccountBlock(preset, info) {
   return entry.premium ? { kind: 'refused', premium: true } : { kind: 'refused' };
 }
 // spLoginWaits: a login mark that a tap in the Spotify app is likely to clear
-// soon. Not while an account that plays is signed in: a key of somebody else's
-// Liked Songs may keep its mark for good (the app's loginWaits).
+// soon. noLogin not while an account that plays is signed in: a key of somebody
+// else's Liked Songs may keep that mark for good (the app's loginWaits).
 function spLoginWaits(list, info) {
-  if (!info || (info.account && !info.blocked.some(function (b) { return b.account === info.account; }))) return false;
-  return (list || []).some(function (p) { var b = spKeyBlock(p, info); return !!b && (b.kind === 'login' || b.kind === 'noLogin' || b.kind === 'nobody'); });
+  if (!info) return false;
+  var plays = !!info.account && !info.blocked.some(function (b) { return b.account === info.account; });
+  return (list || []).some(function (p) { var b = spKeyBlock(p, info); return !!b && (b.kind === 'login' || b.kind === 'nobody' || (b.kind === 'noLogin' && !plays)); });
 }
 // spKeyBlockSig is every mark on a key list as one string, so an answer
 // repaints the keys only when a mark comes, goes or changes its words.
