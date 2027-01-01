@@ -1164,6 +1164,21 @@ anyway. Until v1.27.0 it waited for BoseApp's once-a-minute Wi-Fi quality line,
 and **a speaker on a network cable never logs that line**, so no look ever ran
 there. A bundle shows what the looks did under `standby_clock_watch`.
 
+The steps after the look are measured on that same cabled ST20 (v1.26.2,
+2027-01-01, #841). One `GET /standby` sent by hand did not free the flip
+thread: it woke for 8 context switches, used no measurable CPU time and left the
+panel uniformly `0x01` in place of the frozen 03:41. The request did set off STR's
+watch. STR's own nudge a minute later did not help either, and ten minutes
+after that STR restarted the sleeping speaker. About 12 minutes after the
+request the speaker was back, still in standby with its presets, the clock
+right, the framebuffer changing every minute and the flip thread counting
+again. So on a stuck flip thread a standby is no cure, frozen or dark, and the
+restart is. The nudge stays as the first step for a controller that merely
+missed its redraw (the ST30 after an update). In the same readout
+`ViewManagerTask`, `DisplayController` and `ClockTask` kept counting, so it is
+not all of BoseApp's display code that stops. Why the flip thread does is
+unknown.
+
 **Every SoundTouch display is recognised.** `internal/oled` checks the driver
 name and geometry in `/sys/class/graphics/fb0/` and does nothing on any other
 panel. The SoundTouch 20 and 30 carry the same panel as the Portable and

@@ -123,12 +123,17 @@ func (s *longStandbyState) doubtWake(now time.Time) (gen uint64, ask bool) {
 // sleeps gets its looks back; a clock that could not be brought back before
 // stays left alone, it is still the same standby. Without an answer the
 // speaker is asked again later, up to wakeAskTries times. Something newer that
-// was reported meanwhile wins. Reports how many questions are left.
+// was reported meanwhile wins; when that was the same wake once more, which
+// plans no question of its own, the speaker is asked again half an hour later.
+// Reports how many questions are left.
 func (s *longStandbyState) answer(gen uint64, asleep bool, err error, now time.Time) (left int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if gen != s.gen {
 		s.asked = "overtaken by a newer report"
+		if !s.inStandby && !s.askDue {
+			s.askDue, s.askAt = true, now.Add(longStandbyEvery)
+		}
 		return 0
 	}
 	switch {
