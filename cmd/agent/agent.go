@@ -1817,6 +1817,10 @@ func (a *agent) buildBoxLink() error {
 		}
 		return false, false
 	}
+	holdSave.rowTwoSet = func(key int) bool {
+		_, ok := store.Get(presets.Row2Slot(key))
+		return ok
+	}
 	// A press on a key the speaker lost while the store still holds it is
 	// played by STR and re-registers the keys (deadkey.go, #1931).
 	holdSave.deadKey = func(slot int, pressed time.Time) deadKeyVerdict {
@@ -1908,6 +1912,7 @@ func (a *agent) buildBoxLink() error {
 	// the tap before it may still wait behind a slow one (holdframes.go).
 	holdSave.framesWaiting = wsClient.FramesWaiting
 	holdSave.userPlayedSince = webuiSrv.UserPlayedSince
+	holdSave.overtakenBy = wsHandler.overtakenBy
 	// A wake the ring logs while the bus has had the speaker on all along
 	// is not a power-on (a CineMate's display waking for STR's radio).
 	wsHandler.busAwakeFor = wsClient.AwakeFor

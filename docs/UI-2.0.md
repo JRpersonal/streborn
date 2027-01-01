@@ -690,13 +690,16 @@ filled with `--u-danger-fill` and labelled in `--u-on-danger`.
 
 The sidebar speaker list adds no colour token, only one size: `--u-spk-row`
 (one row). A pinned group shows every member, framed in `--u-ok`, or in
-`--u-accent` with the words "Fixed group" when it is a fixed one, and its
-heading counts the speakers. The main speaker of every fixed group wears the
+`--u-accent` with the quiet words "Fixed group" (`--u-muted`, the lock beside
+them) when it is a fixed one, and its heading counts the speakers. The main speaker of every fixed group wears the
 Multi-Room page's crown (in `--u-accent`) after its name, also while the group
 is idle and nothing frames it (#2357): a fixed group forms when its main
 speaker plays, so the list says which one that is before anything plays. The
-crown's words ("Main speaker of a fixed group with ...") are its tooltip and
-part of the row's accessible name. The other speakers take all the height the
+crown's words ("Main speaker of a fixed group with ...") are its tooltip, shown
+on a tap too, and part of the row's accessible name. The crown is 3 px larger
+than the text beside it, in the accent wherever it stands. "Fixed group" is
+never an outlined pill (`.u-pill--plain`): it says what the group is and is no
+button (#2796). The other speakers take all the height the
 sidebar has left and are its one scroll box.
 An offline speaker is greyed with `--u-muted`, never with opacity, so its
 name keeps 4.5:1.

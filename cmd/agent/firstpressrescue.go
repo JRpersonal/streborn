@@ -54,6 +54,7 @@ import (
 
 	"github.com/JRpersonal/streborn/internal/boxcli"
 	"github.com/JRpersonal/streborn/internal/boxlog"
+	"github.com/JRpersonal/streborn/internal/boxws"
 	"github.com/JRpersonal/streborn/internal/webui"
 )
 
@@ -304,10 +305,13 @@ func (h *presetWsHandler) OnSourceLeft(_ context.Context, from, fromAccount, to 
 
 // OnSourceChanged is the boxws hook for every source transition. It runs on
 // the gabbo read loop, so the press happens in its own goroutine.
-func (h *presetWsHandler) OnSourceChanged(_ context.Context, from, to string) {
+func (h *presetWsHandler) OnSourceChanged(ctx context.Context, from, to string) {
 	// the key writes into a running station stop when it is left
 	// (reassertdrop.go)
 	h.resync.noteSourceChange()
+	if userChosenSource(to) {
+		h.resync.endDeadKeyConsent(boxws.FrameTime(ctx, time.Now()))
+	}
 	// leaving STR's sources takes the track off the panel (displaytrack.go);
 	// coming back out of standby is checked with the speaker first
 	// (phantomwake.go)

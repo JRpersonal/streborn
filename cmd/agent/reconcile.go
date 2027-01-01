@@ -351,6 +351,18 @@ func (a *resyncAsks) requestDeadKey(logger *slog.Logger, slot int, source string
 	}
 }
 
+// endDeadKeyConsent takes the consent of a dead-key press back when the
+// speaker went to a source the listener chose at at, after the press. The
+// consent was for the source the press left.
+func (a *resyncAsks) endDeadKeyConsent(at time.Time) {
+	if a == nil {
+		return
+	}
+	if pressed := a.deadKeyAt.Load(); pressed != 0 && at.UnixNano() > pressed {
+		a.deadKeyAt.CompareAndSwap(pressed, 0)
+	}
+}
+
 // deadKeyConsent reports whether a dead-key press within deadKeyConsentWindow
 // of now lets a forced pass leave a source the listener chose.
 func (a *resyncAsks) deadKeyConsent(now time.Time) (ok bool, ago time.Duration) {

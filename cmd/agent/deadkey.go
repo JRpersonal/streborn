@@ -32,6 +32,15 @@
 // (NoteFirmwareStore); that store cancels the dead-key play. A key empty in
 // BOTH the store and the speaker's list is no dead key and keeps the
 // hold-to-save behaviour (statsHold).
+//
+// A key with nothing on row 1 but a station on its second row gets a
+// placeholder so that it reports its presses (placeholderKeys, #1910). Until
+// the speaker holds that placeholder the key is empty there, and a double
+// press of it leaves no frame either. The write waits while something plays,
+// five minutes and more, and that is just when people save a station and try
+// the key (#3016). So two quick presses of such a key play the second row
+// from here (RowTwoOnly). A single press of it stays what it was: on a
+// chassis that only has the analytics line it may be a hold.
 
 package main
 
@@ -79,6 +88,10 @@ type deadKeyVerdict struct {
 	// time between the two presses.
 	Double bool
 	Gap    time.Duration
+	// RowTwoOnly is set when the store holds nothing on the key itself but a
+	// station on its second row. Only a double press is played then; Name and
+	// Type describe the second row's preset.
+	RowTwoOnly bool
 }
 
 // deadKeyDoubleLocked reports whether press p is the second half of a double
@@ -133,6 +146,11 @@ func deadKeyOnBox(store *presets.Store, boxHost string, slot int, pressed time.T
 		return deadKeyVerdict{Why: "no preset store"}
 	}
 	p, have := store.Get(slot)
+	rowTwoOnly := false
+	if !have && presets.IsBoxSlot(slot) {
+		p, have = store.Get(presets.Row2Slot(slot))
+		rowTwoOnly = have
+	}
 	if !have || !presets.IsBoxSlot(slot) {
 		return deadKeyFromList(slot, p, have, nil, nil)
 	}
@@ -142,10 +160,14 @@ func deadKeyOnBox(store *presets.Store, boxHost string, slot int, pressed time.T
 		// reconcile is writing them back (#2479). That says nothing about
 		// this key, and playing it now would only be refused 1036 by a
 		// speaker mid-login, whose 1036 asks for yet another re-login.
-		return deadKeyVerdict{Name: p.Name, Type: p.Type, Reonboarding: true,
+		return deadKeyVerdict{Name: p.Name, Type: p.Type, Reonboarding: true, RowTwoOnly: rowTwoOnly,
 			Why: "the speaker's key list read empty right after STR's account re-assert, which drops the keys until STR writes them back; not evidence of a lost key"}
 	}
 	v := deadKeyFromList(slot, p, have, entries, err)
+	v.RowTwoOnly = rowTwoOnly
+	if v.Dead && rowTwoOnly {
+		v.Why = "only the key's second row holds a station, and the speaker's own list lacks the placeholder that makes the key report"
+	}
 	if !v.Dead && err == nil && keyWasGoneAt(slot, pressed) {
 		v.Dead = true
 		v.Why = "the speaker's own list lacked this key at the press, STR wrote it back since"
@@ -214,6 +236,14 @@ func (h *holdSaver) deadKeyPress(p holdPress) bool {
 		return false
 	}
 	v := h.deadKey(p.slot, p.at)
+	if v.RowTwoOnly {
+		h.mu.Lock()
+		double, _ := h.deadKeyDoubleLocked(p)
+		h.mu.Unlock()
+		if !double {
+			return false
+		}
+	}
 	if v.Reonboarding {
 		// No evidence either way right after STR's account re-assert
 		// (#2479). The press is answered as decided, so statsHold does not
@@ -230,7 +260,7 @@ func (h *holdSaver) deadKeyPress(p holdPress) bool {
 	if !v.Dead {
 		return false
 	}
-	if wait := p.at.Add(deadKeyDecideAfter).Sub(h.now()); wait > 0 {
+	if wait := p.at.Add(deadKeyDecideAfter).Sub(h.now()); wait > 0 && !h.clearDoubleTap(p) {
 		h.sleep(wait)
 	}
 	// The group's main speaker got the same remote press: it was meant for
@@ -246,6 +276,10 @@ func (h *holdSaver) deadKeyPress(p holdPress) bool {
 		h.press.dead = true
 		v.Double, v.Gap = h.deadKeyDoubleLocked(p)
 	}
+	otherKey := ""
+	if h.leftAt.After(p.at) {
+		otherKey = h.leftBy
+	}
 	screen := h.press.seq == p.seq && h.press.screen
 	h.mu.Unlock()
 	if screen {
@@ -256,12 +290,49 @@ func (h *holdSaver) deadKeyPress(p holdPress) bool {
 			"slot", p.slot, "source", v.Source, "because", why)
 		return true
 	}
+	if by := h.deadKeyOvertaken(p, otherKey); by != "" {
+		h.logger.Info("dead key: something else was asked for while the press waited, not playing the key",
+			"slot", p.slot, "by", by)
+		return true
+	}
 	h.logger.Info("dead key: the speaker lost key "+strconv.Itoa(p.slot)+" and the press did nothing, STR plays it and re-registers the keys",
 		"slot", p.slot, "source", v.Source, "why", v.Why, "name", v.Name, "type", v.Type,
 		"listedKeys", v.Listed, "producer", p.producer.String(), "origin", string(p.origin),
 		"double", v.Double, "gapMs", v.Gap.Milliseconds())
 	h.spawn(func() { h.playDeadKey(p.slot, v) })
 	return true
+}
+
+// clearDoubleTap reports whether p is the second press of a double press that
+// the firmware itself has called a tap. The wait for deadKeyDecideAfter exists
+// for a store of the firmware's own, and that only follows a hold verdict. Its
+// verdicts and the press lines come from one log in order, so a tap verdict
+// after p's line is p's. Not while a bus frame waits: it may be the key's.
+func (h *holdSaver) clearDoubleTap(p holdPress) bool {
+	h.mu.Lock()
+	double, _ := h.deadKeyDoubleLocked(p)
+	tap := h.verdictAt.After(p.at) && !h.verdictHold
+	h.mu.Unlock()
+	return double && tap && (h.framesWaiting == nil || !h.framesWaiting(h.now()))
+}
+
+// deadKeyOvertaken names what the listener did between press p and the moment
+// its key would play, "" when nothing: playing it then would wake a speaker
+// that was just switched off, or take it from what was chosen since. otherKey
+// is the other key pressed since (noteOtherKey).
+func (h *holdSaver) deadKeyOvertaken(p holdPress, otherKey string) string {
+	if h.overtakenBy != nil {
+		if by := h.overtakenBy(p.at); by != "" {
+			return by
+		}
+	}
+	if h.userPlayedSince != nil && h.userPlayedSince(p.at) {
+		return "something else was started"
+	}
+	if otherKey != "" {
+		return "key " + otherKey
+	}
+	return ""
 }
 
 // checkDeadKey is the one-shot for a physical press the analytics line did

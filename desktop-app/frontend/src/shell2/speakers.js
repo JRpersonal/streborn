@@ -22,7 +22,7 @@
 // path; nothing here forms or dissolves a zone.
 
 import { t } from '../i18n/index.js';
-import { CROWN_ICON, PAUSE_ICON, PIN_ICON, PLAY_ICON, sized } from '../glyphs.js';
+import { CROWN_ICON, PAUSE_ICON, LOCK_ICON, PLAY_ICON, sized } from '../glyphs.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
 import { consoleHintDue } from '../consolehint.js';
 import { fixedGroupRoles, groupCandidates, groupMemberBoxes, groupMembersOf, inAnyStereoPair, masterOf, resolvePlayTarget } from '../groups.js';
@@ -499,11 +499,12 @@ function playingMarkHTML() {
 
 // groupMainMarkHTML is the crown after the name of a fixed group's main
 // speaker, the same crown the Multi-Room page puts on a group's main speaker.
-// The words are its tooltip; the pick button's accessible name says them too
-// (rowState), so the crown itself is hidden from screen readers.
+// The words are its name and its tooltip, which a tap shows too (data-tap-tip,
+// focustip.js); the pick button's accessible name says them as well (rowState).
+// The tap still chooses the speaker: the crown is no button of its own.
 function groupMainMarkHTML(row) {
   if (!row.groupMain) return '';
-  return `<span class="ui2-spk-main" data-kind="groupMain" aria-hidden="true" title="${escapeAttr(row.groupMain)}">${CROWN_ICON}</span>`;
+  return `<span class="ui2-spk-main" data-kind="groupMain" role="img" aria-label="${escapeAttr(row.groupMain)}" title="${escapeAttr(row.groupMain)}" data-tap-tip>${CROWN_ICON}</span>`;
 }
 
 // wifiId is the id of a row's Wi-Fi words, from its host like joinId.
@@ -724,7 +725,7 @@ export function sidebarHTML(model, opts = {}) {
     // 2026-11-29).
     const count = m.grouped && m.groupSize > 1 ? ` (${m.groupSize})` : '';
     const fixed = m.grouped && m.groupFixed
-      ? `<li class="ui2-spk-fixed">${PIN_ICON} ${escapeHtml(t('ui2.speakers.groups.pillFixed'))}</li>`
+      ? `<li class="ui2-spk-fixed">${LOCK_ICON} ${escapeHtml(t('ui2.speakers.groups.pillFixed'))}</li>`
       : '';
     // A group you control is one thing (discussion #2296): while it plays the
     // whole card wears the green of "Playing", the same tint a single speaker

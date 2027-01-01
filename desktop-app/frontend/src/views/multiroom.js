@@ -6,7 +6,7 @@
 // discoverBoxes) via initMultiroomView, so it never imports back into main.js.
 
 import { state } from '../state.js';
-import { CROWN_ICON, PIN_ICON } from '../glyphs.js';
+import { CROWN_ICON, LOCK_ICON } from '../glyphs.js';
 import { mainMarkHTML, permanentBadgeHTML } from '../groupmarks.js';
 import { speakerIconHTML } from '../speakericon.js';
 import { up } from '../boxes.js';
@@ -760,7 +760,7 @@ export function renderMultiroom(fetchLive) {
        <label class="zone-permanent-card${state.zonePermanent ? ' on' : ''}">
          <input type="checkbox" id="zonePermanent"${state.zonePermanent ? ' checked' : ''}/>
          <span class="zone-permanent-body">
-           <span class="zone-permanent-title"><span class="zone-permanent-icon" aria-hidden="true">${PIN_ICON}</span>${escapeHtml(t('multiroom.permanentLabel'))}<span class="str-badge" title="${escapeAttr(t('common.strOnlyHint'))}">${escapeHtml(t('common.strOnly'))}</span></span>
+           <span class="zone-permanent-title"><span class="zone-permanent-icon" aria-hidden="true">${LOCK_ICON}</span>${escapeHtml(t('multiroom.permanentLabel'))}<span class="str-badge" title="${escapeAttr(t('common.strOnlyHint'))}">${escapeHtml(t('common.strOnly'))}</span></span>
            <span class="muted small">${escapeHtml(permanentHelpText)}</span>
            <span class="muted small" id="zonePermanentHint"${state.zonePermanent ? '' : ' hidden'}>${escapeHtml(t('multiroom.permanentApplyHint'))}</span>
          </span>

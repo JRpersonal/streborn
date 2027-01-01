@@ -142,7 +142,7 @@ test.describe('live permanent group with a member that stayed out', () => {
     const frame = page.locator('#view-multiroom .zone-frames .box-group').first();
     await expect(frame).toContainText('Living Room');
     await expect(frame).toContainText('Bedroom');
-    // The crown on the main speaker, the pin on the group (#2796).
+    // The crown on the main speaker, the lock on the group (#2796).
     await expect(frame.locator('.box-group-master')).toHaveCount(1);
     await expect(frame.locator('.box-group-master svg')).toBeVisible();
     await expect(frame.locator('.box-group-perm svg')).toBeVisible();

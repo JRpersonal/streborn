@@ -222,6 +222,13 @@ func TestNudgeStuckSource(t *testing.T) {
 	}
 }
 
+// isSOAPPush tells STR's own push from a stray request: the test server's port
+// may have belonged to another test package's server a moment ago, whose client
+// still polls it with GET /status.
+func isSOAPPush(r *http.Request) bool {
+	return r.Method == http.MethodPost && r.Header.Get("SOAPACTION") != ""
+}
+
 // TestRePushAfterSourceRejectWakesBeforePush asserts the wake ordering of the
 // wrong-state repair (bundle signature: box drops INVALID_SOURCE->STANDBY
 // within ~1s of the press; pushing without a wake did nothing): the repair
@@ -230,9 +237,11 @@ func TestRePushAfterSourceRejectWakesBeforePush(t *testing.T) {
 	var mu sync.Mutex
 	var order []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		order = append(order, "soap")
-		mu.Unlock()
+		if isSOAPPush(r) {
+			mu.Lock()
+			order = append(order, "soap")
+			mu.Unlock()
+		}
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer srv.Close()
@@ -392,9 +401,11 @@ func TestVerifyPowerOffDuringWakeIsNotOverridden(t *testing.T) {
 	var mu sync.Mutex
 	pushes := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		pushes++
-		mu.Unlock()
+		if isSOAPPush(r) {
+			mu.Lock()
+			pushes++
+			mu.Unlock()
+		}
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer srv.Close()
