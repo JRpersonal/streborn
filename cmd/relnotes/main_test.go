@@ -117,7 +117,10 @@ func TestSubjectAndTrailersBothListed(t *testing.T) {
 			cmd.Dir = dir
 			cmd.Env = append(os.Environ(),
 				"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t",
-				"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
+				"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t",
+				// The developer's own git settings stay out of it: a signing key
+				// in a password manager would ask for approval on every run.
+				"GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("git %v: %v\n%s", args, err, out)
 			}
@@ -282,7 +285,9 @@ func TestPreviousTagIgnoresPreviewTags(t *testing.T) {
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(),
 			"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com",
-			"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+			"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com",
+			// No signing key from the developer's own settings, as above.
+			"GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
