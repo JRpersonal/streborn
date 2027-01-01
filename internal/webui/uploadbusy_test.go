@@ -86,7 +86,7 @@ func TestABusyStageIsNotAFullStorage(t *testing.T) {
 	s.logger = discardLogger()
 	s.ota.claimSwapStage()
 	body := patternBytes(64 << 10)
-	_, err := s.spillToRAMStage(nil, 0, nil, bytes.NewReader(body), sha256.New(), make([]byte, 4<<10), int64(len(body)), 30<<20, errInsufficientNAND)
+	_, err := s.spillToRAMStage(s.ota.takeTemp(""), nil, 0, nil, bytes.NewReader(body), sha256.New(), make([]byte, 4<<10), int64(len(body)), 30<<20, errInsufficientNAND)
 	if !errors.Is(err, errSwapStageBusy) {
 		t.Fatalf("err = %v, want errSwapStageBusy in it", err)
 	}

@@ -355,11 +355,9 @@ func TestRAMFirstNeverReplacesAnArmedSwapStage(t *testing.T) {
 	body := patternBytes(2 << 20)
 	rig := newRAMFirstRig(t, 60<<20, 60<<10)
 	armed := []byte("the armed swap's binary")
-	if err := os.WriteFile(rig.stage, armed, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	rig.s.ota.swapArmed.Store(true)
 	rig.fx.stageToNAND = func(_ string, out *os.File, _ []byte) error {
+		mustWrite(t, rig.stage, armed, 0o600)
+		rig.s.ota.swapArmed.Store(true)
 		_ = out.Close()
 		return &os.PathError{Op: "write", Path: out.Name(), Err: syscall.ENOSPC}
 	}

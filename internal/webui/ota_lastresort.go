@@ -320,8 +320,8 @@ const swapHelperWaitSec = 90
 // detached swap helper and return nil when the caller may answer the client
 // and exit the agent process. The caller MUST exit shortly after (the helper
 // waits for this PID, capped at swapHelperWaitSec, plus handOverDelay on a
-// restart-only speaker). size and sum describe the staged file;
-// the helper checks both before it touches dst.
+// restart-only speaker). got describes the staged file; the helper checks its
+// size and sum before it touches dst.
 //
 // restartOnly reports that the helper ends by starting the new agent instead
 // of rebooting (otarestart.go); the caller then hands run.sh's PID file to
@@ -329,9 +329,17 @@ const swapHelperWaitSec = 90
 // during the copy nor starts a second agent after it.
 //
 // The caller holds the stage (claimSwapStage), so no second helper can be
-// started on it.
-func (s *Server) armRAMStagedSwap(dst string, size int64, sum string) (helperPID int, restartOnly bool, err error) {
+// started on it. An upload that a newer one has overtaken is refused with
+// errReceiveSuperseded. That question and swapArmed are one step with
+// tempFile.create: either the newer upload has the agent, or the swap has.
+func (s *Server) armRAMStagedSwap(dst string, got receivedAgent) (helperPID int, restartOnly bool, err error) {
 	fx := s.otaFx()
+	size, sum := got.size, got.sum
+	s.otaSt().tempMu.Lock()
+	defer s.otaSt().tempMu.Unlock()
+	if !got.temp.owned() {
+		return 0, false, uploadReadError{errReceiveSuperseded}
+	}
 	if s.otaSt().swapArmed.Load() {
 		return 0, false, errSwapStageBusy
 	}

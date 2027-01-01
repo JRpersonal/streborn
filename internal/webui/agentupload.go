@@ -207,11 +207,14 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 	// drops to a single copy. errInsufficientNAND still means a
 	// REAL failed write (ENOSPC / short write), never a statfs prediction.
 	if got.ramStaged {
-		helperPID, restartOnly, serr := s.armRAMStagedSwap(dst, got.size, got.sum)
+		helperPID, restartOnly, serr := s.armRAMStagedSwap(dst, got)
 		if serr != nil {
 			s.otaSt().endUpdate()
 			_ = os.Remove(s.otaFx().paths.ramStageTarget)
 			s.otaSt().releaseSwapStage()
+			if ref := s.agentReceiveRefusal(serr); ref != nil {
+				return agentInstalled{}, ref
+			}
 			s.logger.Warn("RAM-staged swap unavailable, reporting the space failure", "err", serr)
 			return agentInstalled{}, textUploadRefusal(http.StatusInsufficientStorage, errInsufficientNAND.Error()+": "+serr.Error())
 		}

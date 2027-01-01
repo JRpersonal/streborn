@@ -423,7 +423,7 @@ func TestTheClaimOnTheMemoryEndsWithItsUpload(t *testing.T) {
 		}
 		return 0, errors.New("connection reset by peer")
 	}))
-	_, _ = rig.s.spillToRAMStage(nil, 0, nil, src, sha256.New(), make([]byte, 32<<10), need, 30<<20, errInsufficientNAND)
+	_, _ = rig.s.spillToRAMStage(rig.s.ota.takeTemp(""), nil, 0, nil, src, sha256.New(), make([]byte, 32<<10), need, 30<<20, errInsufficientNAND)
 	if n := len(rig.s.ota.ramFirstActive); n != 0 {
 		t.Errorf("%d claims left after the spill", n)
 	}
@@ -472,4 +472,130 @@ func TestAnUploadRemovesTheLeftoverOfAnEarlierOne(t *testing.T) {
 		t.Fatal("precondition: the upload breaks off")
 	}
 	assertGone(t, "the leftover", rig.dst+".new")
+}
+
+// Emptying the older upload's file goes by its handle. The file at the name can
+// be another process's, linked or moved over the agent by it.
+func TestANewerUploadDoesNotEmptyTheFileAtTheName(t *testing.T) {
+	t.Parallel()
+	dst := filepath.Join(t.TempDir(), "agent")
+	mustWrite(t, dst+".new", []byte("pushed over SSH"), 0o755)
+	if err := os.Link(dst+".new", dst); err != nil {
+		t.Skip(err)
+	}
+	f, err := (&ramFirstState{}).takeTemp(dst + ".new").create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	if b, _ := os.ReadFile(dst); string(b) != "pushed over SSH" {
+		t.Errorf("the agent holds %q", b)
+	}
+}
+
+// Either the newer upload has the agent, or the swap has. An upload overtaken
+// after its last byte is not swapped in, and one that begins after the helper
+// has started is refused as busy: the helper would replace what it installs.
+func TestAnUploadIsNotSwappedInOverANewerOne(t *testing.T) {
+	t.Parallel()
+	rec, s := newOTASeamServer(t, "sm2", testAgentBin)
+	dir := t.TempDir()
+	s.otaEffects.paths.ramStageTarget = filepath.Join(dir, "stage")
+	mustWrite(t, filepath.Join(dir, "stage"), []byte("staged"), 0o755)
+	tmp := filepath.Join(dir, "agent.new")
+
+	got := receivedAgent{size: 6, ramStaged: true, temp: s.ota.takeTemp(tmp)}
+	s.ota.takeTemp(tmp)
+	if _, _, err := s.armRAMStagedSwap(testAgentBin, got); !errors.Is(err, errReceiveSuperseded) || len(rec.started) != 0 {
+		t.Errorf("err = %v, %d helpers, want errReceiveSuperseded and none", err, len(rec.started))
+	}
+
+	got.temp = s.ota.takeTemp(tmp)
+	if _, _, err := s.armRAMStagedSwap(testAgentBin, got); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ota.takeTemp(tmp).create(); !errors.Is(err, errSwapStageBusy) {
+		t.Errorf("a new upload beside the armed swap: err = %v, want errSwapStageBusy", err)
+	}
+	assertGone(t, "its file", tmp)
+
+	for range 200 {
+		s.ota.swapArmed.Store(false)
+		got.temp = s.ota.takeTemp(tmp)
+		created := make(chan bool)
+		go func() {
+			f, err := s.ota.takeTemp(tmp).create()
+			_ = f.Close()
+			created <- err == nil
+		}()
+		_, _, err := s.armRAMStagedSwap(testAgentBin, got)
+		if <-created == (err == nil) {
+			t.Fatalf("the swap: %v, and the newer upload got the same answer", err)
+		}
+	}
+}
+
+// The swap stage comes free when its upload panics. And an upload that needs it
+// counts what the others still expect.
+func TestTheSwapStageComesFreeAndCountsTheOthers(t *testing.T) {
+	t.Parallel()
+	rig := newRAMFirstRig(t, 60<<20, (ramFirstMemFloor+(6<<20))/1024)
+	const need = 4 << 20
+	spill := func(src io.Reader) (receivedAgent, error) {
+		return rig.s.spillToRAMStage(rig.s.ota.takeTemp(""), nil, 0, nil, src, sha256.New(), make([]byte, 32<<10), need, 30<<20, errInsufficientNAND)
+	}
+	func() {
+		defer func() { _ = recover() }()
+		_, _ = spill(readerFunc(func([]byte) (int, error) { panic("in the middle of the body") }))
+	}()
+	assertGone(t, "the swap stage", rig.stage)
+	if rig.s.ota.swapStageHeld.Load() || len(rig.s.ota.ramFirstActive) != 0 {
+		t.Error("the swap stage is still claimed after the panic")
+	}
+
+	other := rig.s.ramFirstRoute(need)
+	if other == "" {
+		t.Fatal("precondition: the first upload goes into memory")
+	}
+	if _, err := spill(bytes.NewReader(patternBytes(4096))); !errors.Is(err, errSwapStageBusy) {
+		t.Errorf("beside another upload: err = %v, want errSwapStageBusy", err)
+	}
+	rig.s.ota.releaseRAMFirstStage(other)
+	rig.fx.memAvailableKB = func() int64 { return 1024 } // alone it is the last way
+	if got, err := spill(bytes.NewReader(patternBytes(4096))); err != nil || !got.ramStaged {
+		t.Errorf("alone: %+v, %v", got, err)
+	}
+}
+
+// An upload that is already overtaken neither takes the swap stage nor reads on,
+// and one overtaken while its first part is copied answers so, not with a full
+// storage: its file was emptied under it.
+func TestAnOvertakenUploadDoesNotReportAFullStorage(t *testing.T) {
+	t.Parallel()
+	rig := newRAMFirstRig(t, 60<<20, 60<<10)
+	read := false
+	src := readerFunc(func([]byte) (int, error) { read = true; return 0, io.EOF })
+	spill := func(temp tempFile, part *os.File) error {
+		_, err := rig.s.spillToRAMStage(temp, part, 4096, nil, src, sha256.New(), make([]byte, 4096), 8192, 30<<20, errInsufficientNAND)
+		return err
+	}
+	old := rig.s.ota.takeTemp("")
+	rig.s.ota.takeTemp("")
+	if err := spill(old, nil); !errors.Is(err, errReceiveSuperseded) || read {
+		t.Errorf("already overtaken: err = %v, body read on %v", err, read)
+	}
+
+	part, err := os.Create(filepath.Join(t.TempDir(), "part"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = part.Close() }()
+	rig.fx.memAvailableKB = func() int64 { // between the first question and the copy
+		rig.s.ota.takeTemp("")
+		return -1
+	}
+	if err := spill(rig.s.ota.takeTemp(""), part); !errors.Is(err, errReceiveSuperseded) || errors.Is(err, errInsufficientNAND) {
+		t.Errorf("overtaken during the copy: err = %v, want errReceiveSuperseded", err)
+	}
+	assertGone(t, "the swap stage", rig.stage)
 }

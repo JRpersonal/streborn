@@ -65,6 +65,9 @@ type receivedAgent struct {
 	// ramFirstStage is the RAM-first stage dst was copied from, kept for the
 	// flash verify; the caller releases it (releaseRAMFirstStage).
 	ramFirstStage string
+	// temp is a ramStaged upload's hold on dst.new: the swap is armed only
+	// while no newer upload has taken it.
+	temp tempFile
 }
 
 // receiveAgentBinary streams src into dst (atomically, via the temp file and
@@ -84,9 +87,6 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 	// a transfer that dies early does not cost the speaker Spotify.
 	tmp, dir, st, err := s.prepareBinaryWriteDeferred(dst, need)
 	if err != nil {
-		if errors.Is(err, errInsufficientNAND) {
-			return s.spillToRAMStage(nil, 0, nil, src, h, buf, need, maxSize, err)
-		}
 		return receivedAgent{}, err
 	}
 	// RAM first: when the speaker has the memory, the whole body lands in the
@@ -103,13 +103,13 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 		gate.run(&st, 0, true)
 		f, err = temp.create()
 	}
-	if errors.Is(err, errReceiveSuperseded) {
+	if errors.Is(err, errReceiveSuperseded) || errors.Is(err, errSwapStageBusy) {
 		return receivedAgent{}, err
 	}
 	if err != nil {
 		cerr := classifyNANDWriteErr("open tmp", err, dir, need, st.engineStopped, st.engineReclaim, st.predictedFull)
 		if errors.Is(cerr, errInsufficientNAND) {
-			return s.spillToRAMStage(nil, 0, nil, src, h, buf, need, maxSize, cerr)
+			return s.spillToRAMStage(temp, nil, 0, nil, src, h, buf, need, maxSize, cerr)
 		}
 		return receivedAgent{}, cerr
 	}
@@ -146,14 +146,9 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 			if werr != nil {
 				if isNoSpaceErr(werr) {
 					cerr := classifyNANDWriteErr("write tmp", werr, dir, need, st.engineStopped, st.engineReclaim, st.predictedFull)
-					res, serr := s.spillToRAMStage(f, n, buf[nw:nr], src, h, buf, need, maxSize, cerr)
+					res, serr := s.spillToRAMStage(temp, f, n, buf[nw:nr], src, h, buf, need, maxSize, cerr)
 					_ = f.Close()
 					temp.remove(n)
-					if serr != nil && !temp.owned() {
-						// The newer upload has emptied this one's file. The app
-						// repeats a 507, and this must end.
-						serr = uploadReadError{errReceiveSuperseded}
-					}
 					return res, serr
 				}
 				_ = f.Close()
@@ -199,33 +194,60 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 // is the original no-space error, returned when the stage cannot take the
 // binary either, so the answer still describes the NAND. The stage is claimed
 // for this receive and stays claimed when the whole upload is in it.
-func (s *Server) spillToRAMStage(part *os.File, written int64, pending []byte, src io.Reader, h hash.Hash, buf []byte, need, maxSize int64, nandErr error) (receivedAgent, error) {
-	stage := s.otaFx().paths.ramStageTarget
-	stageDir := filepath.Dir(stage)
-	if need > 0 {
-		if _, avail, ok := diskFree(stageDir); ok && avail < need+(1<<20) {
-			return receivedAgent{}, fmt.Errorf("%w (RAM stage %s too small: need %d, avail %d)", nandErr, stageDir, need, avail)
+//
+// temp is the upload's hold on dst.new. A newer upload that takes it ends this
+// one: that upload has emptied part, and the swap would put this older binary
+// over the newer one. armRAMStagedSwap asks once more.
+func (s *Server) spillToRAMStage(temp tempFile, part *os.File, written int64, pending []byte, src io.Reader, h hash.Hash, buf []byte, need, maxSize int64, nandErr error) (got receivedAgent, err error) {
+	superseded := uploadReadError{errReceiveSuperseded}
+	defer func() {
+		// Whatever failed after that: the app repeats a 507, and this must end.
+		// A body of the wrong size is wrong either way.
+		if err != nil && !temp.owned() && !errors.Is(err, errUploadTooBig) && !errors.Is(err, errUploadTooSmall) {
+			err = superseded
 		}
+	}()
+	if !temp.owned() {
+		return receivedAgent{}, superseded
+	}
+	fx := s.otaFx()
+	stage := fx.paths.ramStageTarget
+	stageDir := filepath.Dir(stage)
+	_, avail, availOK := diskFree(stageDir)
+	if need > 0 && availOK && avail < need+ramFirstStageSlack {
+		return receivedAgent{}, fmt.Errorf("%w (RAM stage %s too small: need %d, avail %d)", nandErr, stageDir, need, avail)
 	}
 	ota := s.otaSt()
 	if !ota.claimSwapStage() {
 		return receivedAgent{}, fmt.Errorf("%w (RAM stage: %w)", nandErr, errSwapStageBusy)
 	}
-	out, err := os.OpenFile(stage, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
-	if err != nil {
+	var out *os.File
+	defer func() { // a panic included
+		if got.ramStaged {
+			return
+		}
+		if out != nil {
+			_ = out.Close()
+			_ = os.Remove(stage)
+		}
 		ota.releaseSwapStage()
-		return receivedAgent{}, fmt.Errorf("%w (RAM stage: %w)", nandErr, err)
-	}
-	// ramFirstRoute counts what is still to come as used.
+	}()
+	// What other uploads still expect is not free. A single one finds nothing
+	// expected and is never refused here: the swap is its last way.
 	ota.ramFirstActiveMu.Lock()
+	expected, memKB := ota.expectedLocked(), fx.memAvailableKB()
+	if expected > 0 && (availOK && avail-expected < need+ramFirstStageSlack ||
+		memKB > 0 && memKB*1024-expected < need+ramFirstMemFloor) {
+		ota.ramFirstActiveMu.Unlock()
+		return receivedAgent{}, fmt.Errorf("%w (RAM stage: other uploads still expect %d bytes: %w)", nandErr, expected, errSwapStageBusy)
+	}
 	ota.expectLocked(stage, need)
 	ota.ramFirstActiveMu.Unlock()
 	defer ota.forgetRAMFirstStage(stage)
-	fail := func(e error) (receivedAgent, error) {
-		_ = out.Close()
-		_ = os.Remove(stage)
-		ota.releaseSwapStage()
-		return receivedAgent{}, e
+
+	out, err = os.OpenFile(stage, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
+	if err != nil {
+		return receivedAgent{}, fmt.Errorf("%w (RAM stage: %w)", nandErr, err)
 	}
 	var n int64
 	if part != nil && written > 0 {
@@ -233,7 +255,7 @@ func (s *Server) spillToRAMStage(part *os.File, written int64, pending []byte, s
 		// upload's file by now. pending aliases buf, so buf is not used here.
 		c, err := io.Copy(out, io.NewSectionReader(part, 0, written))
 		if err != nil || c != written {
-			return fail(fmt.Errorf("%w (RAM stage: copy partial write: %d of %d bytes, %w)", nandErr, c, written, err))
+			return receivedAgent{}, fmt.Errorf("%w (RAM stage: copy partial write: %d of %d bytes, %w)", nandErr, c, written, err)
 		}
 		n = c
 		ota.stageGot(stage, c)
@@ -241,19 +263,22 @@ func (s *Server) spillToRAMStage(part *os.File, written int64, pending []byte, s
 	if len(pending) > 0 {
 		// pending aliases buf; write it before buf is reused below.
 		if _, err := out.Write(pending); err != nil {
-			return fail(fmt.Errorf("%w (RAM stage: %w)", nandErr, err))
+			return receivedAgent{}, fmt.Errorf("%w (RAM stage: %w)", nandErr, err)
 		}
 		n += int64(len(pending))
 	}
 	for {
 		nr, rerr := src.Read(buf)
+		if !temp.owned() {
+			return receivedAgent{}, superseded
+		}
 		if nr > 0 {
 			if n+int64(nr) > maxSize {
-				return fail(errUploadTooBig)
+				return receivedAgent{}, errUploadTooBig
 			}
 			h.Write(buf[:nr])
 			if _, werr := out.Write(buf[:nr]); werr != nil {
-				return fail(fmt.Errorf("%w (RAM stage: %w)", nandErr, werr))
+				return receivedAgent{}, fmt.Errorf("%w (RAM stage: %w)", nandErr, werr)
 			}
 			n += int64(nr)
 			ota.stageGot(stage, int64(nr))
@@ -262,16 +287,16 @@ func (s *Server) spillToRAMStage(part *os.File, written int64, pending []byte, s
 			break
 		}
 		if rerr != nil {
-			return fail(uploadReadError{rerr})
+			return receivedAgent{}, uploadReadError{rerr}
 		}
 	}
 	if n < 1024 {
-		return fail(errUploadTooSmall)
+		return receivedAgent{}, errUploadTooSmall
 	}
 	if err := out.Close(); err != nil {
-		return fail(fmt.Errorf("%w (RAM stage: %w)", nandErr, err))
+		return receivedAgent{}, fmt.Errorf("%w (RAM stage: %w)", nandErr, err)
 	}
-	return receivedAgent{sum: hex.EncodeToString(h.Sum(nil)), size: n, ramStaged: true}, nil
+	return receivedAgent{sum: hex.EncodeToString(h.Sum(nil)), size: n, ramStaged: true, temp: temp}, nil
 }
 
 // selfPeakKB returns this process's VmHWM (peak resident set) in KB, or -1.

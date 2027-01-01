@@ -161,6 +161,10 @@ func (t tempFile) create() (*os.File, error) {
 	if !t.owned() {
 		return nil, uploadReadError{errReceiveSuperseded}
 	}
+	if t.st.swapArmed.Load() {
+		// The helper is about to replace the agent, also one this installs.
+		return nil, errSwapStageBusy
+	}
 	_ = os.Remove(t.path)
 	if old := t.st.tempFile; old != nil && hasNoName(old) {
 		_ = old.Truncate(0)
@@ -562,7 +566,7 @@ func (s *Server) receiveRAMFirst(stage, tmp, dst, dir string, src io.Reader, h h
 			// a single copy on the NAND.
 			slog.Warn("OTA write: the NAND refused the copy from the RAM stage even after the engine drop; taking the RAM-staged swap",
 				"bytes", n, "err", werr)
-			return receivedAgent{sum: sum, size: n, ramStaged: true}, nil
+			return receivedAgent{sum: sum, size: n, ramStaged: true, temp: temp}, nil
 		}
 		return receivedAgent{size: n}, werr
 	}
