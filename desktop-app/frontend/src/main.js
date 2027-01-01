@@ -200,6 +200,7 @@ import { isPlaying, strBoxes } from './boxes.js';
 import { playButtonAction } from './playbutton.js';
 import { statusNowItem } from './shell2/playclaim.js';
 import { boxRecordChange } from './boxstate.js';
+import { hideShownPasswords } from './showpassword.js';
 
 // Group membership (who follows master X) and the shared zoneLive poll live
 // in groups.js: ONE implementation for the selector frames, the group chips
@@ -1013,6 +1014,7 @@ function renderNavDots() {
 function switchView(view) {
   const prevView = state.view;
   state.view = view;
+  hideShownPasswords();
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.view === view);
   });

@@ -39,6 +39,6 @@ describe('a Pandora card in Recently played', () => {
 
   it('is replayable on the phone page too', () => {
     expect(phone).toContain("e.source === 'pandora' && e.cardURL");
-    expect(phone).toContain('async function startPandora(st, btn)');
+    expect(phone).toContain('async function startPandora(st, btn, say)');
   });
 });

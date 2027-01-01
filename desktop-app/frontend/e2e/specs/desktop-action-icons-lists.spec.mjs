@@ -182,11 +182,17 @@ for (const ui2 of [false, true]) {
         await shot(page, `stick-${layout}`);
       });
 
-      test('a speaker that is gone leaves the list with the wastebasket', async ({ app }) => {
+      test('a speaker that is gone leaves the list with the wastebasket', async ({ app, mock }) => {
         const { page } = app;
         await settle(page, 10_000);
         await expectIcon(page.locator(`.box-remove[data-host="${GONE.host}"]`), 'TRASH');
         await shot(page, `gone-${layout}`);
+        // It asks first, and the yes takes the entry off the list.
+        await mock.set('RemoveSpeakerFromList', { value: 'removed' });
+        await page.locator(`.box-remove[data-host="${GONE.host}"]`).click();
+        await page.locator('#warnConfirm').click();
+        await mock.expectCalled('RemoveSpeakerFromList', { times: 1 });
+        await expect(page.locator(`.box-remove[data-host="${GONE.host}"]`)).toHaveCount(0);
       });
 
       test('a media server added by hand', async ({ app, mock }) => {
@@ -196,6 +202,11 @@ for (const ui2 of [false, true]) {
         await open(page, 'library');
         await expectIcon(page.locator('#libManualRemoveBtn'), 'TRASH');
         await shot(page, `library-${layout}`);
+        const udn = await page.locator('#libServerSelect').inputValue();
+        await mock.set('RemoveManualMediaServer', { value: null });
+        await page.locator('#libManualRemoveBtn').click();
+        await mock.expectCalled('RemoveManualMediaServer', { pred: (c) => c.args[0] === udn, times: 1 });
+        await expect(page.locator(`#libServerSelect option[value="${udn}"]`)).toHaveCount(0);
       });
     } else {
       test('an account on the Spotify page', async ({ app, mock }) => {
@@ -222,6 +233,7 @@ for (const ui2 of [false, true]) {
       }
       const x = page.locator('.alarms-chip-x');
       await expectIcon(x, 'TRASH');
+      await expect(x).toHaveAttribute('title', await x.getAttribute('aria-label'));
       await x.scrollIntoViewIfNeeded();
       await shot(page, `alarm-${layout}`);
     });

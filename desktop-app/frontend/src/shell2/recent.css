@@ -27,6 +27,8 @@ html.ui2 #view-recent .recent-sub { margin-bottom: var(--u-space-2); }
    (aria-pressed), the fill only repeats it. */
 html.ui2 #view-recent .rc-scope2 {
   display: inline-flex;
+  flex-wrap: wrap; /* a narrow window with large text: below one another */
+  max-width: 100%;
   align-items: center;
   gap: 0;
 }
@@ -54,7 +56,7 @@ html.ui2 #view-recent .rc-scope-btn:first-of-type {
   border-end-start-radius: var(--u-radius);
 }
 html.ui2 #view-recent .rc-scope-btn:last-of-type {
-  border-inline-start: 0;
+  margin-inline-start: -1px; /* one line between the two, also when they wrap */
   border-start-end-radius: var(--u-radius);
   border-end-end-radius: var(--u-radius);
 }

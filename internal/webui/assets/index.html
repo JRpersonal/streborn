@@ -885,7 +885,8 @@ a.btn:not(.active), select, .xfsel, .slotpick button { border-color:var(--ctl-ed
 .station.now .sname small { font-weight:400; }
 .station.now .sname::before { content:""; display:inline-block; width:14px; height:12px; margin-right:7px; background:linear-gradient(currentColor,currentColor) 0 100% / 3px 45% no-repeat, linear-gradient(currentColor,currentColor) 50% 100% / 3px 100% no-repeat, linear-gradient(currentColor,currentColor) 100% 100% / 3px 70% no-repeat; animation:nowbars .7s ease-in-out 12 alternate; }
 @keyframes nowbars { to { background-size:3px 100%, 3px 40%, 3px 95%; } }
-.station .btn.rec-del { min-width:44px; padding:8px; font-size:18px; line-height:1; color:var(--muted); }
+.station .btn.rec-del { min-width:44px; padding:8px; line-height:1; color:var(--muted); }
+.trash-ic { display:block; margin:0 auto; }
 /* A Recently played or Pandora row that can play is played with a tap on its
    name (discussions #1587 and #2796), like a favourite: the name is a button
    without a button's frame, as tall as a finger needs, its focus ring visible. */
@@ -981,6 +982,11 @@ img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:borde
 .fav-confirm .rec-q { flex:1 1 100%; text-align:start; overflow-wrap:anywhere; }
 .fav-confirm .rec-title { flex:1 1 100%; text-align:start; font-weight:600; overflow-wrap:anywhere; }
 .fav-confirm .rec-err { flex:1 1 100%; text-align:start; color:var(--muted); font-size:13px; }
+/* Why a tapped Recently played or Pandora row did not start (rowNote): a line
+   of its own at the end of that row. */
+.station .rec-err { flex:1 1 100%; margin-top:0; text-align:start; overflow-wrap:anywhere; }
+/* What stands under the finger has just changed (settle). */
+.settling, .settling * { pointer-events:none !important; }
 .recent-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; padding-top:10px; border-top:1px solid var(--line); }
 .recent-foot:empty { display:none; }
 .recent-foot .btn { min-height:44px; padding:8px 12px; font-size:13px; }
@@ -6890,7 +6896,7 @@ function pairMasterLink(d) {
 function showPairFollowerNotice(d) {
   var name = d.masterName || d.masterIP || d.pairName || d.master || '';
   var card = document.getElementById('moveCard');
-  if (typeof showTab === 'function') showTab('Play');
+  if (typeof showListen === 'function') showListen();
   setNow(T.cantStart, '');
   if (!card) { setNow(T.cantStart, fmt(T.pairFollowPlay, { name: name })); return; }
   card.innerHTML = '';
@@ -6924,6 +6930,7 @@ function showPairFollowerNotice(d) {
 // (the stereo follower notice), so the caller shows its own message only for
 // everything else.
 async function postPlay(path, body) {
+  rowNoteClear();
   var r = await apiDetail(path, 'POST', body);
   if (r.ok) return { ok: true, handled: false, status: r.status, data: r.data };
   if (r.status === 409 && isPairFollowerRefusal(r.data)) {
@@ -6938,6 +6945,7 @@ async function postPlay(path, body) {
 }
 
 async function playSlot(n, tile, name) {
+  rowNoteClear();
   setLit(n);
   hideMoveOffer();
   setNow((name ? T.starting + ' ' + name : T.starting), T.pleaseWait);
@@ -8894,6 +8902,24 @@ function showTab(name) {
   // per visit to the tab; the agent looks at sysfs when asked, no poll.
   if (name === 'Browse') loadBrowseServers().catch(function(){});
 }
+// settle lets el take no touch or click for 400 ms: a tap has just put
+// something else under the finger, and the second half of a double tap would hit
+// that. Scrolling, the keyboard and a screen reader work at once.
+function settle(el) {
+  if (!el) return;
+  el.classList.add('settling');
+  clearTimeout(el.settleTimer);
+  el.settleTimer = setTimeout(function(){ el.classList.remove('settling'); }, 400);
+}
+// showListen opens the Listen tab for a start that has just gone through (or
+// was refused with a card there). A key or Next may now stand under the finger
+// and would replace the station just chosen, so the tab settles first. Opened
+// from the tab bar it takes a tap at once.
+function showListen() {
+  var pan = document.getElementById('panelPlay'), was = pan.hidden;
+  showTab('Play');
+  if (was) settle(pan);
+}
 (function wireTabs(){
   TAB_IDS.forEach(function(t){
     var b = document.getElementById('tab' + t);
@@ -9902,7 +9928,7 @@ function renderResults() {
     bPlay.className = 'btn'; bPlay.type = 'button';
     bPlay.setAttribute('aria-label', T.play + ': ' + (st.name || ''));
     setPlayIcon(bPlay);
-    bPlay.addEventListener('click', function(){ playStation(idx, bPlay); });
+    bPlay.addEventListener('click', function(){ startLock(st.stationuuid || url, function(){ return playStation(idx, bPlay); }); });
     btns.appendChild(bPlay);
     var bSave = document.createElement('button');
     bSave.className = 'btn fill'; bSave.type = 'button';
@@ -10219,7 +10245,7 @@ async function searchLibrary(q, field) {
       ? fmt(T.libPlayFrom, { title: it.title || '', server: it.server })
       : T.play + ': ' + (it.title || ''));
     setPlayIcon(bPlay);
-    bPlay.addEventListener('click', function(){ playLibTrack(idx, bPlay); });
+    bPlay.addEventListener('click', function(){ startLock('lib:' + it.url, function(){ return playLibTrack(idx, bPlay); }); });
     stationBtns(row).appendChild(bPlay);
     box.appendChild(row);
   });
@@ -10247,7 +10273,7 @@ async function playLibTrack(idx, btn) {
     artist: it.artist || '',
     album: it.album || ''
   });
-  if (res.ok) { forgetStationPlay(); showTab('Play'); setNow(T.starting + ' ' + (it.title || ''), T.pleaseWait); setTimeout(refreshStatus, 1500); setTimeout(refreshStatus, 3500); }
+  if (res.ok) { forgetStationPlay(); showListen(); setNow(T.starting + ' ' + (it.title || ''), T.pleaseWait); setTimeout(refreshStatus, 1500); setTimeout(refreshStatus, 3500); }
   else if (!res.handled) { searchMsg(libPlayRefusal(res) || findFail(res), true); }
 }
 
@@ -10412,7 +10438,7 @@ function renderFavRow(row, st, i, confirming, err) {
     nm.textContent = st.name || '?';
     b.appendChild(nm);
     b.title = st.name || '';
-    b.addEventListener('click', function () { if (favEdit) favSelect(st, i); else playFavorite(i, b); });
+    b.addEventListener('click', function () { if (favEdit) favSelect(st, i); else startLock(favKey(st), function () { return playFavorite(i, b); }); });
     row.appendChild(b);
     // The selected row carries the arrows in place of its star.
     if (sel) { row.appendChild(favArrowButton(st, i, -1)); row.appendChild(favArrowButton(st, i, 1)); return; }
@@ -10942,7 +10968,7 @@ function renderPandora() {
   pandoraStations.forEach(function (st) {
     var row = document.createElement('div'); row.className = 'station';
     row.appendChild(presetArtImg(presetArtCands({ art: st.art || '' }), st.name || st.itemName));
-    row.appendChild(rowName(st.name || st.itemName || st.location, function (btn) { startPandora(st, btn); }));
+    row.appendChild(rowName(st.name || st.itemName || st.location, function (btn, say) { return startPandora(st, btn, say); }, 'pandora:' + st.location));
     stationBtns(row).appendChild(pandoraStar(st, row));
     box.appendChild(row);
   });
@@ -11015,18 +11041,24 @@ async function loadPandora() {
   renderPandora();
 }
 
-/* Shared by the Pandora list and a Pandora row in Recently played (#1101). */
-async function startPandora(st, btn) {
+/* Shared by the Pandora list, a Pandora row in Recently played (#1101) and a
+   Pandora favourite. say is a row's own line (startOnce); a favourite has no
+   room for one and uses the line at the top of the Find tab. */
+async function startPandora(st, btn, say) {
   press(btn);
-  var res = await postPlay('/api/pandora/play', { location: st.location, name: st.name || '', type: st.type || '' });
+  if (!say) say = topSay();
+  var name = st.name || st.itemName || '';
+  var res = await postPlay('/api/pandora/play', { location: st.location, name: name, type: st.type || '' });
   if (res.ok) {
     forgetStationPlay();
-    showTab('Play');
-    setNow(T.starting + ' ' + (st.name || ''), T.pleaseWait);
+    showListen();
+    setNow(T.starting + ' ' + name, T.pleaseWait);
     setTimeout(refreshStatus, 1500);
     setTimeout(refreshStatus, 3500);
-  } else if (!res.handled) {
-    searchMsg(findFail(res), true);
+  } else if (!isPairFollowerRefusal(res.data)) {
+    // That refusal opens the Listen tab with its own card; a broken pair's
+    // card stands there too, out of sight from a list on the Find tab.
+    say(res.handled ? T.pairBroken : findFail(res));
   }
 }
 
@@ -11114,7 +11146,7 @@ function sxmRenderList() {
     var bPlay = document.createElement('button'); bPlay.className = 'btn'; bPlay.type = 'button';
     bPlay.setAttribute('aria-label', T.play + ': ' + (st.name || ''));
     setPlayIcon(bPlay);
-    bPlay.addEventListener('click', function () { sxmPlay(idx, bPlay); });
+    bPlay.addEventListener('click', function () { startLock('sxm:' + st.id, function () { return sxmPlay(idx, bPlay); }); });
     btns.appendChild(bPlay);
     box.appendChild(row);
   });
@@ -11194,7 +11226,7 @@ async function sxmPlay(idx, btn) {
   var res = await postPlay('/api/play', { url: r.data.streamURL, title: title });
   if (res.ok) {
     sxmMsg('', false);
-    showTab('Play');
+    showListen();
     setNow(T.starting + ' ' + title, T.pleaseWait);
     setTimeout(refreshStatus, 1500);
     setTimeout(refreshStatus, 3500);
@@ -11260,15 +11292,14 @@ async function playFavorite(idx, btn) {
   if (!st) return;
   // A Pandora favourite plays like its row in the Pandora list (#1663).
   if (isPandoraFav(st)) {
-    startPandora({ location: st.location, name: st.name || '', type: st.itemType || '' }, btn);
-    return;
+    return startPandora({ location: st.location, name: st.name || '', type: st.itemType || '' }, btn);
   }
   press(btn);
   if (isLibraryFav(st)) {
     var lr = await playLibraryFav(st);
     if (lr.ok) {
       forgetStationPlay();
-      showTab('Play');
+      showListen();
       setNow(T.starting + ' ' + (st.name || ''), T.pleaseWait);
       setTimeout(refreshStatus, 1500);
       setTimeout(refreshStatus, 3500);
@@ -11288,7 +11319,7 @@ async function playFavorite(idx, btn) {
   });
   if (res.ok) {
     noteStationPlay(st);
-    showTab('Play');
+    showListen();
     setNow(T.starting + ' ' + (st.name || ''), T.pleaseWait);
     setTimeout(refreshStatus, 1500);
     setTimeout(refreshStatus, 3500);
@@ -11313,7 +11344,7 @@ async function playStation(idx, btn) {
   if (res.ok) {
     // Remembered so a hold on a key can save it: see stationStillPlaying.
     noteStationPlay(st);
-    showTab('Play'); setNow(T.starting + ' ' + (st.name || ''), T.pleaseWait);
+    showListen(); setNow(T.starting + ' ' + (st.name || ''), T.pleaseWait);
     setTimeout(refreshStatus, 1500); setTimeout(refreshStatus, 3500);
   }
   else if (!res.handled) { searchMsg(findFail(res), true); }
@@ -11837,11 +11868,15 @@ function alarmRunEnd(iso) {
   } catch (e) { return String(iso); }
 }
 
+// TRASH_ICON takes a saved entry off a list, the desktop app's drawing. The
+// cross only closes, dismisses, or takes a speaker out of a group.
+var TRASH_ICON = '<svg class="trash-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>';
+
 // The runs whose single days are open, by their first day.
 var alarmOpenRuns = {};
 
 function alarmSkipChip(label, from, to, inner, extra) {
-  // A chip of its own rather than a .btn: the date and its remove cross
+  // A chip of its own rather than a .btn: the date and its wastebasket
   // have to stay side by side, which the button's own layout does not keep.
   // Only a date wider than the card breaks, inside the chip.
   return '<span style="display:inline-flex;align-items:center;gap:2px;' +
@@ -11851,7 +11886,7 @@ function alarmSkipChip(label, from, to, inner, extra) {
     (inner || escapeHtml(label)) +
     '<button type="button" data-skip-del="' + escapeHtml(from) + '" data-skip-del-to="' + escapeHtml(to) + '" aria-label="' +
       escapeHtml(T.alarmSkipRemove + ' ' + label) +
-      '" style="min-height:44px;min-width:44px;padding:0;border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer">&times;</button>' +
+      '" style="min-height:44px;min-width:44px;padding:0;border:0;background:none;color:inherit;line-height:1;cursor:pointer">' + TRASH_ICON + '</button>' +
   '</span>';
 }
 
@@ -11937,7 +11972,7 @@ function wireAlarmSkip(root) {
         var kept = list.filter(function(d) { return d < from || d > to; });
         if (kept.length === list.length) return false;
         doc.skipDates = kept;
-      });
+      }).then(function(){ settle(root); }); // the next day may stand here now
     });
   });
 }
@@ -14309,10 +14344,11 @@ function renderSavedSongs() {
 }
 async function ssRowAction(act, x, btn) {
   if (act === 'copy') { if (await ssCopy(ssLabel(x))) ssStatus(escapeHtml(T.ssCopied)); return; }
-  if (act === 'play') { press(btn); await postPlay('/api/play', { url: x.url, title: x.title || '', icon: x.art || '', mime: x.mime || '', duration_sec: x.durationSec || 0, artist: x.artist || '', album: x.album || '' }); return; }
+  if (act === 'play') { startLock('lib:' + x.url, function(){ press(btn); return postPlay('/api/play', { url: x.url, title: x.title || '', icon: x.art || '', mime: x.mime || '', duration_sec: x.durationSec || 0, artist: x.artist || '', album: x.album || '' }); }); return; }
   if (act === 'remove') {
     ssData.songs = ssData.songs.filter(function(y){ return y.id !== x.id; });
     renderSavedSongs(); ssPaintThumbs();
+    settle(document.getElementById('savedSongsCard'));
     var ok = await fetch('/api/saved-songs?id=' + encodeURIComponent(x.id), { method: 'DELETE' }).then(function(r){ return r.ok; }, function(){ return false; });
     if (!ok) { ssStatus(escapeHtml(fmt(T.ssFailed, { error: '' }))); loadSavedSongs(); return; }
     if (ssUndoTimer) clearTimeout(ssUndoTimer);
@@ -14412,7 +14448,7 @@ function ssPaintThumbs() {
 // The player's 👍 or heart: shown while a song plays, unless the switch in the
 // Saved songs card turned it off (discussion #2796). The same switch takes the
 // 👍 and the Spotify search off the Recently played rows (html.ss-off), so a
-// row is down to its name, its star and the x. The choice stays on this phone,
+// row is down to its name, its star and the wastebasket. The choice stays on this phone,
 // like the theme; the list of saved songs is not touched by it.
 var ssNowSong = null;
 var SS_NOW_OFF_KEY = 'str.ssNowOff';
@@ -14512,7 +14548,7 @@ async function loadRecent() {
   /* A row whose content did not change stays the very element it was. The
      list is read again on every song change and twice while the page opens,
      and it used to be drawn from scratch each time: a tap that landed on Play
-     or x in that moment hit a row that was gone, an open "Clear the list?"
+     or Remove in that moment hit a row that was gone, an open "Clear the list?"
      question snapped shut and an open star question vanished. Now only a
      changed row is drawn again. The signature holds everything a row shows or
      its buttons send, its position included (Play replays recentCards[idx]). */
@@ -14545,18 +14581,20 @@ async function loadRecent() {
 // and #2796); the name is then a real button, so the keyboard and a screen
 // reader get it too. A row that cannot play (play is null) keeps a plain name
 // and does not look tappable. A tap that turns into a scroll is no click, so
-// scrolling the list never starts anything.
-function rowName(text, play) {
+// scrolling the list never starts anything. key names the station, also after
+// the list was drawn again (startOnce).
+function rowName(text, play, key) {
   var nm = document.createElement(play ? 'button' : 'div');
   nm.className = play ? 'sname rec-play' : 'sname';
   if (play) {
     nm.type = 'button';
+    nm.dataset.start = key;
     // The word is read first and is part of the button's name, with the
     // visible name and song after it (a name that left the visible text out
     // fails axe's label-content-name-mismatch).
     var pw = document.createElement('span'); pw.className = 'vh'; pw.textContent = T.play + ': ';
     nm.appendChild(pw);
-    nm.addEventListener('click', function(){ play(nm); });
+    nm.addEventListener('click', function(){ startOnce(nm, play, key); });
   }
   var nmT = document.createElement('span');
   nmT.textContent = text;
@@ -14564,13 +14602,82 @@ function rowName(text, play) {
   nm.appendChild(nmT);
   return nm;
 }
+// startLock runs a start and ignores further taps on the same station, track or
+// folder (key) until it has answered, so a double tap sends one start. play
+// returns the start's promise. The 600 ms (as long as press shows) cover a
+// second tap that comes after a quick answer; the 30 s free an entry whose
+// answer never comes. The lock is kept under the key, not on the button: a list
+// drawn again meanwhile has new buttons.
+// Another entry stays free: a wrong tap is corrected at once. From then on a row
+// tapped before says no more that it failed.
+// startOnce is that for a Recently played or Pandora row: its play gets the
+// button and say(text), which writes into the station's row.
+var rowStarts = {}, rowLast = null, rowNoteEl = null;
+async function startOnce(btn, play, key) {
+  if (rowStarts[key]) return;
+  var run = {};
+  var row = btn.closest('.station'), list = row.parentNode, same = sameView(row);
+  var say = function(text){
+    if (rowLast !== run) return;
+    var now = Array.prototype.filter.call(list.querySelectorAll('.rec-play'), function(b){ return b.dataset.start === key; })[0];
+    rowNote(now ? now.closest('.station') : row, text, same);
+  };
+  await startLock(key, function(){ return play(btn, say); }, run);
+}
+async function startLock(key, play, run) {
+  if (rowStarts[key]) return;
+  rowStarts[key] = rowLast = run || {};
+  var after = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
+  try { await Promise.all([Promise.race([play(), after(30000)]), after(600)]); }
+  finally { delete rowStarts[key]; }
+}
+// rowNote says in the tapped row why it did not start, scrolled clear of the
+// tab bar when the user still looks at that place. The message line at the top
+// of the Find tab is out of sight from a long list. There is one such line at a
+// time, and every new start, a key's or a favourite's too, takes it away
+// (postPlay, playSlot).
+function rowNote(row, text, same) {
+  rowNoteClear();
+  var m = document.createElement('div'); m.className = 'msg bad rec-err'; m.setAttribute('role', 'status');
+  var reveal = same(row);
+  row.appendChild(m);
+  m.textContent = text;
+  rowNoteEl = m;
+  if (reveal) favReveal(m);
+}
+function rowNoteClear() {
+  if (rowNoteEl) rowNoteEl.remove();
+  rowNoteEl = null;
+}
+// topSay is say for a favourite: the line at the top of the Find tab, scrolled
+// into view under the same condition.
+function topSay() {
+  var list = document.getElementById('favResults'), same = sameView(list);
+  return function(text){
+    var reveal = same(list);
+    searchMsg(text, true);
+    if (reveal) favReveal(document.getElementById('searchMsg'));
+  };
+}
+// sameView notes where el stands on the screen. The function it returns says
+// whether el (or what took its place) is on the open tab and the user has not
+// scrolled since. The page's own changes above el move only one of the two
+// measures: the scroll position where the browser keeps el in place, el where it
+// does not.
+function sameView(el) {
+  var y = window.scrollY, top = el.getBoundingClientRect().top;
+  return function(now){
+    return now.getClientRects().length > 0
+      && (Math.abs(window.scrollY - y) < 2 || Math.abs(now.getBoundingClientRect().top - top) < 2);
+  };
+}
 // recentRow draws one Recently played row: the name, the line under it and the
 // buttons. acct is what the row may print about the Spotify account, spSlot the
 // key a Spotify card replays from (0: none).
 function recentRow(e, idx, acct, spSlot) {
   var row = document.createElement('div'); row.className = 'station'; row.dataset.idx = String(idx);
   var play = recentPlayFor(e, idx, spSlot);
-  var nm = rowName(e.cardName || e.cardURL || '', play);
+  var nm = rowName(e.cardName || e.cardURL || '', play, e.cardKey);
   // The name stops after two lines (#1783); the line under it stays whole.
   nm.lastChild.className = 'clamp2';
   var sub = document.createElement('small');
@@ -14608,13 +14715,13 @@ function recentRow(e, idx, acct, spSlot) {
     btns.appendChild(tb);
   }
   /* Remove this station from the list, the same call the desktop app's
-     per-card x makes. This is the only control here that touches the list;
+     per-card wastebasket makes. This is the only control here that touches the list;
      the star above never does (#1339). */
   var db = document.createElement('button');
   db.className = 'btn rec-del'; db.type = 'button';
   db.setAttribute('aria-label', (T.recDel || 'Remove from the list') + ': ' + (e.cardName || ''));
   db.title = T.recDel || 'Remove from the list';
-  db.innerHTML = '&times;';
+  db.innerHTML = TRASH_ICON;
   db.addEventListener('click', function(){ deleteRecent(e, db); });
   btns.appendChild(db);
   return row;
@@ -14631,9 +14738,9 @@ function recentRow(e, idx, acct, spSlot) {
 // by the speaker's own Pandora client, the same call the Pandora list makes
 // (#1101).
 function recentPlayFor(e, idx, spSlot) {
-  if (spSlot) return function(btn){ press(btn); playSlot(spSlot, null, e.cardName || ''); setTimeout(loadRecent, 4000); };
-  if (e.source === 'pandora' && e.cardURL) return function(btn){ startPandora({ location: e.cardURL, name: e.cardName || '', type: e.itemType || '' }, btn); setTimeout(loadRecent, 4000); };
-  if ((e.source === 'radio' || e.source === 'upnp') && e.cardURL && e.cardURL.indexOf('http') === 0) return function(btn){ playRecent(idx, btn); };
+  if (spSlot) return function(btn){ press(btn); setTimeout(loadRecent, 4000); return playSlot(spSlot, null, e.cardName || ''); };
+  if (e.source === 'pandora' && e.cardURL) return function(btn, say){ setTimeout(loadRecent, 4000); return startPandora({ location: e.cardURL, name: e.cardName || '', type: e.itemType || '' }, btn, say); };
+  if ((e.source === 'radio' || e.source === 'upnp') && e.cardURL && e.cardURL.indexOf('http') === 0) return function(btn, say){ return playRecent(idx, btn, say); };
   return null;
 }
 // favForRecent finds the favourite a Recently played card stands for. The
@@ -14700,6 +14807,8 @@ async function deleteRecent(e, btn) {
     return;
   }
   await loadRecent();
+  // The next row has moved up to where this one was.
+  settle(document.getElementById('recentCard'));
 }
 // renderRecentFoot paints the "clear the list" control under the rows. The
 // confirmation is inline (two buttons in place of one), never a browser
@@ -14742,7 +14851,7 @@ function renderRecentFoot(confirming, err) {
   foot.appendChild(yes);
   no.focus();
 }
-async function playRecent(idx, btn) {
+async function playRecent(idx, btn, say) {
   var e = recentCards[idx];
   if (!e) return;
   press(btn);
@@ -14796,8 +14905,12 @@ async function playRecent(idx, btn) {
     ok = r.ok;
   }
   /* A library file whose music server is off is refused by the agent; say
-     which server instead of doing nothing (#1871). */
-  if (!ok && r && !r.handled && libPlayRefusal(r)) showPlayNotice(libPlayRefusal(r));
+     which server instead of doing nothing (#1871). Any other failure is said
+     in the row. */
+  if (!ok && !r.handled) {
+    if (libPlayRefusal(r)) showPlayNotice(libPlayRefusal(r));
+    else say(findFail(r));
+  }
   if (ok) { forgetStationPlay(); setNow(T.starting + ' ' + (e.cardName || ''), T.pleaseWait); setTimeout(refreshStatus, 1500); setTimeout(loadRecent, 4000); }
 }
 
@@ -15055,7 +15168,7 @@ function renderBrowseList() {
     tree.className = 'btn'; tree.type = 'button'; tree.id = 'btnBrowseTree';
     tree.style.width = '100%'; tree.style.margin = '4px 0 2px';
     tree.textContent = T.brPlayAll;
-    tree.addEventListener('click', function(){ playBrowseTree(tree); });
+    tree.addEventListener('click', function(){ startLock(folderCardKey(brStack[brStack.length-1]), function(){ return playBrowseTree(tree); }); });
     list.appendChild(tree);
     var hint = document.createElement('div');
     hint.className = 'sum'; hint.style.margin = '0 0 8px';
@@ -15096,7 +15209,7 @@ function renderBrowseList() {
     all.className = 'btn'; all.type = 'button';
     all.style.width = '100%'; all.style.margin = '4px 0 8px';
     all.textContent = T.brPlayAll;
-    all.addEventListener('click', function(){ playBrowseFolder(ord.tracks, all); });
+    all.addEventListener('click', function(){ startLock(folderCardKey(brStack[brStack.length-1], ord.tracks[0].url), function(){ return playBrowseFolder(ord.tracks, all); }); });
     list.appendChild(all);
   }
   ord.tracks.forEach(function(it){
@@ -15116,8 +15229,10 @@ function renderBrowseList() {
        next and previous keep going through it (#2250), like From here in the
        desktop Library. A lone track still plays on its own. */
     b.addEventListener('click', function(){
-      if (ord.tracks.length > 1) playBrowseFolder(ord.tracks, b, it);
-      else playBrowseTrack(it, b);
+      startLock('lib:' + it.url, function(){
+        if (ord.tracks.length > 1) return playBrowseFolder(ord.tracks, b, it);
+        return playBrowseTrack(it, b);
+      });
     });
     stationBtns(row).appendChild(b);
     list.appendChild(row);
@@ -15161,7 +15276,7 @@ async function playBrowseFolder(tracks, btn, from) {
        here, on this tab, the way a cut folder says so. */
     var skipped = (res.data && res.data.skippedHiRes) || 0;
     if (skipped) browseMsgSet(fmt(T.usbHiResSkipped, { n: skipped }));
-    else showTab('Play');
+    else showListen();
     setNow(T.starting + ' ' + (items[start].title || ''), T.pleaseWait); setTimeout(refreshStatus, 1500); setTimeout(refreshStatus, 3500); setTimeout(loadRecent, 4000);
   }
   else if (!res.handled) { browseMsgSet(libPlayRefusal(res) || T.cantStart); }
@@ -15198,7 +15313,7 @@ async function playBrowseTree(btn) {
     /* A cut queue says so here and stays on this tab; a whole one moves to
        Play like every other folder start. */
     browseTreeMsg(notes.join(' '));
-    if (!notes.length) showTab('Play');
+    if (!notes.length) showListen();
     return;
   }
   if (d.code === 'folder-empty') { browseTreeMsg(T.brTreeEmpty); return; }
@@ -15214,7 +15329,7 @@ async function playBrowseTrack(it, btn) {
     duration_sec: it.durationSec || 0,
     artist: it.artist || '', album: it.album || ''
   });
-  if (res.ok) { forgetStationPlay(); showTab('Play'); setNow(T.starting + ' ' + (it.title || ''), T.pleaseWait); setTimeout(refreshStatus, 1500); setTimeout(refreshStatus, 3500); setTimeout(loadRecent, 4000); }
+  if (res.ok) { forgetStationPlay(); showListen(); setNow(T.starting + ' ' + (it.title || ''), T.pleaseWait); setTimeout(refreshStatus, 1500); setTimeout(refreshStatus, 3500); setTimeout(loadRecent, 4000); }
   else if (!res.handled) { browseMsgSet(libPlayRefusal(res) || T.cantStart); }
 }
 (function wireBrowseBack(){

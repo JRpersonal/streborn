@@ -782,7 +782,7 @@ func installPersonStep(code string, t PlanTarget) string {
 	switch code {
 	case "firmware-too-old":
 		return fmt.Sprintf("%s needs a newer Bose firmware before STR can be installed. Run \"strctl plan firmware --only %s\" or follow %s.", t.Name, t.Host, firmwareGuideURL)
-	case "control-unresponsive", "install-window-closed", "not-back-after-restart", "speaker-starting", "restarting-after-unlock":
+	case "control-unresponsive", "install-window-closed", "not-back-after-restart", "speaker-starting", "restarting-after-unlock", "speaker-did-not-restart":
 		return fmt.Sprintf("Unplug %s for ten seconds, plug it back in, wait two minutes, then run \"strctl install --yes --only %s\" again.", t.Name, t.Host)
 	case "speaker-not-set-up", speakerSetupWiFiCode:
 		return fmt.Sprintf("%s is not set up on the home Wi-Fi yet. Set it up with the Bose SoundTouch app first, then run strctl again.", t.Name)
