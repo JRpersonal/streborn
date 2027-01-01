@@ -143,6 +143,11 @@ func (s *Server) runStuckBufRescue(earlyAttach time.Time) {
 	if !early {
 		time.Sleep(s.stuckBufDur(stuckBufRecheck))
 	}
+	// A skip pressed meanwhile makes a speaker buffer too, and looks after it
+	// itself: judge the state it leaves behind.
+	for end := time.Now().Add(30 * time.Second); s.spotifySkipsOpen.Load() > 0 && time.Now().Before(end); {
+		time.Sleep(250 * time.Millisecond)
+	}
 	if s.clipHoldsSpeaker() {
 		s.logger.Info("spotify stuck buffering: an announcement or the game has the speaker, leaving it", "slot", slot)
 		return

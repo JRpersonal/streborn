@@ -145,9 +145,13 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 		// cold path below is the only thing that can rebuild the queue.
 		sctx, scancel := context.WithTimeout(ctx, 3*time.Second)
 		_, _, _, hasTrack := m.liveNowPlaying(sctx)
+		// An engine still fetching the song skipped to names no track either.
+		// STR's recovery after a skip has to keep that song, and the full
+		// recall replaced it with another one.
+		loading := !hasTrack && recallintent.KeepTrack(ctx) && m.engineLoadingSong(sctx)
 		scancel()
-		if hasTrack {
-			return m.replayWarm(ctx, uri, opts, seq)
+		if hasTrack || loading {
+			return m.replayWarm(ctx, uri, opts, seq, loading)
 		}
 		m.logger.Info("spotify: the engine holds no track (session transferred away?), taking the full recall instead of the fast path")
 	}
@@ -510,6 +514,18 @@ func (m *Manager) readEngineStatus(ctx context.Context) (engineStatus, bool) {
 	return st, true
 }
 
+// engineLoadingSong reports whether the engine holds no track because it is
+// still loading one, unlike an engine whose session Spotify moved away.
+func (m *Manager) engineLoadingSong(ctx context.Context) bool {
+	st, ok := m.readEngineStatus(ctx)
+	if !ok || st.Buffering == nil || !*st.Buffering {
+		return false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return !m.lastTransferAwayAt.After(m.lastLoadCommitAt)
+}
+
 // confirmRecallPlaying checks that the engine really plays after a recall's
 // resume, and resumes again (at most recallResumeRetries times) when it does
 // not. The engine loads tracks off its player loop: a resume can land before
@@ -643,7 +659,10 @@ func (m *Manager) confirmRecallPlaying(uri string, opts PlayOptions, seq uint64,
 // an armed cut would drop the live audio) and just ensure shuffle is off and
 // playback runs. Deliberate semantics change: re-pressing an already-playing
 // resume preset no longer restarts the current track from 0:00.
-func (m *Manager) replayWarm(ctx context.Context, uri string, opts PlayOptions, seq uint64) error {
+//
+// loading says the song to keep is still being fetched: its boundary is yet to
+// come, so the cut a skip armed for it stays.
+func (m *Manager) replayWarm(ctx context.Context, uri string, opts PlayOptions, seq uint64, loading bool) error {
 	since := time.Now()
 	m.setRecallStage(seq, recallStarting)
 	// Same bookkeeping as the cold path: retarget the resume tracker and drop
@@ -661,8 +680,10 @@ func (m *Manager) replayWarm(ctx context.Context, uri string, opts PlayOptions, 
 		// STR's own recall after a skip (webui spotifyRecoverAfterSkip): the
 		// listener just picked this track with Next or Back, so it stays. No
 		// reshuffle either, that would also move off it.
-		m.clearSkipCut()
-		m.logger.Info("spotify: warm recall keeps the playing track (STR's recovery after a skip, not a key press)", "uri", uri)
+		if !loading {
+			m.clearSkipCut()
+		}
+		m.logger.Info("spotify: warm recall keeps the playing track (STR's recovery after a skip, not a key press)", "uri", uri, "stillLoading", loading)
 	} else if opts.Shuffle {
 		_ = m.apiPost(ctx, "/player/shuffle_context", `{"shuffle_context":false}`)
 		_ = m.apiPost(ctx, "/player/shuffle_context", `{"shuffle_context":true}`)
@@ -691,7 +712,7 @@ func (m *Manager) replayWarm(ctx context.Context, uri string, opts PlayOptions, 
 			skipped = true
 		}
 	}
-	if !skipped {
+	if !skipped && !loading {
 		m.setRecallStage(seq, recallDone) // the song goes on, no boundary is coming
 	}
 	// The fast path exists to skip the cold staging, and it skipped this with

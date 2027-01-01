@@ -982,6 +982,25 @@ Where the time of a re-point goes: `spotify: speaker pointed at the stream`
 `upnp: the speaker took a stream` (`setURIms`, `playMs`, one per push). Gaps of
 the engine from 2 s on have a line too, `spotify: a gap in the engine's audio`.
 
+### The drop recovery leaves a skip alone (`webui/resume_standby.go`)
+
+A remote key makes the speaker let go of the stream, and the drop recovery
+(`maybeRePush`) is armed by that like by any dropout. Its decision was made on
+readings up to 1.2 s old: a Portable (2027-01-01) was re-attached 20 ms after
+its play state was read as idle, the key was recalled over it, and the new song
+gave way to another one after some 8 s (two of eight skips). Now everything is
+checked right before the recall. While a skip is under way
+(`spotifySkipsOpen`, from the press until `spotifyRecoverAfterSkip` is done) or
+the speaker has held the stream again for less than 10 s, the recovery looks
+again every 2 s (`re-push: not recalling now, looking again shortly`, with
+`why`). A speaker that stays silent is recalled after that. A recovery armed by
+an older drop also gives a newer one its own 2 s first.
+
+The engine names no track in `/status` while it fetches the song skipped to
+(`buffering` is set), which is not an engine whose session moved away: the
+skip's own recovery keeps that song (`engineLoadingSong`) instead of loading
+the playlist again.
+
 ### Pause and resume from STR keep the song's place (`pausekeep.go`)
 
 Field case (Portable, 2026-12-04): a Spotify preset paused in the app at about
