@@ -471,6 +471,7 @@
   "controls.unmute": "Увімкнути звук",
   "controls.volumeUp": "Гучніше",
   "controls.volumeWheelHint": "Клацніть повзунок, потім прокручуйте, щоб регулювати гучність",
+  "controls.volumeNoAnswer": "{{name}} не відповідає вчасно, тому гучність там не змінилася. Натисніть ще раз за мить.",
   "controls.volumeValTitle": "Гучність {{n}} зі 100",
   "controls.pairVolumeLabel": "Гучність {{name}}, обидва динаміки разом",
   "controls.pairVolumeTitle": "Регулює обидва динаміки {{name}} разом і зберігає їхній баланс",

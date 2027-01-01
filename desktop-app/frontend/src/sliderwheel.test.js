@@ -309,16 +309,16 @@ describe('who uses it', () => {
 
   it('the classic Music slider steps and paces its wheel with the shared definitions', () => {
     const vol = fileSource('views/music/volume.js');
-    expect(vol).toContain('const next = steppedValue(musicVolEl, delta);');
+    expect(vol).toContain('stepVolume(e.deltaY < 0 ? 1 : -1);');
     expect(vol).toContain('if (now - volWheelAt < WHEEL_MIN_STEP_MS) return;');
     // No second clamp or rate of its own that could drift from sliderwheel.js.
     expect(vol).not.toMatch(/Math\.min\(100, cur \+ delta\)/);
     expect(vol).not.toMatch(/volWheelAt < \d/);
   });
 
-  it('the group sliders hold the poll off and take their baseline as for a drag', () => {
+  it('the group sliders hold the poll off as for a drag', () => {
     const group = fileSource('views/music/group.js');
-    expect(group).toMatch(/vol\.addEventListener\(WHEEL_START, \(\) => \{\s*beginGroupDrag\(vol\);\s*captureGroupBaseline/);
+    expect(group).toMatch(/vol\.addEventListener\(WHEEL_START, \(\) => beginGroupDrag\(vol\)\)/);
     expect(group).toContain('el.addEventListener(WHEEL_END, () => endGroupDrag(el))');
   });
 });

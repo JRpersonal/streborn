@@ -31,7 +31,8 @@ import {
   readBoxBalanceInfo,
   writeBoxBalance,
 } from '../../api.js';
-import { setSpeakerVolume } from '../../speakervolume.js';
+import { setSpeakerVolume, speakerLevels } from '../../speakervolume.js';
+import { WHEEL_END, WHEEL_START } from '../../sliderwheel.js';
 import { deps, withButtonPending, wireCombobox, formatRel, reportError, reportDone, reportWarn, settingsBoxLabel } from './shared.js';
 import { saveBoxLanguage } from '../../boxlanguage.js';
 import { sanitizeSpeakerName } from '../../speakername.js';
@@ -277,15 +278,7 @@ export function wireBasicsSections(ctx) {
       deps.renderBoxSelect();
     } catch (e) { reportError('boxNameSave', e); }
   });
-  $('boxVolume').oninput = () => {
-    holdUnderCeiling($('boxVolume'));
-    $('boxVolumeVal').textContent = $('boxVolume').value;
-    throttledSetVolume(box.host, box.port, parseInt($('boxVolume').value, 10));
-  };
-  $('boxVolume').onchange = () => {
-    holdUnderCeiling($('boxVolume'));
-    throttledSetVolume(box.host, box.port, parseInt($('boxVolume').value, 10));
-  };
+  wireVolumeSlider($('boxVolume'), box);
   $('boxBass').oninput = () => {
     $('boxBassVal').textContent = formatRel($('boxBass').value);
     const rel = parseInt($('boxBass').value, 10);
@@ -312,6 +305,53 @@ export function wireBasicsSections(ctx) {
     } catch (e) { reportError('boxBassReset', e); }
   };
 }
+
+// wireVolumeSlider moves the speaker with its volume slider, and the slider with
+// the speaker. Under the pointer it says a level outright; a key or a wheel notch
+// down is a press on minus and starts from where the speaker is (speakerlevels.js).
+function wireVolumeSlider(slider, box) {
+  slider.dataset.host = box.host;
+  slider.dataset.at = slider.value;
+  const move = () => {
+    holdUnderCeiling(slider);
+    $('boxVolumeVal').textContent = slider.value;
+    const from = Number(slider.dataset.at);
+    const to = parseInt(slider.value, 10);
+    if (to === from && slider.dataset.held !== 'pointer') return;
+    slider.dataset.at = String(to);
+    speakerLevels.slide(box, from, to, {
+      pointer: slider.dataset.held === 'pointer',
+      still: () => slider.isConnected,
+    });
+  };
+  slider.oninput = move;
+  slider.onchange = move;
+  const letGo = () => {
+    window.removeEventListener('pointerup', letGo);
+    window.removeEventListener('pointercancel', letGo);
+    delete slider.dataset.held;
+    followVolume(box.host);
+  };
+  slider.addEventListener('pointerdown', () => {
+    slider.dataset.held = 'pointer';
+    window.addEventListener('pointerup', letGo);
+    window.addEventListener('pointercancel', letGo);
+  });
+  slider.addEventListener(WHEEL_START, () => { slider.dataset.held = 'wheel'; });
+  slider.addEventListener(WHEEL_END, letGo);
+}
+
+// followVolume puts the slider where its speaker is, but while it is held.
+function followVolume(host) {
+  const slider = document.getElementById('boxVolume');
+  const v = speakerLevels.level(host);
+  if (!slider || slider.dataset.host !== host || slider.dataset.held || v === null || speakerLevels.waits(host)) return;
+  slider.dataset.at = String(v);
+  slider.value = String(v);
+  const val = document.getElementById('boxVolumeVal');
+  if (val) val.textContent = String(v);
+}
+speakerLevels.onChange(followVolume);
 
 // Volume update plumbing. The slider has to behave like the
 // hardware: the level changes WHILE the user drags, not only on

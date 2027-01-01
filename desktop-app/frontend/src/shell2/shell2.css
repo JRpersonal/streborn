@@ -1538,6 +1538,7 @@ html.ui2 .ui2-player .btn { min-width: var(--u-target); min-height: var(--u-targ
    stay the button's name (and its tooltip, mount.js nameTransport) and are
    drawn at size 0; the glyph is the button's own icon (glyphs.js) in the text
    colour, so it reaches 3:1 in every theme. */
+html.ui2 .ui2-player :is(.group-vol-row, .group-member-vol) .vol-step,
 html.ui2 .ui2-player .controls > .btn,
 html.ui2 .ui2-player .volume-control .vol-step {
   display: inline-flex;
@@ -1556,6 +1557,7 @@ html.ui2 .ui2-player .volume-control .vol-step {
   font-size: var(--u-fs-lg);
   line-height: 1;
 }
+html.ui2 .ui2-player :is(.group-vol-row, .group-member-vol) .vol-step,
 html.ui2 .ui2-player .volume-control .vol-step { width: var(--u-target); height: var(--u-target); }
 html.ui2 .ui2-player .controls > .btn.hidden { display: none; }
 html.ui2 .ui2-player .controls > .btn:hover,
@@ -1689,8 +1691,9 @@ html.ui2 .ui2-levels-btn {
   text-align: start;
 }
 html.ui2 .ui2-output-kicker { color: var(--u-muted); font-size: var(--u-fs-xs); font-weight: var(--u-fw-semibold); }
-html.ui2 .ui2-output-line { display: flex; max-width: 100%; }
-html.ui2 .ui2-output-more { flex: none; white-space: pre; }
+html.ui2 .ui2-output-line { display: flex; gap: .25em; max-width: 100%; }
+html.ui2 .ui2-output-more { flex: none; }
+html.ui2 .ui2-output-more:empty { display: none; }
 html.ui2 .ui2-output-text {
   min-width: 0;
   overflow: hidden;
@@ -1702,6 +1705,8 @@ html.ui2 .ui2-player-pop {
   inset-inline-end: 0;
   width: min(400px, calc(100vw - 32px));
 }
+/* A speaker's row holds its name, mute, minus, the slider, plus and the level. */
+html.ui2 #ui2LevelsPop { width: min(500px, calc(100vw - 32px)); }
 /* The sound area: the speaker volume and, while grouped, the group volume
    and the Levels button. Grouped, the group slider takes the place of the
    speaker's own (its level is the first row in Levels); mute stays. */
@@ -1720,27 +1725,28 @@ html.ui2 .ui2-player-groupvol:empty { display: none; }
 html.ui2 .ui2-player-groupvol { flex: 1 1 auto; min-width: 0; }
 /* The group slider with its name above it, the way Levels beside it carries
    its own word above the group's name: without it the slider was taken for
-   the speaker's own volume (mail, 2026-12-07). One column as wide as the
-   slider, at the end of the area. */
+   the speaker's own volume (mail, 2026-12-07). The name and the level run over
+   minus and plus too, so the name has room; the buttons take the press there
+   and draw hover and focus small, below it. */
 html.ui2 .ui2-player-groupvol .group-vol-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   position: relative;
   gap: 0;
   width: 100%;
-  min-width: 120px;
-  max-width: 180px;
+  min-width: 200px;
+  max-width: 260px;
   margin: 0;
   margin-inline-start: auto;
 }
 /* The group slider: the same travel and the same give as the speaker's own. */
-html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { grid-area: 1 / 1; width: 100%; min-width: 0; max-width: none; margin: 0; }
+html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { grid-area: 1 / 2; width: 100%; min-width: 0; max-width: none; margin: 0; }
 /* As wide as its name at least: how wide that is depends on the language and on
    the system's font, so no number here can say it. What plays makes the room,
    and moves above the buttons where it cannot. In smaller windows the row keeps
    its fixed width, and a cut name is what moves the line (bitratefit.js). */
 @container ui2shell (width >= 1000px) {
-  html.ui2 .ui2-player-groupvol .group-vol-row { grid-template-columns: minmax(min-content, 1fr); min-width: min-content; }
+  html.ui2 .ui2-player-groupvol .group-vol-row { grid-template-columns: auto minmax(min-content, 1fr) auto; min-width: min-content; }
   html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { min-width: 120px; }
 }
 /* The slider's 40px hit area keeps its track in the middle: the name sits
@@ -1762,7 +1768,11 @@ html.ui2 .ui2-player-groupvol .group-vol-label {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* The level beside the name, in the same line at the slider's end. */
+html.ui2 .ui2-player-groupvol .vol-step { position: relative; z-index: 1; grid-area: 1 / 1; }
+html.ui2 .ui2-player-groupvol .vol-step[data-by="1"] { grid-column: 3; }
+html.ui2 .ui2-player-groupvol .vol-step:hover { background: radial-gradient(circle 12.5px at 50% 21px, var(--u-raised) 12px, transparent); }
+html.ui2 .ui2-player-groupvol .vol-step:focus-visible { outline-offset: -10px !important; box-shadow: none !important; }
+/* The level beside the name, in the same line at the row's end. */
 html.ui2 .ui2-player-groupvol .group-vol-val {
   position: absolute;
   inset-block-start: -6px;
@@ -1790,7 +1800,7 @@ html.ui2 .ui2-player-pop .group-member-vols { margin: 0; }
 /* The speaker names are the only visible names of the Levels sliders: in the
    shell's text colour, not the old layout's undefined --c-text-dim (#888,
    3.3:1 on the light popover). */
-html.ui2 .ui2-player-pop .group-member-name { color: var(--u-text); }
+html.ui2 .ui2-player-pop .group-member-name { flex: 0 1 150px; max-width: none; color: var(--u-text); }
 html.ui2 .ui2-player-pop .group-member-vol .vol-val {
   flex: 0 0 auto;
   min-width: max(28px, 3ch);
@@ -2158,7 +2168,17 @@ html.ui2 .key-service { color: var(--u-muted); }
   html.ui2 .ui2-player { column-gap: var(--u-space-1); padding-inline: var(--u-space-2); }
   html.ui2 :is(.ui2-player-side, .ui2-player-sound, .ui2-player .controls, .ui2-player .volume-control) { gap: var(--u-space-1); }
   html.ui2 .ui2-player .volume-control input[type=range] { min-width: 90px; }
-  html.ui2 .ui2-player-groupvol .group-vol-row { min-width: 100px; }
+  html.ui2 .ui2-player-groupvol .group-vol-row { min-width: 170px; }
+}
+/* With one row and little width, Levels gives the room for minus and plus, so
+   what plays keeps its own. */
+@container ui2shell (1000px <= width < 1100px) {
+  html.ui2 .ui2-player.is-grouped :is(.ui2-player-side, .ui2-player-sound) { gap: var(--u-space-1); }
+  html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { min-width: 120px; } /* the two buttons take 80px more */
+  html.ui2 .ui2-levels-btn { max-width: 116px; }
+}
+@container ui2shell (760px <= width < 1000px) and (height < 560px) {
+  html.ui2 .ui2-levels-btn { max-width: 110px; }
 }
 /* Support STR in one row: the cup and the three buttons, by their names. */
 @container ui2side (height < 460px) {

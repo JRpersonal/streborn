@@ -499,6 +499,7 @@
   "controls.unmute": "Ton an",
   "controls.volumeUp": "Lauter",
   "controls.volumeWheelHint": "Regler anklicken, dann zum Anpassen scrollen",
+  "controls.volumeNoAnswer": "{{name}} hat nicht rechtzeitig geantwortet, die Lautstärke bleibt dort, wie sie ist. Drücke gleich noch einmal.",
   "controls.volumeValTitle": "Lautstärke {{n}} von 100",
   "controls.pairVolumeLabel": "Lautstärke von {{name}}, beide Lautsprecher zusammen",
   "controls.pairVolumeTitle": "Bewegt beide Lautsprecher von {{name}} gemeinsam und behält ihr Verhältnis bei",

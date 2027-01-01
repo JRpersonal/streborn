@@ -499,6 +499,7 @@
   "controls.unmute": "Unmute",
   "controls.volumeUp": "Louder",
   "controls.volumeWheelHint": "Click the slider, then scroll to adjust the volume",
+  "controls.volumeNoAnswer": "{{name}} did not answer in time, so its volume stays as it is. Press again in a moment.",
   "controls.volumeValTitle": "Volume {{n}} of 100",
   "controls.pairVolumeLabel": "Volume of {{name}}, both speakers together",
   "controls.pairVolumeTitle": "Moves both speakers of {{name}} together and keeps their balance",

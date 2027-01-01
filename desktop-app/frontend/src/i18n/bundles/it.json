@@ -499,6 +499,7 @@
   "controls.unmute": "Riattiva audio",
   "controls.volumeUp": "Più alto",
   "controls.volumeWheelHint": "Clicca sul cursore, poi scorri per regolare il volume",
+  "controls.volumeNoAnswer": "{{name}} non ha risposto in tempo, quindi il suo volume resta invariato. Premi di nuovo tra un momento.",
   "controls.volumeValTitle": "Volume {{n}} su 100",
   "controls.pairVolumeLabel": "Volume di {{name}}, entrambi gli altoparlanti insieme",
   "controls.pairVolumeTitle": "Sposta insieme i due altoparlanti di {{name}} mantenendone il bilanciamento",

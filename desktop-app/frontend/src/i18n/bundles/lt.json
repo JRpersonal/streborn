@@ -471,6 +471,7 @@
   "controls.unmute": "Įjungti garsą",
   "controls.volumeUp": "Garsiau",
   "controls.volumeWheelHint": "Spustelėkite šliaužiklį, tada slinkite, kad reguliuotumėte garsumą",
+  "controls.volumeNoAnswer": "{{name}} laiku neatsakė, todėl garsumas ten nepasikeitė. Po akimirkos paspauskite dar kartą.",
   "controls.volumeValTitle": "Garsumas {{n}} iš 100",
   "controls.pairVolumeLabel": "{{name}} garsumas, abu garsiakalbiai kartu",
   "controls.pairVolumeTitle": "Reguliuoja abu {{name}} garsiakalbius kartu ir išlaiko jų balansą",

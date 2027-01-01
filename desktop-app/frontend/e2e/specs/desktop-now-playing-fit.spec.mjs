@@ -17,6 +17,7 @@ import { ROSTER } from '../../testkit/demo-data.mjs';
 import { NOW, PANDORA_READY, auditNow, fromKey, play } from '../helpers/nowplaying.mjs';
 
 const SHOTS = process.env.E2E_SHOTS || '';
+const { livingRoom: LR, bedroom: BR, hall: HL } = ROSTER;
 const SMALL = [1000, 536];
 const NAMED = /spotify|pandora|radio|tunein|library/;
 
@@ -90,7 +91,6 @@ test.describe('now playing over the whole width', () => {
   });
 });
 
-const LR = ROSTER.livingRoom;
 const members = [LR, ROSTER.bedroom].map((b) => ({ deviceID: b.deviceID, ip: b.host }));
 const group = { master: LR.deviceID, senderIP: LR.host, members };
 const GROUP = { playing: { livingRoom: 'PLAY_STATE', bedroom: 'PLAY_STATE' }, zones: { livingRoom: group, bedroom: group } };
@@ -275,5 +275,148 @@ test.describe('now playing in a group, Ukrainian, Extra large text', () => {
     await expect(page.locator('#ui2Player')).toHaveClass(/\bis-grouped\b/);
     const a = await page.evaluate(auditNow, '#ui2Player');
     expect([a.overlap, a.cut, a.outside]).toEqual([[], [], []]);
+  });
+});
+
+// How many more speakers play stands after the name, in the name's own
+// direction, and a long name is cut before it.
+for (const appLocale of ['en', 'ar']) {
+  for (const [what, name, rtl, cut] of [
+    ['a name in Latin letters', 'Living Room', false, false],
+    ['an Arabic name', 'غرفة المعيشة', true, false],
+    ['a long name', 'Living Room under the Roof by the Garden', false, true],
+    ['a long Arabic name', 'غرفة المعيشة الكبيرة في الطابق العلوي', true, true],
+  ]) {
+    test.describe(`the Levels button, ${appLocale}, ${what}`, () => {
+      const members = [LR, BR, HL].map((b) => ({ deviceID: b.deviceID, ip: b.host }));
+      const zone = { master: LR.deviceID, senderIP: LR.host, permanent: true, members };
+      test.use({
+        ui2: true, fakeClock: true, appLocale, viewport: { width: 1280, height: 720 },
+        scenario: { boxes: ['livingRoom', 'bedroom', 'hall'], boxPatches: { livingRoom: { friendlyName: name } }, zones: { livingRoom: zone, bedroom: zone, hall: zone }, playing: { livingRoom: 'PLAY_STATE' } },
+      });
+      test('reads name, then +2', async ({ app }) => {
+        const { page } = app;
+        await settle(page, 9_000);
+        const line = page.locator('#ui2LevelsBtn .ui2-output-line');
+        await expect(line).toHaveText(`${name} +2`);
+        const at = await page.evaluate(() => {
+          const more = document.getElementById('ui2LevelsMore');
+          const text = document.getElementById('ui2LevelsText');
+          const box = (node, from, to) => { const r = document.createRange(); r.setStart(node, from); r.setEnd(node, to); const b = r.getBoundingClientRect(); return { left: b.left, right: b.right }; };
+          const own = (el) => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right }; };
+          return {
+            plus: box(more.firstChild, 0, 1), two: box(more.firstChild, 1, 2), more: own(more), name: own(text),
+            button: own(document.getElementById('ui2LevelsBtn')), kicker: own(document.querySelector('#ui2LevelsBtn .ui2-output-kicker')),
+            cut: text.scrollWidth > text.clientWidth, moreCut: more.scrollWidth > more.clientWidth,
+          };
+        });
+        expect(at.plus.right, '+ stands left of 2').toBeLessThanOrEqual(at.two.left + 0.5);
+        const gap = rtl ? at.name.left - at.more.right : at.more.left - at.name.right;
+        expect(gap, 'the number follows the name').toBeGreaterThan(1);
+        expect(gap).toBeLessThan(8);
+        expect(at.cut).toBe(cut);
+        expect(at.moreCut).toBe(false);
+        expect(at.more.left).toBeGreaterThanOrEqual(at.button.left);
+        expect(at.more.right).toBeLessThanOrEqual(at.button.right);
+        // The line starts under the word above it, in either language.
+        const start = appLocale === 'ar' ? Math.abs(Math.max(at.more.right, at.name.right) - at.kicker.right) : Math.abs(Math.min(at.more.left, at.name.left) - at.kicker.left);
+        expect(start, 'under "Levels"').toBeLessThanOrEqual(1.5);
+      });
+    });
+  }
+}
+
+// The colour before the thumb starts where the slider starts.
+for (const appLocale of ['en', 'ar']) {
+  for (const ui2 of [true, false]) {
+    test.describe(`the filled part of a slider, ${appLocale}, ${ui2 ? 'UI 2.0' : 'classic'}`, () => {
+      test.use({ ui2, fakeClock: true, appLocale });
+      test('starts at its beginning', async ({ app }) => {
+        const { page } = app;
+        await settle(page, 9_000);
+        const slider = page.locator('#musicVolume');
+        await slider.evaluate((el) => { el.value = '50'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+        const png = (await slider.screenshot()).toString('base64');
+        const [left, right, want] = await slider.evaluate(async (el, data) => {
+          const img = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0))]));
+          const c = new OffscreenCanvas(img.width, img.height).getContext('2d');
+          c.drawImage(img, 0, 0);
+          const px = (x) => [...c.getImageData(Math.round(img.width * x), Math.round(img.height / 2), 1, 1).data].slice(0, 3);
+          const probe = document.createElement('i');
+          probe.style.color = 'var(--range-fill)';
+          el.parentElement.append(probe);
+          const s = getComputedStyle(el).getPropertyValue('--range-fill');
+          probe.style.color = s;
+          const rgb = getComputedStyle(probe).color.match(/\d+/g).slice(0, 3).map(Number);
+          probe.remove();
+          return [px(0.2), px(0.8), rgb];
+        }, png);
+        const near = (a) => a.every((v, i) => Math.abs(v - want[i]) <= 3);
+        expect({ left: near(left), right: near(right) }).toEqual(appLocale === 'ar' ? { left: false, right: true } : { left: true, right: false });
+      });
+    });
+  }
+}
+
+test.describe('the title in the classic layout, Extra large text, 1000 x 740', () => {
+  test.use({ ui2: false, fakeClock: true, scale: '3', viewport: { width: 1000, height: 740 } });
+  test('has a line of its own when the words leave it too little', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    await play(page, 'spotify playing');
+    await runFor(page, 33_000);
+    const at = await page.evaluate(() => {
+      const now = document.querySelector('.status-bar .now');
+      const n = now.getBoundingClientRect();
+      const words = [...document.querySelectorAll('.status-main > small')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().top);
+      return { width: n.width, whole: now.scrollWidth, em: parseFloat(getComputedStyle(now).fontSize), middle: (n.top + n.bottom) / 2, words };
+    });
+    expect(at.words.length).toBeGreaterThan(0);
+    for (const top of at.words) expect(top).toBeGreaterThan(at.middle);
+    expect(at.width).toBeGreaterThanOrEqual(Math.min(at.whole, 14 * at.em) - 1);
+  });
+});
+
+test.describe('a long title in the classic layout', () => {
+  test.use({ ui2: false, fakeClock: true, viewport: { width: 1000, height: 740 } });
+  // 14em are enough: a longer title is cut there and scrolls, next to its words.
+  test('shares the line while 14em are left for it', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    await play(page, 'spotify playing');
+    await runFor(page, 33_000);
+    // The width at which the word goes under the title depends on the font, so it
+    // is searched, also with wider letters.
+    for (const spacing of ['0', '3px']) {
+      const at = await page.evaluate((letters) => {
+        const main = document.querySelector('.status-main');
+        const now = main.querySelector('.now');
+        const em = parseFloat(getComputedStyle(now).fontSize);
+        const words = [...main.querySelectorAll(':scope > small')].filter((e) => e.getClientRects().length);
+        // The first word alone beside it, and a title of 40em.
+        words.slice(1).forEach((e) => { e.style.display = 'none'; });
+        words[0].style.letterSpacing = letters;
+        now.replaceChildren(Object.assign(document.createElement('span'), { style: `display:inline-block;width:${40 * em}px`, textContent: 'x' }));
+        main.style.flex = 'none';
+        const look = (px) => {
+          main.style.width = `${px}px`;
+          const n = now.getBoundingClientRect();
+          const w = words[0].getBoundingClientRect();
+          return { below: w.top > (n.top + n.bottom) / 2, title: n.width / em, line: px / em };
+        };
+        let last = null;
+        for (let px = 80 * em; px > 10 * em; px -= 2) {
+          const here = look(px);
+          if (here.below) return { last, first: here };
+          last = here;
+        }
+        return { last, first: null };
+      }, spacing);
+      expect(at.last, 'beside it in a wide window').not.toBeNull();
+      expect(at.first, 'under it in a narrow one').not.toBeNull();
+      expect(at.last.title, 'the title just before the change').toBeGreaterThanOrEqual(13.95);
+      expect(at.last.title).toBeLessThan(14.5);
+      expect(at.first.title, 'the whole line just after it').toBeCloseTo(at.first.line, 0);
+    }
   });
 });

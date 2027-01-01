@@ -471,6 +471,7 @@
   "controls.unmute": "Activar sonido",
   "controls.volumeUp": "Más alto",
   "controls.volumeWheelHint": "Haz clic en el control deslizante y desplázate para ajustar el volumen",
+  "controls.volumeNoAnswer": "{{name}} no respondió a tiempo, así que su volumen sigue igual. Vuelve a pulsar en un momento.",
   "controls.volumeValTitle": "Volumen {{n}} de 100",
   "controls.pairVolumeLabel": "Volumen de {{name}}, ambos altavoces a la vez",
   "controls.pairVolumeTitle": "Mueve ambos altavoces de {{name}} a la vez y mantiene su equilibrio",

@@ -1374,14 +1374,14 @@ function applyPlayerGroup() {
 // levelsText names who plays along with the controlled speaker, from the same
 // group the sidebar pins (sidebarModel), so the two never disagree. full is
 // the sentence ("Living Room + 1 more"), the button's title and the end of
-// its name; short and more ("Living Room", " +1") are what the button shows, so
+// its name; short and more ("Living Room", "+1") are what the button shows, so
 // a long word for "more" never cuts the name off.
 function levelsText(model) {
   const cur = state.currentBox;
   if (!cur) return { full: '', short: '', more: '' };
   const name = label(cur);
   const n = model.memberCount || 0;
-  if (n > 0) return { full: t('ui2.player.outputGroup', { name, n }), short: name, more: ` +${n}` };
+  if (n > 0) return { full: t('ui2.player.outputGroup', { name, n }), short: name, more: `+${n}` };
   const solo = t('ui2.player.outputSolo', { name });
   return { full: solo, short: solo, more: '' };
 }
@@ -1551,6 +1551,8 @@ function paintSpeakers(force) {
   const text = byId('ui2LevelsText');
   if (text) text.textContent = levels.short;
   // How many more: beside the name, so a long name is cut and the number is not.
+  // It follows the name in the name's own direction (dir="auto" on the line), so
+  // an Arabic interface does not turn "Living Room +1" into "1+ Living Room".
   const more = byId('ui2LevelsMore');
   if (more) more.textContent = levels.more;
   const btn = byId('ui2LevelsBtn');

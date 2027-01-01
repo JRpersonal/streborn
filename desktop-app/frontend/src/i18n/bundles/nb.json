@@ -499,6 +499,7 @@
   "controls.unmute": "Slå på lyden",
   "controls.volumeUp": "Høyere",
   "controls.volumeWheelHint": "Klikk på glidebryteren, og rull så for å justere volumet",
+  "controls.volumeNoAnswer": "{{name}} svarte ikke i tide, så volumet der er uendret. Trykk igjen om et øyeblikk.",
   "controls.volumeValTitle": "Volum {{n}} av 100",
   "controls.pairVolumeLabel": "Volum for {{name}}, begge høyttalerne sammen",
   "controls.pairVolumeTitle": "Justerer begge høyttalerne i {{name}} sammen og beholder balansen mellom dem",

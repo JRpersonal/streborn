@@ -471,6 +471,7 @@
   "controls.unmute": "Sesi aç",
   "controls.volumeUp": "Daha yüksek",
   "controls.volumeWheelHint": "Kaydırıcıya tıklayın, sonra ses düzeyini ayarlamak için kaydırın",
+  "controls.volumeNoAnswer": "{{name}} zamanında yanıt vermedi, bu yüzden ses düzeyi aynı kaldı. Birazdan tekrar basın.",
   "controls.volumeValTitle": "Ses {{n}} / 100",
   "controls.pairVolumeLabel": "{{name}} ses düzeyi, iki hoparlör birlikte",
   "controls.pairVolumeTitle": "{{name}} çiftinin iki hoparlörünü birlikte ayarlar ve dengelerini korur",

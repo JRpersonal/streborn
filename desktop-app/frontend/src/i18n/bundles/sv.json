@@ -499,6 +499,7 @@
   "controls.unmute": "Slå på ljudet",
   "controls.volumeUp": "Högre",
   "controls.volumeWheelHint": "Klicka på reglaget och scrolla sedan för att ändra volymen",
+  "controls.volumeNoAnswer": "{{name}} svarade inte i tid, så volymen där är oförändrad. Tryck igen om en stund.",
   "controls.volumeValTitle": "Volym {{n}} av 100",
   "controls.pairVolumeLabel": "Volym för {{name}}, båda högtalarna tillsammans",
   "controls.pairVolumeTitle": "Ändrar båda högtalarna i {{name}} tillsammans och behåller balansen mellan dem",

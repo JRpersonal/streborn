@@ -471,6 +471,7 @@
   "controls.unmute": "إلغاء كتم الصوت",
   "controls.volumeUp": "أعلى",
   "controls.volumeWheelHint": "انقر على شريط التمرير ثم مرّر لضبط مستوى الصوت",
+  "controls.volumeNoAnswer": "لم يستجب {{name}} في الوقت المناسب، لذلك يبقى مستوى الصوت فيه كما هو. اضغط مرة أخرى بعد لحظات.",
   "controls.volumeValTitle": "مستوى الصوت {{n}} من 100",
   "controls.pairVolumeLabel": "مستوى صوت {{name}}، السماعتان معًا",
   "controls.pairVolumeTitle": "يحرّك سماعتي {{name}} معًا ويحافظ على التوازن بينهما",
