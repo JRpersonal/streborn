@@ -172,7 +172,9 @@ func parseBoxFirmware(body []byte, fi *FirmwareInfo) error {
 			Version  string `xml:"softwareVersion"`
 		} `xml:"components>component"`
 	}
-	if err := xml.Unmarshal(body, &info); err != nil {
+	// A Latin-1 umlaut in the speaker's name must not hide its firmware
+	// (toValidUTF8): the decoder refuses the whole document over it.
+	if err := xml.Unmarshal([]byte(toValidUTF8(string(body))), &info); err != nil {
 		return fmt.Errorf("parse /info: %w", err)
 	}
 	fi.Reachable = true

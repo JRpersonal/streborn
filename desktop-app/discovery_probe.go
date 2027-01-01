@@ -316,6 +316,10 @@ func probeStock(ctx context.Context, ip string) (BoxInfo, bool) {
 	return b, ok
 }
 
+// stockSSHOpen is the badge's look at SSH, asked only for a firmware that is too
+// old. A variable for the tests.
+var stockSSHOpen = func(host string) bool { return tcpReachable(host, 22, 1200*time.Millisecond) }
+
 // probeStockDetail is probeStock with the underlying failure preserved, so the
 // manual add-by-IP path can log WHY the probe failed (timeout vs. refused vs.
 // privacy denial vs. a non-SoundTouch responder). The sweep callers keep the
@@ -351,7 +355,7 @@ func probeStockDetail(ctx context.Context, ip string) (BoxInfo, bool, error) {
 		Model:          model,
 		SerialNumber:   serial,
 		RivalCloudURL:  rivalCloudURL(extractTag(s, "margeURL")),
-		FirmwareTooOld: firmwareTooOldForInstall(fw),
+		FirmwareTooOld: needsFirmwareFirst(firmwareTooOldForInstall(fw), func() bool { return stockSSHOpen(ip) }),
 		Kind:           "stock",
 	}, true, nil
 }

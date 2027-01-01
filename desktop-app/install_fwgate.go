@@ -77,6 +77,14 @@ func firmwareTooOldForInstall(fi FirmwareInfo) bool {
 	return fi.Outdated && unlockNeedsNewerFirmware(fi.Short)
 }
 
+// needsFirmwareFirst is the one rule for a speaker without STR, for the install
+// card's gate and for the "Firmware update first" badge: the firmware is too
+// old to be unlocked over the network, and SSH is not open already (then the
+// install needs no unlock). sshOpen is only asked when the firmware is too old.
+func needsFirmwareFirst(tooOld bool, sshOpen func() bool) bool {
+	return tooOld && !sshOpen()
+}
+
 // StickFirmwareGate is the wizard's answer before it writes the install stick.
 type StickFirmwareGate struct {
 	// Blocked: the speaker needs the firmware update first; the wizard shows
@@ -118,7 +126,7 @@ func (a *App) StickInstallFirmwareGate(host string) StickFirmwareGate {
 // (installPreflight checks the firmware only with :22 closed).
 func (a *App) InstallFirmwareGate(host string) StickFirmwareGate {
 	g := a.firmwareGate(host, "not starting the install")
-	if g.Blocked && a.installSeams().sshOpen(host) {
+	if g.Blocked && !needsFirmwareFirst(g.Blocked, func() bool { return a.installSeams().sshOpen(host) }) {
 		a.fwLog().Info("setup: firmware too old, but SSH is open, so the install needs no unlock and may go ahead",
 			"host", host, "firmware", g.Firmware)
 		return StickFirmwareGate{}

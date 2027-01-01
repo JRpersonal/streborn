@@ -15,6 +15,7 @@ import { onHost } from '../helpers/mockclient.mjs';
 import { settle, runFor } from '../helpers/clock.mjs';
 import { en } from '../helpers/i18n.mjs';
 import { ROSTER, SETTINGS } from '../../testkit/demo-data.mjs';
+import { settled } from '../helpers/press.mjs';
 
 const LR = ROSTER.livingRoom;
 const BR = ROSTER.bedroom;
@@ -87,6 +88,7 @@ async function expectStockChosen(page, box) {
 async function passCheck(page) {
   const go = page.locator('#w2Foot .w2-act[data-act="install"]');
   await expect(go).not.toHaveAttribute('aria-disabled', 'true');
+  await settled(page);
   await go.click();
   await expect(page.locator('#w2PanelInstall')).toBeVisible();
 }
@@ -405,6 +407,7 @@ test.describe('UI 2.0 shell', () => {
           await page.locator('#w2Foot .w2-act[data-act="next"]').click();
           await passCheck(page);
           await expectStockHero(page, KITCHEN);
+          await settled(page);
           await page.locator('#setupHeroInstall').click();
           await mock.expectCalled('InstallSpeaker', { pred: onHost(KITCHEN.host), times: 1 });
           const running = en('setup.netInstallOn', { name: KITCHEN.friendlyName });

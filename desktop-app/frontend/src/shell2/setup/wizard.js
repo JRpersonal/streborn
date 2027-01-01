@@ -50,6 +50,7 @@ import { hideShownPasswords } from '../../showpassword.js';
 import { FACTORY, findModel, paintFind, selectedCandidate } from './find.js';
 import { announceState, discoveryPhase } from '../state.js';
 import { installBusy, installIntroHTML, installNoteHTML, installOutcome, outcomeStepState } from './install.js';
+import { guardPresses } from './press.js';
 import { confirmHTML, confirmLiveText, confirmLoop, newStrHost, strSnapshot } from './confirm.js';
 import './setup.css';
 
@@ -339,13 +340,32 @@ function mount(view) {
   for (const n of [nodes.result, nodes.stick, nodes.awaitPanel]) body.appendChild(n);
   view.classList.add('w2-on');
   W.strAtStart = strHosts();
+  // Before every other click listener of the wizard.
+  const ask = document.getElementById('warnModal');
+  pressChanged = guardPresses([root, ask].filter(Boolean), footMeaning);
   wire(root);
   observeInstall(nodes.result, nodes.awaitPanel);
   // The classic card is drawn anew for another speaker, with a new button.
   if (typeof MutationObserver !== 'undefined') {
     new MutationObserver(placeInstallButton).observe(nodes.primary, { childList: true });
+    // Every redraw, also the one hero.js does itself: its button turns from
+    // "Check again" into "Install".
+    const redrawn = new MutationObserver(() => pressChanged());
+    redrawn.observe(root, { childList: true, subtree: true });
+    if (ask) redrawn.observe(ask, { attributes: true, attributeFilter: ['class'] });
   }
   document.addEventListener('click', leaveGuard, true);
+}
+
+// footMeaning names what the wizard's buttons do right now (press.js).
+let pressChanged = () => {};
+function footMeaning() {
+  const foot = byId('w2Foot');
+  const acts = foot ? [...foot.querySelectorAll('.w2-act')].map((b) => b.dataset.act) : [];
+  const hero = document.getElementById('setupHeroInstall');
+  // The dialog that asks before a firmware update can open under the pointer.
+  const ask = document.getElementById('warnModal');
+  return [W.step, W.installKind, ask && !ask.classList.contains('hidden') ? 'ask' : '', W.confirm.status, acts.join(), hero && hero.classList.contains('btn-primary') ? 'install' : ''].join('|');
 }
 
 function wire(root) {

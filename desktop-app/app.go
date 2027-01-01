@@ -45,6 +45,9 @@ type App struct {
 	// because these calls were hard-wired.
 	probeSTRFn func(ctx context.Context, host string) (BoxInfo, bool)
 	portOpenFn func(host string, port int, timeoutMs int) bool
+	// probeStockFn is the /info read of a speaker that waits for its firmware
+	// update (probeStock when nil).
+	probeStockFn func(ctx context.Context, host string) (BoxInfo, bool)
 
 	// The look at another speaker's list (peer_catchup.go).
 	peerCatchupMu   sync.Mutex

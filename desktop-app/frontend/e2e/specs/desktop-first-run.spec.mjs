@@ -8,6 +8,7 @@ import { test, expect } from '../fixtures.mjs';
 import { en } from '../helpers/i18n.mjs';
 import { ROSTER, SETTINGS } from '../../testkit/demo-data.mjs';
 import { installOutcome } from '../../testkit/scenario.mjs';
+import { settled } from '../helpers/press.mjs';
 
 const KITCHEN = ROSTER.kitchen;
 const ONLY_KITCHEN = { boxes: ['kitchen'], current: null, playing: {}, installFlow: true, seed: { cachedBoxes: false } };
@@ -48,8 +49,10 @@ async function openAdd(page) {
 async function toInstall(page) {
   await openAdd(page);
   await page.locator(`#w2FindList input.w2-radio[value="${KITCHEN.host}"]`).check();
+  await settled(page);
   await foot(page, 'next').click();
   await expect(foot(page, 'install')).not.toHaveAttribute('aria-disabled', 'true');
+  await settled(page);
   await foot(page, 'install').click();
   await expect(page.locator('#w2PanelInstall')).toBeVisible();
 }
@@ -57,6 +60,7 @@ async function toInstall(page) {
 // pressed clicks the way a hand does: where the button is on screen now.
 // Playwright's own click would scroll it into view first.
 async function pressed(page, loc) {
+  await settled(page);
   await expect(loc).toBeInViewport({ ratio: 1 });
   const b = await loc.boundingBox();
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
@@ -155,7 +159,7 @@ for (const theme of ['light', 'dark']) {
     test('7. is told to add the Wi-Fi before the cable goes', async ({ app }) => {
       const { page } = app;
       await toInstall(page);
-      await install(page).click();
+      await pressed(page, install(page));
       await expect(page.locator('#setupResult .setup-unplug')).toHaveText(en('setup.unplugNoWifi'));
       await shot(page, '7-done-cable', theme);
     });
@@ -189,6 +193,21 @@ for (const theme of ['light', 'dark']) {
     });
   });
 }
+
+test.describe('a speaker on Wi-Fi', () => {
+  test.use({ ui2: true, scenario: { ...ONLY_KITCHEN, routes: { '/api/box/settings': { body: SETTINGS } } } });
+
+  test('11. is asked, and not told to add a Wi-Fi', async ({ app }) => {
+    const { page, api } = app;
+    await toInstall(page);
+    await pressed(page, install(page));
+    // The finished page: everything it has to say stands there.
+    await expect(page.locator('#installGoMusic')).toBeVisible();
+    await expect(page.locator('#setupResult')).not.toContainText(en('setup.unplugNoWifi'));
+    await expect(page.locator('#setupResult .setup-unplug')).toHaveCount(0);
+    expect(api.calls.some((c) => new URL(c.url).pathname === '/api/box/settings' && new URL(c.url).hostname === KITCHEN.host)).toBe(true);
+  });
+});
 
 test.describe('no speaker found on another system', () => {
   test.use({ ui2: true, scenario: { ...ONLY_KITCHEN, boxes: [] } });

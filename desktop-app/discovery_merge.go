@@ -287,8 +287,9 @@ var boxFieldPolicy = []fieldPolicy{
 	// the install has healed the address; within a cycle a thin mDNS sighting
 	// does not erase what the probe saw.
 	{"RivalCloudURL", keepBase, preferNonEmpty},
-	// From the same /info probe: gone with the next cycle after the firmware
-	// update, and a thin sighting in the same cycle does not erase it.
+	// From the same /info probe. The known-speaker refresh serves the cached
+	// record and reads it anew for a speaker that has it (RefreshKnownBoxes), so
+	// it is gone with the next cycle after the firmware update; and a thin sighting in the same cycle does not erase it.
 	{"FirmwareTooOld", keepBase, preferNonEmpty},
 	{"GroupKeyError", keepBase, verifiedReading},
 	{"GroupKeyErrorKind", keepBase, follows("GroupKeyError")},
