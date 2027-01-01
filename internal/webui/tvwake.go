@@ -23,6 +23,10 @@ package webui
 // wake and any other frame counts as a person. Whether the speaker's own switch
 // to the radio sends one is NOT known: the log drops a second frame within 3 s.
 // Should it do so, STR never steps in, and the line says which frame it was.
+//
+// Known gap: a press that itself wakes the soundbar, with that one activity
+// frame and no key line, is taken for the TV's wake. STR then selects the TV
+// input once over the station that was asked for; the next press works.
 
 import (
 	"bytes"
