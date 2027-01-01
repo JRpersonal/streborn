@@ -35,6 +35,8 @@ type pushRig struct {
 	// during runs while the speaker answers the named call.
 	duringMu sync.Mutex
 	during   map[string]func()
+	// failNext is how many calls the speaker answers with an error first.
+	failNext atomic.Int32
 	// pushed is set once the first push is over. The speaker's hooks are set
 	// before it, so what they say afterwards depends on it.
 	pushed atomic.Bool
@@ -75,6 +77,10 @@ func newPushRig(t *testing.T) *pushRig {
 		r.duringMu.Unlock()
 		if do != nil {
 			do()
+		}
+		if r.failNext.Add(-1) >= 0 {
+			http.Error(w, "not now", http.StatusInternalServerError)
+			return
 		}
 		r.rec.ServeHTTP(w, req)
 	}))
@@ -716,19 +722,34 @@ func TestPowerOnResumeRemembersAStopFromBeforeItsWait(t *testing.T) {
 // resumes start the station once, whichever of them is first.
 func TestAReconnectDuringTheWakeStartsTheStationOnce(t *testing.T) {
 	t.Parallel()
+	aheadOfTheClock := func(r *pushRig) {
+		r.s.play.mu.Lock()
+		r.s.play.lastResumeAt = time.Now().Add(time.Hour)
+		r.s.play.mu.Unlock()
+	}
+	firstPushFails := func(r *pushRig) { r.failNext.Store(1) }
+	const before, after = 1500 * time.Millisecond, 2500 * time.Millisecond // the recovery looks after 2 s
 	for name, tc := range map[string]struct {
-		armed bool
-		hold  time.Duration // the recovery looks after 2 s
+		armed   bool
+		hold    time.Duration
+		prepare func(r *pushRig)
 	}{
-		"armed":                        {true, 200 * time.Millisecond},
-		"the power-on resume first":    {false, 1500 * time.Millisecond},
-		"the reconnect recovery first": {false, 2500 * time.Millisecond},
+		"armed":                        {armed: true, hold: 200 * time.Millisecond},
+		"the power-on resume first":    {hold: before},
+		"the reconnect recovery first": {hold: after},
+		// Saved before a power cut, and the clock starts in the past.
+		"the last resume's saved stamp is ahead of the clock": {hold: before, prepare: aheadOfTheClock},
+		"the power-on resume fails":                           {hold: before, prepare: firstPushFails},
+		"the reconnect recovery fails":                        {hold: after, prepare: firstPushFails},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newPushRig(t)
 			if !tc.armed {
 				r.s.dropDeferredResume("test")
+			}
+			if tc.prepare != nil {
+				tc.prepare(r)
 			}
 			r.powerOn(tc.hold)
 			r.s.RecoverAfterReconnect()

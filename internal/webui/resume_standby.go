@@ -307,7 +307,7 @@ func (s *Server) ResumeLastPlay() {
 				"captured", boxURL, "current", lastPlayURL(cur))
 			return
 		}
-		if s.resumedSince(wake.at) {
+		if s.resumedAt.After(wake.at) {
 			s.logger.Info("wake resume: the reconnect recovery has started the station already, standing down")
 			return
 		}
@@ -325,6 +325,7 @@ func (s *Server) ResumeLastPlay() {
 			s.logger.Warn("wake resume: play failed", "err", err, "url", boxURL)
 			return
 		}
+		s.resumedAt = time.Now()
 		if folder {
 			s.logger.Info("wake resume: continued the folder after power-on", "url", boxURL, "title", title)
 		} else {
@@ -335,12 +336,6 @@ func (s *Server) ResumeLastPlay() {
 		// theirs and is never overwritten.
 		s.applyStartVolume("wake resume")
 	}()
-}
-
-// resumedSince reports that a resume pushed since t. The caller holds boxCmdMu.
-func (s *Server) resumedSince(t time.Time) bool {
-	_, at := s.play.resumeGuard()
-	return at.After(t)
 }
 
 // resumeIsStale reports whether a resume target captured at the START of a
@@ -490,7 +485,7 @@ func (s *Server) RecoverAfterReconnect() {
 				"captured", boxURL, "current", lastPlayURL(cur))
 			return
 		}
-		if s.resumedSince(wake.at) {
+		if s.resumedAt.After(wake.at) {
 			s.logger.Info("reconnect recovery: the power-on resume has started the station already, standing down")
 			return
 		}
@@ -504,6 +499,7 @@ func (s *Server) RecoverAfterReconnect() {
 			s.logger.Warn("reconnect recovery: play failed", "err", err, "url", boxURL)
 			return
 		}
+		s.resumedAt = time.Now()
 		s.logger.Info("reconnect recovery: resumed last stream after WS reconnect", "url", boxURL, "title", title)
 	}()
 }
