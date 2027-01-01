@@ -91,7 +91,9 @@ groups, and neither the phone nor the app reaches them.
 ## The simplest setup that works
 
 This needs points 1 and 2 only. Radio, presets, groups and the phone page work
-with it.
+with it. The steps follow from STR's code and the two field reports under
+[What stops working](#what-stops-working). Nobody has reported this exact setup
+yet.
 
 1. Install STR while the speaker and the computer are in the same network. The
    installation uses more ports than daily use.

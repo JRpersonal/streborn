@@ -194,7 +194,7 @@ flowchart TB
   APP -->|"HTTP 8090, install and settings"| F90
   APP -->|"TCP 17000, stick-free SSH unlock"| F17
   APP -->|"SSH 22, install, uninstall, log export"| BOX
-  PEER -->|"HTTP 17008, pulls the master audio"| W
+  PEER -->|"HTTP 17008 or 8888, pulls the master audio"| W
   W -->|"HTTP 17008 or 8888, groups, volume"| PEER
   W -->|"SOAP 8091, a follower in a mirror group"| PEER
   APP <-.->|"mDNS 5353"| W
@@ -232,10 +232,12 @@ has cost real debugging time:
    the agent. That is the whole project in one arrow. Its own music players
    (Pandora, iHeartRadio, Deezer, its Spotify entry) still talk to their
    services.
-2. **`:17008` is not only how the app reaches a BCO speaker.** While a mirror
-   group plays, the follower is given `<main speaker>:17008/stream/<slot>` as
-   its stream address, so it is an audio path between speakers too
-   (`mirrorStreamPort`, `internal/webui/zones_reconcile.go`).
+2. **The agent's port is also an audio path between speakers.** While a mirror
+   group plays, the follower is given `<main speaker>:<port>/stream/<slot>` as
+   its stream address, and a group or stereo pair formed from a silent main
+   speaker takes over what a member plays the same way. The port is the other
+   speaker's: `:17008` where the REDIRECT exists, `:8888` elsewhere, because a
+   SoundTouch 10 drops `:17008` (`internal/webui/agentport.go`).
 3. **mDNS always advertises port 8888**, even on chassis where 8888 is
    not reachable from the LAN. That is why both the app and the agent
    probe and fall back rather than trusting the SRV record.
