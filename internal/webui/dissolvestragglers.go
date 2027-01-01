@@ -91,11 +91,12 @@ func (s *Server) stopKey(ctx context.Context, host string) error {
 //     itself was playing when the dissolve began (the 2026-08-06 missing-member
 //     case, where the master pushed the stream to a box it never registered).
 //   - mirror: its location's host:port equals mirrorHostPort, the master's mirror
-//     proxy (masterIP:17008) that every mirror slave was pointed at. A mirror
+//     proxy (masterIP and either agent port) that every mirror slave was
+//     pointed at. A mirror
 //     group has NO firmware zone, so the RemoveZoneSlave loop is a no-op and this
 //     is the ONLY thing that stops the followers. masterLocation can never match
 //     here: the master reports its own loopback 127.0.0.1:8888/stream/N while the
-//     slaves carry masterIP:17008/stream/N, so the old exact-string compare left
+//     slaves carry masterIP:<agent port>/stream/N, so the old exact-string compare left
 //     every mirror follower playing after a "dissolve" (field: the group kept
 //     playing). Comparing host:port is exactly the test slaveMirrorAction already
 //     uses to recognise a slave on the master's stream.
@@ -138,7 +139,7 @@ func (s *Server) stopStragglers(ctx context.Context, masterLocation, mirrorHostP
 			continue // idle or unreadable: nothing to stop
 		}
 		onGroupStream := (masterLocation != "" && loc == masterLocation) ||
-			(mirrorHostPort != "" && hostPortOf(loc) == mirrorHostPort) ||
+			(mirrorHostPort != "" && agentAddr(hostPortOf(loc)) == agentAddr(mirrorHostPort)) ||
 			(serverHostPort != "" && hostPortOf(loc) == serverHostPort) ||
 			st.Source == groupSlaveSource
 		if !onGroupStream {

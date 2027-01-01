@@ -62,18 +62,18 @@ func masterMirrorSkipReason(np nowPlayingSnapshot, lastPlayURL string) string {
 // standby and never takes a speaker off another source it is playing — the
 // user's direct action on a box always outranks the group (#342).
 func slaveMirrorAction(np nowPlayingSnapshot, slaveURL string) (push bool, reason string) {
-	masterHost := hostPortOf(slaveURL)
+	masterHost := agentAddr(hostPortOf(slaveURL))
 	switch {
 	case np.Source == "":
 		return false, "state unreadable"
 	case np.Source == "STANDBY":
 		return false, "in standby"
-	case np.Location == slaveURL:
+	case sameAgentURL(np.Location, slaveURL):
 		if isPlayingStatus(np.PlayStatus) {
 			return false, "already mirroring"
 		}
 		return true, "dropped off the mirror stream"
-	case masterHost != "" && hostPortOf(np.Location) == masterHost:
+	case masterHost != "" && agentAddr(hostPortOf(np.Location)) == masterHost:
 		// Still pulling from the master's stream proxy, but an old stream (the
 		// master changed station): re-point to the current one.
 		return true, "on a stale master stream"
@@ -264,9 +264,7 @@ func (s *Server) purgePeerZones(self boxapi.ZoneMember, members []boxapi.ZoneMem
 		go func(ip string) {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			defer cancel()
-			// :17008 is the externally reachable agent entry on every chassis
-			// (see mirrorStreamPort); plain :8888 covers agents where the
-			// REDIRECT is not in place.
+			// The chassis decides which of the two agent ports answers.
 			for _, port := range s.agentPorts(ip) {
 				req, rerr := http.NewRequestWithContext(ctx, http.MethodPost,
 					"http://"+net.JoinHostPort(ip, port)+"/api/box/zone/purge", strings.NewReader(string(body)))

@@ -11,6 +11,7 @@ package webui
 // partner-derived capture actually fire on a master that never played.
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"testing"
@@ -43,7 +44,7 @@ func TestPartnerResumeForPairDecodesTheNativeStationAndRewritesToThePartnersProx
 		ItemName:   "Oude Piraten Hits",
 		PlayStatus: "PLAY_STATE",
 	}
-	lp := partnerResumeForPair(np, "192.0.2.33")
+	lp := (&Server{}).partnerResumeForPair(context.Background(), np, "192.0.2.33")
 	if lp == nil {
 		t.Fatal("a playing partner yielded no capture, so the pair would form into silence again")
 	}
@@ -68,7 +69,7 @@ func TestPartnerResumeForPairKeepsAnExternallyReachableStream(t *testing.T) {
 		ItemName:   "Radio X",
 		PlayStatus: "BUFFERING_STATE",
 	}
-	lp := partnerResumeForPair(np, "192.0.2.33")
+	lp := (&Server{}).partnerResumeForPair(context.Background(), np, "192.0.2.33")
 	if lp == nil {
 		t.Fatal("a buffering partner is about to play and must be captured")
 	}
@@ -92,7 +93,7 @@ func TestPartnerResumeForPairStandsDownWhenThePartnerIsNotPlaying(t *testing.T) 
 		"unreadable": {},
 	}
 	for name, np := range cases {
-		if lp := partnerResumeForPair(np, "192.0.2.33"); lp != nil {
+		if lp := (&Server{}).partnerResumeForPair(context.Background(), np, "192.0.2.33"); lp != nil {
 			t.Errorf("%s partner produced a capture: %+v", name, lp)
 		}
 	}
@@ -107,7 +108,7 @@ func TestPartnerResumeForPairRefusesAnUnpushableSelection(t *testing.T) {
 		ItemName:   "Some Playlist",
 		PlayStatus: "PLAY_STATE",
 	}
-	if lp := partnerResumeForPair(np, "192.0.2.33"); lp != nil {
+	if lp := (&Server{}).partnerResumeForPair(context.Background(), np, "192.0.2.33"); lp != nil {
 		t.Fatalf("an unpushable selection produced a capture: %+v", lp)
 	}
 }
