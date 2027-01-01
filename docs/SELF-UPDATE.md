@@ -12,6 +12,16 @@ tap, a confirmation, and the speaker downloads the release, installs it
 and restarts. The page keeps polling through the restart and reports
 "Updated to vX.Y.Z" when the speaker is back with its Spotify engine.
 
+The Listen tab also says in one line that a newer STR is out
+(discussion #2796); a tap leads to the card and installs nothing. For it
+the page asks the speaker to check at most once a day per phone and
+speaker, about eight seconds after it has opened or came back to the
+front, and not at all when the speaker already checked that day, has no
+internet, or is being updated. A check that fails says nothing. Closing
+the line hides it until the next version. The state is kept in the
+browser (`str.su.note`), so each speaker, being its own origin, has its
+own.
+
 When the engine is missing for any reason (it is deleted to make room on
 tight speakers), the card offers **Install the Spotify engine**, which
 fetches the engine of the release the speaker runs.
@@ -138,8 +148,10 @@ phone ──POST install──▶  │
   update and comes back on its old version starts that update over by
   itself, once, and only within an hour (`selfupdate_again.go`, #2821).
 - **No background traffic.** The speaker talks to GitHub only when the
-  owner opens the card or taps a button, plus the engine step that
-  finishes an update the owner started.
+  owner opens the card or taps a button, at most once a day per phone
+  while somebody has the phone page open (the line on Listen), plus the
+  engine step that finishes an update the owner started. A speaker nobody
+  looks at never asks.
 - **TLS.** The chain is checked with the clock tolerance the radio relay
   uses. A speaker whose trust store lacks the issuer still downloads,
   because what gets installed is decided by the signature, not by TLS.

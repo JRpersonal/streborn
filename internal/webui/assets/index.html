@@ -1069,13 +1069,21 @@ html.inapp #lblTip, html.inapp #donateCard { display:none !important; }
    says the beta is open. Inside the app itself loadAppBeta never asks, so
    they stay hidden. */
 #lookNote, #appBetaNote, #appBetaCard { border-color:var(--accent); }
+/* The one line on Listen that a newer STR is out (#2796, notePaint). */
+#updNote:not([hidden]) { display:flex; align-items:center; padding:0; }
+#updNoteGo { display:flex; align-items:center; gap:8px; flex:1 1 auto; min-width:0; min-height:44px; margin:0; padding:8px 12px; background:none; border:0; border-radius:10px; color:var(--fg); font:inherit; font-size:14px; line-height:1.4; text-align:start; cursor:pointer; }
+#updNoteTxt { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
+#updNoteHead { font-weight:600; }
+#updNoteGo svg { flex:none; color:var(--accent); }
+#updNote[dir="rtl"] #updNoteGo svg { transform:scaleX(-1); }
 #lookNote .ab-text { font-size:14px; line-height:1.4; font-weight:600; }
 #lookNote .sum { margin:4px 0 10px; }
 #lookNote .look-btns { display:flex; flex-wrap:wrap; gap:8px; }
 #lookNote .look-btns .btn { flex:1 1 150px; }
 #appBetaNote .ab-row { display:flex; gap:8px; align-items:flex-start; }
 #appBetaNote .ab-text { flex:1 1 auto; font-size:14px; line-height:1.4; font-weight:600; }
-#appBetaNote .ab-close { flex:none; min-width:44px; min-height:44px; margin:-10px -8px -10px 0; background:none; border:none; color:var(--muted); font-size:22px; cursor:pointer; }
+#appBetaNote .ab-close, #updNote .ab-close { flex:none; min-width:44px; min-height:44px; margin:-10px -8px -10px 0; background:none; border:none; color:var(--muted); font-size:22px; cursor:pointer; }
+#updNote .ab-close { margin:0; }
 .ab-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--accent); margin-inline-start:6px; vertical-align:middle; }
 #tabMore .ab-dot { position:absolute; top:6px; inset-inline-end:calc(50% - 18px); margin:0; }
 #tabMore { position:relative; }
@@ -1603,6 +1611,13 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div id="badNameText" style="font-size:13px; line-height:1.4;"></div>
 <button type="button" id="badNameBtn" class="btn" style="width:100%; margin-top:8px;"></button>
 <div id="badNameMsg" style="font-size:13px; line-height:1.4; margin-top:6px; display:none;"></div>
+</div>
+
+<!-- A newer STR is out (#2796): one line that leads to the update card on More.
+     Filled and shown by notePaint; closing it holds for that version. -->
+<div class="card" id="updNote" role="status" hidden>
+<button type="button" id="updNoteGo"><span id="updNoteTxt"><span id="updNoteHead"></span> <span id="updNoteVer"></span></span><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5.5l6.5 6.5L9 18.5"></path></svg></button>
+<button type="button" class="ab-close" id="updNoteClose">&times;</button>
 </div>
 
 <div class="card nowcard loading" id="statusCard">
@@ -4535,6 +4550,7 @@ async function refreshWedge() {
     notePresetRows(av);
     notePiSpeaker(av);
     if (av && av.goLibrespot) window.noEngineIs(av.goLibrespot === 'missing');
+    if (av && window.suNoteAgent) window.suNoteAgent(av);
     const card = document.getElementById('wedgeCard');
     if (!card) return;
     const wedged = av && av.boxHealth === 'wedged';
@@ -8347,6 +8363,7 @@ async function loadVersion() {
   notePresetRows(v);
   notePiSpeaker(v);
   if (v && v.goLibrespot) window.noEngineIs(v.goLibrespot === 'missing');
+  if (v && window.suNoteAgent) window.suNoteAgent(v);
   if (v && v.version) document.getElementById('ver').textContent = 'ST Reborn ' + v.version;
   if (ui2On && v && v.version) { var u2v = document.getElementById('u2Ver'); if (u2v) u2v.textContent = 'ST Reborn ' + v.version; }
 }
@@ -13158,7 +13175,105 @@ function renderDeezerLink(q, link) {
      phone that slept through the outage stamps only when it wakes, this
      measures the whole silence (#1339). */
   function heardNothing() { if (!lostSince) lostSince = Date.now(); }
-  function heardFrom(r) { st = r; lostSince = 0; lastHeard = Date.now(); }
+  function heardFrom(r) { st = r; lostSince = 0; lastHeard = Date.now(); noteHeard(r); }
+
+  /* The line on Listen that a newer STR is out (#2796). The result of the last
+     check is kept on this phone, so the line is there from the first draw and
+     the release is asked for once a day at most: a while after the page has
+     opened or came back to the front, never on a timer. A check the speaker
+     made itself in that time (another phone, the More tab) counts, and is read
+     without asking GitHub again.
+       at      when the release was last asked for (or tried)
+       latest  the newest version that is known
+       closed  the version whose line was closed */
+  var NOTE_KEY = 'str.su.note', NOTE_DAY_MS = 24 * 60 * 60 * 1000, NOTE_WAIT_MS = 8000;
+  var note = { at: 0, latest: '', closed: '' }, noteAgent = null, noteAsking = null, noteTimer = 0;
+  try {
+    var kept = JSON.parse(localStorage.getItem(NOTE_KEY) || 'null');
+    if (kept) note = { at: Number(kept.at) || 0, latest: String(kept.latest || ''), closed: String(kept.closed || '') };
+  } catch (e) {}
+  function noteSave() { try { localStorage.setItem(NOTE_KEY, JSON.stringify(note)); return true; } catch (e) { return false; } }
+  /* A time ahead of the phone's clock counts for nothing: a speaker starts
+     without the time of day. */
+  function noteToday(t) { var age = Date.now() - t; return t > 0 && age >= 0 && age < NOTE_DAY_MS; }
+  function noteHeard(r) {
+    if (!r.latest) return;
+    var at = Date.parse(r.checkedAt || '') || 0;
+    if (!noteToday(at) || at < note.at) at = note.at;
+    if (at === note.at && r.latest === note.latest) return;
+    note.at = at; note.latest = String(r.latest);
+    noteSave();
+  }
+  function noteUpdating(s) { return !!(s && (s.phoneRun || (s.fleet && s.fleet.mode === 'running') || ['downloading','installing','rebooting','engine'].indexOf(s.state) >= 0)); }
+  /* Nothing to offer: no answer from the speaker yet, no internet, a
+     Raspberry Pi (its update card is hidden), or an update is under way. */
+  function noteQuiet() {
+    return !noteAgent || !noteAgent.version || noteAgent.internet === 'unreachable' || noteAgent.agentWriteBusy === 'true' ||
+      isPiSpeakerPage() || polling || fleetPolling || runActive() || noteUpdating(st);
+  }
+  function notePaint() {
+    var el = document.getElementById('updNote');
+    if (!el) return;
+    /* One note at a time: the one about the new look goes first. */
+    var on = !!note.latest && note.closed !== note.latest && !window.ui2LookDue && !noteQuiet() && vless(noteAgent.version, note.latest);
+    if (on) {
+      document.getElementById('updNoteHead').textContent = T.suHead;
+      document.getElementById('updNoteVer').textContent = fill(T.suLatest, note.latest);
+      var x = document.getElementById('updNoteClose');
+      x.setAttribute('aria-label', T.abClose); x.title = T.abClose;
+      el.dir = document.documentElement.lang === 'ar' ? 'rtl' : 'ltr';
+    }
+    if (el.hidden === !on) return;
+    /* What is below moves by a line: not under a finger (the next status
+       answer paints again), and a tap on its way lands on nothing. */
+    if (pageFingerDown) return;
+    el.hidden = !on;
+    settle(document.getElementById('panelPlay'));
+  }
+  window.suNoteAgent = function(av) { noteAgent = av; notePaint(); };
+  async function noteAsk() {
+    if (noteAsking || hidden || noteToday(note.at) || noteQuiet()) return;
+    noteAsking = (async function(){
+      var r = await suGet();
+      if (!r || !r.state || r.state === 'checking' || noteUpdating(r)) return;
+      noteHeard(r);
+      if (noteToday(note.at)) return;
+      /* Counted before it is asked, so a check that fails is not repeated
+         today; a phone that keeps nothing is not asked for at all. */
+      note.at = Date.now();
+      if (!noteSave()) return;
+      r = await apiDetail(SU, 'POST', { action: 'check' }, 60000);
+      if (r.ok && r.data) noteHeard(r.data);
+    })();
+    try { await noteAsking; } catch (e) {}
+    noteAsking = null;
+    notePaint();
+  }
+  function noteArm() {
+    clearTimeout(noteTimer);
+    if (hidden || noteToday(note.at)) return;
+    noteTimer = setTimeout(function(){
+      if (window.requestIdleCallback) window.requestIdleCallback(noteAsk, { timeout: 5000 }); else noteAsk();
+    }, NOTE_WAIT_MS);
+  }
+  if (document.readyState === 'complete') noteArm(); else window.addEventListener('load', noteArm);
+  document.addEventListener('visibilitychange', noteArm);
+  (function wireNote(){
+    var go = document.getElementById('updNoteGo'), x = document.getElementById('updNoteClose');
+    if (!go || !x) return;
+    go.addEventListener('click', function(){
+      document.getElementById('tabMore').click();
+      var card = document.getElementById('suCard');
+      card.scrollIntoView({ block: 'center' });
+      /* The button just went out of sight with its tab; a screen reader and
+         the keyboard go on at the card. */
+      card.tabIndex = -1; card.focus({ preventScroll: true });
+    });
+    x.addEventListener('click', function(){
+      note.closed = note.latest; noteSave();
+      notePaint();
+    });
+  })();
 
   /* The fleet view needs at least one OTHER speaker; alone, the card stays
      the single-speaker card it always was. */
@@ -13295,6 +13410,7 @@ function renderDeezerLink(q, link) {
     return age >= 0 && age < 30 * 60 * 1000;
   }
   function render() {
+    notePaint();
     var sum = document.getElementById('suStatus'), lbl = document.getElementById('lblSuBtn');
     if (!st) { if (lbl) lbl.textContent = T.suCheck; renderFleet(); return; }
     var line = fill(T.suCur, st.current);
@@ -13470,6 +13586,8 @@ function renderDeezerLink(q, link) {
   async function check() {
     replans = 0;
     show(T.suChecking, false, true);
+    /* The speaker refuses a second check beside the one for the Listen line. */
+    if (noteAsking) { try { await noteAsking; } catch (e) {} }
     var r = await api(SU, 'POST', { action: 'check' });
     if (r && typeof r === 'object') heardFrom(r); else show(T.suCheckFail, true);
     checked = true;
