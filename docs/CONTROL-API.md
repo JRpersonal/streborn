@@ -1,5 +1,8 @@
 # STR local control API
 
+What STR offers for a smart home, with guides and scenarios, is in
+[SMART-HOME.md](SMART-HOME.md). This page is the reference of the calls.
+
 STR exposes a small HTTP control API on the speaker itself, so home
 automation (Home Assistant, ioBroker, Node-RED, a shell script, ...) can
 turn the speaker on and off, set the volume, recall presets and control
@@ -705,17 +708,19 @@ routes `/api/play/<slot>` and `/api/box/volume` need no release at all.
 
 Shortcuts made on the iPhone show up on a paired Apple Watch on their own.
 Give the speaker a fixed address in your router, or the shortcuts stop working
-when it gets a new one.
+when it gets a new one. The table uses `:8888`; if your speaker does not answer
+there, use `:17008` ([which port](#which-port)).
 
 ## The speaker's own Bose API still works
 
 STR does not block the speaker's native Bose HTTP API on port **8090**, so
-existing setups that call it directly keep working alongside STR:
+existing setups that call it directly keep working alongside STR. A SoundTouch 10
+accepts it only from its own subnet:
 
 - `POST http://<speaker-ip>:8090/key` with a `press`/`release` body for
   `POWER`, `PRESET_1`..`PRESET_6`, `PLAY_PAUSE`, `VOLUME_UP`, `VOLUME_DOWN`.
 - `POST http://<speaker-ip>:8090/volume` with `<volume>NN</volume>`.
 
-The STR API on `:8888` is the more stable and documented surface and adds
+The STR API (`:17008` or `:8888`) is the more stable and documented surface and adds
 things the Bose cloud used to do (arbitrary stream URLs, the STR preset
 store), so new integrations should prefer it.
