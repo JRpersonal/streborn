@@ -123,7 +123,8 @@ print(json.dumps({"reachable": len(speakers), "speakers": speakers}))
 
 Notes on what it relies on:
 
-- `GET /api/presets` returns a JSON list; each entry has `slot` (1-12) and
+- `GET /api/presets` returns a JSON list; each entry has `slot` (1-12; 7-12 are the keys
+  called 11 to 66) and
   `name`. Empty slots are simply missing.
 - `GET /api/nowplaying` returns what plays as JSON, among others `source`
   (`STANDBY` when the speaker is off), `title`, `artist` and `presetSlot`, the

@@ -75,7 +75,7 @@ as a plain-text line.
 | `GET`  | `/api/status` | - | Current now-playing as the speaker's own XML (its `/now_playing` document, unchanged). Kept for the STR apps; integrations read `/api/nowplaying`. Answers are cached for 2 s, so polling it costs the speaker at most one read per 2 s. Headers: `X-STR-Playing-Key` (the Spotify key that plays), `X-STR-Muted` (`1`/`0`), and `X-STR-Status-Age` / `X-STR-Status-Stale: 1` while the speaker does not answer and the last answer is served. `503` without a configured speaker, `502` when it does not answer and nothing is cached. |
 | `GET`  | `/api/nowplaying` | - | The same now-playing as JSON, built from the very answer `/api/status` serves (same 2 s cache, no extra read of the speaker): `{"source","playStatus","title","artist","album","station","itemName","art","location","positionSec","durationSec","presetSlot","muted"}`. `title` is the track, or the item name when the speaker reports no track. `presetSlot` is the STR key (`1`-`12`) that holds what plays, while it plays, buffers or is paused, when STR can tell (a station, a Spotify key, a folder key). `muted` comes from the speaker's own bus and is absent until the agent has heard it. Every field the speaker does not report, or STR cannot tell, is left out. While the speaker does not answer, the last answer comes back with `"ageSec":N` and, after 30 s, `"stale":true`. `503` `{"error":"box host not configured"}`; `502` `{"error":"the speaker did not answer","detail":"..."}`, or `{"error":"...","speakerStatus":N}` when the speaker answered with an error. An agent that has this reports `"nowPlayingJSON":"true"` in `/api/agent/version`. |
 | `POST` | `/api/play` | `{"url":"https://...","title":"...","codec":"MP3"}` | Play any stream URL. `title`, `icon`, `codec` are optional. `codec` is the station codec (`MP3`, `AAC`, `AAC+`); an HE-AAC stream without it can play silence. Do not send `mime` for a stream: it marks a music-library file and hands the URL straight to the speaker. |
-| `POST` | `/api/play/<slot>` | - | Play STR preset slot `1`-`12` (`7`-`12` is the second row, see Presets). |
+| `POST` | `/api/play/<slot>` | - | Play STR preset slot `1`-`12` (`7`-`12` are the keys called 11 to 66, see [the second row](#the-second-row-slots-7-12)). |
 | `POST` | `/api/pause` | - | Pause. |
 | `POST` | `/api/resume` | - | Resume. |
 | `POST` | `/api/stop` | - | Stop. A radio station that is still loading ignores the first try; the answer comes at once and STR repeats the stop in the background for up to 20 s, unless something newer is started. `/api/pause` does the same. |
@@ -194,9 +194,23 @@ plays the way `/api/play/<slot>` plays any slot (`/stream/7`-`/stream/12`,
 reports `"presetRows":"2"` in `/api/agent/version`; an older one has no such
 key and answers `400` for slot 7 and up.
 
+The apps and the speaker's display call these slots 11 to 66, because that is
+what you press. The API knows only the slot, and `11` and `12` are slots too:
+key 11 is slot `7`, while slot `11` is key 55.
+
+| You press | Name in the apps and on the display | Slot in the API |
+|---|---|---|
+| key 1 to 6 once | 1 to 6 | `1` to `6` |
+| key 1 twice | 11 | `7` |
+| key 2 twice | 22 | `8` |
+| key 3 twice | 33 | `9` |
+| key 4 twice | 44 | `10` |
+| key 5 twice | 55 | `11` |
+| key 6 twice | 66 | `12` |
+
 On the speaker itself, tapping key `n` and then holding it down (press it a
 second time within a moment and keep it down until the display says
-`SAVED 2X n`) stores what played just before the tap on slot `6+n` and plays
+`SAVED 11` for key 1) stores what played just before the tap on slot `6+n` and plays
 it. The tap still starts key `n`'s own station for a moment; that cannot be
 prevented. Key `n` (row 1) is never changed by this gesture, neither by STR
 nor by the speaker's own hold-to-store. Radio, Spotify, a library song or
@@ -205,7 +219,7 @@ them. If nothing that can be kept played (standby, AUX, Bluetooth), nothing
 is stored and the display says `NOT SAVED`. If the item already sits on
 another slot it comes over: the two slots swap, so the other slot gets what
 `6+n` held or ends up empty, and nothing is deleted. The display says
-`SAVED 2X n` and where the old one went. Only when the item sits on key `n`
+`SAVED 11` and where the old one went. Only when the item sits on key `n`
 itself (row 1) is nothing stored: the tap made that station play, and the
 display says where it sits (`ON KEY n`). A key combination (for example
 1 and volume down) is never this gesture. In a zone or stereo pair the gesture

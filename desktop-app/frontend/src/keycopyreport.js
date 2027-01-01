@@ -10,7 +10,7 @@
 
 import { keyLabel, keyNum } from './presetrows.js';
 
-// keyList is "Key 1, Key 1 · 2×" for a list of slots.
+// keyList is "Key 1, Key 11" for a list of slots.
 function keyList(slots, t) {
   return (slots || []).map((s) => keyLabel(s, t)).join(', ');
 }
@@ -34,7 +34,7 @@ export function keyCopyOutcomeLines(outcome, t) {
   if (same.length) lines.push(t('presets.keyCopySame', { target, keys: keyList(same, t) }));
   for (const s of skipped) {
     if (s.onSlot) {
-      lines.push(t('presets.keyCopyOnOtherKey', { target, key: keyLabel(s.slot, t), name: s.name, n: keyNum(s.onSlot, t) }));
+      lines.push(t('presets.keyCopyOnOtherKey', { target, key: keyLabel(s.slot, t), name: s.name, n: keyNum(s.onSlot) }));
     } else {
       lines.push(t('presets.keyCopyRefused', { target, key: keyLabel(s.slot, t), reason: s.reason || '' }));
     }

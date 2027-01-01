@@ -21,9 +21,14 @@
 //         guide holds the text lines of the home screen steps (texts.homeScreen):
 //         on the last page under the control line, or on a page of its own.
 
+import { ROW_SIZE, keyNum } from '../presetrows.js';
+
 const u = (px) => px / 6;
-// The marker in front of the name a key plays when pressed twice.
-const MARKER = '2×';
+// The marker in front of a pressed-twice name is what that key is called, 11 to
+// 66 (presetrows.keyNum). Every marker gets the room of the widest one, so the
+// names after them start at the same place.
+const MARKER_ROOM = '44';
+const marker = (n) => String(keyNum(ROW_SIZE + n));
 
 export const PAGE = { w: 210, h: 297 };
 // Everything stays inside this area, centred on the A4 page. It also fits a
@@ -204,7 +209,7 @@ function largestWhole(text, maxW, sizes, maxLines, roomAt, measure) {
 // size: what is left after the marker and, for a playlist, the list symbol
 // (the way addTwice lays the line out).
 function twiceRoom(twice, w, size, measure) {
-  let at = measure(MARKER, { size, weight: 700 }) + u(4);
+  let at = measure(MARKER_ROOM, { size, weight: 700 }) + u(4);
   if (twice.kind === 'playlist') at += size + u(4);
   return Math.max(0, w - at);
 }
@@ -360,7 +365,7 @@ function addNumber(piece, n, x, cy, size, pal, measure) {
   return w;
 }
 
-// markerText is the "2×" in front of a pressed-twice name, set as a small
+// markerText is the "11" in front of a pressed-twice name, set as a small
 // pill: the paper colour on an ink-filled capsule, so the marker stands out
 // from the name beside it (#2560: plain, it was easy to overlook). The pill
 // is paint only: it starts where the marker started, is no taller than the
@@ -370,19 +375,19 @@ function addNumber(piece, n, x, cy, size, pal, measure) {
 // gap the room between it and the name.
 const PILL_TEXT = 0.8;
 const PILL_GAP = 0.3;
-function markerText(x, cy, size, mw, gap, pal) {
+function markerText(text, x, cy, size, mw, gap, pal) {
   const w = mw + gap * PILL_GAP;
   return {
-    text: MARKER, x: x + w / 2, y: cy, size: size * PILL_TEXT, weight: 700, color: pal.paper, align: 'center', maxW: mw * PILL_TEXT,
+    text, x: x + w / 2, y: cy, size: size * PILL_TEXT, weight: 700, color: pal.paper, align: 'center', maxW: mw * PILL_TEXT,
     pill: { x, w, h: size, fill: pal.ink },
   };
 }
 
 // addTwice is the line for the key pressed twice: the marker, the list symbol
 // for a playlist, the name on one line.
-function addTwice(piece, twice, x, cy, w, size, pal, measure) {
-  const mw = measure(MARKER, { size, weight: 700 });
-  piece.texts.push(markerText(x, cy, size, mw, u(4), pal));
+function addTwice(piece, n, twice, x, cy, w, size, pal, measure) {
+  const mw = measure(MARKER_ROOM, { size, weight: 700 });
+  piece.texts.push(markerText(marker(n), x, cy, size, mw, u(4), pal));
   let at = x + mw + u(4);
   if (twice.kind === 'playlist') {
     piece.icons.push({ x: at, y: cy - size / 2, size, color: pal.ink });
@@ -427,7 +432,7 @@ function rowCell(piece, key, box, s, pal, measure) {
   const gap = nameH && twoH ? u(3) : 0;
   const top = textCy - (nameH + gap + twoH) / 2;
   addNameLines(piece, fit, textX, top, textW, pal);
-  if (key.twice) addTwice(piece, key.twice, textX, top + nameH + gap + twoH / 2, textW, two, pal, measure);
+  if (key.twice) addTwice(piece, key.n, key.twice, textX, top + nameH + gap + twoH / 2, textW, two, pal, measure);
 }
 
 // stackCell: number, tile and name in one line, the pressed-twice line across
@@ -455,7 +460,7 @@ function stackCell(piece, key, box, s, pal, measure) {
   const nameH = fit.lines.length * fit.size * NAME_LH;
   const headH = Math.max(head0, nameH);
   addNameLines(piece, fit, textX, box.y + (headH - nameH) / 2, textW, pal);
-  if (key.twice) addTwice(piece, key.twice, box.x, box.y + headH + u(5) + (two * 1.1) / 2, box.w, two, pal, measure);
+  if (key.twice) addTwice(piece, key.n, key.twice, box.x, box.y + headH + u(5) + (two * 1.1) / 2, box.w, two, pal, measure);
 }
 
 // tallCell is the ST30's cell: twice as tall as the ST20's but no wider. The
@@ -492,7 +497,7 @@ function tallCell(piece, key, box, s, pal, measure) {
   const twoH = key.twice ? twiceH(two) : 0;
   const top = areaY + (areaH - nameH - twoH) / 2;
   addNameLines(piece, fit, box.x, top, box.w, pal);
-  if (key.twice) addTwice(piece, key.twice, box.x, top + nameH + twoH - (two * 1.1) / 2, box.w, two, pal, measure);
+  if (key.twice) addTwice(piece, key.n, key.twice, box.x, top + nameH + twoH - (two * 1.1) / 2, box.w, two, pal, measure);
 }
 
 // ---------- pieces ----------
@@ -774,7 +779,7 @@ function planRemoteKey(key, box, s, numW, measure) {
   let ok = true;
   let twice = null;
   if (key.twice && key.twice.name) {
-    const markerW = measure(MARKER, { size: s2, weight: 700 });
+    const markerW = measure(MARKER_ROOM, { size: s2, weight: 700 });
     const at = markerW + s2 * 0.35;
     const w2 = Math.max(0, textW - at);
     const name = String(key.twice.name);
@@ -887,7 +892,7 @@ function remoteSticker(sp, idx, label, measure) {
     }
     if (pl.twice) {
       const ty = y + pl.twiceH / 2;
-      p.texts.push(markerText(tx, ty, pl.s2, pl.twice.markerW, pl.twice.at - pl.twice.markerW, pal));
+      p.texts.push(markerText(marker(keys[j].n), tx, ty, pl.s2, pl.twice.markerW, pl.twice.at - pl.twice.markerW, pal));
       p.texts.push({ text: pl.twice.text, x: tx + pl.twice.at, y: ty, size: pl.twice.size, weight: 600, color: pal.ink, align: 'left', maxW: pl.twice.w2 });
     }
   });

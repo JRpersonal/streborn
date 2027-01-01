@@ -188,7 +188,7 @@ function pruneSeen(seen) {
   return out;
 }
 
-// keyNoteText is a note in words: the key ("Key 12", "Key 6 · 2×") and the
+// keyNoteText is a note in words: the key ("Key 6", "Key 66") and the
 // sentence about it. Null for a code this app does not know. ctx.speaker is
 // the speaker's name in the Spotify app, for the refusal's words.
 // ctx.engineMissing is the app's own reading of the speaker (enginestate.js):

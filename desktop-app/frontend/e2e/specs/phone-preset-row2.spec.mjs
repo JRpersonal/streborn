@@ -1,6 +1,6 @@
 // phone-preset-row2: the second row of keys on the phone remote (#1110). A
 // hardware key pressed twice quickly plays slot 6+n; the page shows those six
-// behind a "1× | 2×" switch on the heading line of the keys, only when the
+// behind a "1-6 | 11-66" switch on the heading line of the keys, only when the
 // agent says presetRows "2". Covers the switch, the explainer of an empty
 // row 2 and its "New" marker, a row-2 play, a Find save and an alarm on a
 // row-2 key, the move offer across rows, the playing dot, the layout at phone
@@ -48,7 +48,7 @@ test.describe('row switch', () => {
     expect(await tileSlots(page)).toEqual([7, 8, 9, 10, 11, 12]);
     // The row in use keeps saying how its keys work on the speaker; the link
     // to the search is only there while it is empty.
-    await expect(page.locator('#row2Hint')).toContainText('On the speaker: press key 1 to 6 twice quickly.');
+    await expect(page.locator('#row2Hint')).toContainText('On the speaker: 11 = press key 1 twice quickly.');
     await expect(page.locator('#row2Save')).toContainText('hold it for about 3 seconds');
     await expect(page.locator('#btnRow2Find')).toBeHidden();
     if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/tip-phone.png` });
@@ -59,17 +59,25 @@ test.describe('row switch', () => {
     await seg(page, 1).click();
     await seg(page, 2).click();
     await expect(page.locator('#row2Hint')).toBeHidden();
-    expect(await page.evaluate(() => localStorage.getItem('str.remote.row2TipClosed'))).toBe('1');
-    // Keys are numbered 1 to 12 (#1077): the tile says "#7", with the press
-    // on the remote beside it, and a screen reader hears both.
-    await expect(page.locator('#presets .preset').first().locator('.num')).toContainText('#7');
-    await expect(page.locator('#presets .preset').first().locator('.num .khint')).toHaveText('(1 ×2)');
+    expect(await page.evaluate(() => localStorage.getItem('str.remote.row2TipClosed.11'))).toBe('1');
+    // The tile says "#11" (#3042), and a screen reader hears the press too.
+    await expect(page.locator('#presets .preset').first().locator('.num')).toContainText('#11');
     await expect(page.locator('#presets .preset[data-slot="9"]')).toContainText('Jazz Lounge');
     await expect(page.locator('#presets .preset[data-slot="10"]')).toHaveClass(/empty/);
-    await expect(page.getByRole('button', { name: /^#7, Key 1 twice, Radio KEXP/ })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /^#11, Key 1 twice, Radio KEXP/ })).toHaveCount(1);
 
     await seg(page, 1).click();
     expect(await tileSlots(page)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  // Who closed the tip while the keys were called "1 ×2" has not read what 11
+  // means, so it is back once (#3042).
+  test('a tip closed before the keys were called 11 to 66 shows again', async ({ phone }) => {
+    const { page } = phone;
+    await page.evaluate(() => localStorage.setItem('str.remote.row2TipClosed', '1'));
+    await bootDone(page);
+    await seg(page, 2).click();
+    await expect(page.locator('#row2Hint')).toBeVisible();
   });
 
   test('a row-2 key plays its own slot', async ({ phone }) => {
@@ -90,12 +98,11 @@ test.describe('empty row 2', () => {
     await expect(seg(page, 2).locator('.rdot.new')).toHaveCount(1);
     await seg(page, 2).click();
     await expect(page.locator('#row2Hint')).toBeVisible();
-    await expect(page.locator('#row2Hint')).toContainText('On the speaker: press key 1 to 6 twice quickly.');
+    await expect(page.locator('#row2Hint')).toContainText('On the speaker: 11 = press key 1 twice quickly.');
     await expect(page.locator('#row2Save')).toBeVisible();
     expect(await tileSlots(page)).toEqual([7, 8, 9, 10, 11, 12]);
     await expect(page.locator('#presets .preset.empty')).toHaveCount(6);
-    await expect(page.locator('#presets .preset').first().locator('.num')).toContainText('#7');
-    await expect(page.locator('#presets .preset').first().locator('.num .khint')).toHaveText('(1 ×2)');
+    await expect(page.locator('#presets .preset').first().locator('.num')).toContainText('#11');
     await seg(page, 1).click();
     await bootDone(page);
     await expect(page.locator('#row2Hint')).toBeHidden();
@@ -120,7 +127,7 @@ test.describe('empty row 2', () => {
     const req = await save;
     await page.mouse.up();
     expect(req.postDataJSON()).toEqual({ slot: 9 });
-    await expect(page.locator('#holdNote')).toHaveText('Saved to key 9 (3 ×2)');
+    await expect(page.locator('#holdNote')).toHaveText('Saved to key 33');
   });
 
   test.describe('German at 390x844', () => {
@@ -129,7 +136,7 @@ test.describe('empty row 2', () => {
       const { page } = phone;
       await bootDone(page);
       await seg(page, 2).click();
-      await expect(page.locator('#row2Hint')).toContainText('Am Lautsprecher: Taste 1 bis 6 zweimal schnell drücken.');
+      await expect(page.locator('#row2Hint')).toContainText('Am Lautsprecher: 11 = Taste 1 zweimal schnell drücken.');
       await expect(page.locator('#btnRow2Find')).toHaveText('Sender suchen');
       await page.evaluate(() => window.scrollTo(0, 0));
       const hint = await page.locator('#row2Hint').boundingBox();
@@ -142,7 +149,7 @@ test.describe('empty row 2', () => {
 });
 
 test.describe('saving onto row 2', () => {
-  test('Find saves a station onto "Key 9 (3 ×2)"', async ({ phone }) => {
+  test('Find saves a station onto "Key 33"', async ({ phone }) => {
     const { page, handler } = phone;
     await bootDone(page);
     await page.locator('#tabBrowse').click();
@@ -150,14 +157,15 @@ test.describe('saving onto row 2', () => {
     await page.locator('#btnSearch').click();
     await page.locator('#results .station').first().getByRole('button', { name: /^Save to key/ }).click();
     await expect(page.locator('.slotpick button')).toHaveCount(6);
+    await expect(page.locator('#pickRow2Hint')).toBeHidden();
     await page.locator('#pickRowSw button[data-row="2"]').click();
     await expect(page.locator('#pickRowSw button[data-row="2"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.slotpick button').nth(2)).toContainText('#9');
-    await expect(page.locator('.slotpick button').nth(2).locator('.khint')).toHaveText('(3 ×2)');
+    await expect(page.locator('.slotpick button').nth(2)).toContainText('#33');
+    await expect(page.locator('#pickRow2Hint')).toBeVisible();
     const put = page.waitForRequest((r) => r.method() === 'PUT' && new URL(r.url()).pathname === '/api/presets/9');
     await page.locator('.slotpick button[data-slot="9"]').click();
     expect((await put).postDataJSON().slot).toBe(9);
-    await expect(page.locator('#searchMsg')).toHaveText('Saved to key 9 (3 ×2)');
+    await expect(page.locator('#searchMsg')).toHaveText('Saved to key 33');
     expect(sent(handler)).not.toContain('PUT /api/presets/3');
   });
 
@@ -166,7 +174,7 @@ test.describe('saving onto row 2', () => {
       phoneRow2: true,
       phoneOverrides: { '/api/presets/3': { status: 409, body: { code: 'already-on-slot', slot: 8, name: 'Classic FM' } } },
     });
-    test('names a row-2 key as "key 8 (2 ×2)" and moves across rows', async ({ phone }) => {
+    test('names a row-2 key as "key 22" and moves across rows', async ({ phone }) => {
       const { page } = phone;
       await bootDone(page);
       await page.locator('#tabBrowse').click();
@@ -174,7 +182,7 @@ test.describe('saving onto row 2', () => {
       await page.locator('#btnSearch').click();
       await page.locator('#results .station').first().getByRole('button', { name: /^Save to key/ }).click();
       await page.locator('.slotpick button[data-slot="3"]').click();
-      await expect(page.locator('#results')).toContainText('is already on key 8 (2 ×2)');
+      await expect(page.locator('#results')).toContainText('is already on key 22');
       const move = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/box/preset-move');
       await page.getByRole('button', { name: 'Move it to key 3' }).click();
       expect((await move).postDataJSON()).toEqual({ from: 8, to: 3 });
@@ -183,7 +191,7 @@ test.describe('saving onto row 2', () => {
 });
 
 test.describe('alarm', () => {
-  // The row-2 keys of the mock: key 9 (2x 3) holds Jazz Lounge, key 10 (2x 4) is empty. An
+  // The row-2 keys of the mock: key 33 (slot 9) holds Jazz Lounge, key 44 (slot 10) is empty. An
   // alarm only saves on a key that holds something (#1897).
   test.use({ phoneRow2: true });
 
@@ -195,8 +203,8 @@ test.describe('alarm', () => {
     await page.locator('#alarmTime').fill('07:15');
     await page.locator('#alarmRowSw button[data-row="2"]').click();
     await expect(page.locator('#alarmSlots button')).toHaveCount(6);
-    await expect(page.locator('#alarmSlots button').first()).toContainText('7');
-    await expect(page.locator('#alarmSlots button').first().locator('.khint')).toHaveText('(1 ×2)');
+    await expect(page.locator('#alarmSlots button').first()).toContainText('11');
+    await expect(page.locator('#alarmRow2Hint')).toContainText('11 = press key 1 twice');
     // The switch re-renders the editor; the typed time survives it.
     await expect(page.locator('#alarmTime')).toHaveValue('07:15');
     await page.locator('#alarmSlots [data-alarm-slot="9"]').click();
@@ -216,7 +224,7 @@ test.describe('alarm', () => {
       const { page } = phone;
       await bootDone(page);
       // An alarm stored on a key that was emptied later says so (#1897).
-      await expect(page.locator('#alarmList')).toContainText('Key 10 (4 ×2) (empty)');
+      await expect(page.locator('#alarmList')).toContainText('Key 44 (empty)');
       await page.locator('#alarmList [data-alarm-edit="0"]').click();
       await expect(page.locator('#alarmRowSw button[data-row="2"]')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('#alarmSlots [data-alarm-slot="10"]')).toHaveClass(/armed/);
@@ -227,7 +235,7 @@ test.describe('alarm', () => {
 test.describe('playing on row 2', () => {
   test.use({ phoneRow2: true, phonePlaying: { name: 'Jazz Lounge', loc: ROW2_LOC, key: '' } });
 
-  test('row 1 shows a playing dot on 2× and lights no row-1 tile', async ({ phone }) => {
+  test('row 1 shows a playing dot on 11-66 and lights no row-1 tile', async ({ phone }) => {
     const { page } = phone;
     await bootDone(page);
     await expect(seg(page, 2).locator('.rdot:not(.new)')).toHaveCount(1);

@@ -47,7 +47,7 @@ import { spotifyAccountLabel } from '../../spotifyaccountlabel.js';
 // preview ("key 3", "Kitchen"). A key of a stereo pair is named with the pair,
 // "Kitchen (stereo)", as the heading over the keys is (unitname.js).
 function keyWords(slot, box = state.currentBox) {
-  return { n: keyNum(slot, t), speaker: speakerUnitName(box) };
+  return { n: keyNum(slot), speaker: speakerUnitName(box) };
 }
 
 // reportKeyFailed puts a save that did not happen into the key's own line,
@@ -174,7 +174,7 @@ async function saveNativeToSlot(slot, report = null, onConflict = null) {
   const nname = state.nowName || nativeServiceLabel(state.nowSource);
   try {
     await SaveNativePreset(state.currentBox.host, state.currentBox.port, slot, nname);
-    await announceSaved(slot, t('preset.savedToKey', { n: keyNum(slot, t), name: nname }), report, nname);
+    await announceSaved(slot, t('preset.savedToKey', { n: keyNum(slot), name: nname }), report, nname);
   } catch (err) {
     if (report) showPresetSaveError(err, slot, report, onConflict);
     else showPresetSaveError(err, slot);
@@ -245,7 +245,7 @@ export async function saveCurrentToSlot(slot, report = null, { onConflict = null
   if (saveCase === 'queue') {
     try {
       const fname = await SaveQueuePreset(state.currentBox.host, state.currentBox.port, slot);
-      await announceSaved(slot, t('library.folderPresetSaved', { n: keyNum(slot, t), name: fname || state.nowName || '' }), report, fname || '');
+      await announceSaved(slot, t('library.folderPresetSaved', { n: keyNum(slot), name: fname || state.nowName || '' }), report, fname || '');
       return;
     } catch (err) {
       if (!queueSaveFallsThrough(err)) {
@@ -290,7 +290,7 @@ export async function saveCurrentToSlot(slot, report = null, { onConflict = null
         durationSec: lib.durationSec || 0, ref: lib.ref || null,
         artist: lib.artist || '', album: lib.album || '',
       });
-      await announceSaved(slot, t('preset.savedToKey', { n: keyNum(slot, t), name: lname }), report, lname);
+      await announceSaved(slot, t('preset.savedToKey', { n: keyNum(slot), name: lname }), report, lname);
     } catch (err) {
       showPresetSaveError(err, slot, report, onConflict);
     }
@@ -324,7 +324,7 @@ export async function saveCurrentToSlot(slot, report = null, { onConflict = null
           state.currentBox.host, state.currentBox.port,
           slot, aname, app.url, app.icon || '', app.bitrate || 0, app.homepage || '', app.codec || ''
         );
-        await announceSaved(slot, t('preset.savedToKey', { n: keyNum(slot, t), name: aname }), report, aname);
+        await announceSaved(slot, t('preset.savedToKey', { n: keyNum(slot), name: aname }), report, aname);
         if (app.uuid) {
           RadioVote(app.uuid).catch(() => {});
         }
@@ -340,7 +340,7 @@ export async function saveCurrentToSlot(slot, report = null, { onConflict = null
           state.currentBox.host, state.currentBox.port,
           slot, src.name, src.stream_url, src.art || '', src.bitrate || 0, src.homepage || '', src.codec || ''
         );
-        await announceSaved(slot, t('preset.copiedToKey', { n: keyNum(slot, t), name: src.name }), report, src.name);
+        await announceSaved(slot, t('preset.copiedToKey', { n: keyNum(slot), name: src.name }), report, src.name);
         return;
       } catch (err) {
         showPresetSaveError(err, slot, report, onConflict);
@@ -369,7 +369,7 @@ export async function saveCurrentToSlot(slot, report = null, { onConflict = null
     const shown = saved.name || state.nowName || t('preset.placeholderSender');
     // A key's own stream is a copy of that key, and is announced as one.
     const toast = saved.kind === 'copy' ? 'preset.copiedToKey' : 'preset.savedToKey';
-    await announceSaved(slot, t(toast, { n: keyNum(slot, t), name: shown }), report, saved.name || '');
+    await announceSaved(slot, t(toast, { n: keyNum(slot), name: shown }), report, saved.name || '');
     voteForWhatPlays();
     return;
   } catch (err) {
@@ -416,7 +416,7 @@ export async function saveCurrentToSlot(slot, report = null, { onConflict = null
         slot, oname, decodeProxyUrl(orion.streamUrl), oart,
         state.nowBitrate || 0, '', ''
       );
-      await announceSaved(slot, t('preset.savedToKey', { n: keyNum(slot, t), name: oname }), report, oname);
+      await announceSaved(slot, t('preset.savedToKey', { n: keyNum(slot), name: oname }), report, oname);
     } catch (err) {
       showPresetSaveError(err, slot, report, onConflict);
     }
@@ -438,7 +438,7 @@ export async function saveCurrentToSlot(slot, report = null, { onConflict = null
       state.currentBox.host, state.currentBox.port,
       slot, name, decodeProxyUrl(state.nowLocation), appArtFromBoxArt(state.nowIcon), state.nowBitrate || 0, '', codec
     );
-    await announceSaved(slot, t('preset.savedToKey', { n: keyNum(slot, t), name }), report, name);
+    await announceSaved(slot, t('preset.savedToKey', { n: keyNum(slot), name }), report, name);
     voteForWhatPlays();
   } catch (err) {
     showPresetSaveError(err, slot, report, onConflict);
@@ -500,7 +500,7 @@ function keySpotifyReport(slot, report, onConflict = null) {
 // and the move offer for a selection that already sits on another key.
 function toastSpotifyReport(slot) {
   return {
-    saved: (name) => showToast(t('preset.savedToKey', { n: keyNum(slot, t), name })),
+    saved: (name) => showToast(t('preset.savedToKey', { n: keyNum(slot), name })),
     notice: (key, ms, params) => showToast(t(key, params), ms),
     error: (key) => showError(t(key)),
     failed: (err) => showPresetSaveError(err, slot),

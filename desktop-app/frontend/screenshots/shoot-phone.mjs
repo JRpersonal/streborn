@@ -104,7 +104,7 @@ async function drive(page, view) {
     await page.waitForSelector('#row2Hint:not([hidden])', { timeout: 9000 });
     await page.evaluate(() => window.scrollTo(0, 0));
   } else if (view === 'phone-keys-row2-playing') {
-    // Row 1 with the playing dot on 2x first, as a twin shot.
+    // Row 1 with the playing dot on 11-66 first, as a twin shot.
     await page.waitForSelector('#presetRowSw button[data-row="2"] .rdot', { timeout: 9000 });
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(600);

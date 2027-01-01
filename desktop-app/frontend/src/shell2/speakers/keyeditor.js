@@ -137,7 +137,7 @@ export const AIM_MS = 30000;
 let transferBtn = null;
 
 const L = (k, v) => t(`ui2.speakers.keyEditor.${k}`, v);
-const n = () => keyNum(ed.slot, t);
+const n = () => keyNum(ed.slot);
 const same = (b) => !!b && !!box && b.host === box.host && b.port === box.port;
 
 // paintKeyEditor draws the editor into el for ctx.box (the page's speaker),
@@ -448,7 +448,7 @@ function keyAreaHTML() {
 function renameRowHTML(keys) {
   const k = keys.find((x) => x.slot === ed.slot);
   if (!k || k.empty || typeof deps.renamePresetKey !== 'function') return '';
-  return `<p class="kae-key-tools"><button type="button" class="u-btn u-btn--secondary kae-rename" id="kaeRename" data-kf="rename"${busyAttr()}>${escapeHtml(L('rename', { n: keyNum(k.slot, t) }))}</button></p>`;
+  return `<p class="kae-key-tools"><button type="button" class="u-btn u-btn--secondary kae-rename" id="kaeRename" data-kf="rename"${busyAttr()}>${escapeHtml(L('rename', { n: keyNum(k.slot) }))}</button></p>`;
 }
 
 // blockOf is the "Blocked" badge of the key on slot (spotifykeyblock.js), null
@@ -503,7 +503,7 @@ function resultInnerHTML() {
   const r = ed.result;
   if (!r) return '';
   const move = r.move
-    ? `<button type="button" class="u-btn u-btn--secondary kae-move" data-kf="move"${busyAttr()}>${escapeHtml(t('preset.moveButton', { n: keyNum(r.move.to, t) }))}</button>`
+    ? `<button type="button" class="u-btn u-btn--secondary kae-move" data-kf="move"${busyAttr()}>${escapeHtml(t('preset.moveButton', { n: keyNum(r.move.to) }))}</button>`
     : '';
   return `<span class="kae-result-text">${escapeHtml(r.text)}</span>${move}`;
 }
@@ -1030,7 +1030,7 @@ async function saveWebhook() {
   if (bad) { whRefused(bad); return; }
   const b = box;
   const g = gen;
-  const num = keyNum(slot, t);
+  const num = keyNum(slot);
   const spk = speaker;
   ed.busy = true;
   ed.result = { tone: 'busy', text: L('whSaving', { n: num, name: spk }) };
@@ -1073,7 +1073,7 @@ async function testWebhook() {
   if (bad) { whRefused(bad); return; }
   const b = box;
   const g = gen;
-  const num = keyNum(slot, t);
+  const num = keyNum(slot);
   const spk = speaker;
   ed.busy = true;
   ed.result = { tone: 'busy', text: L('whTesting', { n: num, name: spk }) };
@@ -1123,7 +1123,7 @@ async function runSave(doSave) {
   const b = box;
   const g = gen;
   const slot = ed.slot;
-  const num = keyNum(slot, t);
+  const num = keyNum(slot);
   const spk = speaker;
   ed.busy = true;
   ed.result = { tone: 'busy', text: keySavingVerdict(num, spk).text };
@@ -1182,7 +1182,7 @@ function renameChosen() {
 // confirmKey reads the speaker's keys back and says done only when the key
 // holds it, under the name it was stored with when that is known.
 async function confirmKey(b, slot, name, notes = []) {
-  const num = keyNum(slot, t);
+  const num = keyNum(slot);
   let list = null;
   try { list = await GetPresets(b.host, b.port); } catch { list = null; }
   if (Array.isArray(list) && same(b)) ed.presets = list;
@@ -1320,7 +1320,7 @@ async function saveThroughApp(b, slot) {
   if (cleared && !last) return { result: { tone: 'error', text: t('ui2.spotify.speakerChanged', { name: speaker }) } };
   // No verdict of its own (only the busy line, or nothing): not confirmed. A
   // read-back cannot tell, the key may have held something before.
-  if (!last || last.tone === 'busy') return { result: { tone: 'warn', text: keyVerdict(keyNum(slot, t), speaker, false).text } };
+  if (!last || last.tone === 'busy') return { result: { tone: 'warn', text: keyVerdict(keyNum(slot), speaker, false).text } };
   // The music views read the keys into their own list; the editor's list
   // follows, so the keys show what the verdict says.
   try {
@@ -1333,7 +1333,7 @@ async function saveThroughApp(b, slot) {
 // saveSpotifyPlaying is the Spotify case: the Spotify view's own save of the
 // playing playlist (the live context read, the login and plan notices).
 async function saveSpotifyPlaying(b, slot) {
-  if (typeof deps.saveSpotifyToSlot !== 'function') return { result: { tone: 'error', text: keyFailedVerdict(keyNum(slot, t), speaker, t('modal.unknownError')).text } };
+  if (typeof deps.saveSpotifyToSlot !== 'function') return { result: { tone: 'error', text: keyFailedVerdict(keyNum(slot), speaker, t('modal.unknownError')).text } };
   const notes = [];
   let failure = null;
   let note = '';
@@ -1346,7 +1346,7 @@ async function saveSpotifyPlaying(b, slot) {
   }, b);
   if (failure) throw failure;
   if (note) return { result: { tone: 'warn', text: note } };
-  if (!ok) return { result: { tone: 'warn', text: keyVerdict(keyNum(slot, t), speaker, false).text } };
+  if (!ok) return { result: { tone: 'warn', text: keyVerdict(keyNum(slot), speaker, false).text } };
   return { name: '', notes };
 }
 

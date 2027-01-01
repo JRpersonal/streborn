@@ -444,8 +444,8 @@ describe('collectSpeakers', () => {
 });
 
 // #2560: "only presets 1-6 when all 12 are assigned" on a Wave SoundTouch.
-// Keys 7 to 12 are the six keys pressed twice: they print on the same sticker,
-// as the "2×" line under each key's name, on every model's sticker and on the
+// Keys 11 to 66 are the six keys pressed twice: they print on the same sticker,
+// as the "11" line under each key's name, on every model's sticker and on the
 // remote sticker, never on a page of their own.
 describe('keys pressed twice on the sheet (#2560)', () => {
   const measure = (text, { size }) => Array.from(String(text)).length * size * 0.5;
@@ -474,7 +474,7 @@ describe('keys pressed twice on the sheet (#2560)', () => {
           const texts = part.flatMap((p) => p.texts.map((x) => x.text)).join(' ');
           // A long name may be cut with an ellipsis in a narrow cell; it is there.
           for (const name of NAMES) expect(texts).toContain(name.slice(0, 10));
-          expect(part.flatMap((p) => p.texts).filter((x) => x.text === '2×')).toHaveLength(6);
+          expect(part.flatMap((p) => p.texts).filter((x) => /^([1-6])\1$/.test(x.text))).toHaveLength(6);
         }
       });
     }

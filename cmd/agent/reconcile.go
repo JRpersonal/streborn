@@ -30,8 +30,9 @@ const webhookPlaceholderName = "Webhook"
 
 // row2PlaceholderName is what a key with nothing on its single press but a
 // station on its double press (#1910) shows on the box display for the moment
-// before the station's own name takes over. "2x" is the same mark the panel
-// notice and the app put on the second row.
+// before the station's own name takes over. The app and the panel
+// call that station 11 to 66 (presets.KeyName); this name stays "2x", because
+// it is written into the speaker's own preset list and speakers hold it there.
 const row2PlaceholderName = "2x"
 
 // boxRowPresets returns the presets that belong on the speaker's own keys:

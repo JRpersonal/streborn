@@ -146,6 +146,9 @@ function announceWebhooks(box, cfg) {
   } catch { /* nobody listens */ }
 }
 
+// keyOptions is the six keys of a row as the choices of a select.
+const keyOptions = (row) => rowSlots(row).map((n) => `<option value="${n}">${escapeHtml(keyLabel(n, t))}</option>`).join('');
+
 export function renderAdvancedSections() {
   return {
     group: 'advanced',
@@ -316,7 +319,7 @@ export function renderAdvancedSections() {
       ${helpBlock(t('settingsView.urlPresetHelp'))}
       <div class="setting-row">
         <select id="urlPresetSlot" style="flex:0 0 130px;">
-          ${[...rowSlots(1), ...(boxPresetRows(state.settingsBox) >= 2 ? rowSlots(2) : [])].map(n => `<option value="${n}">${escapeHtml(keyLabel(n, t))}</option>`).join('')}
+          ${keyOptions(1)}${boxPresetRows(state.settingsBox) >= 2 ? `<optgroup label="${escapeAttr(t('ui2.speakers.keyEditor.rowTwice'))}">${keyOptions(2)}</optgroup>` : ''}
         </select>
         <input type="text" id="urlPresetName" autocomplete="off" placeholder="${escapeAttr(t('settingsView.urlPresetNamePlaceholder'))}" style="flex:1;" />
       </div>
@@ -931,7 +934,7 @@ export function wireAdvancedSections(ctx) {
       urlPresetBtn.disabled = true;
       try {
         await SetPreset(box.host, box.port, slot, name, url, '', 0, '', '');
-        reportDone(urlPresetBtn, t('settingsView.urlPresetSaved', { n: keyNum(slot, t) }));
+        reportDone(urlPresetBtn, t('settingsView.urlPresetSaved', { n: keyNum(slot) }));
         if (state.currentBox && state.currentBox.host === box.host) await deps.loadPresets();
       } catch (e) { reportError(urlPresetBtn, e); }
       urlPresetBtn.disabled = false;

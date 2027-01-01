@@ -105,7 +105,7 @@ function outlinePath(ctx, pts) {
 // differently from the size it ends up with.
 function drawText(ctx, k, tx) {
   if (!tx || !tx.text) return;
-  // A text with a pill (the "2×" marker) sits on a filled capsule first,
+  // A text with a pill (the "11" marker) sits on a filled capsule first,
   // centred on the line: x and w are its left edge and width, h its height.
   if (tx.pill) {
     const { x, w, h, fill } = tx.pill;

@@ -54,7 +54,7 @@ export function reviewStepLine(step, t) {
     key: keyLabel(step.slot, t),
     name: step.name || '',
     old: step.replaces || '',
-    n: step.onSlot ? keyNum(step.onSlot, t) : '',
+    n: step.onSlot ? keyNum(step.onSlot) : '',
   };
   let kind = 'skip';
   if (action === 'copy') kind = 'change';
