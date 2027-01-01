@@ -1,9 +1,10 @@
 // #2357: the sidebar marks the main speaker of every fixed group with the
-// Multi-Room page's star, also while the group is idle, so the speaker that
+// Multi-Room page's crown, also while the group is idle, so the speaker that
 // forms the group when it plays can be told apart before anything plays.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { sidebarHTML, sidebarModel, speakerRowLabel } from './speakers.js';
+import { CROWN_ICON } from '../glyphs.js';
 import { stereoPairsOf } from '../groups.js';
 import { setLocale } from '../i18n/index.js';
 
@@ -66,7 +67,7 @@ describe('main speaker star in the sidebar (#2357)', () => {
     };
     const m = model(live, { currentBox: W, boxPlaying: { ...IDLE, WWW: true, KKK: true } });
     expect(starred(m)).toEqual([W.host]);
-    // The pinned group leads with its main speaker, which wears the star.
+    // The pinned group leads with its main speaker, which wears the crown.
     expect(m.pinned[0].host).toBe(W.host);
     expect(rowOf(m, W).groupMain).toBe('Main speaker of a fixed group with Kitchen');
     // A follower that kept a copy of the group's document answers with the
@@ -92,7 +93,9 @@ describe('main speaker star in the sidebar (#2357)', () => {
     const html = sidebarHTML(m);
     expect(html.match(/data-kind="groupMain"/g)).toHaveLength(1);
     const li = html.split('<li ').find((x) => x.includes(`data-host="${W.host}"`));
-    expect(li).toMatch(/<span class="ui2-spk-text"[^>]*>Wave<\/span><span class="ui2-spk-main" data-kind="groupMain" aria-hidden="true" title="Main speaker of a fixed group with Kitchen, Garage">&#9733;<\/span>/);
+    expect(li).toMatch(/<span class="ui2-spk-text"[^>]*>Wave<\/span><span class="ui2-spk-main" data-kind="groupMain" aria-hidden="true" title="Main speaker of a fixed group with Kitchen, Garage"><svg class="glyph"/);
+    expect(li).toContain(CROWN_ICON);
+    expect(li).not.toMatch(/&#9733;|★/);
     expect(speakerRowLabel(rowOf(m, W))).toContain('Main speaker of a fixed group with Kitchen, Garage');
     expect(speakerRowLabel(rowOf(m, K))).not.toContain('Main speaker');
     expect(css).toMatch(/\.ui2-spk-main\s*\{/);

@@ -312,6 +312,9 @@ test.describe('grouped', () => {
     await expect(page.locator('#peers .peer')).toHaveCount(PHONE.PEERS.length);
     await expect(page.locator('#groupCard')).toBeVisible();
     await expect(page.locator('#groupCard #members')).toBeVisible();
+    // The crown names the main speaker, and only that one (#2796).
+    await expect(page.locator('#members .member').filter({ has: page.getByRole('img', { name: 'Main speaker' }) })).toHaveCount(1);
+    await expect(page.locator('#lblGroup svg')).toHaveCount(0);
   });
 });
 

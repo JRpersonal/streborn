@@ -196,7 +196,7 @@
   "multiroom.mainNotReachable": "暂时无法连接 {{name}}，因此它不能作为分组的主音箱。请选择其他主音箱，或检查它是否已开机并连接到你的网络。",
   "multiroom.groupNotReachable": "分组未创建，因为无法连接 {{names}}。请检查音箱是否已开机并连接到你的网络，然后重试。",
   "multiroom.stereoNotReachable": "立体声配对未创建，因为无法连接 {{names}}。请检查两台音箱是否都已开机并连接到你的网络，然后重试。",
-  "multiroom.pickHint": "先选择主音箱（星标），然后点击其他音箱把它们加入分组。",
+  "multiroom.pickHint": "先选择主音箱（皇冠标记），然后点击其他音箱把它们加入分组。",
   "multiroom.pickAtLeastOne": "请至少点击一台其他音箱，把它加入分组。",
   "multiroom.mainBadge": "主",
   "multiroom.makeMain": "设为主音箱",

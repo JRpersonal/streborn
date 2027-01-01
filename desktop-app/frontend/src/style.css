@@ -1125,16 +1125,16 @@ html:not(.a11y-light) .app-logo { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28
 .box-foot .box-wifi svg { display: block; }
 html:not(.ui2) .zone-card .spk-icons {
   position: absolute;
-  right: 14px;
+  inset-inline-end: 14px;
   bottom: 12px;
   margin: 0;
 }
 /* The gear moves up into the top corner to leave the bottom one to the shape. */
 html:not(.ui2) .box-btn .box-edit { top: 5px; transform: none; }
-/* "★ Main" kept its distance to the name through the drawing between them. */
+/* The crown and "Main" kept its distance to the name through the drawing between them. */
 html:not(.ui2) .box-btn .box-group-master { margin-inline-end: 6px; }
 /* The name no longer starts after a drawing, so a long one would reach the
-   star in the card's top corner. */
+   crown in the card's top corner. */
 html:not(.ui2) .zone-card-name { padding-inline-end: 16px; }
 /* A model name that does not fit beside the speaker's name drops below it
    whole, never as "SoundTouch" on one line and "30" on the next. */
@@ -1220,8 +1220,8 @@ html:not(.ui2) .zone-card-name { padding-inline-end: 16px; }
 .box-group-c2 { --bg-color: var(--group-c2); }
 .box-group-c3 { --bg-color: var(--group-c3); }
 .box-group-c4 { --bg-color: var(--group-c4); }
-/* Star on the group's master speaker pill. */
-.box-group-master { color: var(--brand); margin-right: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+/* Crown on the group's master speaker pill. */
+.box-group-master { color: var(--brand); margin-inline-end: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 /* "permanent" chip on a group frame: this group re-forms by itself. */
 .box-group-perm { font-size: 10px; font-weight: 600; margin-left: 6px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--bg-color, var(--c-border-2)); color: var(--bg-color, var(--c-muted)); white-space: nowrap; }
 /* Group name header on the multiroom frame — full width so the pills wrap
@@ -3723,7 +3723,7 @@ code { background: var(--c-bg); padding: 1px 4px; border-radius: 3px; font-size:
 /* A token instead of opacity: 0.6 over --c-text, which nobody could measure
    per theme. */
 .zone-card-host { display: block; color: var(--c-faint); font-size: 10px; margin-top: 2px; }
-.zone-card-tick { position: absolute; top: 8px; right: 10px; font-size: 14px; line-height: 1; }
+.zone-card-tick { position: absolute; top: 8px; inset-inline-end: 10px; font-size: 14px; line-height: 1; }
 .zone-card.master .zone-card-tick { color: var(--brand); }
 .zone-card.selected .zone-card-tick { color: var(--brand); }
 .zone-card-foot { margin-top: 10px; }

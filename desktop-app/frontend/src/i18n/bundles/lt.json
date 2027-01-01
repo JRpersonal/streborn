@@ -192,7 +192,7 @@
   "multiroom.mainNotReachable": "{{name}} šiuo metu nepasiekiamas, todėl negali vadovauti grupei. Pasirink kitą pagrindinį garsiakalbį arba patikrink, ar jis įjungtas ir prijungtas prie tavo tinklo.",
   "multiroom.groupNotReachable": "Grupė nesukurta, nes nepavyko pasiekti: {{names}}. Patikrink, ar garsiakalbiai įjungti ir prijungti prie tavo tinklo, ir bandyk dar kartą.",
   "multiroom.stereoNotReachable": "Stereo pora nesukurta, nes nepavyko pasiekti: {{names}}. Patikrink, ar abu garsiakalbiai įjungti ir prijungti prie tavo tinklo, ir bandyk dar kartą.",
-  "multiroom.pickHint": "Pasirinkite pagrindinį garsiakalbį (žvaigždutė), tada bakstelėkite kitus, kad pridėtumėte juos į grupę.",
+  "multiroom.pickHint": "Pasirinkite pagrindinį garsiakalbį (karūna), tada bakstelėkite kitus, kad pridėtumėte juos į grupę.",
   "multiroom.pickAtLeastOne": "Bakstelėkite bent vieną kitą garsiakalbį, kad pridėtumėte jį į grupę.",
   "multiroom.mainBadge": "Pagrindinis",
   "multiroom.makeMain": "Nustatyti pagrindiniu",

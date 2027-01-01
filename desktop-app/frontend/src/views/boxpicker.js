@@ -21,6 +21,7 @@ import {
   masterOf as zoneMasterOf,
 } from '../groups.js';
 import { TRASH_ICON } from '../glyphs.js';
+import { mainMarkHTML, permanentBadgeHTML } from '../groupmarks.js';
 import { clearConsoleHint } from '../consolehint.js';
 import { t } from '../i18n/index.js';
 import { holdFor, holdsByHost } from '../installhold.js';
@@ -357,7 +358,7 @@ export function renderBoxSelect() {
     // The main speaker of a group is named as such, not only starred: a lone
     // star did not read as "this one leads" (Jens, 2026-09-06).
     const groupMark = isFramedMaster(b)
-      ? `<span class="box-group-master" title="${escapeAttr(t('multiroom.groupMasterTitle'))}">&#9733; ${escapeHtml(t('multiroom.mainBadge'))}</span>`
+      ? mainMarkHTML()
       : '';
     const active = tile.isCurrent && !isStock ? ' active' : '';
     const stockCls = isStock ? ' stock' : '';
@@ -511,7 +512,7 @@ export function renderBoxSelect() {
       // The main speaker's own zone answer carries the flag.
       const permanent = !isPair && masterBox && !!(((state.zoneLive || {})[masterBox.deviceID] || {}).permanent);
       const permBadge = permanent
-        ? ` <span class="box-group-perm" title="${escapeAttr(t('speaker.permanentTitle'))}">&#128257; ${escapeHtml(t('speaker.permanentBadge'))}</span>`
+        ? permanentBadgeHTML()
         : '';
       const groupLabel = groupName
         ? `<span class="box-group-label" title="${escapeAttr(isPair ? t('speaker.stereoPairTitle') : t('speaker.groupLabelTitle', { name: groupName }))}">${isPair ? pairIcon : zoneIcon} ${escapeHtml(isPair ? (pairDisplayName(framePair, renderBoxSelect) || t('multiroom.stereoHeading')) : groupName)}${permBadge}</span>`

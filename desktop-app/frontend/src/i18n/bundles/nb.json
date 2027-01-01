@@ -196,7 +196,7 @@
   "multiroom.mainNotReachable": "{{name}} kan ikke nås akkurat nå, så den kan ikke lede en gruppe. Velg en annen hovedhøyttaler, eller sjekk at den er slått på og koblet til nettverket ditt.",
   "multiroom.groupNotReachable": "Gruppen ble ikke laget fordi {{names}} ikke kunne nås. Sjekk at høyttalerne er slått på og koblet til nettverket ditt, og prøv igjen.",
   "multiroom.stereoNotReachable": "Stereoparet ble ikke laget fordi {{names}} ikke kunne nås. Sjekk at begge høyttalerne er slått på og koblet til nettverket ditt, og prøv igjen.",
-  "multiroom.pickHint": "Velg hovedhøyttaleren (stjernen), og trykk så på de andre for å legge dem til i gruppen.",
+  "multiroom.pickHint": "Velg hovedhøyttaleren (kronen), og trykk så på de andre for å legge dem til i gruppen.",
   "multiroom.pickAtLeastOne": "Trykk på minst én annen høyttaler for å legge den til i gruppen.",
   "multiroom.mainBadge": "Hoved",
   "multiroom.makeMain": "Gjør til hoved",

@@ -192,7 +192,7 @@
   "multiroom.mainNotReachable": "Ahora mismo no se puede conectar con {{name}}, así que no puede dirigir un grupo. Elige otro altavoz principal o comprueba que esté encendido y conectado a tu red.",
   "multiroom.groupNotReachable": "El grupo no se creó porque no se pudo conectar con {{names}}. Comprueba que los altavoces estén encendidos y conectados a tu red y vuelve a intentarlo.",
   "multiroom.stereoNotReachable": "El par estéreo no se creó porque no se pudo conectar con {{names}}. Comprueba que ambos altavoces estén encendidos y conectados a tu red y vuelve a intentarlo.",
-  "multiroom.pickHint": "Elige el altavoz principal (la estrella) y luego toca los demás para añadirlos al grupo.",
+  "multiroom.pickHint": "Elige el altavoz principal (la corona) y luego toca los demás para añadirlos al grupo.",
   "multiroom.pickAtLeastOne": "Toca al menos otro altavoz para añadirlo al grupo.",
   "multiroom.mainBadge": "Principal",
   "multiroom.makeMain": "Marcar como principal",

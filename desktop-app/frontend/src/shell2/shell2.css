@@ -885,8 +885,8 @@ html.ui2 .ui2-spk-playing {
   color: var(--u-ok);
 }
 html.ui2 .ui2-spk-playing svg { display: block; }
-/* The star after the name of a fixed group's main speaker (speakers.js
-   groupMainMarkHTML, #2357): the Multi-Room page's star, in the accent
+/* The crown after the name of a fixed group's main speaker (speakers.js
+   groupMainMarkHTML, #2357): the Multi-Room page's crown, in the accent
    colour, on the name's first line like the playing mark. */
 html.ui2 .ui2-spk-main {
   display: inline-flex;

@@ -196,7 +196,7 @@
   "multiroom.mainNotReachable": "{{name}} não está acessível agora, então não pode liderar um grupo. Escolha outra caixa de som principal ou confira se ela está ligada e conectada à sua rede.",
   "multiroom.groupNotReachable": "O grupo não foi criado porque não foi possível acessar {{names}}. Confira se as caixas de som estão ligadas e conectadas à sua rede e tente de novo.",
   "multiroom.stereoNotReachable": "O par estéreo não foi criado porque não foi possível acessar {{names}}. Confira se as duas caixas de som estão ligadas e conectadas à sua rede e tente de novo.",
-  "multiroom.pickHint": "Escolha a caixa de som principal (a estrela) e depois toque nas outras para adicioná-las ao grupo.",
+  "multiroom.pickHint": "Escolha a caixa de som principal (a coroa) e depois toque nas outras para adicioná-las ao grupo.",
   "multiroom.pickAtLeastOne": "Toque em pelo menos mais uma caixa de som para adicioná-la ao grupo.",
   "multiroom.mainBadge": "Principal",
   "multiroom.makeMain": "Definir como principal",

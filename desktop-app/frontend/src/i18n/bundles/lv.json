@@ -192,7 +192,7 @@
   "multiroom.mainNotReachable": "{{name}} pašlaik nav sasniedzams, tāpēc nevar vadīt grupu. Izvēlies citu galveno skaļruni vai pārbaudi, vai tas ir ieslēgts un savienots ar tavu tīklu.",
   "multiroom.groupNotReachable": "Grupa netika izveidota, jo neizdevās sasniegt: {{names}}. Pārbaudi, vai skaļruņi ir ieslēgti un savienoti ar tavu tīklu, un mēģini vēlreiz.",
   "multiroom.stereoNotReachable": "Stereo pāris netika izveidots, jo neizdevās sasniegt: {{names}}. Pārbaudi, vai abi skaļruņi ir ieslēgti un savienoti ar tavu tīklu, un mēģini vēlreiz.",
-  "multiroom.pickHint": "Izvēlieties galveno skaļruni (zvaigznīte), pēc tam pieskarieties pārējiem, lai pievienotu tos grupai.",
+  "multiroom.pickHint": "Izvēlieties galveno skaļruni (kronis), pēc tam pieskarieties pārējiem, lai pievienotu tos grupai.",
   "multiroom.pickAtLeastOne": "Pieskarieties vismaz vienam citam skaļrunim, lai pievienotu to grupai.",
   "multiroom.mainBadge": "Galvenais",
   "multiroom.makeMain": "Iestatīt kā galveno",

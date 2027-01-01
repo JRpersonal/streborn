@@ -196,7 +196,7 @@
   "multiroom.mainNotReachable": "{{name}} ei ole juuri nyt tavoitettavissa, joten se ei voi johtaa ryhmää. Valitse toinen pääkaiutin tai tarkista, että se on päällä ja yhteydessä verkkoosi.",
   "multiroom.groupNotReachable": "Ryhmää ei tehty, koska kaiuttimia {{names}} ei tavoitettu. Tarkista, että kaiuttimet ovat päällä ja yhteydessä verkkoosi, ja yritä sitten uudelleen.",
   "multiroom.stereoNotReachable": "Stereoparia ei tehty, koska kaiuttimia {{names}} ei tavoitettu. Tarkista, että molemmat kaiuttimet ovat päällä ja yhteydessä verkkoosi, ja yritä sitten uudelleen.",
-  "multiroom.pickHint": "Valitse pääkaiutin (tähti) ja napauta sitten muita lisätäksesi ne ryhmään.",
+  "multiroom.pickHint": "Valitse pääkaiutin (kruunu) ja napauta sitten muita lisätäksesi ne ryhmään.",
   "multiroom.pickAtLeastOne": "Napauta vähintään yhtä muuta kaiutinta lisätäksesi sen ryhmään.",
   "multiroom.mainBadge": "Pää",
   "multiroom.makeMain": "Aseta pääkaiuttimeksi",

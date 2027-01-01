@@ -196,7 +196,7 @@
   "multiroom.mainNotReachable": "目前無法連線到 {{name}}，所以它無法帶領群組。請選擇另一台主喇叭，或確認它已開啟並連上你的網路。",
   "multiroom.groupNotReachable": "因為無法連線到 {{names}}，群組沒有建立。請確認喇叭已開啟並連上你的網路，然後再試一次。",
   "multiroom.stereoNotReachable": "因為無法連線到 {{names}}，立體聲配對沒有建立。請確認兩台喇叭都已開啟並連上你的網路，然後再試一次。",
-  "multiroom.pickHint": "先選主喇叭（星星那台），再點其他喇叭把它們加進群組。",
+  "multiroom.pickHint": "先選主喇叭（皇冠那台），再點其他喇叭把它們加進群組。",
   "multiroom.pickAtLeastOne": "至少點一台其他喇叭加進群組。",
   "multiroom.mainBadge": "主",
   "multiroom.makeMain": "設為主喇叭",
