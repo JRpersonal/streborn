@@ -104,6 +104,7 @@ import { connectBusy, listStateNow, noSpeakersState } from '../state.js';
 import { attentionCardHTML, attentionItems, attentionSig, runAttentionAction } from '../attention.js';
 import { openKeyEditorWebhook, paintKeyEditor } from './keyeditor.js';
 import { closeKeyCopyReview } from '../keycopyreview.js';
+import { hideShownPasswords } from '../../showpassword.js';
 import './speaker.css';
 
 const tabId = (tab) => `ui2SpkTab-${tab}`;
@@ -365,6 +366,8 @@ export function selectSpeakerTab(tab, { focus = false } = {}) {
   // A review of a copy of keys (Transfer in the "More key actions" menu by
   // the editor's keys, #2350) does not wait, unseen, on another tab.
   if (activeTab === 'keys' && next !== 'keys') closeKeyCopyReview();
+  // Nor does a Wi-Fi password made visible on Network.
+  if (next !== activeTab) hideShownPasswords();
   activeTab = next;
   if (!frameRoot) return;
   if (panelsEl) panelsEl.dataset.tab = activeTab;

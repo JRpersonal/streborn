@@ -22,7 +22,7 @@
 //      SSH.
 //
 // Because this injection embeds THIS PC's live LAN IP into the box's persistent
-// config, a failed attempt must not leave it there: restoreStockBoseURLsAndReboot
+// config, a failed attempt must not leave it there: recoverFailedUnlock
 // runs on every failure exit once the injection has been written, so the box is
 // never left marge-checking a dead/reassignable local host.
 //
@@ -192,7 +192,7 @@ func buildBootstrapEnableSSHCommands(base string) []string {
 // throwaway used only to trigger the check cycle. It is not cleared explicitly;
 // instead, restoring stock boseurls and rebooting the box (both the success
 // install-reboot via RepairInstallViaSSH and the failure-path
-// restoreStockBoseURLsAndReboot) makes the box drop the account it cannot
+// recoverFailedUnlock) makes the box drop the account it cannot
 // re-validate against streaming.bose.com, which was confirmed live (the UUID
 // went back to empty after a stock-URL reboot). STR then pairs with its own
 // account on the installed box.
@@ -396,10 +396,12 @@ func (a *App) retryAccountAfterRestartOntoResponder(host, model string, t *tapCo
 	a.logger.Info("telnet-bootstrap: restarting the speaker onto the local responder before asking for the account again", "host", host)
 	sendTAPReboot(t, host)
 	boxSSHClients.invalidateHost(host)
-	// Down first (the restart takes a few seconds to drop :8090), then up.
-	for i := 0; i < 20 && tcpReachable(host, 8090, 2*time.Second); i++ {
-		a.emitInstallHeartbeat()
-		time.Sleep(2 * time.Second)
+	// Down first (the restart takes a few seconds to drop :8090), then up. The
+	// restart is only recorded in the :17000 ledger once the box is actually seen
+	// to go down, not just because the command was written (H1): the advice that
+	// a restart happened must be true.
+	if a.awaitSpeakerDown(host, 40*time.Second) {
+		noteTAPReboot(host)
 	}
 	back := false
 	deadline := time.Now().Add(agentWaitBudget(model))
@@ -485,7 +487,7 @@ func (a *App) boxHasStoredMargeUUID(host string) bool {
 //
 // Cleanup contract: once the injection is written it embeds this PC's live LAN
 // IP in the box's persistent config, so ANY failure exit after that point calls
-// restoreStockBoseURLsAndReboot before returning, leaving the box back on stock
+// recoverFailedUnlock before returning, leaving the box back on stock
 // URLs. On success the caller resets boseurls to stock (so STR's own marge
 // interception takes over) before installing.
 func (a *App) enableSSHViaTelnetBootstrap(host, model string) (bool, string, error) {
@@ -611,6 +613,11 @@ func (a *App) enableSSHViaTelnetBootstrap(host, model string) (bool, string, err
 	t.close()
 	boxSSHClients.invalidateHost(host)
 	a.logger.Info("telnet-bootstrap: dummy account set, envswitch injection written, sys reboot sent; waiting for the box to check marge and open SSH", "host", host, "pcMarge", base)
+	// Record the restart only once the box is actually seen to go down, so the
+	// caller's "restored and restarted it" advice is true and not merely sent (H1).
+	if a.awaitSpeakerDown(host, 30*time.Second) {
+		noteTAPReboot(host)
+	}
 
 	// Budget: boot (~90s) plus at least one ~60s marge-check cycle.
 	budget := agentWaitBudget(model) + 90*time.Second

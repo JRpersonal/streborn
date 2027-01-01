@@ -27,6 +27,7 @@ import {
 } from '../../api.js';
 import { deps } from './deps.js';
 import { isMacOS } from './shared.js';
+import { fillSavedPassword, hidePassword } from '../../showpassword.js';
 import { wireOutdatedFirmwareLinks, foldStickSection } from './installhelp.js';
 import { showAwaitBoxReadyPanel } from './await.js';
 
@@ -59,8 +60,7 @@ export async function onWifiSelect() {
   $('wlanSsid').value = v;
   if (isMacOS) return;
   try {
-    const pw = await TryWiFiPassword(v);
-    if (pw) $('wlanPass').value = pw;
+    fillSavedPassword($('wlanPass'), await TryWiFiPassword(v));
   } catch {}
 }
 
@@ -82,7 +82,7 @@ async function prefillWizardFromStick(path) {
     }
     if (c.wlanPass) {
       const p = $('wlanPass');
-      if (p && !p.value) p.value = c.wlanPass;
+      if (p && !p.value) fillSavedPassword(p, c.wlanPass);
     }
   } catch {}
 }
@@ -534,6 +534,7 @@ export async function doSetup() {
         await WriteWLANConfig(drive.path, ssid, pass);
         html += `<div class="setup-ok">${escapeHtml(t('setup.wlanSaved', { ssid }))}</div>`;
         $('wlanPass').value = '';
+        hidePassword($('wlanPass'));
       } catch (wlanErr) {
         html += `<div class="setup-warn">${escapeHtml(t('setup.wlanFailed', { err: String(wlanErr) }))}</div>`;
       }

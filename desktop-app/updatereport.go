@@ -43,6 +43,9 @@ type failureReport struct {
 	// port facts had already ruled both agent ports out.
 	BoxSkipped bool
 
+	// SSHWatch is what the last unlock saw of :22, phase by phase (unlockwatch.go).
+	SSHWatch string
+
 	History string
 }
 
@@ -89,6 +92,7 @@ func (a *App) UpdateFailureReport(host string, port int, phase, errMsg, targetVe
 	}
 
 	r.History = a.otaHistoryTail(host, 25)
+	r.SSHWatch = recentSSHWatch(host)
 	r.Facts = a.gatherInstallFacts(a.appCtx(), host)
 	if a != nil && a.logger != nil {
 		// One line, so the verdicts are in app.log too. A user who sends only
@@ -173,6 +177,10 @@ func adviceParagraphs() []string {
 		installWindowClosedNoStickAdvice,
 		controlUnresponsiveNoStickAdvice,
 		restartingAfterUnlockNoStickAdvice,
+		didNotRestartAdvice,
+		didNotRestartPortableAdvice,
+		restoreFailedAdvice,
+		restoreFailedNoStickAdvice,
 		restartedNotBackAdvice,
 		alreadyInstalledNoStickAdvice,
 		firmwareFirstAdvice,
@@ -277,6 +285,11 @@ func formatFailureReport(r failureReport) string {
 		addAdvice(probeAdvice)
 		section(&b, "speaker reports now")
 		fmt.Fprintf(&b, "NOT REACHABLE (%s)\n", probeBody)
+	}
+
+	if r.SSHWatch != "" {
+		section(&b, "install access (port 22) during the last unlock")
+		b.WriteString(r.SSHWatch + "\n")
 	}
 
 	if r.History != "" {

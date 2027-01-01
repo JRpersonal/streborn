@@ -4,7 +4,7 @@
 
 import { state, saveSearchCountry } from '../../state.js';
 import { REFRESH_ICON } from '../../glyphs.js';
-import { showPasswordButtonHTML, wireShowPassword } from '../../showpassword.js';
+import { fillSavedPassword, showPasswordButtonHTML, wireShowPassword } from '../../showpassword.js';
 import { $, escapeHtml, escapeAttr, showToast } from '../../utils.js';
 import { t } from '../../i18n/index.js';
 import { COUNTRIES, optFlag } from '../../localization.js';
@@ -225,8 +225,10 @@ function wireWlanSwitch(box, currentSsid) {
     });
   }
   paintWifiCopyNote();
+  const hidePass = wireShowPassword($('boxWlanShowPass'), $('boxWlanPass'));
   async function openForStore() {
     setStoreMode(true);
+    hidePass();
     form.classList.remove('hidden');
     // BCO chassis do not report the SSID, so the computer's own network is the
     // best guess there: the speaker was set up from it in nearly every case.
@@ -235,8 +237,7 @@ function wireWlanSwitch(box, currentSsid) {
     if (ssid && $('boxWlanSSID')) $('boxWlanSSID').value = ssid;
     if (ssid && !isMacOS) {
       try {
-        const pw = await TryWiFiPassword(ssid);
-        if (pw && $('boxWlanPass')) $('boxWlanPass').value = pw;
+        fillSavedPassword($('boxWlanPass'), await TryWiFiPassword(ssid));
       } catch {}
     }
     // The Network section and its group start folded up: open every <details>
@@ -248,6 +249,7 @@ function wireWlanSwitch(box, currentSsid) {
   toggle.onclick = () => {
     // The toggle is the switch form: moving the speaker, never the copy.
     setStoreMode(false);
+    hidePass(); // whether it opens or closes
     form.classList.toggle('hidden');
     if (!form.classList.contains('hidden')) {
       loadBoxWlanList();
@@ -304,11 +306,9 @@ function wireWlanSwitch(box, currentSsid) {
     $('boxWlanSSID').value = v;
     if (isMacOS) return; // #88: don't trigger System-keychain admin prompt
     try {
-      const pw = await TryWiFiPassword(v);
-      if (pw) $('boxWlanPass').value = pw;
+      fillSavedPassword($('boxWlanPass'), await TryWiFiPassword(v));
     } catch {}
   };
-  wireShowPassword($('boxWlanShowPass'), $('boxWlanPass'));
   // saveCopyOnly writes the owner's network as STR's copy, store-only, and
   // reports whether it handled the save. false means the agent is too old for
   // the store-only path (or this build lacks the binding): the caller then
@@ -326,6 +326,7 @@ function wireWlanSwitch(box, currentSsid) {
       for (const b of state.boxes || []) { if (b && b.host === box.host) b.wlanCredsMissing = false; }
       box.wlanCredsMissing = false;
       $('boxWlanPass').value = '';
+      hidePass();
       form.classList.add('hidden');
       storeMode = false;
       paintWifiCopyNote();
@@ -398,6 +399,7 @@ function wireWlanSwitch(box, currentSsid) {
       let info = {};
       try { info = await r.json(); } catch {}
       $('boxWlanPass').value = '';
+      hidePass();
       form.classList.add('hidden');
       // A speaker on a network cable keeps its Wi-Fi radio off while the
       // cable is in, so the agent stored the network instead of switching
