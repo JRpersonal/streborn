@@ -211,6 +211,7 @@ func (s *Server) handlePandoraPlay(w http.ResponseWriter, r *http.Request) {
 	s.stopQueueIfActive("a Pandora station was started instead")
 	s.logger.Info("pandora: station handed to the speaker", "location", req.Location, "name", req.Name, "listed", listed,
 		"from", r.RemoteAddr, "ua", r.Header.Get("User-Agent"))
+	s.dropDeferredResume("a Pandora station was started") // no last play says so
 	s.recentNotePandora(req.Location, strings.TrimSpace(req.Name), typ, s.listedPandoraArt(req.Location))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

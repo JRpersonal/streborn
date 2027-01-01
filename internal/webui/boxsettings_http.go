@@ -1021,6 +1021,7 @@ func (s *Server) boxStandby(r *http.Request, route string) string {
 		undo()
 		return "box error: " + string(respBody)
 	}
+	s.dropDeferredResume("switched off from the app or phone")
 	return ""
 }
 

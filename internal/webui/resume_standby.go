@@ -126,6 +126,7 @@ func (s *Server) ResumeLastPlay() {
 	// (or weekend) standby still expects the last station back, like Bose did
 	// (#119 Klaus). The persisted lastPlay (NAND) survives the agent restart that
 	// a long standby often triggers, so this age is what actually gates now.
+	gen := s.play.gen()
 	lp, tooOld, ok := s.play.rearmForResume(resumeMaxAge)
 	if !ok {
 		if tooOld {
@@ -284,8 +285,10 @@ func (s *Server) ResumeLastPlay() {
 		// captured at entry would replace the user's NEW station with the
 		// PREVIOUS one (#252: recall slot 5 right after a wake ended up back on
 		// slot 4). Re-read lastPlay under the lock and stand down when it moved.
+		// The generation also moves for a play that leaves no record (a
+		// Pandora key).
 		cur := s.play.current()
-		if resumeIsStale(boxURL, capturedTS, cur) {
+		if s.play.gen() != gen || resumeIsStale(boxURL, capturedTS, cur) {
 			s.logger.Info("wake resume: a newer play started while this resume waited, standing down",
 				"captured", boxURL, "current", lastPlayURL(cur))
 			return
@@ -1115,6 +1118,7 @@ func (s *Server) NoteUserStop() {
 // that infer a stop from the box's own state must not call it; see the
 // lastExplicitStop field for why the distinction exists.
 func (s *Server) NoteExplicitStop() {
+	s.dropDeferredResume("stop or pause was asked for")
 	s.lastExplicitStopMu.Lock()
 	s.lastExplicitStop = time.Now()
 	s.lastExplicitStopMu.Unlock()
@@ -1199,6 +1203,7 @@ func (s *Server) noteStandbyStop() {
 	s.standbyStop.noteStop()
 	s.NoteUserStop()
 	s.CancelRestartResume("the speaker was switched off before the restart")
+	s.dropDeferredResume("the speaker was switched off")
 	// Switched off at the speaker: an engine kept running by a recall window
 	// must not decode on to nobody and bring the speaker back.
 	s.tellSpotifyUserStopped("power-off")
@@ -1633,7 +1638,7 @@ func (s *Server) handleSpontaneousSourceOff(sinceKey time.Duration) {
 	}
 	var boxURL, title, art, mime string
 	var capturedTS time.Time
-	dropped, droppedGen, ok := s.play.snapshotGen()
+	dropped, ok := s.play.snapshot()
 	droppedAt := time.Now()
 	if ok {
 		boxURL, title, art, mime, capturedTS = dropped.boxURL, dropped.title, dropped.art, dropped.mime, dropped.ts
@@ -1672,7 +1677,7 @@ func (s *Server) handleSpontaneousSourceOff(sinceKey time.Duration) {
 		// too: pushing a transport into a box that is actually off can switch
 		// scm firmware back on, which is the same harm by another route.
 		if src := s.boxSourceNow(); src == "STANDBY" || src == "" {
-			s.armDeferredResume(dropped, droppedGen, droppedAt)
+			s.armDeferredResume(dropped, droppedAt)
 			s.logger.Info("spontaneous-off recovery: box is in standby, NOT powering it on; resume deferred to the next user wake",
 				"source", src, "url", boxURL)
 			return

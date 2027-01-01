@@ -866,6 +866,9 @@ type Server struct {
 	// never powers a speaker on by itself (#487). Guarded by deferredMu.
 	deferredMu sync.Mutex
 	deferred   *deferredResume
+	// deferredDrops counts dropDeferredResume, so a resume that was taken is
+	// not put back after the user switched the speaker off.
+	deferredDrops uint64
 
 	// trackLens remembers the lengths of the library files played directly, so
 	// a key saved or recalled without a stored length can still end on time
