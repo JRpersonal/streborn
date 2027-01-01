@@ -129,7 +129,13 @@ The full breakdown is in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md#telemetry
 
 ## Known Limitations
 
-- **SSH follows the USB stick:** the firmware root account uses a well-known default with no password, so STR keeps SSH opt-in. SSH is only started while the STR stick is inserted (Bose's `remote_services` marker) and closes again on the next stickless reboot; the agent no longer keeps it open on every boot. A persistent opt-in marker (`/mnt/nv/streborn/enable-ssh`) exists for maintainers and is flagged in the desktop app. While SSH is open, run the speaker on a trusted network or its own VLAN.
+- **SSH is closed by default, but any device in the home network can open it.** The firmware's root account has no password, so an open SSH port means full access to the speaker. STR does not open SSH on a normal start. These ways open it:
+  - A USB stick with Bose's `remote_services` marker, such as the STR stick. SSH closes at the next restart without the stick.
+  - A request to the agent (`POST /api/agent/enable-ssh`). SSH stays open until the next restart. The desktop app uses this, for example to remove STR.
+  - The switch "SSH access to this speaker" in the app's speaker settings (`/api/agent/ssh`). SSH then stays open across restarts until you switch it off.
+  - The factory console on port 17000, which belongs to the Bose firmware. The app uses it to install STR without a stick.
+
+  The agent and the console ask for no login, they only need a device in the home network. The app shows when SSH is open. Run the speaker on a network you trust or in its own VLAN. Details are in the [threat model](docs/THREAT-MODEL.md#inherited-speaker-firmware-caveats), and protecting the agent's part is discussed in [#1589](https://github.com/JRpersonal/streborn/discussions/1589).
 - Windows releases are **code signed** with a Certum Open Source code signing certificate (since v0.9.20), so SmartScreen shows a verified publisher. SHA256 sums and Sigstore attestations additionally cover every release artifact.
 - macOS releases are **signed with a Developer ID certificate and notarized by Apple** (since v0.9.33). The app and the disk image each carry a stapled ticket, so Gatekeeper opens them without a warning, offline included. If Apple's notary service does not return a verdict in time for a given build, that release ships signed but without a ticket, and its release notes say so.
 - The desktop app does not implement application sandboxing. Future versions may use OS provided sandboxing.
@@ -140,3 +146,4 @@ The full breakdown is in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md#telemetry
 - 2026 Jun 03: documented the privacy/telemetry posture, added OpenSSF Scorecard, and listed the per-push checks (golangci-lint, govulncheck, CodeQL, Secret Scanning + Push Protection).
 - 2026 Jun 12: corrected the privacy section (app-side radio search, Spotify sidecar), documented the pre-1.0 SSH posture, noted the update-check endpoint, fixed the attestation example to the versioned asset name.
 - 2026 Aug 11: recorded macOS Developer ID signing and Apple notarization, shipping since v0.9.33. The previous "not notarized yet" line had outlived the fact.
+- 2027 Jan 01: corrected how SSH can be opened. Any device in the home network can do it, through the agent or the factory console on port 17000, not only the USB stick.

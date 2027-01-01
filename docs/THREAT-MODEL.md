@@ -75,9 +75,9 @@ redirected any more.
   Connect integration runs a third-party GPL binary on the speaker,
   built by this repo's CI from a pinned fork and Sigstore-attested,
   and persists Spotify credentials on the speaker's NAND for preset
-  recall. Anyone with root SSH access (open while the install stick
-  is inserted, or when the persistent opt-in marker is set) can read
-  those credentials, which is part of why SSH is kept opt-in.
+  recall. Anyone with root SSH access can read those credentials, which
+  is part of why SSH is closed by default. Who can open it is described
+  under "Inherited speaker firmware caveats" below.
 - **Music-service logins handed to the firmware (Pandora, iHeartRadio;
   Deezer only as a kept login).** The e-mail and password typed into the app
   or the phone page travel app (or phone) to agent over the LAN and agent to
@@ -324,8 +324,10 @@ STR:
 
 - The speaker's stock firmware exposes a small number of services on
   the LAN (HTTP control on `:8090`, WebSocket on `:8080`, UPnP on
-  `:8091`) with no client authentication. Any device on the LAN can
-  control playback. This is unchanged by STR. On the SoundTouch 10 the
+  `:8091`, a service console on `:17000`) with no client
+  authentication. Any device on the LAN can control playback. Through
+  the console it can also change the speaker's configuration, restart
+  the speaker and open SSH. This is unchanged by STR. On the SoundTouch 10 the
   firmware's own firewall limits this to the speaker's subnet. When that
   firewall comes up without its "accept my subnet" rule, STR puts the same
   rule back (`fw_heal_lan_accept` in `usb-stick/run.sh`), never a wider one.
@@ -353,10 +355,23 @@ STR:
   undone without opening the box up.
 
   This is worth stating plainly because it is easy to describe STR as
-  "keeping SSH closed" and be wrong: the stick gate is one of two ways in,
-  and the other one needs nothing but LAN access. It also raises what an
-  attacker on the LAN gets, from controlling playback (which the stock
-  firmware already allows, see above) to running code as root.
+  "keeping SSH closed" and be wrong: besides the stick there are ways in
+  that need nothing but LAN access. `/api/agent/ssh` is open in the same
+  way, and it keeps SSH open across restarts. `/api/agent/update` and
+  `/api/agent/sidecar` replace the agent and the Spotify engine, so they
+  also let a LAN device run its own code on the speaker.
+
+  A speaker without STR is not closed to this either. The firmware's own
+  console on `:17000` can switch SSH on without a stick and without a
+  login, and the desktop app installs STR that way
+  (`desktop-app/telnet_enable_ssh.go`). So root access from the LAN does
+  not begin with STR. What STR adds is a second way, and it is simpler and
+  more dependable: one request opens SSH at once, while the console way
+  needs several steps and a restart and does not work on every speaker at
+  every attempt. On the SoundTouch 10 it also reaches further: the
+  firmware's firewall limits the console to the speaker's own subnet, while
+  STR opens its own ports to every subnet and the agent accepts any private
+  address.
 
   The practical mitigation is the same one that covers the unauthenticated
   firmware services: keep the speakers on a network segment you trust. A
@@ -387,9 +402,9 @@ used authorities. On the `scm` chassis, `/etc/pki/tls/certs/ca-bundle.crt`
 carries 2 certificates where the `sm2` chassis carries 166, and the thin set
 lacks DigiCert Global Root G2 and ISRG Root X1. Such a speaker refuses most
 https radio stations, and the Spotify engine fails on its first call. The file
-belongs to the read-only firmware, a factory reset does not touch it, and
-Bose's update servers no longer answer, so nothing on the speaker can restore
-it.
+belongs to the read-only firmware and a factory reset does not touch it. Bose
+no longer makes new firmware. Its last images are still on its download server,
+but STR knows of none that brings a longer list.
 
 The agent therefore carries a pinned set of public root certificates
 (`internal/tlsgen/extraroots.pem`, Mozilla's roots via the curl project, see
@@ -474,8 +489,8 @@ reinstall.
 
 SSH is closed in normal operation since v0.9.91 (the boot script stopped
 forcing it in v0.8.1; an agent regression that reopened it on every boot was
-fixed on 2026-09-28): it follows the install stick, or the opt-in marker
-described above. What remains is tracked in
+fixed on 2026-09-28): it opens with the install stick, the opt-in marker or
+a request from the LAN, as described above. What remains is tracked in
 discussion [#1589](https://github.com/JRpersonal/streborn/discussions/1589):
 protecting the agent's update, engine and SSH endpoints, while playback
 control stays open to every device on the LAN. For users who prefer
@@ -496,7 +511,8 @@ those paths require coordinated review per `.github/CODEOWNERS`.
   boundary.
 - STR does not authenticate clients of the agent web UI. Any device
   on the LAN that can reach the agent (`:8888`, or `:17008` on
-  whitelisted/BCO-chassis boxes) can edit presets and trigger playback.
+  whitelisted/BCO-chassis boxes) can edit presets, trigger playback,
+  replace the agent or the Spotify engine, and open SSH.
   What it does refuse is a state-changing request a browser sends for a
   page from another origin (see "Other websites cannot change the
   speaker" above).
