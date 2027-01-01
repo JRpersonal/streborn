@@ -1711,6 +1711,7 @@ export namespace main {
 	    blockedAccounts?: SpotifyBlockedAccount[];
 	    keySaveGate: boolean;
 	    canRecall?: boolean;
+	    savedLoginBlocked?: string;
 	    product: string;
 	    playModes?: SpotifyPlayModes;
 	
@@ -1736,6 +1737,7 @@ export namespace main {
 	        this.blockedAccounts = this.convertValues(source["blockedAccounts"], SpotifyBlockedAccount);
 	        this.keySaveGate = source["keySaveGate"];
 	        this.canRecall = source["canRecall"];
+	        this.savedLoginBlocked = source["savedLoginBlocked"];
 	        this.product = source["product"];
 	        this.playModes = this.convertValues(source["playModes"], SpotifyPlayModes);
 	    }

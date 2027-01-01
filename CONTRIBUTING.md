@@ -108,11 +108,23 @@ For a release-like local build of the desktop app with the embedded helpers and 
   German written by hand, the other locales translated with the same care.
   A key that exists only in `en.json` silently falls back to English for
   everyone else, which is the gap #514 had to close repeatedly.
-- **Go.** `gofmt` clean, `go vet ./...` clean, `golangci-lint`
-  clean. Tests in `_test.go` next to the code they cover. Logging
-  via `log/slog`.
-- **Frontend.** Whatever Wails generated. Small project, no extra
-  framework opinions. If you add or change a Wails-bound Go method,
+- **Go.** Follow [Effective Go][effective-go] and the
+  [Go Code Review Comments][go-review]. `gofmt` clean, `go vet ./...`
+  clean, `golangci-lint` clean ([`.golangci.yml`](.golangci.yml)).
+  Logging via `log/slog`.
+- **JavaScript and CSS.** Plain ES modules, no framework. The standard is
+  ESLint's recommended rule set as configured in
+  [`eslint.config.js`](desktop-app/frontend/eslint.config.js), and
+  [stylelint](desktop-app/frontend/.stylelintrc.json) for CSS. Run
+  `npm run lint` in `desktop-app/frontend/`. There is no formatter, so
+  match the code around your change.
+- **Shell.** Scripts for the speaker are POSIX `sh` and have to run in the
+  firmware's busybox `ash`. They have to pass ShellCheck.
+- **PowerShell.** No errors from PSScriptAnalyzer.
+- **Exceptions.** If a rule has to be broken, switch it off for that one
+  line and write the reason next to it (`//nolint:gosec // reason`).
+- CI checks these rules on every pull request.
+- **Wails bindings.** If you add or change a Wails-bound Go method,
   run `wails generate module` in `desktop-app/` and commit the
   `wailsjs/` changes, otherwise the frontend CI build breaks.
 - **Commits.** Conventional Commits, imperative mood, present tense,
@@ -147,6 +159,29 @@ For a release-like local build of the desktop app with the embedded helpers and 
 - **No emoji** in code, commits, or PR descriptions unless the
   change is specifically about UI emoji.
 
+[effective-go]: https://go.dev/doc/effective_go
+[go-review]: https://go.dev/wiki/CodeReviewComments
+
+## Tests
+
+- **New functionality needs automated tests.** A pull request that adds a
+  major feature must add tests for it to the automated suite, in the same
+  pull request.
+- **A bug fix needs a regression test** that fails without the fix, unless
+  the fault cannot be reproduced in a test (a wording change, a style
+  sheet, the behaviour of real hardware). Say so in the pull request then.
+- **No tests for the number.** A test has to check behaviour somebody
+  relies on.
+
+| Suite | Where | Run it with |
+|---|---|---|
+| Go, agent and shared packages | `_test.go` next to the code | `go test ./...` |
+| Go, desktop app (its own module) | `desktop-app/` | `cd desktop-app && go test ./...` |
+| Frontend units | `*.test.js` next to the code | `cd desktop-app/frontend && npm ci && npm test` |
+| UI in a browser, app and phone page | [`desktop-app/frontend/e2e/`](desktop-app/frontend/e2e/README.md) | see its README |
+
+CI runs all four on every pull request, and a failing one blocks the merge.
+
 ## Adding a streaming service or account integration
 
 Learned from real submissions; read this before writing a Spotify-sized
@@ -179,6 +214,8 @@ Tick these in your PR description:
 
 - [ ] `go vet ./...` and `go test ./...` pass locally, and
       `make build-arm` cross-compiles cleanly.
+- [ ] New functionality comes with automated tests, a bug fix with a
+      regression test (or I say why that is not possible).
 - [ ] If the change touches the stick agent, I have either tested
       on real hardware or noted in the PR that I have not.
 - [ ] No personal data, real LAN IPs, MAC addresses, or device
@@ -206,7 +243,7 @@ Report incidents to the address listed in
 
 ## Maintainers
 
-See [`.github/CODEOWNERS`](.github/CODEOWNERS) for the current
+[`GOVERNANCE.md`](GOVERNANCE.md) says who decides and how. See [`.github/CODEOWNERS`](.github/CODEOWNERS) for the current
 owners of each part of the tree.
 
 ## Support the project

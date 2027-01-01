@@ -12,6 +12,8 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md#pr-checklist) for the details.
       notes almost verbatim).
 - [ ] `go vet ./...` and `go test ./...` pass, `make build-arm` cross-compiles,
       and the code is `gofmt`-clean.
+- [ ] New functionality has automated tests, a bug fix has a regression test,
+      or the reason why not is noted here.
 - [ ] Agent changes: tested on real hardware, or noted here that they were not.
 - [ ] New UI strings are in every `i18n/bundles/` locale.
 - [ ] No personal data (real LAN IPs, MAC addresses, serials, e-mail
