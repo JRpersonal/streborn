@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} spiller på {{name}}.",
   "deezer.linkFailed": "Det startede ikke: {{err}}",
   "deezer.linkNotLinked": "Denne højttaler har ingen Deezer-konto, og en ny kan ikke tilknyttes uden Bose-skyen. Afspil Deezer fra din telefon via Bluetooth eller AirPlay, hvor højttaleren har det.",
-  "deezer.linkUnavailable": "Højttalerens Deezer-login virker ikke lige nu. Tjek Deezer-afsnittet i visningen Spotify & Deezer.",
+  "deezer.linkUnavailable": "Højttalerens Deezer-login virker ikke lige nu. Tjek Deezer-afsnittet under Musiktjenester.",
   "deezer.linkUnresolved": "Dette er ikke et link til en Deezer-playliste, et album eller et nummer. Åbn det i en browser, og kopiér adressen fra adresselinjen.",
   "deezer.home.title": "Deezer-logins i dit hjem",
   "deezer.home.hint": "Et login går kun til en anden højttaler, når du trykker på Kopiér. Selve loginet bliver aldrig vist.",

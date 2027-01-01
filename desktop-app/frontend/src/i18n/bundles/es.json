@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} suena en {{name}}.",
   "deezer.linkFailed": "No se inició: {{err}}",
   "deezer.linkNotLinked": "Este altavoz no tiene cuenta de Deezer, y sin la nube de Bose no se puede vincular una nueva. Reproduce Deezer desde tu teléfono por Bluetooth, o por AirPlay si el altavoz lo tiene.",
-  "deezer.linkUnavailable": "El inicio de sesión de Deezer del altavoz no funciona ahora mismo. Revisa la sección Deezer de la vista Spotify & Deezer.",
+  "deezer.linkUnavailable": "El inicio de sesión de Deezer del altavoz no funciona ahora mismo. Revisa la sección Deezer en Servicios de música.",
   "deezer.linkUnresolved": "Esto no es un enlace a una lista, un álbum o una canción de Deezer. Ábrelo en un navegador y copia la dirección de la barra de direcciones.",
   "deezer.home.title": "Sesiones de Deezer en tu casa",
   "deezer.home.hint": "Una sesión solo pasa a otro altavoz cuando haces clic en Copiar. La sesión en sí nunca se muestra.",

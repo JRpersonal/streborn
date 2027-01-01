@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} speelt op {{name}}.",
   "deezer.linkFailed": "Het is niet gestart: {{err}}",
   "deezer.linkNotLinked": "Deze speaker heeft geen Deezer-account, en zonder de Bose-cloud kan er geen nieuw worden gekoppeld. Speel Deezer vanaf je telefoon af via Bluetooth, of via AirPlay als de speaker dat heeft.",
-  "deezer.linkUnavailable": "De Deezer-aanmelding van de speaker werkt op dit moment niet. Kijk in het Deezer-gedeelte van de weergave Spotify & Deezer.",
+  "deezer.linkUnavailable": "De Deezer-aanmelding van de speaker werkt op dit moment niet. Kijk in het Deezer-gedeelte onder Muziekdiensten.",
   "deezer.linkUnresolved": "Dit is geen link naar een Deezer-afspeellijst, -album of -nummer. Open hem in een browser en kopieer het adres uit de adresbalk.",
   "deezer.home.title": "Deezer-aanmeldingen bij jou thuis",
   "deezer.home.hint": "Een aanmelding gaat alleen naar een andere speaker als je op Kopiëren drukt. De aanmelding zelf wordt nooit getoond.",

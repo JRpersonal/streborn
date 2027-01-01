@@ -6,9 +6,9 @@ import { escapeHtml } from '../../utils.js';
 import { describe, it, expect, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileSource, sourceFiles } from '../../test/source.js';
-import { setLocale, t } from '../../i18n/index.js';
+import { getLocale, setLocale, t } from '../../i18n/index.js';
 import { HELP_SECTIONS, helpHTML, helpModel, logsStatus, updateStatus } from './help.js';
-import { imprintURL, privacyURL, releaseNotesURL, repoURL, websiteURL } from './about.js';
+import { footerVersionHTML, imprintURL, privacyURL, releaseNotesURL, repoURL, websiteURL } from './about.js';
 import { shellMarkup } from '../markup.js';
 import { VOTE_URL, SUGGEST_URL } from '../../views/wishes.js';
 
@@ -211,6 +211,23 @@ describe('About links', () => {
     const src = fileSource('shell2/help/help.js');
     expect(src).toContain('releaseNotes: `$' + '{repo}/releases`,');
     expect(src).not.toContain('releaseNotes: releaseNotesURL(i)');
+  });
+
+  it('writes the footer version in every language, with the number as the link', () => {
+    const before = getLocale();
+    try {
+      for (const loc of Object.keys(bundles)) {
+        setLocale(loc);
+        const html = footerVersionHTML('v1.2.3');
+        expect(html.replace(/<[^>]*>/g, ''), loc).toBe(bundles[loc]['setup.versionLabel'].replace('{{version}}', 'v1.2.3'));
+        expect(html, loc).toContain('<b>v1.2.3</b></a>');
+      }
+      setLocale('cs');
+      expect(footerVersionHTML('v1<2')).toMatch(/^Verze <a href="#" id="appVersionLink"[^>]*><b>v1&lt;2<\/b><\/a>$/);
+    } finally {
+      setLocale(before);
+    }
+    expect(fileSource('main.js')).toContain('{footerVersionHTML(i.version)}');
   });
 
   it('is used by renderFooter too', () => {

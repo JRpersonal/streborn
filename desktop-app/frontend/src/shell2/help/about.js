@@ -5,7 +5,9 @@
 // the same build: renderFooter calls releaseNotesURL too, with identical
 // output. Pure: no DOM, no state, nothing at import.
 
+import { t } from '../../i18n/index.js';
 import { siteLang } from '../../shareRegistry.js';
+import { escapeAttr, escapeHtml } from '../../utils.js';
 
 export const DEFAULT_REPO = 'https://github.com/JRpersonal/streborn';
 const SITE = 'https://st-reborn.de';
@@ -25,6 +27,15 @@ export function releaseNotesURL(info) {
   const repo = repoURL(i.githubUrl);
   const isTag = /^v\d+\.\d+\.\d+$/.test(i.version || '');
   return isTag ? `${repo}/releases/tag/${i.version}` : `${repo}/releases`;
+}
+
+// footerVersionHTML is the version in the classic footer, in the app's
+// language, with the number as the link to its release notes. The link goes in
+// where the text has its placeholder, so the word may stand on either side.
+export function footerVersionHTML(version) {
+  const mark = '\u0001';
+  const link = `<a href="#" id="appVersionLink" class="footer-link" title="${escapeAttr(t('banner.whatsNew'))}"><b>${escapeHtml(version)}</b></a>`;
+  return escapeHtml(t('setup.versionLabel', { version: mark })).replace(mark, () => link);
 }
 
 // The website's legal pages. German is a first-class translation of the site;

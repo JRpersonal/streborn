@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}}, {{name}} üzerinde çalıyor.",
   "deezer.linkFailed": "Başlamadı: {{err}}",
   "deezer.linkNotLinked": "Bu hoparlörde Deezer hesabı yok ve Bose bulutu olmadan yeni bir hesap bağlanamaz. Deezer'ı telefonundan Bluetooth ile ya da hoparlörde varsa AirPlay ile çal.",
-  "deezer.linkUnavailable": "Hoparlörün Deezer girişi şu anda çalışmıyor. Spotify & Deezer görünümündeki Deezer bölümüne bak.",
+  "deezer.linkUnavailable": "Hoparlörün Deezer girişi şu anda çalışmıyor. Müzik hizmetleri sekmesindeki Deezer bölümüne bak.",
   "deezer.linkUnresolved": "Bu bir Deezer çalma listesi, albüm veya parça bağlantısı değil. Bağlantıyı bir tarayıcıda aç ve adres çubuğundaki adresi kopyala.",
   "deezer.home.title": "Evindeki Deezer girişleri",
   "deezer.home.hint": "Bir giriş başka bir hoparlöre yalnızca Kopyala'ya bastığında gider. Girişin kendisi hiçbir zaman gösterilmez.",

@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
   deezerView, deezerStatusLine, deezerPill, deezerCanDisconnect,
@@ -8,6 +9,10 @@ import {
 } from './deezer.js';
 import en from './i18n/bundles/en.json';
 import de from './i18n/bundles/de.json';
+
+const dir = new URL('./i18n/bundles/', import.meta.url);
+const bundles = Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.json'))
+  .map((f) => [f.slice(0, -5), JSON.parse(readFileSync(new URL(f, dir), 'utf8'))]));
 
 describe('Deezer card state', () => {
   it('reads the agent answer and falls back to unknown', () => {
@@ -197,6 +202,12 @@ describe('Deezer strings', () => {
     for (const k of used) {
       expect(en[k], k).toBeTruthy();
       expect(de[k], k).toBeTruthy();
+    }
+  });
+  it('sends people to the tab by its own name in every language', () => {
+    for (const [loc, b] of Object.entries(bundles)) {
+      expect(b['deezer.linkUnavailable'], loc).toContain(b['nav.spotify']);
+      expect(b['deezer.linkUnavailable'], loc).not.toMatch(/Spotify/);
     }
   });
   it('German says du, has no em or en dash, and names the brands', () => {

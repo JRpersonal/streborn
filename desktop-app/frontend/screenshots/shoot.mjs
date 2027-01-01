@@ -265,11 +265,14 @@ async function driveUi2Phase2(page, which) {
 }
 
 // driveUi2Phase3 opens one screen of the Speakers area: the list, the page
-// of the speaker you control (its row in the list) on one of its five tabs,
+// of the speaker you control (its row in the list) on one of its tabs,
 // Groups, or a confirmation (restart on Maintenance, undoing the stereo pair
 // on Groups), left open for the shot.
 async function driveUi2Phase3(page, which) {
   await page.click('#ui2Tabs .ui2-nav-item[data-view="speakers"]');
+  // The Speakers tab opens on the settings of the speaker you control; the
+  // list is behind "All speakers".
+  await page.click('#ui2SpkAll');
   await page.waitForSelector('#view-speakers .spl-open', { timeout: 9000 });
   const top = () => page.evaluate(() => { const m = document.getElementById('ui2Main'); if (m) m.scrollTop = 0; });
   if (which === 'list') {

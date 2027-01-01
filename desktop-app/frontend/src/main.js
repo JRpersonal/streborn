@@ -290,7 +290,7 @@ import { initStreamSourceView } from './views/streamsource.js';
 // VOTE_URL: the Ideas category sorted by votes, one discussion per open
 // backlog item (the footer's "Vote on what comes next").
 import { renderWishes, initWishesView, VOTE_URL } from './views/wishes.js';
-import { releaseNotesURL, repoURL } from './shell2/help/about.js';
+import { footerVersionHTML, releaseNotesURL, repoURL } from './shell2/help/about.js';
 // Which of a speaker's sources are line inputs a person can switch to, and what
 // each button is called (sourceinputs.js, vitest-covered).
 // Turning a refused preset transfer into a readable sentence is a pure
@@ -1307,7 +1307,7 @@ async function renderFooter() {
   const releaseNotesUrl = releaseNotesURL(i);
   $('appFooter').innerHTML = `
     <div class="footer-left">
-      <div class="footer-dots"><span>ST Reborn</span><span>Version <a href="#" id="appVersionLink" class="footer-link" title="${escapeAttr(t('banner.whatsNew'))}"><b>${escapeHtml(i.version)}</b></a>${buildStr}</span>${i.author ? `<span>${escapeHtml(i.author)}</span>` : ''}</div>
+      <div class="footer-dots"><span>ST Reborn</span><span>${footerVersionHTML(i.version)}${buildStr}</span>${i.author ? `<span>${escapeHtml(i.author)}</span>` : ''}</div>
       <div class="footer-fine">${escapeHtml(t('footer.fine'))}</div>
     </div>
     <div class="footer-right footer-dots">${links.map((l) => `<span>${l}</span>`).join('')}</div>
