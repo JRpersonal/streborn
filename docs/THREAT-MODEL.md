@@ -157,6 +157,21 @@ Each boundary is covered in detail in
   vector against the speaker's own privileged services. Private LAN
   ranges stay reachable so a user's local Icecast/DLNA stream still
   plays.
+- Announcement audio (`POST /api/announce` with a `url`) is fetched only for
+  a caller on the home network (`isLocalRequest`), through
+  `netutil.DialGuardOutbound`: loopback, link-local, multicast and the
+  speaker's own addresses are refused at dial time, on the first connection
+  and on each of at most five redirects, while other LAN devices (Home
+  Assistant, a NAS) and the internet stay reachable. The one loopback
+  exception is a file on the speaker's own music stick
+  (`isUSBLoopbackFile`). A web page, XML, SVG, JSON, a script or a picture is
+  refused by its type and by its first bytes (audio that a script labels
+  `text/html` passes only when its bytes are clearly audio), the clip is played
+  and served
+  only under a type from a fixed audio list, and `/announce/audio` answers
+  only the speaker's own player over loopback, with `nosniff`. Error answers
+  are fixed texts that repeat nothing of what the source said
+  (`announce_source.go`).
 - A music stick in the speaker (`/usb/`, docs/streaming/usb-stick.md) is
   served like any DLNA server: anyone on the LAN (`isLocalLAN`) can list and
   download its music, with no authentication. Nothing else on it can be

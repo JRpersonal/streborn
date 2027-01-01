@@ -183,6 +183,7 @@ func newGroupAnnounceServer(t *testing.T, b *announceBox, doc *zones.Zone, live 
 	t.Helper()
 	s := newAnnounceServer(t, b)
 	s.boxHost = "speaker.invalid"
+	s.announceHTTP = &http.Client{} // clipSource is on loopback
 	store, err := zones.Load(filepath.Join(t.TempDir(), "zones.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -206,7 +207,9 @@ func newGroupAnnounceServer(t *testing.T, b *announceBox, doc *zones.Zone, live 
 func postAnnounce(t *testing.T, s *Server, body string) (int, map[string]any) {
 	t.Helper()
 	w := httptest.NewRecorder()
-	s.handleAnnounce(w, httptest.NewRequest(http.MethodPost, "/api/announce", strings.NewReader(body)))
+	r := httptest.NewRequest(http.MethodPost, "/api/announce", strings.NewReader(body))
+	r.RemoteAddr = "127.0.0.1:50000"
+	s.handleAnnounce(w, r)
 	out := map[string]any{}
 	_ = json.Unmarshal(w.Body.Bytes(), &out)
 	return w.Code, out

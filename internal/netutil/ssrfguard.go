@@ -48,11 +48,7 @@ func SafeHTTPURL(raw string) error {
 // user's own local Icecast/DLNA stream keeps working; the dangerous
 // self-targeting case is loopback, which is blocked.
 func DialGuardSSRF(network, address string, _ syscall.RawConn) error {
-	host, _, err := net.SplitHostPort(address)
-	if err != nil {
-		host = address
-	}
-	ip := net.ParseIP(host)
+	ip := dialedIP(address)
 	if ip == nil {
 		return nil // not an IP literal (should not happen post-resolution)
 	}
@@ -61,6 +57,18 @@ func DialGuardSSRF(network, address string, _ syscall.RawConn) error {
 		return &BlockedTargetError{IP: ip}
 	}
 	return nil
+}
+
+// dialedIP is the IP in a dial address, nil when it holds none. An IPv6 address
+// may carry its interface ("fe80::1%eth0"), which net.ParseIP does not read, so
+// the zone is cut off first: the guards must judge that address, not pass it.
+func dialedIP(address string) net.IP {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		host = address
+	}
+	host, _, _ = strings.Cut(host, "%")
+	return net.ParseIP(host)
 }
 
 // BlockedTargetError is DialGuardSSRF's refusal. It is typed so a caller can
@@ -152,11 +160,7 @@ func DialGuardOutbound(network, address string, c syscall.RawConn) error {
 	if err := DialGuardSSRF(network, address, c); err != nil {
 		return err
 	}
-	host, _, err := net.SplitHostPort(address)
-	if err != nil {
-		host = address
-	}
-	ip := net.ParseIP(host)
+	ip := dialedIP(address)
 	if ip == nil {
 		return nil
 	}
@@ -175,11 +179,7 @@ func DialGuardLAN(network, address string, c syscall.RawConn) error {
 	if err := DialGuardOutbound(network, address, c); err != nil {
 		return err
 	}
-	host, _, err := net.SplitHostPort(address)
-	if err != nil {
-		host = address
-	}
-	ip := net.ParseIP(host)
+	ip := dialedIP(address)
 	if ip == nil || !ip.IsPrivate() {
 		return &BlockedTargetError{IP: ip}
 	}

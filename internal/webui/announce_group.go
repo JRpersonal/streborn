@@ -46,7 +46,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -443,13 +442,12 @@ func (s *Server) handleAnnounceClip(w http.ResponseWriter, r *http.Request) {
 }
 
 // announceClipMime is the MIME of a posted clip: the request's audio type,
-// audio/mpeg for anything that does not name one.
+// audio/mpeg for anything that does not name a known one.
 func announceClipMime(ct string) string {
-	mt, _, err := mime.ParseMediaType(ct)
-	if err != nil || !strings.HasPrefix(mt, "audio/") {
-		return "audio/mpeg"
+	if mt := announceAudioType(ct); mt != "" {
+		return mt
 	}
-	return mt
+	return "audio/mpeg"
 }
 
 // announceFollowerRefusal refuses a clip on a speaker that follows a group
