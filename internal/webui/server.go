@@ -802,6 +802,11 @@ type Server struct {
 	// nativeResumeFn seams the speaker's own PLAY key that brings the native
 	// station back after a handover the speaker refused, for the tests.
 	nativeResumeFn func(context.Context) bool
+	// ownBoxKeyFn seams ownBoxKey, stopFollowTiming and stopFollowFollowerFn
+	// the watch after a stop or pause (stopfollow.go), for the tests.
+	ownBoxKeyFn          func(ctx context.Context, key string) error
+	stopFollowTiming     *stopFollowTiming
+	stopFollowFollowerFn func() (bool, string)
 	// ownKeyHook tells the gabbo classifier that STR itself is about to press
 	// a key on the speaker (boxws.NoteOwnKeyPress), so the userActivityUpdate
 	// the firmware answers with is not read as a person (#1394).

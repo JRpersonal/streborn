@@ -26,6 +26,7 @@ func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
 	// from the proxy, which fires the same disconnect path. Suppress the resume.
 	s.NoteUserStop()
 	s.NoteExplicitStop()
+	asked := time.Now()
 	// Spotify through STR's engine: the engine is paused first, while the
 	// speaker still takes the stream, and the place in the song is kept for the
 	// resume (spotify_pausekeep.go). Anything else: the engine is told in the
@@ -49,6 +50,7 @@ func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
 	// the UPnP transport, so a UPnP Pause would succeed against an idle
 	// transport and the music would carry on. See transportsource.go.
 	if s.transportKeyFallbackFor(r.Context(), "PAUSE", now.Source) {
+		s.followStop("PAUSE", now.Source, asked)
 		writeJSON(w, http.StatusOK, map[string]string{"status": "paused"})
 		return
 	}
@@ -383,6 +385,7 @@ func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
 	// stop triggers does not race the auto-re-push into restarting the stream.
 	s.NoteUserStop()
 	s.NoteExplicitStop()
+	asked := time.Now()
 	s.tellSpotifyUserStopped("stop")
 	// Stop is the listener's acknowledgement: a "music server not responding"
 	// line from an earlier queue end has done its job (#1890).
@@ -391,7 +394,13 @@ func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
 	s.stopQueue("stop was pressed")
 	// Same as Pause: a station the speaker fetches itself is not on the UPnP
 	// transport, so the stop has to go to the box's own player.
-	if s.transportKeyFallback(r.Context(), "STOP") {
+	src := ""
+	if s.boxHost != "" {
+		src = s.readBoxSnapshot(r.Context()).Source
+	}
+	if s.transportKeyFallbackFor(r.Context(), "STOP", src) {
+		// A station that is still loading ignores the key (stopfollow.go).
+		s.followStop("STOP", src, asked)
 		// A CineMate that STR took away from the television goes back to
 		// it (consoleinput.go, #2591). Stop only: the power button keeps
 		// putting the speaker into standby.
