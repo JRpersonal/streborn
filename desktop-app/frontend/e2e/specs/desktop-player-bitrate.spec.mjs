@@ -104,9 +104,9 @@ test('the bitrate is whole or hidden at every window width, never cut', async ({
 
 // The state word (#1587): it showed as "pla..." beside "Key 11", a song's time
 // and the link. Like the bitrate it is whole or not on screen at all, in every
-// language, and the bitrate steps aside for it. "Stream starting" is news that
-// no glyph tells, so it always stays, and the key steps aside for it too.
-// It ends in an ellipsis only where it is too long even alone (German).
+// language, and the bitrate steps aside for it. For "stream starting", news that
+// no glyph tells, the key steps aside too; where even that is not enough, it is
+// not shown at all rather than cut.
 for (const [locale, ps] of [['en', 'PLAY_STATE'], ['de', 'PLAY_STATE'], ['it', 'PLAY_STATE'], ['de', 'BUFFERING_STATE']]) {
   test.describe(`state word, ${locale}, ${ps}`, () => {
     test.use({ appLocale: locale });
@@ -146,12 +146,10 @@ for (const [locale, ps] of [['en', 'PLAY_STATE'], ['de', 'PLAY_STATE'], ['it', '
           now = await read();
         }
         seen.push({ width, word: now.word.shown, rate: now.rate.shown });
-        const alone = ps === 'BUFFERING_STATE' && !now.key.shown && !now.rate.shown;
-        expect(now.word.shown && now.word.cut && !alone, `the word is cut at ${width}px: ${JSON.stringify(now)}`).toBe(false);
+        expect(now.word.shown && now.word.cut, `the word is cut at ${width}px: ${JSON.stringify(now)}`).toBe(false);
         expect(now.rate.shown && !now.word.shown, `the bitrate stands where the word had to go at ${width}px`).toBe(false);
       }
       expect(seen.some((s) => s.word), JSON.stringify(seen)).toBe(true);
-      if (ps === 'BUFFERING_STATE') expect(seen.every((s) => s.word), JSON.stringify(seen)).toBe(true);
       // Hidden or not, a screen reader finds the word on the line.
       if (ps === 'PLAY_STATE' && locale === 'it') {
         const gone = seen.find((s) => !s.word && s.width > 1040);

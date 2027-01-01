@@ -218,11 +218,13 @@ input[type=range] {
   background: transparent;
   cursor: pointer;
 }
+/* Right to left the slider starts at its right end, and the fill with it. */
+input[type=range]:dir(rtl) { --range-dir: to left; }
 input[type=range]:disabled { cursor: default; }
 input[type=range]::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(to right,
+  background: linear-gradient(var(--range-dir, to right),
     var(--range-fill) 0 calc(8px + (100% - 16px) * var(--fill, 0.5)),
     var(--range-track) calc(8px + (100% - 16px) * var(--fill, 0.5)) 100%);
 }
@@ -1944,7 +1946,7 @@ details.ms-service { display: block; }
 .now-cover-zoom { position: fixed; z-index: 90; box-sizing: border-box; border: 1px solid var(--c-border); border-radius: 10px; background: var(--c-surface); box-shadow: 0 10px 32px rgba(0,0,0,0.45); object-fit: contain; pointer-events: none; }
 .now-cover-zoom[hidden] { display: none; }
 .status-bar .now { color: var(--signal-green); font-weight: 600; }
-.status-bar small { margin-left: 8px; color: var(--c-muted); }
+.status-bar small { margin-inline-start: 8px; color: var(--c-muted); }
 .status-bar .muted { color: var(--c-faint); }
 .status-bar.status-play { border-left: 3px solid var(--signal-green); padding-left: 10px; }
 .status-bar.status-buf { border-left: 3px solid var(--signal-yellow); padding-left: 10px; }
@@ -2048,7 +2050,9 @@ html.a11y-contrast .btn-power.on:hover { background: var(--brand-hover); border-
 /* Shuffle and repeat without a word beside them: large enough to tell apart. */
 :is(#queueShuffleBtn, #queueRepeatBtn) .glyph { width: 1.4em; height: 1.4em; vertical-align: -0.35em; }
 #queueRepeatBtn .rep-one { vertical-align: -0.35em; }
-.volume-control { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: 1; min-width: 180px; max-width: 300px; }
+/* Never narrower than what is in it, so in a small window it takes a row of its
+   own instead of running out of the page with "+" and the level cut off. */
+.volume-control { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: 1; min-width: min-content; max-width: 300px; }
 /* While a stereo pair half is selected the slider moves the whole pair, and the
    pair's name sits in front of it (#1093). The row grows by the label's width so
    the slider keeps its usual travel; a long name is cut with an ellipsis and
@@ -2274,6 +2278,8 @@ html.pi-no-keys :is(.pick, .ui2-st-key, .ui2-keys-head, .lib2-key, .lib2-key-fol
    like a status. */
 .key-service { margin-inline-start: 0.6em; font-weight: 600; white-space: nowrap; color: var(--c-muted); }
 .status-bar .now-key { color: var(--c-text-2); font-weight: 600; }
+/* "Key" over "11" reads as two things. */
+.status-bar :is(.now-key, .now-bitrate) { white-space: nowrap; }
 .preset {
   background: var(--c-surface-2);
   border: 1px solid var(--c-edge);
@@ -2375,6 +2381,10 @@ html.a11y-light .preset.error .name { color: #991b1b; }
    with the state label + bitrate after it, so it shrinks (not those) and clips
    its overflow. */
 .status-bar .now { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
+/* Where the words after it would leave the title less than 14em (a large text
+   size in a small window), they go under it and it gets the whole line. */
+html:not(.ui2) .status-main { flex-wrap: wrap; row-gap: 2px; }
+html:not(.ui2) .status-bar .now { flex: 1 1 14em; max-width: max-content; }
 /* The playlist or album in the line opens its Spotify page: underlined with
    the arrow every way out has. The line clips at its padding, so a linked line
    gets 13px above and below, taken back by the margin: the link is 40px high

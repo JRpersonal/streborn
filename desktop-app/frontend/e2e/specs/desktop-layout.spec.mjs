@@ -123,14 +123,24 @@ async function nowPlayingParts(page) {
 
 // titleOwnLine: the title spans (nearly) the whole Now Playing column, and
 // the words and the go-to-source link sit on the line under it, side by side,
-// inside the Now Playing zone (never next to the transport).
+// inside the Now Playing zone (never next to the transport). In a small window
+// with large text the zone is one line of its own above the buttons instead.
 async function titleOwnLine(page) {
   const p = await nowPlayingParts(page);
   const msg = JSON.stringify(p);
-  expect(p.title.width, `the title line is narrower than 90% of the Now Playing column: ${msg}`).toBeGreaterThanOrEqual(0.9 * p.col.width);
   const titleBottom = p.title.y + p.title.height;
-  expect(p.words.y, `the words after the title are not under it: ${msg}`).toBeGreaterThanOrEqual(titleBottom - 1);
-  expect(p.go.y, `the go-to-source link is not under the title: ${msg}`).toBeGreaterThanOrEqual(titleBottom - 1);
+  if (await page.locator('#ui2Player.is-stacked').count()) {
+    // One line over the full width above the buttons (bitratefit.js): the title
+    // is whole there, and the words and the link follow it on the same line.
+    const cut = await page.locator('#ui2Player #statusBar .now').evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(cut, `the title is cut in the line above the buttons: ${msg}`).toBeLessThanOrEqual(1);
+    expect(p.words.x, `the words are not after the title: ${msg}`).toBeGreaterThanOrEqual(p.title.x + p.title.width - 1);
+    expect(p.words.y, `the words are not on the title's line: ${msg}`).toBeLessThan(titleBottom);
+  } else {
+    expect(p.title.width, `the title line is narrower than 90% of the Now Playing column: ${msg}`).toBeGreaterThanOrEqual(0.9 * p.col.width);
+    expect(p.words.y, `the words after the title are not under it: ${msg}`).toBeGreaterThanOrEqual(titleBottom - 1);
+    expect(p.go.y, `the go-to-source link is not under the title: ${msg}`).toBeGreaterThanOrEqual(titleBottom - 1);
+  }
   expect(p.go.x, `the link is not after the words: ${msg}`).toBeGreaterThan(p.words.x + p.words.width);
   expect(p.go.x + p.go.width, `the link leaves the Now Playing column: ${msg}`).toBeLessThanOrEqual(p.col.x + p.col.width + 1);
   await expect(page.locator('#ui2Player .ui2-player-now #ui2GoSource')).toHaveCount(1);
