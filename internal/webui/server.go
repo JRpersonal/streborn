@@ -117,6 +117,14 @@ type Server struct {
 	// whether this speaker has one, and which one STR's playback took the
 	// speaker away from, so Stop can hand it back (consoleinput.go).
 	consoleIn consoleInputState
+	// tvWake follows a soundbar the TV wakes right after the radio was
+	// switched off (tvwake.go). keySinceFn is the key trace's word on a
+	// person at the keys, tvReturnHook what the agent drops when STR selects
+	// the TV again, ownWriteFn a test seam (nil = ownBoxWriteSince).
+	tvWake       tvWake
+	keySinceFn   func(since time.Time) (key string, known bool)
+	tvReturnHook func()
+	ownWriteFn   func(offAt, since time.Time) string
 	// stationVol learns and applies a per-station volume offset
 	// (stationvolume.go, own mutex). stationVolumePath overrides its NAND
 	// file and stationVolT its clock for the tests (empty / nil =

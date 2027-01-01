@@ -462,6 +462,23 @@ func (r *Reader) LastKeyEventWithin(d time.Duration) (KeyEvent, bool) {
 	return last, true
 }
 
+// KeySince returns the name of the newest key event, a press or any other
+// state from any producer, read at or after since ("" for none). known is false
+// when "none" means nothing: the trace is not running, or it has not reported a
+// single key on this speaker yet.
+func (r *Reader) KeySince(since time.Time) (name string, known bool) {
+	healthy := r.Healthy()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.history) == 0 {
+		return "", false
+	}
+	if last := r.history[len(r.history)-1]; !last.At.Before(since) {
+		return last.Name, true
+	}
+	return "", healthy
+}
+
 // PhysicalPressesSince counts the presses of the named key (e.g. "PRESET_1")
 // a person made on the speaker or its remote, read at or after since. The
 // double-press detector uses it inside a group, where the firmware announces

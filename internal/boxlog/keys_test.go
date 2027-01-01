@@ -208,3 +208,25 @@ func TestKeyEventCarriesTheRingStamp(t *testing.T) {
 		t.Fatalf("stamp %q, want %q", got.Stamp, want)
 	}
 }
+
+// KeySince answers "did anybody press a key": a key it read counts always, no
+// key only while the trace runs and has reported one on this speaker before.
+func TestReaderKeySince(t *testing.T) {
+	r := New(nil, nil, nil)
+	base := time.Now()
+	r.running, r.lastLine = true, base
+	if key, known := r.KeySince(base); key != "" || known {
+		t.Fatalf("a trace that never named a key: %q, %v", key, known)
+	}
+	r.Inject(KeyEvent{Key: KeyNumber("POWER"), Name: "POWER", Producer: ProducerIRRemote, State: StateReleased, Origin: OriginTrace, At: base})
+	if key, known := r.KeySince(base); key != "POWER" || !known {
+		t.Fatalf("KeySince = %q, %v, want the key", key, known)
+	}
+	if key, known := r.KeySince(base.Add(time.Millisecond)); key != "" || !known {
+		t.Fatalf("no key since: %q, %v", key, known)
+	}
+	r.running = false
+	if key, known := r.KeySince(base.Add(time.Millisecond)); key != "" || known {
+		t.Fatalf("a stopped trace cannot tell: %q, %v", key, known)
+	}
+}
