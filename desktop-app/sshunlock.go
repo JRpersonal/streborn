@@ -55,10 +55,9 @@ type sshUnlockOptions struct {
 var errSetupPortClosed = errors.New(":17000 setup port closed, no stick-free unlock attempted")
 
 // errUnlockDidNotOpenSSH: the unlock ran and :22 did not open within its
-// budget. The speaker's stock cloud URLs have been restored and it has been
-// restarted (best-effort); the wait for :22 went on through that restart, so it
-// is starting or just back when this is returned.
-var errUnlockDidNotOpenSSH = errors.New("the :17000 stick-free unlock did not open SSH; stock URLs restored and the speaker restarted")
+// budget. The speaker's stock cloud URLs are back. Whether it was restarted
+// after that is not said here: errUnlockRestartNotSeen is joined when it was not.
+var errUnlockDidNotOpenSSH = errors.New("the :17000 stick-free unlock did not open SSH")
 
 // errUnlockRestoreFailed: the unlock did not open SSH AND the stock-cloud-URL
 // restore could not be confirmed, so the speaker was deliberately NOT restarted

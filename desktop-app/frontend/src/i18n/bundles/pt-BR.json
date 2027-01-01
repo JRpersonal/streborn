@@ -1714,7 +1714,7 @@
   "setup.accessLate": "A caixa de som ainda não abriu o acesso. O ST Reborn está restaurando as configurações originais, reiniciando a caixa e continua verificando por até {{min}} min. Deixe a caixa de som ligada.",
   "setup.unplugForRestart": "A caixa de som não responde à reinicialização. Tire-a da tomada por cerca de 10 segundos e ligue de novo. Deixe o ST Reborn aberto, depois a instalação continua.",
   "setup.unplugForRestartPortable": "A caixa de som não responde à reinicialização. Coloque a Portable no carregador e segure AUX por cerca de 10 segundos até ela reiniciar. Deixe o ST Reborn aberto, depois a instalação continua.",
-  "setup.fail.speakerDidNotRestart": "A caixa de som não reiniciou quando o ST Reborn pediu, então o acesso de instalação dela continuou fechado.",
+  "setup.fail.speakerDidNotRestart": "A caixa de som não reiniciou quando o ST Reborn pediu, e o acesso de instalação dela continua fechado.",
   "setup.installFirewallHint": "A caixa de som ainda não consegue alcançar este computador (0 retornos). Libere o ST Reborn no seu firewall, aí a instalação deve continuar.",
   "setup.limitedNote": "Este modelo não tem os botões físicos de predefinição 1 a 6, então eles não vão funcionar. O STR ainda adiciona rádio pela internet, predefinições no app e streaming.",
   "setup.rivalCloudNote": "Esta caixa de som ainda está configurada para outro substituto da nuvem, como o AfterTouch (servidor {{url}}). Instalar o STR passa ela para o STR.",

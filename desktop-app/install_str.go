@@ -442,9 +442,9 @@ func (a *App) installPreflight(r *installRun) bool {
 func (a *App) installUnlockOrAdvise(r *installRun) bool {
 	res, host, model := &r.res, r.host, r.model
 	withFW, fwNote, noStick := r.withFW, r.fwNote, r.noStick
-	// Set when the failed stick-free unlock made us reboot the speaker: the
+	// Set when the failed stick-free unlock restarted the speaker: the
 	// reachability probes below then measure a booting speaker, not the network.
-	rebootedByUs := false
+	restartSent := false
 	// :22 closed but on the LAN (Bose :8090 up): the install window is shut
 	// because the box did not boot with the stick. That is the SoundTouch 300
 	// (which does not read the stick at boot) and some stubborn ST30 units.
@@ -509,8 +509,8 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 		// restart STR knows of (Jens, 2026-11-26). An unlock whose :17000
 		// connection broke before any "sys reboot" left the speaker running,
 		// so the reachability probes below are measuring it as it is.
-		rebootedByUs = tapRebootSentSince(host, unlockStart) && !errors.Is(unlockErr, errUnlockRestartNotSeen)
-		if rebootedByUs {
+		restartSent = tapRebootSentSince(host, unlockStart)
+		if unlockRestarted(unlockErr, restartSent) {
 			unlockOutcome = "unlock ran but did not open SSH; stock URLs restored and speaker restarted"
 			a.logger.Info("install_str: :17000 stick-free unlock did not open SSH; restored stock URLs and restarted the speaker", "host", host)
 		} else {
@@ -522,32 +522,14 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 	// The box did not boot with a stick (:22 closed) and the stick-free unlock
 	// did not open SSH. Tell the user what to do, tailored to what the box is
 	// still answering on.
-	// rebootedByUs is checked FIRST. The restart was sent a moment ago and
-	// the speaker's ports keep answering for a few seconds before it goes
-	// down, so measuring :8090 or :8091 now says nothing about it. Checked
-	// after them, the 2026-10-22 Wave answered :8090 right after the
-	// restart command and was told "install window closed, use the stick"
-	// on all seven attempts instead of "it is restarting, wait".
+	// unlockResult decides which result it is, and in which order.
+	code, unlockAdvice := unlockResult(unlockErr, restartSent, func() bool { return tcpReachable(host, 8090, 3*time.Second) }, model)
 	// The speaker refused the stand-in account itself, before and after a
 	// restart onto this PC's responder, and never called it. That is a speaker
 	// reset and never set up again (a Wave IV, five installs across four
 	// releases, 2026-11-18 to 11-23): no firewall, no stick and no second press
-	// changes it, one setup in Bose's own SoundTouch app does. Checked before
-	// the generic restart advice, which would only send the owner round again.
-	// The unlock ran, could not put the speaker's own settings back, and so was
-	// NOT allowed to restart it. Its settings are not restored; tell the truth
-	// and say what to do, instead of the restored-and-restarted message that the
-	// other failed-unlock branches give (M4). Checked before those branches,
-	// which would otherwise claim a restart that did not happen.
-	if errors.Is(unlockErr, errUnlockRestoreFailed) {
-		res.Code = "restore-failed"
-		res.Message = withFW("The speaker did not open its install access, and ST Reborn could not confirm that its original cloud addresses are back. "+
-			"So it left the speaker running and did not restart it after that.") +
-			"\n\n" + stickAdviceFor(noStick, restoreFailedAdvice, restoreFailedNoStickAdvice)
-		a.logger.Warn("install_str: the stock-URL restore could not be confirmed; speaker left as it was, not restarted", "host", host, "unlock", unlockOutcome)
-		return true
-	}
-	if rebootedByUs && errors.Is(unlockErr, errBootstrapAccountRefused) {
+	// changes it, one setup in Bose's own SoundTouch app does.
+	if code == "speaker-not-set-up" {
 		res.Code = "speaker-not-set-up"
 		res.Message = withFW("The speaker turned down ST Reborn's stand-in account itself (Bose error 1038) and never contacted this PC. "+
 			"A speaker does that when it was reset and never set up again. ST Reborn put its original settings back and restarted it.") +
@@ -555,7 +537,19 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 		a.logger.Warn("install_str: the speaker refused the stand-in account itself; sending the owner to one setup in the Bose SoundTouch app", "host", host, "unlock", unlockOutcome)
 		return true
 	}
-	if rebootedByUs {
+	// The unlock ran, could not put the speaker's own settings back, and so was
+	// NOT allowed to restart it. Its settings are not restored; tell the truth
+	// and say what to do, instead of the restored-and-restarted message that the
+	// other failed-unlock branches give (M4).
+	if code == "restore-failed" {
+		res.Code = "restore-failed"
+		res.Message = withFW("The speaker did not open its install access, and ST Reborn could not confirm that its original cloud addresses are back. "+
+			"So it left the speaker running and did not restart it after that.") +
+			"\n\n" + stickAdviceFor(noStick, restoreFailedAdvice, restoreFailedNoStickAdvice)
+		a.logger.Warn("install_str: the stock-URL restore could not be confirmed; speaker left as it was, not restarted", "host", host, "unlock", unlockOutcome)
+		return true
+	}
+	if code == "restarting-after-unlock" {
 		// WE rebooted this speaker moments ago, as part of undoing the
 		// failed unlock. Of course nothing answers yet. Blaming a firewall
 		// here is not just unhelpful, it is actively misleading: a user
@@ -579,18 +573,11 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 		a.logger.Warn("install_str: preflight after our own post-unlock reboot, box still booting (not a network fault)", "host", host, "unlock", unlockOutcome)
 		return true
 	}
-	onLAN := tcpReachable(host, 8090, 3*time.Second)
-	if onLAN && errors.Is(unlockErr, errUnlockRestartNotSeen) {
-		// The stick advice of the next branch would be wrong: the restart that
-		// opens the access is what did not happen.
-		advice := didNotRestartAdvice
-		if strings.Contains(strings.ToLower(model), "portable") {
-			advice = didNotRestartPortableAdvice
-		}
+	if code == "speaker-did-not-restart" {
 		res.Code = "speaker-did-not-restart"
-		res.Message = withFW("The speaker did not restart when ST Reborn told it to, so its install access stayed closed.") + "\n\n" + advice
+		res.Message = withFW("The speaker did not restart when ST Reborn told it to, and its install access is still closed.") + "\n\n" + unlockAdvice
 		a.logger.Warn("install_str: the speaker is up and was not seen to restart; asking for a power cycle", "host", host, "unlock", unlockOutcome)
-	} else if onLAN {
+	} else if code == "install-window-closed" {
 		res.Code = "install-window-closed"
 		res.Message = withFW("The speaker at "+host+" is on the network, but the install access (SSH) is closed.") +
 			"\n\n" + stickAdviceFor(noStick, installWindowClosedAdvice, installWindowClosedNoStickAdvice)
@@ -647,6 +634,45 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 		a.logger.Warn("install_str: preflight failed, box not reachable on :22, :8090 or :8091", "host", host, "unlock", unlockOutcome)
 	}
 	return true
+}
+
+// unlockRestarted reports whether the failed unlock left a restarting speaker.
+// sent is the :17000 ledger, which can also hold the unlock's first start; only
+// the restart after the restore counts, and the error says when that one was
+// not seen.
+func unlockRestarted(unlockErr error, sent bool) bool {
+	return sent && !errors.Is(unlockErr, errUnlockRestartNotSeen)
+}
+
+// unlockResult picks the result code of a failed stick-free unlock, and for
+// "speaker-did-not-restart" the advice for this model. The code is empty when
+// the speaker is not on the LAN; what it still answers on then decides.
+//
+// onLAN is asked only when no restart is running. The speaker's ports keep
+// answering for a few seconds after the restart command, so measuring :8090
+// first told the 2026-10-22 Wave "install window closed, use the stick" on all
+// seven attempts instead of "it is restarting, wait".
+func unlockResult(unlockErr error, restartSent bool, onLAN func() bool, model string) (code, advice string) {
+	restarted := unlockRestarted(unlockErr, restartSent)
+	switch {
+	case errors.Is(unlockErr, errUnlockRestoreFailed):
+		// First: the branches below would claim a restart that did not happen.
+		return "restore-failed", ""
+	case restarted && errors.Is(unlockErr, errBootstrapAccountRefused):
+		// The generic restart advice would only send the owner round again.
+		return "speaker-not-set-up", ""
+	case restarted:
+		return "restarting-after-unlock", ""
+	case !onLAN():
+		return "", ""
+	case errors.Is(unlockErr, errUnlockRestartNotSeen):
+		// Not the stick: the restart that opens the access did not happen.
+		if strings.Contains(strings.ToLower(model), "portable") {
+			return "speaker-did-not-restart", didNotRestartPortableAdvice
+		}
+		return "speaker-did-not-restart", didNotRestartAdvice
+	}
+	return "install-window-closed", ""
 }
 
 // installHandshake is step 0b: SSH itself reachable and authenticated.

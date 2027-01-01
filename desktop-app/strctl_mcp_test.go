@@ -187,3 +187,15 @@ not json
 		t.Error("discover answer missing")
 	}
 }
+
+// An agent reads the answer after the install has ended; "unplug it now" would
+// be wrong by then.
+func TestMCPInstallDoesNotAskToUnplugAfterwards(t *testing.T) {
+	m, _ := newMCPSession(t, &fakeOps{boxes: []BoxInfo{stockBox}, unplug: []bool{true},
+		installRes: map[string]InstallSpeakerOutcome{stockBox.Host: {Installed: true}}})
+	_, _, st := m.tool("plan", map[string]any{"action": "install"})
+	text, _, _ := m.tool("install", map[string]any{"plan_token": st["plan_token"]})
+	if strings.Contains(text, "Unplug it") || !strings.Contains(text, "done") {
+		t.Errorf("answer: %s", text)
+	}
+}

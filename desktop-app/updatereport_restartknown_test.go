@@ -256,11 +256,11 @@ func TestTAPRebootLedger(t *testing.T) {
 // unlock's own memory of the restart.
 func TestUnlockRestartAdviceNeedsASentRestart(t *testing.T) {
 	adv := funcBody(t, readInstallSrc(t), "func (a *App) installUnlockOrAdvise(")
-	if strings.Contains(adv, "rebootedByUs = true") {
-		t.Error("rebootedByUs must not be assumed; it needs a sys reboot that went out")
+	if strings.Contains(adv, "restartSent = true") {
+		t.Error("restartSent must not be assumed; it needs a sys reboot that went out")
 	}
-	if !strings.Contains(adv, "rebootedByUs = tapRebootSentSince(host, unlockStart)") {
-		t.Error("rebootedByUs must come from the :17000 restart ledger")
+	if !strings.Contains(adv, "restartSent = tapRebootSentSince(host, unlockStart)") {
+		t.Error("restartSent must come from the :17000 restart ledger")
 	}
 	ens := funcBody(t, readSource(t, "sshunlock.go"), "func (a *App) ensureSSHOpen(")
 	sent, mark := strings.Index(ens, "tapRebootSentSince(host, start)"), strings.Index(ens, "markUnlockReboot(host)")

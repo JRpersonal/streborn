@@ -90,8 +90,9 @@ func productionUnlockSeams() *unlockSeams {
 		settle:       30 * time.Second,
 		grace:        45 * time.Second,
 		restoreRetry: 3 * time.Second,
-		// A real outage on this speaker lasts at least 45 s, so 25 s is plenty to
-		// tell a restart that took from one the box ignored. After the unplug
+		// Both ports go silent within a few seconds of the command and stay so for
+		// 36 s and more (docs/FIRMWARE-NOTES.md), so 25 s is plenty to tell a
+		// restart that took from one the box ignored. After the unplug
 		// prompt STR keeps watching for a couple of minutes, long enough for an
 		// owner to reach the plug and the box to drop.
 		restartDownWait:   25 * time.Second,
@@ -142,6 +143,7 @@ type sshWatch struct {
 	up             bool
 	upKnown        bool
 	silentSince    time.Time
+	looking        bool // a look is running; on a dark speaker one takes seconds
 	downHold       time.Duration
 	rebootAt       time.Time
 	rebootCredited bool
@@ -172,9 +174,13 @@ func (w *sshWatch) run() {
 		// restart was sent must not be booked on that restart.
 		w.mu.Lock()
 		at, phase, phaseAt := time.Now(), w.phase, w.phaseAt
+		w.looking = true
 		w.mu.Unlock()
 		w.record(w.reach(w.host, 22), at, phase, phaseAt)
 		w.recordLive(w.live(w.host), at, phase)
+		w.mu.Lock()
+		w.looking = false
+		w.mu.Unlock()
 		select {
 		case <-w.quit:
 			return
@@ -190,7 +196,7 @@ func (w *sshWatch) run() {
 func (w *sshWatch) recordLive(up bool, at time.Time, phase string) {
 	w.mu.Lock()
 	// A few seconds without an answer can be the network. A restart is silent
-	// for 45 s and more, so only a silence of downHold counts. It does not have
+	// for 36 s and more, so only a silence of downHold counts. It does not have
 	// to come back for that: a speaker that stays dark did go down.
 	if up {
 		w.silentSince = time.Time{}
@@ -252,6 +258,16 @@ func (w *sshWatch) restartSeen() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.rebootCredited
+}
+
+// restartUndecided reports whether the watch cannot say yet if the speaker went
+// down after the last "sys reboot": a silence that began after it is still
+// shorter than downHold, or a look is running. Both end by themselves within
+// seconds.
+func (w *sshWatch) restartUndecided() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return !w.rebootCredited && (w.looking || w.silentSince.After(w.rebootAt))
 }
 
 func (w *sshWatch) currentPhase() string {
@@ -509,14 +525,21 @@ func (a *App) confirmRestart(w *sshWatch, t *tapConn, askUnplug bool) bool {
 
 // waitForDown waits until the watch has seen the speaker go down after the last
 // restart command. It ends early when :22 opens: that is what it is all for.
+// A silence that is running when the budget ends is waited out: a look at a
+// dark speaker takes about 6 s, so downHold can be reached after the budget,
+// and the speaker would be sent a second restart although it is down.
 func (a *App) waitForDown(w *sshWatch, budget time.Duration) bool {
 	env := a.unlockEnv()
 	deadline := time.Now().Add(budget)
 	var beat time.Time
 	for !w.restartSeen() {
 		now := time.Now()
-		if open, _ := w.openFor(); open || now.After(deadline) {
+		if open, _ := w.openFor(); open {
 			return false
+		}
+		if now.After(deadline) && !w.restartUndecided() {
+			// The silence may have been credited since the loop's own check.
+			return w.restartSeen()
 		}
 		if now.Sub(beat) >= 4*time.Second {
 			a.emitInstallHeartbeatFor(w.host)

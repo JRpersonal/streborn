@@ -1714,7 +1714,7 @@
   "setup.accessLate": "Højttaleren har endnu ikke åbnet sin adgang. ST Reborn gendanner dens oprindelige indstillinger, genstarter den og holder fortsat øje, i op til {{min}} min mere. Lad højttaleren være tændt.",
   "setup.unplugForRestart": "Højttaleren reagerer ikke på genstarten. Tag stikket ud i cirka 10 sekunder, og sæt det i igen. Lad ST Reborn være åben, så fortsætter installationen.",
   "setup.unplugForRestartPortable": "Højttaleren reagerer ikke på genstarten. Sæt Portable i opladeren, og hold AUX inde i cirka 10 sekunder, indtil den genstarter. Lad ST Reborn være åben, så fortsætter installationen.",
-  "setup.fail.speakerDidNotRestart": "Højttaleren genstartede ikke, da ST Reborn bad den om det, så dens installationsadgang forblev lukket.",
+  "setup.fail.speakerDidNotRestart": "Højttaleren genstartede ikke, da ST Reborn bad den om det, og dens installationsadgang er stadig lukket.",
   "setup.installFirewallHint": "Højttaleren kan endnu ikke nå denne computer (0 tilbagekald). Tillad ST Reborn i din firewall, så burde det fortsætte.",
   "setup.limitedNote": "Denne model har ingen fysiske forudindstillingsknapper 1 til 6, så de virker ikke. STR tilføjer stadig internetradio, forudindstillinger i appen og streaming.",
   "setup.rivalCloudNote": "Denne højttaler er stadig sat op til en anden cloud-erstatning, f.eks. AfterTouch (server {{url}}). Når du installerer STR, skifter den over til STR.",

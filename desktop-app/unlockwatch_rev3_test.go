@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -436,18 +435,41 @@ func TestReplyInPiecesIsReadWhole(t *testing.T) {
 	}
 }
 
-// A speaker that is up but never restarted is told to cut the power, before the
-// branch that sends its owner to the STR stick.
-func TestASpeakerThatNeverRestartedIsNotSentToTheStick(t *testing.T) {
-	src, err := os.ReadFile("install_str.go")
-	if err != nil {
-		t.Fatal(err)
+// Which result a failed unlock ends in.
+func TestUnlockResult(t *testing.T) {
+	notSeen := errors.Join(errUnlockDidNotOpenSSH, errUnlockRestartNotSeen)
+	for _, c := range []struct {
+		name         string
+		err          error
+		sent, onLAN  bool
+		model        string
+		code, advice string
+	}{
+		{"restarted", errUnlockDidNotOpenSSH, true, true, "SoundTouch 20", "restarting-after-unlock", ""},
+		{"first start seen, closing restart ignored", notSeen, true, true, "CineMate", "speaker-did-not-restart", didNotRestartAdvice},
+		{"both restarts ignored", notSeen, false, true, "CineMate", "speaker-did-not-restart", didNotRestartAdvice},
+		{"both ignored, Portable", notSeen, false, true, "SoundTouch Portable", "speaker-did-not-restart", didNotRestartPortableAdvice},
+		{"ignored, now off the LAN", notSeen, true, false, "CineMate", "", ""},
+		{"settings not put back", errUnlockRestoreFailed, true, true, "CineMate", "restore-failed", ""},
+		{"account refused", errBootstrapAccountRefused, true, true, "Wave", "speaker-not-set-up", ""},
+		{"account refused, closing restart ignored", errors.Join(errBootstrapAccountRefused, errUnlockRestartNotSeen), true, true, "Wave", "speaker-did-not-restart", didNotRestartAdvice},
+		{"no unlock ran", errSetupPortClosed, false, true, "SoundTouch 20", "install-window-closed", ""},
+		{"no unlock ran, off the LAN", errSetupPortClosed, false, false, "SoundTouch 20", "", ""},
+	} {
+		asked := false
+		code, advice := unlockResult(c.err, c.sent, func() bool { asked = true; return c.onLAN }, c.model)
+		if code != c.code || advice != c.advice {
+			t.Errorf("%s: got %q / %q, want %q / %q", c.name, code, advice, c.code, c.advice)
+		}
+		// Right after the restart command the ports still answer.
+		if c.code == "restarting-after-unlock" && asked {
+			t.Errorf("%s: measured :8090 on a speaker that is restarting", c.name)
+		}
 	}
-	own := strings.Index(string(src), "if onLAN && errors.Is(unlockErr, errUnlockRestartNotSeen) {")
-	stick := strings.Index(string(src), "} else if onLAN {")
-	if own < 0 || stick < own {
-		t.Error("the did-not-restart result must be decided before install-window-closed")
-	}
+}
+
+// The advice for a speaker that only has to restart does not mention the stick.
+func TestDidNotRestartAdvice(t *testing.T) {
 	for _, adv := range []string{didNotRestartAdvice, didNotRestartPortableAdvice} {
 		if strings.Contains(strings.ToLower(adv), "stick") {
 			t.Errorf("stick advice for a speaker that only has to restart: %q", adv)
@@ -455,5 +477,84 @@ func TestASpeakerThatNeverRestartedIsNotSentToTheStick(t *testing.T) {
 	}
 	if !strings.Contains(didNotRestartPortableAdvice, "AUX") || strings.Contains(didNotRestartPortableAdvice, "nplug") {
 		t.Error("a Portable cannot be unplugged")
+	}
+}
+
+// The budget for the restart can end while the speaker is already dark: the
+// first look at it is still running, or its silence is shorter than downHold.
+// Either way it is not sent the command again.
+func TestSilenceAtTheEndOfTheBudgetIsWaitedOut(t *testing.T) {
+	ms := time.Millisecond
+	for _, c := range []struct {
+		name           string
+		look, downFor  time.Duration
+		hold           time.Duration
+		wantDown       bool
+		wantedRestarts int
+	}{
+		{"silence running", 0, 3 * time.Second, 500 * ms, true, 1},
+		{"first look running", 300 * ms, 3 * time.Second, 500 * ms, true, 1},
+		// A gap is no restart, so that one is sent again. It also ends.
+		{"only a gap", 0, 300 * ms, 5 * time.Second, false, 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			const host = "fake-silence"
+			defer tapReboots.Delete(host)
+			s := &fakeUnlockSpeaker{downFor: c.downFor}
+			a := revApp(s)
+			env := a.unlockSeams
+			env.restartDownWait, env.downHold = 50*ms, c.hold
+			reach := env.reach
+			env.reach = func(h string, port int) bool {
+				if !s.liveNow() {
+					time.Sleep(c.look) // a dark port answers only with a timeout
+				}
+				return reach(h, port)
+			}
+			w := startSSHWatch(host, "test", a.logger, env)
+			defer w.stop()
+			shell, err := env.dial(host)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if down := a.confirmRestart(w, shell, false); down != c.wantDown {
+				t.Errorf("seen down = %v, want %v", down, c.wantDown)
+			}
+			if n, _ := s.counts(); n != c.wantedRestarts {
+				t.Errorf("the restart was sent %d times, want %d", n, c.wantedRestarts)
+			}
+		})
+	}
+}
+
+// A speaker that never went down has been looked at all that time already, so
+// the first start's wait is not added on top.
+func TestIgnoredRestartDoesNotLengthenTheFirstStart(t *testing.T) {
+	var mu sync.Mutex
+	var sent, restored time.Time
+	s := &fakeUnlockSpeaker{ignoresReboot: true}
+	s.onRestart = func(_ *fakeUnlockSpeaker, n int) {
+		mu.Lock()
+		defer mu.Unlock()
+		if n == 1 {
+			sent = time.Now()
+		}
+	}
+	s.onRestore = func(_ *fakeUnlockSpeaker, n int) {
+		mu.Lock()
+		defer mu.Unlock()
+		if n == 1 {
+			restored = time.Now()
+		}
+	}
+	a := revApp(s)
+	a.unlockSeams.restartDownWait = time.Second
+	a.unlockSeams.firstStart = func(string) time.Duration { return 2 * time.Second }
+	_, _, _ = a.ensureSSHOpen("fake-budget", "", sshUnlockOptions{tag: "test"})
+	mu.Lock()
+	defer mu.Unlock()
+	// Two seconds of looking for the restart use up the two-second budget.
+	if took := restored.Sub(sent); took <= 0 || took > 3300*time.Millisecond {
+		t.Errorf("the restore came %s after the restart command, want about 2 s", took)
 	}
 }
