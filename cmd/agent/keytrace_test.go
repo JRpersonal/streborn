@@ -22,7 +22,7 @@ import (
 // #342 dead-key path must keep running); an app-sent key does not either.
 func TestKeyTraceExplainsBareFrame(t *testing.T) {
 	h := &presetWsHandler{}
-	if h.keyTraceExplainsBareFrame() {
+	if h.keyTraceExplainsBareFrame(time.Now()) {
 		t.Fatal("nil reader must not explain anything")
 	}
 	push := func(name string, prod boxlog.Producer) {
@@ -32,15 +32,15 @@ func TestKeyTraceExplainsBareFrame(t *testing.T) {
 		h.keyTrace = r
 	}
 	push("THUMBS_UP", boxlog.ProducerIRRemote)
-	if !h.keyTraceExplainsBareFrame() {
+	if !h.keyTraceExplainsBareFrame(time.Now()) {
 		t.Fatal("remote thumbs up must explain the bare frame")
 	}
 	push("PRESET_3", boxlog.ProducerIRRemote)
-	if h.keyTraceExplainsBareFrame() {
+	if h.keyTraceExplainsBareFrame(time.Now()) {
 		t.Fatal("a preset key must leave the #342 path active")
 	}
 	push("NEXT_TRACK", boxlog.ProducerGabbo)
-	if h.keyTraceExplainsBareFrame() {
+	if h.keyTraceExplainsBareFrame(time.Now()) {
 		t.Fatal("an app-sent key is not a physical press")
 	}
 }

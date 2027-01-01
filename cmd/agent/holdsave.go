@@ -208,6 +208,13 @@ type holdSaver struct {
 	// permanent group reported a remote press near a press here
 	// (webui.Server.MasterRemoteKeyNear, groupoverride.go). nil: off.
 	masterNear masterKeyNearFunc
+	// framesWaiting reports whether a bus frame that arrived up to until is
+	// still to be handled (boxws.Client.FramesWaiting, holdframes.go). nil:
+	// never.
+	framesWaiting func(until time.Time) bool
+	// userPlayedSince reports whether somebody started something to play after
+	// t (webui.Server.UserPlayedSince). nil: never.
+	userPlayedSince func(t time.Time) bool
 
 	mu sync.Mutex
 	// tap is the newest selection frame a person caused (tapholdsave.go).
@@ -570,6 +577,13 @@ func (h *holdSaver) checkUnpaired(p holdPress) {
 // holds but the speaker's own list lacks is the exception: a tap on it leaves
 // the same nothing behind, and it is played instead (deadKeyPress, #1931).
 func (h *holdSaver) statsHold(p holdPress) {
+	// The tap before the hold, or the activation that makes it a tap, may be
+	// in and not handled yet. Nothing says this was a hold at all: every tap on
+	// such a speaker gets here, so nothing is put on the display.
+	if !h.framesHandled(p.at.Add(holdConfirmAfter), holdFramesMax) {
+		h.logger.Info("hold-to-save: the speaker is too busy to tell a tap from a hold, doing nothing", "slot", p.slot)
+		return
+	}
 	from := p.at.Add(-holdVetoLookback)
 	h.mu.Lock()
 	cur, veto, verdictAt := h.press, h.vetoAt, h.verdictAt
@@ -655,7 +669,10 @@ func (h *holdSaver) NoteGesture(g boxlog.PresetGesture) {
 }
 
 // NoteSelection records a preset activation the speaker announced (a tap's
-// consequence), which cancels any hold being confirmed.
+// consequence), which cancels any hold being confirmed. Stamped when it is
+// handled, not when its frame arrived: it is compared with key trace lines,
+// which a busy speaker delivers late as well, and the later stamp errs towards
+// not saving over a key.
 func (h *holdSaver) NoteSelection() {
 	h.mu.Lock()
 	h.vetoAt = h.now()
@@ -702,12 +719,19 @@ func (h *holdSaver) confirmAndSave(p holdPress, holdAt time.Time) {
 	if wait := p.at.Add(holdConfirmAfter).Sub(h.now()); wait > 0 {
 		h.sleep(wait)
 	}
+	handled := h.framesHandled(p.at.Add(holdConfirmAfter), holdFramesMax)
 	// A remote hold the group's main speaker got at the same moment was the
 	// main speaker's (groupoverride.go): nothing is saved here, on either row.
 	if h.masterOverrides(p, "hold-to-save") {
 		h.endHeldScreen(p.slot, "the main speaker took the press")
 		return
 	}
+	if !handled {
+		h.tooBusyToSave(p)
+		return
+	}
+	// The tap before this press may have been handled only now.
+	p.tapLoading = p.tapLoading || h.tapRecallLoading(p.slot, p.at)
 	// A hold that follows a tap of the same key saves onto the key's second
 	// row, never onto the key itself (tapholdsave.go).
 	if t, ok, why := h.tapHoldVerdict(p); ok {
@@ -737,6 +761,12 @@ func (h *holdSaver) confirmAndSave(p holdPress, holdAt time.Time) {
 		h.logger.Info("hold-to-save: not saving, the speaker activated a key or read the press as a tap",
 			"slot", p.slot, "vetoAfterPressMs", veto.Sub(p.at).Milliseconds())
 		h.endHeldScreen(p.slot, "not saving")
+		return
+	}
+	// What plays is read now, and the hold meant what played at the press.
+	if h.userPlayedSince != nil && h.userPlayedSince(p.at) {
+		h.logger.Info("hold-to-save: not saving, something else was started after the press", "slot", p.slot)
+		h.notify(oled.NotSavedNow(p.slot))
 		return
 	}
 	if h.save == nil {
