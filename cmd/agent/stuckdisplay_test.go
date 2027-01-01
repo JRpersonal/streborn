@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/JRpersonal/streborn/internal/alarm"
 )
 
 type stuckCase struct {
@@ -16,6 +18,7 @@ type stuckCase struct {
 	stateErr  error
 	last      time.Time // zero: no stamp
 	stampErr  error
+	hold      string
 	rebootErr error
 }
 
@@ -24,6 +27,7 @@ func runStuckRestart(c stuckCase) (started bool, stamped, reboots int) {
 	r := stuckDisplayRestart{
 		uptime:    func() time.Duration { return c.uptime },
 		inStandby: func(context.Context) (bool, error) { return c.standby, c.stateErr },
+		hold:      func(time.Time) string { return c.hold },
 		lastAt:    func() (time.Time, bool) { return c.last, !c.last.IsZero() },
 		stamp: func(time.Time) error {
 			stamped++
@@ -59,6 +63,7 @@ func TestStuckDisplayRestartRules(t *testing.T) {
 		{"playing again", stuckCase{uptime: 3 * time.Hour, standby: false}, false, 0, 0},
 		{"state unreadable", stuckCase{uptime: 3 * time.Hour, stateErr: errors.New("timeout")}, false, 0, 0},
 		{"stamp cannot be written", stuckCase{uptime: 3 * time.Hour, standby: true, stampErr: errors.New("read-only")}, false, 1, 0},
+		{"an alarm is about to ring", stuckCase{uptime: 51 * time.Hour, standby: true, hold: "an alarm is about to ring"}, false, 0, 0},
 		{"reboot fails", stuckCase{uptime: 3 * time.Hour, standby: true, rebootErr: errors.New("no reboot")}, false, 1, 1},
 	}
 	for _, tc := range cases {
@@ -82,5 +87,37 @@ func TestStuckDisplayStampRoundTrip(t *testing.T) {
 	got, ok := readStuckDisplayStamp(path)
 	if !ok || !got.Equal(at) {
 		t.Fatalf("read back %v %v, want %v", got, ok, at)
+	}
+}
+
+// A restart must not cost an alarm or cut off an update.
+func TestStuckDisplayHold(t *testing.T) {
+	now := time.Date(2027, 1, 1, 3, 41, 0, 0, time.UTC)
+	none := func(time.Duration) bool { return false }
+	withAlarm := func(hour, minute int, enabled bool) *alarm.Store {
+		s := alarm.New()
+		doc := alarm.Document{Zone: "UTC", Alarms: []alarm.Alarm{{ID: "a", Enabled: enabled, Hour: hour, Minute: minute, Slot: 1, Days: []int{0, 1, 2, 3, 4, 5, 6}}}}
+		if err := s.Set(doc); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	cases := []struct {
+		name   string
+		alarms *alarm.Store
+		upload func(time.Duration) bool
+		hold   bool
+	}{
+		{"nothing in the way", alarm.New(), none, false},
+		{"no alarm store", nil, none, false},
+		{"alarm in 9 minutes", withAlarm(3, 50, true), none, true},
+		{"alarm in 9 minutes, switched off", withAlarm(3, 50, false), none, false},
+		{"alarm in three hours", withAlarm(6, 45, true), none, false},
+		{"upload running or just done", alarm.New(), func(d time.Duration) bool { return d == stuckDisplayUploadGap }, true},
+	}
+	for _, c := range cases {
+		if got := stuckDisplayHold(c.alarms, c.upload, now); (got != "") != c.hold {
+			t.Errorf("%s: hold = %q, want a reason: %v", c.name, got, c.hold)
+		}
 	}
 }

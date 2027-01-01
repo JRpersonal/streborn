@@ -426,6 +426,7 @@ func startDarkWatch(reason string, standby bool, done func(darkVerdict)) {
 		if standby && !panelSupported() {
 			return
 		}
+		noteWatchStarted(reason, time.Now())
 		ctx, cancel := context.WithTimeout(context.Background(), darkWatchLimit)
 		defer cancel()
 		v := w.run(ctx, reason)

@@ -116,4 +116,86 @@ func resetLongStandby() {
 	longStandby.inStandby = false
 	longStandby.last = time.Time{}
 	longStandby.blocked = false
+	longStandby.wokeAt = time.Time{}
+	longStandby.askDue = false
+}
+
+// The standby the nudge sends makes the speaker log a wake although it stays
+// asleep. Half an hour later the speaker is asked, once, and the looks go on.
+func TestLongStandbyAsksOnceAfterAReportedWake(t *testing.T) {
+	var s longStandbyState
+	t0 := time.Date(2026, 12, 29, 12, 59, 4, 0, time.UTC)
+	at := func(min int) time.Time { return t0.Add(time.Duration(min) * time.Minute) }
+
+	if s.doubtWake(at(0)) {
+		t.Fatal("asked with no wake reported")
+	}
+	s.note(true, at(0))
+	s.note(false, at(1))
+	if s.doubtWake(at(30)) {
+		t.Fatal("asked 29 min after the wake")
+	}
+	s.note(false, at(30)) // the same wake, reported again
+	if !s.doubtWake(at(31)) {
+		t.Fatal("not asked 30 min after the wake")
+	}
+	if s.doubtWake(at(90)) {
+		t.Fatal("asked twice for one wake")
+	}
+	s.stillAsleep(at(31), at(31))
+	if s.due(at(60)) || !s.due(at(61)) {
+		t.Fatal("the looks must go on 30 min after the speaker said it sleeps")
+	}
+}
+
+func TestLongStandbyStillAsleepGivesWayToNewerReports(t *testing.T) {
+	t0 := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	later := func(min int) time.Time { return t0.Add(time.Duration(min) * time.Minute) }
+
+	var s longStandbyState
+	s.note(true, t0)
+	s.note(false, later(1))
+	s.doubtWake(later(31))
+	// switched off and on again while the speaker was being asked
+	s.note(true, later(32))
+	s.note(false, later(33))
+	s.stillAsleep(later(31), later(34))
+	if s.inStandby {
+		t.Fatal("an old answer overrode a newer wake")
+	}
+
+	// A clock that could not be brought back stays left alone: it is still
+	// the same standby, and another nudge would only repeat the failure.
+	s = longStandbyState{}
+	s.note(true, t0)
+	s.note(false, later(1))
+	s.block()
+	s.doubtWake(later(31))
+	s.stillAsleep(later(31), later(31))
+	if s.due(later(120)) {
+		t.Fatal("a look after the clock was found stuck in this standby")
+	}
+}
+
+// The bundle has to tell "looked, all well" from "never looked" (#841).
+func TestPanelWatchSnapshotCountsTheLooks(t *testing.T) {
+	reset := func() {
+		resetLongStandby()
+		panelWatchLog.mu.Lock()
+		defer panelWatchLog.mu.Unlock()
+		panelWatchLog.watches, panelWatchLog.verdicts = 0, nil
+		panelWatchLog.at, panelWatchLog.reason, panelWatchLog.verdict = time.Time{}, "", ""
+	}
+	reset()
+	t.Cleanup(reset)
+	if got := PanelWatchSnapshot(); got["watches"] != 0 || got["lastWatchAt"] != "" {
+		t.Fatalf("fresh snapshot = %v", got)
+	}
+	noteWatchStarted("standby, long", time.Date(2027, 1, 1, 3, 30, 0, 0, time.UTC))
+	longStandbyVerdict(darkPainted)
+	got := PanelWatchSnapshot()
+	if got["watches"] != 1 || got["lastWatchResult"] != string(darkPainted) ||
+		got["lastWatchAt"] != "2027-01-01T03:30:00Z" || got["results"].(map[string]int)["painted"] != 1 {
+		t.Fatalf("snapshot after one look = %v", got)
+	}
 }

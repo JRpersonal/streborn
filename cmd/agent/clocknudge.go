@@ -33,8 +33,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/JRpersonal/streborn/internal/alarm"
 	"github.com/JRpersonal/streborn/internal/boxapi"
 	"github.com/JRpersonal/streborn/internal/oled"
+	"github.com/JRpersonal/streborn/internal/webui"
 )
 
 // clockNudge is what the nudge needs from the speaker. Fields, so the rules
@@ -156,7 +158,7 @@ func (n clockNudge) stillIdle(ctx context.Context) bool {
 // bring it back, BoseApp's display is stuck and the speaker gets one restart
 // while it sleeps (stuckdisplay.go). The box is only asked when the panel is
 // stuck, never on a timer.
-func darkPanelHooks(bc *boxapi.Client, logger *slog.Logger) oled.DarkPanelHooks {
+func darkPanelHooks(bc *boxapi.Client, alarms *alarm.Store, logger *slog.Logger) oled.DarkPanelHooks {
 	inStandby := func(ctx context.Context) (bool, error) {
 		np, err := bc.NowPlaying(ctx)
 		if err != nil {
@@ -183,6 +185,7 @@ func darkPanelHooks(bc *boxapi.Client, logger *slog.Logger) oled.DarkPanelHooks 
 			return stuckDisplayRestart{
 				uptime:    uptimeDuration,
 				inStandby: inStandby,
+				hold:      func(now time.Time) string { return stuckDisplayHold(alarms, webui.UploadWithin, now) },
 				lastAt:    func() (time.Time, bool) { return readStuckDisplayStamp(stuckDisplayStamp) },
 				stamp:     func(at time.Time) error { return writeStuckDisplayStamp(stuckDisplayStamp, at) },
 				reboot:    rebootSpeaker,

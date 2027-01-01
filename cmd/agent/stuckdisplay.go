@@ -15,9 +15,10 @@ package main
 // the nudge did not help and the speaker then stayed in standby, stuck, for
 // ten more minutes. The rules here keep it from ever becoming a loop or a
 // surprise: the speaker must be in standby right now, up for at least 15
-// minutes, and not restarted for this reason in the last 24 hours (a stamp on
-// NAND, written before the restart; a stamp that cannot be written means no
-// restart). Every way out is logged.
+// minutes, not about to ring an alarm, not receiving an update, and not
+// restarted for this reason in the last 24 hours (a stamp on NAND, written
+// before the restart; a stamp that cannot be written means no restart). Every
+// way out is logged.
 
 import (
 	"context"
@@ -29,6 +30,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/JRpersonal/streborn/internal/alarm"
 	"github.com/JRpersonal/streborn/internal/webui"
 )
 
@@ -41,6 +43,12 @@ const (
 	// stuckDisplayMinUptime keeps a speaker that just booted from being
 	// restarted again (the same boot-loop guard as the memory guard).
 	stuckDisplayMinUptime = 15 * time.Minute
+	// stuckDisplayAlarmGap keeps the restart away from an alarm that is about
+	// to ring: a speaker needs a few minutes until it can play again.
+	stuckDisplayAlarmGap = 20 * time.Minute
+	// stuckDisplayUploadGap keeps it away from an upload, and from the
+	// firmware installing one it just received.
+	stuckDisplayUploadGap = 30 * time.Minute
 )
 
 // stuckDisplayRestart is what the restart needs. Fields, so the rules are
@@ -48,11 +56,13 @@ const (
 type stuckDisplayRestart struct {
 	uptime    func() time.Duration // negative when unreadable
 	inStandby func(ctx context.Context) (bool, error)
-	lastAt    func() (time.Time, bool)
-	stamp     func(time.Time) error
-	reboot    func() error
-	now       func() time.Time
-	logger    *slog.Logger
+	// hold names a reason not to restart right now, "" when there is none.
+	hold   func(now time.Time) string
+	lastAt func() (time.Time, bool)
+	stamp  func(time.Time) error
+	reboot func() error
+	now    func() time.Time
+	logger *slog.Logger
 }
 
 // run restarts the speaker when every rule allows it. Reports whether the
@@ -73,6 +83,10 @@ func (r stuckDisplayRestart) run(ctx context.Context) bool {
 			return false
 		}
 	}
+	if why := r.hold(now); why != "" {
+		r.logger.Warn("display: not restarting the speaker for its stuck display, " + why)
+		return false
+	}
 	standby, err := r.inStandby(ctx)
 	if err != nil || !standby {
 		r.logger.Info("display: not restarting the speaker for its stuck display, it is not in standby or its state is unreadable",
@@ -90,6 +104,20 @@ func (r stuckDisplayRestart) run(ctx context.Context) bool {
 		return false
 	}
 	return true
+}
+
+// stuckDisplayHold is the production hold: an alarm that rings soon, or an
+// upload that runs or ended a moment ago.
+func stuckDisplayHold(alarms *alarm.Store, uploadWithin func(time.Duration) bool, now time.Time) string {
+	if uploadWithin(stuckDisplayUploadGap) {
+		return "it is receiving an update or got one a moment ago"
+	}
+	if alarms != nil {
+		if at, _, ok := alarms.Get().NextFire(now); ok && at.Sub(now) < stuckDisplayAlarmGap {
+			return "an alarm is about to ring"
+		}
+	}
+	return ""
 }
 
 // readStuckDisplayStamp reads the time of the last restart for a stuck
