@@ -197,6 +197,7 @@ func (s *Server) handlePandoraPlay(w http.ResponseWriter, r *http.Request) {
 			Source: pandoraSource, SourceAccount: account, Location: req.Location, ItemType: typ,
 		}, strings.TrimSpace(req.Name))
 	}
+	s.noteRequestedPlay()
 	if err := s.nativeBox().SelectContentItem(ctx, item); err != nil {
 		msg := maskAccountIn(err.Error(), account)
 		s.logger.Warn("pandora: the speaker refused the station", "location", req.Location, "listed", listed, "err", msg)
@@ -211,6 +212,8 @@ func (s *Server) handlePandoraPlay(w http.ResponseWriter, r *http.Request) {
 	s.stopQueueIfActive("a Pandora station was started instead")
 	s.logger.Info("pandora: station handed to the speaker", "location", req.Location, "name", req.Name, "listed", listed,
 		"from", r.RemoteAddr, "ua", r.Header.Get("User-Agent"))
+	s.NoteUserPlay()
+	s.dropDeferredResume("a Pandora station was started") // no last play says so
 	s.recentNotePandora(req.Location, strings.TrimSpace(req.Name), typ, s.listedPandoraArt(req.Location))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

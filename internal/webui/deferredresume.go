@@ -1,0 +1,346 @@
+package webui
+
+// The deferred resume (#487): a stream the firmware dropped while the speaker
+// went off comes back when the user switches the speaker on, and only then.
+//
+// A standby exit alone does not say that. A key tapped in the app or on the
+// phone page, an alarm, a group form and a Spotify hand-over take the speaker
+// out of standby too, and there the user asked for something else, or for the
+// same station by another route. Measured on an ST10 (2027-01-01): a radio
+// key started from the app woke the speaker and started its station natively
+// (LOCAL_INTERNET_RADIO). The deferred resume had passed its "newer play?"
+// check at the start of the wake, when the recall had recorded nothing yet,
+// waited behind the recall for the command lock, and then pushed the same
+// station over UPnP on top of it, 0.3 s after it had started. The firmware
+// dropped both and stayed silent until the drop recovery 13 s later.
+//
+// So the resume asks on entry whose wake this is, waits until the speaker has
+// been left alone for some seconds, and asks again what is newer: then, under
+// the command lock, where a recall that held it has recorded its play, and
+// right before the push, after the speaker was read.
+//
+// A resume kept over a wake of STR's own ends when the user switches the
+// speaker off (dropDeferredResume). Known and accepted: a speaker switched off
+// and on again within the settling window of a group wake (30 s) still reads as
+// STR's wake, so the station does not come back at that switch-on.
+
+import "time"
+
+// deferredResume is a stream the firmware dropped while the box was (or went)
+// off. STR refuses to power a speaker on by itself, so the recovery waits here
+// until the user switches the box on and the gabbo standby-exit arrives.
+type deferredResume struct {
+	boxURL, title, art, mime string
+	capturedTS               time.Time
+	// droppedAt is when the firmware dropped the stream: a play asked for
+	// before that is the dropped one, not a newer one.
+	droppedAt time.Time
+	armedAt   time.Time
+}
+
+const (
+	// deferredResumeTTL bounds how long a deferred resume stays armed. Long
+	// enough to cover "switched off in the evening, on again next morning"
+	// without resurrecting a stream from days ago.
+	deferredResumeTTL = 18 * time.Hour
+	// deferredResumeAskLead is how long before the standby exit a play may
+	// have been asked for and still be the reason for it: a wake takes up to
+	// about 8.5 s, plus the checks in front of it. Older than that, a play
+	// that came to nothing must not cost the user the station at the next
+	// switch-on.
+	deferredResumeAskLead = 15 * time.Second
+	// deferredResumeReadBudget bounds the one look at what the speaker is on.
+	// It is spent holding the command lock: a play started from outside in
+	// that moment waits for it, up to twice this long when the speaker does
+	// not answer, as it is asked a second time. When the resume itself had to
+	// wait for the lock, the second group read (boxInZone, up to 6 s on a
+	// silent speaker) comes on top.
+	deferredResumeReadBudget = 2 * time.Second
+)
+
+// armDeferredResume stores the resume of the dropped play lp for the next user
+// wake. A newer arm replaces an older one: the most recent interrupted stream
+// is what the user expects back.
+func (s *Server) armDeferredResume(lp lastPlayInfo, droppedAt time.Time) {
+	s.deferredMu.Lock()
+	s.deferred = &deferredResume{boxURL: lp.boxURL, title: lp.title, art: lp.art, mime: lp.mime,
+		capturedTS: lp.ts, droppedAt: droppedAt, armedAt: time.Now()}
+	s.deferredMu.Unlock()
+}
+
+// dropDeferredResume ends an armed resume: the user switched the speaker off or
+// stopped it since the firmware dropped the stream, or started something that
+// leaves no record. The firmware's own drop never comes through here, it is
+// what arms the resume (handleSpontaneousSourceOff).
+func (s *Server) dropDeferredResume(why string) {
+	s.deferredMu.Lock()
+	had := s.deferred != nil
+	s.deferred = nil
+	s.deferredDrops++
+	s.deferredMu.Unlock()
+	if had {
+		s.logger.Info("deferred resume: dropped", "why", why)
+	}
+}
+
+// dropDeferredOnKeyOff is dropDeferredResume for the gabbo edge into standby
+// with a key press right at it. HandleEnterStandby sees only a speaker that
+// leaves STR's own source, and a speaker STR woke into a group, or one on an
+// input, is switched off from another. Without a key the edge may be the
+// firmware's, or STR putting a speaker it woke back to sleep.
+func (s *Server) dropDeferredOnKeyOff() {
+	if s.userActivityFn == nil || s.wokenForClip() {
+		return
+	}
+	at := s.userActivityFn()
+	if !at.IsZero() && time.Since(at) <= powerKeyAdjacencyWindow {
+		s.dropDeferredResume("switched off with a key")
+	}
+}
+
+// keepDeferredResume puts a resume RunDeferredResume has taken back, unless it
+// was dropped or replaced since (drops is the count read when it was taken).
+func (s *Server) keepDeferredResume(d *deferredResume, drops uint64) {
+	s.deferredMu.Lock()
+	defer s.deferredMu.Unlock()
+	if s.deferred == nil && s.deferredDrops == drops {
+		s.deferred = d
+	}
+}
+
+// waitDeferredQuiet returns once the speaker has been on since wokeAt with no
+// key and no source change for the hold. A speaker switched on and right off
+// again is off by then, and no push of ours can meet it on its way.
+func (s *Server) waitDeferredQuiet(wokeAt time.Time, hold time.Duration) {
+	for {
+		s.deferredMu.Lock()
+		last := s.deferredStirredAt
+		s.deferredMu.Unlock()
+		if last.Before(wokeAt) {
+			last = wokeAt
+		}
+		if s.userActivityFn != nil && s.userActivityFn().After(last) {
+			last = s.userActivityFn()
+		}
+		rest := hold - time.Since(last)
+		if rest <= 0 {
+			return
+		}
+		time.Sleep(rest)
+	}
+}
+
+// RunDeferredResume replays a stream armed by armDeferredResume, if any. Wired
+// to the gabbo standby-exit (the box just left STANDBY), so the music the
+// firmware dropped comes back on the user's own action instead of STR waking
+// the speaker. A wake STR made itself leaves the resume armed. All the usual
+// guards still apply: a deliberate stop, a zone, a newer play, an opt-out or an
+// expired arm cancel it. The opt-out includes the speaker's "resume the last
+// station on power-on": it promises silence when the speaker is switched on.
+func (s *Server) RunDeferredResume() {
+	// the speaker was switched on: its start level applies once it plays,
+	// also when it resumes its station by itself and nothing below runs
+	wake := s.wakeNow()
+	s.applyStartVolumeAfterPowerOn()
+	s.resumeDeferred(wake)
+}
+
+func (s *Server) wakeNow() deferredWake { return deferredWake{at: time.Now(), gen: s.play.gen()} }
+
+// deferredOwnsWake reports an armed resume that will act on this power-on, so
+// that the power-on resume leaves it to that one. One that is too old or
+// overtaken by a later play will not.
+func (s *Server) deferredOwnsWake() bool {
+	s.deferredMu.Lock()
+	d := s.deferred
+	s.deferredMu.Unlock()
+	return d != nil && time.Since(d.armedAt) <= deferredResumeTTL && !resumeIsStale(d.boxURL, d.capturedTS, s.play.current())
+}
+
+// resumeDeferred is RunDeferredResume for any report of a wake. One wake can
+// have several, seconds apart: the first run that is through its wait takes the
+// resume.
+func (s *Server) resumeDeferred(wake deferredWake) {
+	if s.wokenForClip() {
+		s.logger.Debug("deferred resume: STR woke this speaker for a clip, keeping the resume for the user's own wake")
+		return
+	}
+	s.deferredMu.Lock()
+	if s.deferred == nil {
+		s.deferredMu.Unlock()
+		return
+	}
+	// A play, an alarm or a group woke the speaker, nobody switched it on.
+	// Kept, not dropped: if that play comes to nothing, the next switch-on
+	// still brings the station back; if it plays, the resume is stale.
+	if why := s.ownWakeForPlay(); why != "" {
+		s.deferredMu.Unlock()
+		s.logger.Info("deferred resume: STR woke this speaker itself, keeping the resume for the user's own switch-on", "wake", why)
+		return
+	}
+	s.deferredMu.Unlock()
+	s.waitDeferredQuiet(wake.at, s.deferredClock().hold)
+	s.deferredMu.Lock()
+	d := s.deferred
+	s.deferred = nil
+	wake.drops = s.deferredDrops
+	s.deferredMu.Unlock()
+	if d == nil {
+		return // dropped, or taken by the other report of the same wake
+	}
+	if !s.resumeOnPowerOnEnabled() {
+		s.logger.Info("deferred resume: power-on resume disabled for this box, not resuming")
+		return
+	}
+	if time.Since(d.armedAt) > deferredResumeTTL {
+		s.logger.Info("deferred resume: too old, dropping", "ageMin", int(time.Since(d.armedAt).Minutes()))
+		return
+	}
+	if !spontaneousResumeEnabled() || s.autoResumeBlocked() {
+		s.logger.Info("deferred resume: auto-resume disabled or blocked, standing down")
+		return
+	}
+	if s.resumeSuppressedPostOTA() {
+		s.logger.Info("deferred resume: box was just rebooted for an agent update, not resuming (post-OTA suppression)")
+		return
+	}
+	if s.deferredResumeOvertaken(d, wake) {
+		return
+	}
+	if s.boxInZone() {
+		s.logger.Info("deferred resume: a zone is in play, standing down")
+		return
+	}
+	waited := !s.boxCmdMu.TryLock()
+	if waited {
+		s.boxCmdMu.Lock()
+	}
+	defer s.boxCmdMu.Unlock()
+	// A recall that held the lock has recorded its play by now.
+	if s.deferredResumeOvertaken(d, wake) {
+		return
+	}
+	if waited && s.boxInZone() {
+		s.logger.Info("deferred resume: a zone formed while the resume waited, standing down")
+		return
+	}
+	readAt := time.Now()
+	why, unsure := s.speakerTakenSinceWake(d.boxURL, wake.at)
+	if unsure != "" {
+		// Never power it on (#487): on scm firmware a push does. The next
+		// switch-on brings the station.
+		s.keepDeferredResume(d, wake.drops)
+		s.logger.Info("deferred resume: not pushing, the speaker may be off", "because", unsure)
+		return
+	}
+	if why != "" {
+		s.logger.Info("deferred resume: the speaker was given something else to play, standing down", "why", why)
+		return
+	}
+	// The reads above take a moment, and a key on the speaker does not wait
+	// for the command lock.
+	if s.deferredResumeOvertaken(d, wake) {
+		return
+	}
+	s.pushDeferredLocked(d, wake, readAt, false)
+}
+
+// deferredWake is the standby exit a deferred resume acts on: when it came, the
+// recall generation at that moment, and the count of drops when the resume was
+// taken.
+type deferredWake struct {
+	at    time.Time
+	gen   uint64
+	drops uint64
+}
+
+// deferredResumeOvertaken reports, and logs, whether something newer than the
+// dropped stream decides what this speaker does after the wake: a stop, a play
+// on record, a wake of STR's own (which keeps the resume for the user's), or a
+// play that was only asked for so far. It looks at STR's own state; what the
+// speaker itself is on is speakerTakenSinceWake's question.
+//
+// The generation counts only from this wake on. It moves before the speaker
+// has taken the play, so an older move may be a key the speaker refused, which
+// must not cost the user the station. A play without a record that did start
+// drops the resume (NoteRecentPreset).
+//
+// A request from before the wake counts only once it got as far as the speaker
+// (NoteUserPlay, stamped right before the wake): one that was refused woke
+// nobody. Until then it holds the command lock this resume waits for.
+//
+// A user play counts here although the firmware's own resume of a preset
+// station is announced with the same frame as a key: that frame means the
+// speaker, or the key handler, is starting a station, and a push on top of it
+// is the very collision this guard exists for.
+func (s *Server) deferredResumeOvertaken(d *deferredResume, wake deferredWake) bool {
+	asked := wake.at.Add(-deferredResumeAskLead)
+	if asked.Before(d.droppedAt) {
+		asked = d.droppedAt
+	}
+	var why string
+	switch {
+	case s.deferredDropsNow() != wake.drops:
+		why = "switched off, stopped or given something else since the wake"
+	case s.userStoppedRecently() || s.standbyStoppedRecently():
+		why = "a deliberate stop"
+	case resumeIsStale(d.boxURL, d.capturedTS, s.play.current()):
+		why = "a newer play started"
+	case s.ownWakeForPlay() != "":
+		why = "STR woke the speaker for something else, keeping the resume for the user's own switch-on"
+		s.keepDeferredResume(d, wake.drops)
+	case s.play.gen() != wake.gen:
+		why = "a newer play is starting"
+	case s.requestedPlaySince(wake.at) || s.standbyStop.userPlayedAfter(asked):
+		why = "a newer play was asked for"
+	default:
+		return false
+	}
+	s.logger.Info("deferred resume: overtaken, standing down", "by", why, "sinceWakeMs", time.Since(wake.at).Milliseconds())
+	return true
+}
+
+func (s *Server) deferredDropsNow() uint64 {
+	s.deferredMu.Lock()
+	defer s.deferredMu.Unlock()
+	return s.deferredDrops
+}
+
+// speakerTakenSinceWake says what the speaker is on when that is not the
+// dropped stream's to replace, "" when the resume may push.
+//
+// The dropped stream was a UPnP one, and the firmware cannot start such a
+// stream by itself: a speaker that was merely switched on shows UPNP or
+// INVALID_SOURCE. An input, Bluetooth or a station on the native radio source
+// was therefore chosen (the speaker may not have announced the key yet), unless
+// it says that station stands still: then nothing is starting there. A
+// UPnP stream other than ours that is running belongs to whoever sent it. A
+// speaker that does not answer does not lose the resume either.
+// unsure says why nothing may be pushed to it although nothing else was chosen:
+// it is in standby, or did not answer twice and may be. The dropped stream
+// itself counts when it plays, or buffers on a fetch since wokeAt: bare buffering
+// can be the firmware stuck on its last selection. Zero wokeAt: the resume has
+// pushed it, so that is its own doing.
+func (s *Server) speakerTakenSinceWake(boxURL string, wokeAt time.Time) (why, unsure string) {
+	np, err := s.readBoxNowWithin(deferredResumeReadBudget)
+	if err != nil {
+		np, err = s.readBoxNowWithin(deferredResumeReadBudget)
+	}
+	if err != nil {
+		return "", "it did not answer: " + err.Error()
+	}
+	if np.Source == "STANDBY" {
+		return "", "it reads STANDBY"
+	}
+	nativeStarting := np.Source == "LOCAL_INTERNET_RADIO" && np.Status() != "STOP_STATE"
+	if nativeStarting || !resumeSafeSource(np.Source) {
+		return "source " + np.Source, ""
+	}
+	if loc := np.Location(); loc != "" && np.IsBusy() && !sameStream(loc, boxURL) {
+		return "another stream is playing", ""
+	}
+	if !wokeAt.IsZero() && np.Source == "UPNP" && (np.Status() == "PLAY_STATE" || np.IsBusy() && s.fetchedSince(wokeAt)) {
+		return "it plays the station already", ""
+	}
+	return "", ""
+}

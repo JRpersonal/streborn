@@ -866,6 +866,21 @@ type Server struct {
 	// never powers a speaker on by itself (#487). Guarded by deferredMu.
 	deferredMu sync.Mutex
 	deferred   *deferredResume
+	// deferredDrops counts dropDeferredResume, so a resume that was taken is
+	// not put back after the user switched the speaker off.
+	deferredDrops uint64
+	// deferredEnteredAt is when the bus last reported the speaker going to
+	// standby, deferredStirredAt the last source change. Guarded by deferredMu.
+	deferredEnteredAt, deferredStirredAt time.Time
+	// resumedAt is when the power-on resume or the reconnect recovery last
+	// started the station, so that only one of them does per wake. In memory
+	// only: the clock jumps after a power cut, and a saved stamp would not
+	// survive that. Guarded by boxCmdMu.
+	resumedAt time.Time
+	// deferredTimes is the clock of the push; nil = production.
+	deferredTimes *deferredTiming
+	// standbyTransport carries boxStandby's request; nil = the default one.
+	standbyTransport http.RoundTripper
 
 	// trackLens remembers the lengths of the library files played directly, so
 	// a key saved or recalled without a stored length can still end on time

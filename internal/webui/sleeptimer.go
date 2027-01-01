@@ -267,6 +267,7 @@ func (s *Server) fireSleep(gen uint64) bool {
 		undo()
 		s.logger.Warn("sleep timer: could not switch this speaker off", "err", err)
 	} else {
+		s.dropDeferredResume("the sleep timer switched the speaker off")
 		s.logger.Info("sleep timer fired, speaker off")
 	}
 	if !group {

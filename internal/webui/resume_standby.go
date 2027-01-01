@@ -15,7 +15,6 @@ import (
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
 	"github.com/JRpersonal/streborn/internal/boxcli"
-	"github.com/JRpersonal/streborn/internal/boxwrites"
 	"github.com/JRpersonal/streborn/internal/zones"
 )
 
@@ -58,7 +57,7 @@ type resumeTiming struct {
 
 // productionResumeTiming holds the real values; the tests shrink copies of it.
 var productionResumeTiming = resumeTiming{
-	wakeSettle:           2 * time.Second,
+	wakeSettle:           3 * time.Second,
 	spontaneousOffSettle: 3 * time.Second,
 	settleWindow:         6 * time.Second,
 	settleStep:           750 * time.Millisecond,
@@ -112,8 +111,7 @@ func (s *Server) ResumeLastPlay() {
 	}
 	// Crash-loop guard (#381): when the last attempts all ended in a reboot
 	// before playback stabilised, the persisted stream itself is the prime
-	// suspect for crashing the box. Stand down BEFORE the wake call below so a
-	// guarded box is not even woken. A manual play re-arms via setLastPlay.
+	// suspect for crashing the box. A manual play re-arms via setLastPlay.
 	if s.autoResumeBlocked() {
 		s.logger.Warn("wake resume: standing down, the last automatic resumes each ended in a reboot before playback stabilised (crash-loop guard, #381); press a preset key or start playback from the app to re-enable")
 		return
@@ -127,6 +125,13 @@ func (s *Server) ResumeLastPlay() {
 	// (or weekend) standby still expects the last station back, like Bose did
 	// (#119 Klaus). The persisted lastPlay (NAND) survives the agent restart that
 	// a long standby often triggers, so this age is what actually gates now.
+	wake := s.wakeNow()
+	// One resume per wake (#487).
+	if s.deferredOwnsWake() {
+		s.logger.Info("wake resume: the stream the firmware dropped is waiting for this power-on, leaving it to the deferred resume")
+		go s.resumeDeferred(wake)
+		return
+	}
 	lp, tooOld, ok := s.play.rearmForResume(resumeMaxAge)
 	if !ok {
 		if tooOld {
@@ -158,8 +163,13 @@ func (s *Server) ResumeLastPlay() {
 		// Let the power transition settle so the box's reported state is
 		// unambiguous before we decide. The DO_NOT_RESUME wake that triggers this
 		// fires on a power-on, but the box can also reach standby again right
-		// after, so settle then read the real state.
-		time.Sleep(s.resumeTimes().wakeSettle)
+		// after, so settle then read the real state. A key or a source change
+		// starts the settle again: a push must not meet a quick off.
+		// The two stop guards below look back a few seconds only, which the
+		// settle can outlast, so they are asked before it as well.
+		bounced, stopped := s.standbyStoppedRecently(), s.userStoppedRecently()
+		s.waitDeferredQuiet(wake.at, s.resumeTimes().wakeSettle)
+		wake.drops = s.deferredDropsNow()
 		var priorRead boxReading
 		select {
 		case priorRead = <-priorCh:
@@ -179,7 +189,7 @@ func (s *Server) ResumeLastPlay() {
 		// at this settle point, so the standby && !busy guard below missed and STR
 		// woke the box back on (deqw, ST20 #197: "turns back on and continues
 		// playing music").
-		if s.standbyStoppedRecently() {
+		if bounced || s.standbyStoppedRecently() {
 			s.logger.Info("wake resume: standby bounce detected (box just powered off STR's source), not resuming (#197)")
 			return
 		}
@@ -229,7 +239,7 @@ func (s *Server) ResumeLastPlay() {
 		// stand down, keeping the user-stop intact so the parallel auto re-push does
 		// not pull the box back up either. A real power-on hours later has no recent
 		// stop, so it still resumes.
-		if s.userStoppedRecently() {
+		if stopped || s.userStoppedRecently() {
 			s.logger.Info("wake resume: a deliberate stop immediately preceded this wake (power-off bounce), not resuming")
 			return
 		}
@@ -240,6 +250,7 @@ func (s *Server) ResumeLastPlay() {
 		// restoring its selection while awake). Never wake a box the user just
 		// turned off, and leave the user-stop suppression intact so the parallel
 		// auto-re-push does not pull it back up either.
+		readAt := time.Now()
 		if standby, busy := s.boxPlayState(); standby && !busy {
 			s.logger.Info("wake resume: box is in standby (deliberate power-off), not resuming")
 			return
@@ -250,9 +261,17 @@ func (s *Server) ResumeLastPlay() {
 		// (resumenet.go). Wait for the network first; a wait long enough to
 		// let the listener act re-asks the guards that could have changed.
 		if waited, _ := s.waitResumeNetwork("wake resume", boxURL); waited > 0 {
+			// The guards below look at the speaker anew.
+			readAt, wake.drops = time.Now(), s.deferredDropsNow()
 			if s.resumeOvertakenWhileWaiting("wake resume", time.Now().Add(-waited)) {
 				return
 			}
+		}
+
+		// The network check alone can take seconds.
+		if s.wentOffSince(readAt) || s.deferredDropsNow() != wake.drops {
+			s.logger.Info("wake resume: the speaker was switched off or stopped meanwhile, not resuming")
+			return
 		}
 
 		// Genuine power-on: an explicit "play it again", so drop the recent
@@ -262,11 +281,6 @@ func (s *Server) ResumeLastPlay() {
 		s.lastUserStop = time.Time{}
 		s.lastUserStopMu.Unlock()
 
-		if s.boxHost != "" {
-			wctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-			_ = boxcli.WakeAndWait(wctx, s.boxHost, 6*time.Second, s.logger)
-			cancel()
-		}
 		// Box already playing? Then this DO_NOT_RESUME came from STR waking the
 		// box for a preset press (not a bare power-on), and that press already
 		// started playback. Skip so we do not re-push the same stream and cause a
@@ -285,23 +299,33 @@ func (s *Server) ResumeLastPlay() {
 		// captured at entry would replace the user's NEW station with the
 		// PREVIOUS one (#252: recall slot 5 right after a wake ended up back on
 		// slot 4). Re-read lastPlay under the lock and stand down when it moved.
+		// The generation also moves for a play that leaves no record (a
+		// Pandora key).
 		cur := s.play.current()
-		if resumeIsStale(boxURL, capturedTS, cur) {
+		if s.play.gen() != wake.gen || resumeIsStale(boxURL, capturedTS, cur) {
 			s.logger.Info("wake resume: a newer play started while this resume waited, standing down",
 				"captured", boxURL, "current", lastPlayURL(cur))
+			return
+		}
+		if s.resumedAt.After(wake.at) {
+			s.logger.Info("wake resume: the reconnect recovery has started the station already, standing down")
 			return
 		}
 		// Count the attempt and persist BEFORE the push: if this stream crashes
 		// the box, the incremented count is what the next boot loads (#381).
 		s.noteAutoResumeAttempt()
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
 		// A folder the power-off ended plays on from its track (#1765).
-		folder, err := s.resumePushLocked(ctx, "wake resume", true, boxURL, title, art, mime, capturedTS)
+		folder, over, err := s.pushResumeGatedLocked("wake resume",
+			&deferredResume{boxURL: boxURL, title: title, art: art, mime: mime, capturedTS: capturedTS, droppedAt: capturedTS, armedAt: time.Now()},
+			wake, readAt)
+		if over {
+			return
+		}
 		if err != nil {
 			s.logger.Warn("wake resume: play failed", "err", err, "url", boxURL)
 			return
 		}
+		s.resumedAt = time.Now()
 		if folder {
 			s.logger.Info("wake resume: continued the folder after power-on", "url", boxURL, "title", title)
 		} else {
@@ -392,6 +416,12 @@ func (s *Server) RecoverAfterReconnect() {
 		s.logger.Info("reconnect recovery: box just dropped to standby, not resuming (#197)")
 		return
 	}
+	// One resume per wake, as in ResumeLastPlay.
+	wake := s.wakeNow()
+	if s.deferredOwnsWake() {
+		go s.resumeDeferred(wake)
+		return
+	}
 	// The strict age gate depends on WHAT the box is stuck on and is applied
 	// below once the selection is known (reconnectResumeWindow); here only the
 	// generous outer bound shared with the power-on resume applies.
@@ -455,6 +485,10 @@ func (s *Server) RecoverAfterReconnect() {
 				"captured", boxURL, "current", lastPlayURL(cur))
 			return
 		}
+		if s.resumedAt.After(wake.at) {
+			s.logger.Info("reconnect recovery: the power-on resume has started the station already, standing down")
+			return
+		}
 		// Count the attempt and persist BEFORE the push: if this stream crashes
 		// the box, the incremented count is what the next boot loads (#381).
 		s.noteAutoResumeAttempt()
@@ -465,6 +499,7 @@ func (s *Server) RecoverAfterReconnect() {
 			s.logger.Warn("reconnect recovery: play failed", "err", err, "url", boxURL)
 			return
 		}
+		s.resumedAt = time.Now()
 		s.logger.Info("reconnect recovery: resumed last stream after WS reconnect", "url", boxURL, "title", title)
 	}()
 }
@@ -1116,6 +1151,7 @@ func (s *Server) NoteUserStop() {
 // that infer a stop from the box's own state must not call it; see the
 // lastExplicitStop field for why the distinction exists.
 func (s *Server) NoteExplicitStop() {
+	s.dropDeferredResume("stop or pause was asked for")
 	s.lastExplicitStopMu.Lock()
 	s.lastExplicitStop = time.Now()
 	s.lastExplicitStopMu.Unlock()
@@ -1200,6 +1236,7 @@ func (s *Server) noteStandbyStop() {
 	s.standbyStop.noteStop()
 	s.NoteUserStop()
 	s.CancelRestartResume("the speaker was switched off before the restart")
+	s.dropDeferredResume("the speaker was switched off")
 	// Switched off at the speaker: an engine kept running by a recall window
 	// must not decode on to nobody and bring the speaker back.
 	s.tellSpotifyUserStopped("power-off")
@@ -1634,8 +1671,10 @@ func (s *Server) handleSpontaneousSourceOff(sinceKey time.Duration) {
 	}
 	var boxURL, title, art, mime string
 	var capturedTS time.Time
-	if lp, ok := s.play.snapshot(); ok {
-		boxURL, title, art, mime, capturedTS = lp.boxURL, lp.title, lp.art, lp.mime, lp.ts
+	dropped, ok := s.play.snapshot()
+	droppedAt := time.Now()
+	if ok {
+		boxURL, title, art, mime, capturedTS = dropped.boxURL, dropped.title, dropped.art, dropped.mime, dropped.ts
 	}
 	if boxURL == "" {
 		s.logger.Info("spontaneous-off recovery: no last-play to restore, standing down")
@@ -1671,7 +1710,7 @@ func (s *Server) handleSpontaneousSourceOff(sinceKey time.Duration) {
 		// too: pushing a transport into a box that is actually off can switch
 		// scm firmware back on, which is the same harm by another route.
 		if src := s.boxSourceNow(); src == "STANDBY" || src == "" {
-			s.armDeferredResume(boxURL, title, art, mime, capturedTS)
+			s.armDeferredResume(dropped, droppedAt)
 			s.logger.Info("spontaneous-off recovery: box is in standby, NOT powering it on; resume deferred to the next user wake",
 				"source", src, "url", boxURL)
 			return
@@ -1757,86 +1796,6 @@ func (s *Server) boxSourceNow() string {
 		return ""
 	}
 	return np.Source
-}
-
-// deferredResume is a stream the firmware dropped while the box was (or went)
-// off. STR refuses to power a speaker on by itself, so the recovery waits here
-// until the user switches the box on and the gabbo standby-exit arrives.
-type deferredResume struct {
-	boxURL, title, art, mime string
-	capturedTS               time.Time
-	armedAt                  time.Time
-}
-
-// deferredResumeTTL bounds how long a deferred resume stays armed. Long enough
-// to cover "switched off in the evening, on again next morning" without
-// resurrecting a stream from days ago.
-const deferredResumeTTL = 18 * time.Hour
-
-// armDeferredResume stores the resume for the next user wake. A newer arm
-// replaces an older one: the most recent interrupted stream is what the user
-// expects back.
-func (s *Server) armDeferredResume(boxURL, title, art, mime string, capturedTS time.Time) {
-	s.deferredMu.Lock()
-	s.deferred = &deferredResume{boxURL: boxURL, title: title, art: art, mime: mime, capturedTS: capturedTS, armedAt: time.Now()}
-	s.deferredMu.Unlock()
-}
-
-// RunDeferredResume replays a stream armed by armDeferredResume, if any. Wired
-// to the gabbo standby-exit (the box just left STANDBY, i.e. the user turned it
-// on), so the music the firmware dropped comes back on the user's own action
-// instead of STR waking the speaker. All the usual guards still apply: a
-// deliberate stop, a zone, a newer play, an opt-out or an expired arm cancel it.
-func (s *Server) RunDeferredResume() {
-	// the speaker was switched on: its start level applies once it plays,
-	// also when it resumes its station by itself and nothing below runs
-	s.applyStartVolumeAfterPowerOn()
-	if s.wokenForClip() {
-		s.logger.Debug("deferred resume: STR woke this speaker for a clip, keeping the resume for the user's own wake")
-		return
-	}
-	s.deferredMu.Lock()
-	d := s.deferred
-	s.deferred = nil
-	s.deferredMu.Unlock()
-	if d == nil {
-		return
-	}
-	if time.Since(d.armedAt) > deferredResumeTTL {
-		s.logger.Info("deferred resume: too old, dropping", "ageMin", int(time.Since(d.armedAt).Minutes()))
-		return
-	}
-	if !spontaneousResumeEnabled() || s.autoResumeBlocked() {
-		s.logger.Info("deferred resume: auto-resume disabled or blocked, standing down")
-		return
-	}
-	if s.resumeSuppressedPostOTA() {
-		s.logger.Info("deferred resume: box was just rebooted for an agent update, not resuming (post-OTA suppression)")
-		return
-	}
-	if s.userStoppedRecently() || s.standbyStoppedRecently() || s.boxInZone() {
-		s.logger.Info("deferred resume: a deliberate stop or a zone is in play, standing down")
-		return
-	}
-	cur := s.play.current()
-	if resumeIsStale(d.boxURL, d.capturedTS, cur) {
-		s.logger.Info("deferred resume: a newer play took over, standing down")
-		return
-	}
-	s.boxCmdMu.Lock()
-	defer s.boxCmdMu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	// Ledger: the one autonomous UPnP push the agent performs (all other
-	// pushes are user actions). Source is by definition just-out-of-standby.
-	boxwrites.Note("upnp-resume", "standby-exit")
-	_, err := s.resumePushLocked(ctx, "deferred resume", true, d.boxURL, d.title, d.art, d.mime, d.capturedTS)
-	if err != nil {
-		s.logger.Warn("deferred resume: re-push failed", "err", err, "url", d.boxURL)
-		return
-	}
-	s.logger.Info("deferred resume: restored the stream the firmware had dropped, on the user's own wake (#487)",
-		"url", d.boxURL, "title", d.title)
 }
 
 // HandleStreamDisconnect is called by the stream proxy when the Bose renderer

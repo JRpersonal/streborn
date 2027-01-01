@@ -75,18 +75,14 @@ func TestASwitchOffDuringTheFormIsNotUndoneByItsWake(t *testing.T) {
 	}
 }
 
-// standbyAnswers makes the speaker answer /standby with status. It replaces the
-// default transport, so its tests do not run in parallel.
-func standbyAnswers(t *testing.T, status int) {
-	t.Helper()
-	old := http.DefaultTransport
-	http.DefaultTransport = roundTrip(func(r *http.Request) (*http.Response, error) {
+// standbyAnswers is a speaker that answers /standby with status.
+func standbyAnswers(status int) http.RoundTripper {
+	return roundTrip(func(r *http.Request) (*http.Response, error) {
 		if r.URL.Path != "/standby" {
 			return nil, errors.New("no speaker")
 		}
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(""))}, nil
 	})
-	t.Cleanup(func() { http.DefaultTransport = old })
 }
 
 // The app's own /standby handler is what records it, and only when the speaker
@@ -96,8 +92,8 @@ func TestAStandbyRequestEndsARunningForm(t *testing.T) {
 		status int
 		ends   bool
 	}{{http.StatusOK, true}, {http.StatusInternalServerError, false}} {
-		standbyAnswers(t, tc.status)
 		s, woken := sleepingMaster(t)
+		s.standbyTransport = standbyAnswers(tc.status)
 		s.boxHost = "192.0.2.1"
 		run := formRun(time.Now())
 		time.Sleep(2 * time.Millisecond)

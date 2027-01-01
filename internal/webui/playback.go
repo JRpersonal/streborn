@@ -1257,6 +1257,8 @@ func (s *Server) recentNoteRadioTrack(track string) {
 // recall calls it for a native-service key once the speaker took the item.
 func (s *Server) NoteRecentPreset(p presets.Preset) {
 	if p.IsNative() {
+		// Started, and no last play says so.
+		s.dropDeferredResume("a service the speaker plays itself was started")
 		// Pandora replays through the speaker's own client (/api/pandora/play),
 		// so its key gets a card (#1101), under the same "pandora:<location>"
 		// key a Find-tab start uses, so both collapse into one card.

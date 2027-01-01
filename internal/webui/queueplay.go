@@ -797,7 +797,12 @@ func (s *Server) runQueueStartLocked(ctx context.Context, spec queueStartSpec) e
 	// woke the speaker and continues into this folder has its gate still
 	// closed; the first track is what it waits for now.
 	delivered := false
-	playSent := s.ensureBoxReadyForNewPlayRead(ctx, streamproxy.NewPlayTarget{URLs: []string{it.URL}})
+	playSent := func(bool) {}
+	// A resume under a play gate (deferredpush.go) found the speaker on and
+	// must not wake one that went off since.
+	if !upnp.PlayGated(ctx) {
+		playSent = s.ensureBoxReadyForNewPlayRead(ctx, streamproxy.NewPlayTarget{URLs: []string{it.URL}})
+	}
 	defer func() { playSent(delivered) }()
 	// The queue is loaded before the wake on purpose (a box-native fetch of a
 	// folder key reads it through QueueLiveURL while the speaker wakes), so
