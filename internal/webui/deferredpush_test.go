@@ -38,6 +38,20 @@ type pushRig struct {
 	// standbys counts the requests to switch the speaker off.
 	standbys atomic.Int32
 	wokeAt   time.Time
+	// pushed is set once the first push is over. The speaker's hooks are set
+	// before it, so what they say afterwards depends on it.
+	pushed atomic.Bool
+}
+
+// joinsAfterPush makes the speaker a group member once the push is over.
+func (r *pushRig) joinsAfterPush() {
+	alone := r.s.fetchZoneFn
+	r.s.fetchZoneFn = func(ctx context.Context, host string) (boxapi.Zone, error) {
+		if r.pushed.Load() {
+			return boxapi.Zone{Master: "device-id-here"}, nil
+		}
+		return alone(ctx, host)
+	}
 }
 
 func newPushRig(t *testing.T) *pushRig {
@@ -426,28 +440,30 @@ func TestDeferredPushLeavesAPlayThatStartsDuringIt(t *testing.T) {
 func TestASpeakerTheDeferredPushWokeIsPutBackToStandby(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
+		hooks func(r *pushRig) // before the push
 		spoil func(r *pushRig) // after the push
 		want  int32
 	}{
-		"the measured order":          {func(*pushRig) {}, 1},
-		"the log names the power key": {func(r *pushRig) { r.s.keySinceFn = func(time.Time) (string, bool) { return "POWER", true } }, 1},
-		"the log names another key":   {func(r *pushRig) { r.s.keySinceFn = func(time.Time) (string, bool) { return "VOLUME_UP", true } }, 0},
-		"on again, or any third key":  {func(r *pushRig) { r.s.NoteUserActivity(r.wokeAt.Add(3500 * time.Millisecond)) }, 0},
-		"a frame still waits":         {func(r *pushRig) { r.s.framesWaitingFn = func(time.Time) bool { return true } }, 0},
-		"a key played something":      {func(r *pushRig) { r.s.NoteUserPlay() }, 0},
-		"a play was asked for":        {func(r *pushRig) { r.s.noteRequestedPlay() }, 0},
-		"on AUX":                      {func(r *pushRig) { r.box.play(nowPlayingSnapshot{Source: "AUX"}) }, 0},
-		"on a station of its own": {func(r *pushRig) {
+		"the measured order":          {want: 1},
+		"the log names the power key": {hooks: func(r *pushRig) { r.s.keySinceFn = func(time.Time) (string, bool) { return "POWER", true } }, want: 1},
+		"the log names another key":   {hooks: func(r *pushRig) { r.s.keySinceFn = func(time.Time) (string, bool) { return "VOLUME_UP", true } }},
+		"on again, or any third key":  {spoil: func(r *pushRig) { r.s.NoteUserActivity(r.wokeAt.Add(3500 * time.Millisecond)) }},
+		"a frame still waits":         {hooks: func(r *pushRig) { r.s.framesWaitingFn = func(time.Time) bool { return true } }},
+		"a key played something":      {spoil: func(r *pushRig) { r.s.NoteUserPlay() }},
+		"a play was asked for":        {spoil: func(r *pushRig) { r.s.noteRequestedPlay() }},
+		"on AUX":                      {spoil: func(r *pushRig) { r.box.play(nowPlayingSnapshot{Source: "AUX"}) }},
+		"on a station of its own": {spoil: func(r *pushRig) {
 			r.box.play(nowPlayingSnapshot{Source: "LOCAL_INTERNET_RADIO", PlayStatus: "PLAY_STATE"})
-		}, 0},
-		"off again by itself": {func(r *pushRig) { r.setAwake(false) }, 0},
-		"in a group": {func(r *pushRig) {
-			r.s.fetchZoneFn = func(context.Context, string) (boxapi.Zone, error) { return boxapi.Zone{Master: "device-id-here"}, nil }
-		}, 0},
+		}},
+		"off again by itself": {spoil: func(r *pushRig) { r.setAwake(false) }},
+		"in a group":          {hooks: (*pushRig).joinsAfterPush},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newPushRig(t)
+			if tc.hooks != nil {
+				tc.hooks(r)
+			}
 			r.once("SetAVTransportURI", func() {
 				r.goesOff()
 				r.comesBack()
@@ -456,7 +472,10 @@ func TestASpeakerTheDeferredPushWokeIsPutBackToStandby(t *testing.T) {
 			})
 			r.s.RunDeferredResume()
 			time.Sleep(clockTick)
-			tc.spoil(r)
+			r.pushed.Store(true)
+			if tc.spoil != nil {
+				tc.spoil(r)
+			}
 			if tc.want > 0 {
 				eventually(func() bool { return r.standbys.Load() == tc.want })
 			}
@@ -506,42 +525,49 @@ func TestAStreamTheSpeakerNeverTookIsHandedOverOnceMore(t *testing.T) {
 	t.Parallel()
 	playing := nowPlayingSnapshot{Source: "UPNP", Location: boxurl.StreamSlot(1), PlayStatus: "PLAY_STATE"}
 	for name, tc := range map[string]struct {
+		hooks func(r *pushRig) // before the push
 		after func(r *pushRig)
 		want  int
 	}{
-		"never taken":          {func(*pushRig) {}, 2},
-		"standing still":       {func(r *pushRig) { r.box.play(nowPlayingSnapshot{Source: "UPNP", PlayStatus: "STOP_STATE"}) }, 2},
-		"playing":              {func(r *pushRig) { r.box.play(playing) }, 1},
-		"AUX chosen":           {func(r *pushRig) { r.box.play(nowPlayingSnapshot{Source: "AUX"}) }, 1},
-		"no answer":            {func(r *pushRig) { r.box.play(nowPlayingSnapshot{}) }, 1},
-		"a key was pressed":    {(*pushRig).secondKey, 1},
-		"a play was asked for": {func(r *pushRig) { r.s.noteRequestedPlay() }, 1},
-		"stopped":              {func(r *pushRig) { r.s.NoteExplicitStop() }, 1},
-		"went to standby":      {func(r *pushRig) { r.goesOff() }, 1},
-		"paused by a group":    {func(r *pushRig) { r.s.NoteUserStop() }, 1},
+		"never taken":          {want: 2},
+		"standing still":       {after: func(r *pushRig) { r.box.play(nowPlayingSnapshot{Source: "UPNP", PlayStatus: "STOP_STATE"}) }, want: 2},
+		"playing":              {after: func(r *pushRig) { r.box.play(playing) }, want: 1},
+		"AUX chosen":           {after: func(r *pushRig) { r.box.play(nowPlayingSnapshot{Source: "AUX"}) }, want: 1},
+		"no answer":            {after: func(r *pushRig) { r.box.play(nowPlayingSnapshot{}) }, want: 1},
+		"a key was pressed":    {after: (*pushRig).secondKey, want: 1},
+		"a play was asked for": {after: func(r *pushRig) { r.s.noteRequestedPlay() }, want: 1},
+		"stopped":              {after: func(r *pushRig) { r.s.NoteExplicitStop() }, want: 1},
+		"went to standby":      {after: func(r *pushRig) { r.goesOff() }, want: 1},
+		"paused by a group":    {after: func(r *pushRig) { r.s.NoteUserStop() }, want: 1},
 		"flapped": {func(r *pushRig) {
 			// Its key is long ago: nothing but the standby itself speaks.
 			r.s.userActivityFn = func() time.Time { return r.wokeAt.Add(-time.Minute) }
-			r.goesOff()
-			r.comesBack()
-		}, 1},
-		"taken and dropped again": {func(r *pushRig) {
-			now := time.Now()
-			r.s.streamActivityFn = func() (time.Time, time.Time) { return now, now }
-		}, 1},
-		"in a group": {func(r *pushRig) {
-			r.s.fetchZoneFn = func(context.Context, string) (boxapi.Zone, error) { return boxapi.Zone{Master: "device-id-here"}, nil }
-		}, 1},
+		}, func(r *pushRig) { r.goesOff(); r.comesBack() }, 1},
+		"taken and dropped again": {hooks: func(r *pushRig) {
+			r.s.streamActivityFn = func() (time.Time, time.Time) {
+				if !r.pushed.Load() {
+					return time.Time{}, time.Time{}
+				}
+				return time.Now(), time.Now()
+			}
+		}, want: 1},
+		"in a group": {hooks: (*pushRig).joinsAfterPush, want: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newPushRig(t)
+			if tc.hooks != nil {
+				tc.hooks(r)
+			}
 			r.s.RunDeferredResume()
 			if r.plays() != 1 {
 				t.Fatalf("%d Play", r.plays())
 			}
 			time.Sleep(clockTick)
-			tc.after(r)
+			r.pushed.Store(true)
+			if tc.after != nil {
+				tc.after(r)
+			}
 			eventually(func() bool { return r.plays() == tc.want })
 			settled()
 			settled()
