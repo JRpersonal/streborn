@@ -68,7 +68,7 @@ Independent community projects that build on STR:
 
 ## Further reading
 
-- **Security, privacy and verifying a download:** [`docs/SECURITY-OVERVIEW.md`](./docs/SECURITY-OVERVIEW.md), threat model in [`docs/THREAT-MODEL.md`](./docs/THREAT-MODEL.md).
+- **Security, privacy and verifying a download:** [`docs/SECURITY-OVERVIEW.md`](./docs/SECURITY-OVERVIEW.md), threat model in [`docs/THREAT-MODEL.md`](./docs/THREAT-MODEL.md), speakers in a network of their own in [`docs/VLAN-SETUP.md`](./docs/VLAN-SETUP.md).
 - **Home Assistant and automation:** [`docs/HOME-ASSISTANT.md`](./docs/HOME-ASSISTANT.md), [`docs/CONTROL-API.md`](./docs/CONTROL-API.md), [`docs/AUTOMATION.md`](./docs/AUTOMATION.md).
 - **Developers:** [`CONTRIBUTING.md`](./CONTRIBUTING.md) (build, repository layout) and [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
 - **What comes next:** the [Ideas](https://github.com/JRpersonal/streborn/discussions/categories/ideas) wish list, ordered by votes. What 1.0 meant: [`docs/ROADMAP.md`](./docs/ROADMAP.md).
