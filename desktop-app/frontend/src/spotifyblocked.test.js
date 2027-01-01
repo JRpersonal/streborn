@@ -16,7 +16,7 @@ import { srcOf } from './test/source.js';
 import { t as appT } from './i18n/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
+const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'cs', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
 const bundle = (l) => JSON.parse(readFileSync(join(here, 'i18n', 'bundles', `${l}.json`), 'utf8'));
 const t = (key, p) => (p ? `${key}|${JSON.stringify(p)}` : key);
 // What the app labels an account by when it knows no name for it: the first

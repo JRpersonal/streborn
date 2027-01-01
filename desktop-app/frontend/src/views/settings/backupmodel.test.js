@@ -246,7 +246,7 @@ describe('i18n', () => {
     .concat(SETTING_KEYS.map((k) => `backup.setting.${k}`), REASON_CODES.map((k) => `backup.reason.${k}`));
 
   it('every string the card uses is in all 16 locales', () => {
-    expect(Object.keys(bundles).length).toBe(20);
+    expect(Object.keys(bundles).length).toBe(21);
     for (const [loc, b] of Object.entries(bundles)) {
       for (const k of keys) expect(b[k], `${loc}: ${k}`).toBeTruthy();
     }

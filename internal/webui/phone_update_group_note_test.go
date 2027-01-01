@@ -12,8 +12,8 @@ import (
 // locale bundle.
 func TestPhoneUpdateCardWarnsAGroupedSpeaker(t *testing.T) {
 	bundles := strings.Count(indexHTML, "sfOneNote:\"")
-	if bundles != 20 {
-		t.Fatalf("found %d locale bundles with sfOneNote, want 20", bundles)
+	if bundles != 21 {
+		t.Fatalf("found %d locale bundles with sfOneNote, want 21", bundles)
 	}
 	vals := regexp.MustCompile(`suGrpNote:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1)
 	if len(vals) != bundles {
@@ -67,8 +67,8 @@ func TestPhoneFleetUpdateWarnsGroupedSpeakers(t *testing.T) {
 	}
 	dict := indexHTML[start : start+end]
 	vals := regexp.MustCompile(`(?m)^  ([\w'-]+):\{suGrpAllNote:"([^"]*)"[,}]`).FindAllStringSubmatch(dict, -1)
-	if len(vals) != 20 {
-		t.Fatalf("suGrpAllNote in %d locales, want 20", len(vals))
+	if len(vals) != 21 {
+		t.Fatalf("suGrpAllNote in %d locales, want 21", len(vals))
 	}
 	seen := map[string]bool{}
 	for _, v := range vals {
@@ -155,12 +155,12 @@ func TestPhoneGroupNoteNamesTheJoinControl(t *testing.T) {
 			}
 		}
 	}
-	if singles != 20 {
-		t.Fatalf("checked %d suGrpNote bundles, want 20", singles)
+	if singles != 21 {
+		t.Fatalf("checked %d suGrpNote bundles, want 21", singles)
 	}
 	all := regexp.MustCompile(`(?m)^  ([\w'-]+):\{suGrpAllNote:"([^"]*)"[,}]`).FindAllStringSubmatch(indexHTML, -1)
-	if len(all) != 20 {
-		t.Fatalf("suGrpAllNote in %d locales, want 20", len(all))
+	if len(all) != 21 {
+		t.Fatalf("suGrpAllNote in %d locales, want 21", len(all))
 	}
 	for _, v := range all {
 		if p := peersOf[v[1]]; p == "" || !strings.Contains(v[2], p) || !strings.Contains(v[2], "+") {

@@ -22,6 +22,7 @@ const LOCALE_TO_RADIO_LANG = {
   uk: 'ukrainian',
   nl: 'dutch',
   pl: 'polish',
+  cs: 'czech',
   lt: 'lithuanian',
   lv: 'latvian',
   tr: 'turkish',

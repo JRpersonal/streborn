@@ -141,6 +141,7 @@ var spSupportText = map[string]string{
 	"fr":      "Seul Spotify peut lever ce blocage. Signale-le au support Spotify : plus il y a de signalements, plus Spotify a de chances d'agir.",
 	"es":      "Solo Spotify puede levantar este bloqueo. Avisa al soporte de Spotify: cuantas más personas lo informen, más probable es que actúe.",
 	"pl":      "Tylko Spotify może to odblokować. Zgłoś to pomocy technicznej Spotify: im więcej osób to zgłosi, tym większa szansa, że Spotify zareaguje.",
+	"cs":      "Zrušit to může jen Spotify. Napište podpoře Spotify: čím víc lidí to nahlásí, tím spíš začne jednat.",
 	"tr":      "Bunu yalnızca Spotify kaldırabilir. Spotify desteğine bildir; ne kadar çok kişi bildirirse Spotify'ın harekete geçme olasılığı o kadar artar.",
 	"ar":      "لا يستطيع رفع هذا الحظر إلا Spotify. أبلغ دعم Spotify، فكلما زاد عدد من يبلغون عنه، زاد احتمال أن يتصرف Spotify.",
 	"ja":      "これを解除できるのは Spotify だけです。Spotify サポートに伝えてください。報告する人が多いほど、Spotify が対応する可能性が高まります。",
@@ -159,7 +160,7 @@ var spSupportText = map[string]string{
 
 // spPeriodWords catches a year or month count in any of the languages, so the
 // rule text cannot drift back to a fixed period.
-const spPeriodWords = `(?i)year|month|Jahr|Monat|jaar|maand|année|mois|año|meses?\b|\banno\b|\bmesi\b|rok|miesi|yıl|ay\b|العام|سنة|شهر|年|月|metai|metus|mėnes|gad[aiu]|mēneš|рік|року|місяц|(?:^|\s)år\b|månad|måned|kuukau|vuosi|vuode`
+const spPeriodWords = `(?i)year|month|Jahr|Monat|jaar|maand|année|mois|año|meses?\b|\banno\b|\bmesi\b|rok|miesi|měsíc|yıl|ay\b|العام|سنة|شهر|年|月|metai|metus|mėnes|gad[aiu]|mēneš|рік|року|місяц|(?:^|\s)år\b|månad|måned|kuukau|vuosi|vuode`
 
 func TestPhoneSpotifySupportIsTranslatedEverywhere(t *testing.T) {
 	page := readIndexHTML(t)
