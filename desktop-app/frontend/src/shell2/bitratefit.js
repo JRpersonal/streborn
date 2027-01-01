@@ -123,7 +123,8 @@ export function fitLine(zone) {
   if (!player || zone.hidden) { fitPieces(zone); return; }
   const shell = player.parentElement;
   const link = zone.querySelector(LINK_SEL);
-  const now = [player.clientWidth, shell ? shell.clientHeight : 0, link ? link.textContent : '', player.classList.contains('is-grouped')].join('|');
+  const btn = link && typeof link.closest === 'function' ? link.closest('button') : null;
+  const now = [player.clientWidth, shell ? shell.clientHeight : 0, link && !(btn && btn.hidden) ? link.textContent : '', player.classList.contains('is-grouped')].join('|');
   const stacked = player.classList.contains(STACKED_CLASS);
   if (stacked && stackedFor.get(player) === now) { fitPieces(zone); return; }
   if (stacked) player.classList.remove(STACKED_CLASS);

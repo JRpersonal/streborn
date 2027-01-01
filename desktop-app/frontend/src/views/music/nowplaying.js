@@ -36,6 +36,7 @@ import {
   resetProgress,
   seekKeyTargetSec,
   seekTargetSec,
+  shownSec,
 } from '../../trackprogress.js';
 import {
   $,
@@ -268,6 +269,7 @@ export function resetNowPlaying() {
   state.spotifyRecall = null;
   state.spotifyPlayModes = null;
   state.nowBoxSong = null;
+  state.nowBoxSpotify = null;
   state.nowServiceArt = [];
   state.spotifyNowGen = (state.spotifyNowGen || 0) + 1;
   state.optimisticUntil = 0;
@@ -299,6 +301,67 @@ function spotifyContextLabelKey(uri) {
   return 'status.playlistLabel';
 }
 
+// isUnreachable says whether the speaker you control is listed as offline. What
+// it played last is not what plays then: no song, state word, key or clock.
+// Until it is listed so, the last known line stays: a dropout of a minute looks
+// just the same (#165, #1587).
+function isUnreachable() {
+  return !!(state.currentBox && state.currentBox.offline);
+}
+
+// offlineHost is the chosen speaker while it is listed as offline, '' while it
+// is not. offlineRound counts how often one was newly listed so. followedHost is
+// the speaker chosen when followReach last ran.
+let offlineHost = '';
+let offlineRound = 0;
+let followedHost = '';
+
+// followReach runs with every new speaker list. A speaker that went offline
+// loses what it played; one that is back is asked at once, so its display
+// returns by itself and starts from what it says now. One newly listed as
+// offline is asked once too: the list may be older than the speaker's return,
+// and would blank it until the next poll. Another speaker chosen instead is
+// asked by whoever chose it (selectBox).
+export function followReach() {
+  const chosen = state.currentBox ? state.currentBox.host : '';
+  const same = chosen === followedHost;
+  followedHost = chosen;
+  const host = isUnreachable() ? chosen : '';
+  if (host === offlineHost) return;
+  offlineHost = host;
+  if (host) {
+    offlineRound++;
+    renderNowPlayingBar();
+    // The reading goes too: the same key pressed later is the same track by
+    // name, and would carry on from the old time.
+    resetTrackProgress('');
+  }
+  if (same && chosen) refreshStatus();
+}
+
+// statusAsk is taken when the chosen speaker is asked for its status, and
+// takeStatusAnswer says whether the answer may be shown. One from the speaker
+// chosen before says nothing about this one. While the speaker is
+// listed as offline, an answer to a question from before that listing is about
+// the past and is dropped. An answer to a later question is the proof that the
+// speaker is back: the list says so only at its next look (once a minute, and
+// not at all during an update), so its record is corrected here.
+export function statusAsk() {
+  return { host: state.currentBox.host, round: offlineRound };
+}
+export function takeStatusAnswer(ask) {
+  const host = state.currentBox ? state.currentBox.host : '';
+  if (ask.host !== host) return false;
+  if (!isUnreachable()) return true;
+  if (ask.round !== offlineRound) return false;
+  for (const b of [state.currentBox, ...(state.boxes || [])]) {
+    if (b && b.host === host) Object.assign(b, { offline: false, unreachable: false, offlineSinceSec: 0 });
+  }
+  offlineHost = '';
+  deps.renderBoxSelect();
+  return true;
+}
+
 // lastMarqueePlays is whether the speaker played when the marquee last ran
 // over the line (marqueeMayRun).
 let lastMarqueePlays;
@@ -306,6 +369,13 @@ let lastMarqueePlays;
 export function renderNowPlayingBar() {
   const bar = $('statusBar');
   if (!bar) return;
+  // Offline, what it played last is dropped. A press on it shows as on any
+  // other speaker while it is under way; one that came to nothing leaves no
+  // name behind.
+  if (isUnreachable() && Date.now() >= (state.optimisticUntil || 0) && (state.nowPlayState || state.nowSource || state.nowName)) {
+    resetNowPlaying();
+    if (state.presets.length > 0) renderPresets(); // no key is lit any more
+  }
   const ps = state.nowPlayState || '';
   const src = state.nowSource || '';
   const loc = state.nowLocation || '';
@@ -317,7 +387,7 @@ export function renderNowPlayingBar() {
   const ppBtn = $('pauseBtn');
   // Only on a change: the same words every poll would rebuild the button
   // (domwrite.js, #2227).
-  setHTMLIfChanged(ppBtn, playButtonOffersPlay(ps, src)
+  setHTMLIfChanged(ppBtn, playButtonOffersPlay(ps, src, isUnreachable())
     ? PLAY_ICON + ' ' + escapeHtml(t('controls.play'))
     : PAUSE_ICON + ' ' + escapeHtml(t('controls.pause')));
   // Track skip/previous: for a Spotify playlist, and for Bluetooth, AirPlay or
@@ -646,8 +716,8 @@ export function renderTrackProgress() {
   if (!playing || !hasClock(trackPos)) { setClassIfChanged(wrap, 'hidden', true); return; }
   // Interpolate forward from the last reading while the speaker is playing.
   // While the bar is being dragged it shows where the pointer is instead.
-  const drift = state.nowPlayState === 'PLAY_STATE' ? (Date.now() - trackPos.at) / 1000 : 0;
-  const shown = seekDragSec >= 0 ? seekDragSec : trackPos.sec + drift;
+  // Never past the end of a track with a known length (11:12 of 8:19, #1587).
+  const shown = seekDragSec >= 0 ? seekDragSec : shownSec(trackPos, state.nowPlayState === 'PLAY_STATE', Date.now());
   setClassIfChanged(wrap, 'hidden', false);
   const elapsed = $('trackElapsed');
   // How wide it gets, for the measure of the line (.is-fitting, shell2.css).

@@ -1037,6 +1037,8 @@ async function syncCurrentNowPlaying() {
   try {
     const xml = await Status(box.host, box.port);
     if (state.view !== 'recent') return;
+    // Listed as offline meanwhile: whether it is back is the status poll's call.
+    if (state.currentBox && state.currentBox.offline) return;
     if (Date.now() < (state.optimisticUntil || 0)) return; // let a fresh local click settle first
     state.nowName = decodeXmlEntities((xml.match(/<stationName>([^<]+)<\/stationName>/) || [])[1]
       || (xml.match(/<itemName>([^<]+)<\/itemName>/) || [])[1] || '');
