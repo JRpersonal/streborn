@@ -424,6 +424,9 @@ const wsReadDeadline = 2*wsKeepaliveInterval + 3*time.Minute
 // loop returns, triggering a clean reconnect.
 const wsWriteTimeout = 10 * time.Second
 
+// slowFrame is how long handling one frame may take before it is logged.
+const slowFrame = 500 * time.Millisecond
+
 // upnpRecentlyLocked reports whether STR's own source (UPNP) was the active
 // one just before a source change, directly or through the firmware's
 // UPNP -> INVALID_SOURCE -> STANDBY give-up route. prev is the source before
@@ -991,6 +994,13 @@ func (c *Client) runOnce(ctx context.Context) error {
 		if mt != websocket.TextMessage && mt != websocket.BinaryMessage {
 			continue
 		}
+		began := time.Now()
 		c.handleMessage(ctx, data)
+		if took := time.Since(began); took >= slowFrame {
+			// The frames behind this one waited that long: without the line, a
+			// late frame reads like a late speaker.
+			c.logger.Info("box ws: handling one frame took long, the ones behind it waited",
+				"tookMs", took.Milliseconds(), "frame", preview(data, 80))
+		}
 	}
 }

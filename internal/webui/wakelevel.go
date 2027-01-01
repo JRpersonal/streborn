@@ -73,7 +73,14 @@ import (
 //     volume ceiling of 5 played at 10 for 2 to 4 s after joining. Any other
 //     level is left as before, also a 10 a person or client chose.
 //   - A level a client set during a group wake's hold is the one that comes
-//     back, also when the mute or the zone join wrote over it.
+//     back, also when the mute or the zone join wrote over it. Set during the
+//     wake itself it is written at the zone join without a read first, like
+//     the remembered level, unless it is louder than the power-on level (then
+//     nothing is too loud meanwhile): the read took a joining SoundTouch 10 0.9 to 2.4 s,
+//     and it played at its power-on level all that time.
+//   - A restore never ends louder than what a person did last. When the frames
+//     show that a lower level was set while STR wrote, that one comes back
+//     (restoreWrite).
 
 // wakeLevelInputs is what is known before a muted wake about the level the
 // speaker played at. 0 in a field means unknown.
@@ -101,6 +108,9 @@ type wakeLevelInputs struct {
 
 // zoneJoined is the reason of a release by the zone join.
 const zoneJoined = "zone joined"
+
+// clientDuringWake names a restored level a client set, for the log.
+const clientDuringWake = "the level a client set during the wake"
 
 // defaultWakeRestoreLevel is the level a speaker STR muted for a wake comes
 // back to when nothing at all is known about its own level and no start
@@ -211,10 +221,12 @@ func (s *Server) wakeRestoreTarget(in wakeLevelInputs, powerOn int) (vol int, fr
 // released it (nobodyAskedFor). A level that cannot be read is treated as
 // still muted, so a failed read never leaves the speaker at 0.
 func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn int) {
+	called := time.Now()
 	// The volume ceiling's turn-down writes under the same lock, so its mute
 	// never lands behind the level put back here (turnDownOnce).
 	s.wokenLevelTurn.lock()
 	defer s.wokenLevelTurn.unlock()
+	run := restoreRun{kind: kind, why: why, waited: time.Since(called), began: time.Now(), way: "read first"}
 	s.groupWake.noteRestored()
 	vol, from := s.wakeRestoreTarget(in, powerOn)
 	startOnPowerOn := s.groupWakeStartsAtStartVolume(in)
@@ -222,45 +234,67 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 	// Only the zone join makes the firmware set its power-on level again. A
 	// stereo half never sees one, and its partner may move its level.
 	joined := forGroup && why == zoneJoined
+	if joined && powerOn == 0 {
+		powerOn = s.groupWake.lastPowerOn()
+	}
 	firmware := powerOn
 	since := s.groupWake.heldSince()
 	ours := 0 // the level STR wrote here while somebody set another one
-	if joined && s.nobodyAskedFor(powerOn, powerOn, since) {
+	asked := time.Now()
+	fast, fastVol, fastFrom, fastSettle := joined && s.nobodyAskedFor(powerOn, powerOn, since), vol, from, startOnPowerOn
+	if joined && !fast && !s.groupWake.levelAskedFor() {
+		// A client set the level while the speaker was still coming up, and
+		// the wake muted it again: that level is known without a read too.
+		if c, ok := s.newPlayLevel.clientLevelSince(since); ok {
+			fast, fastVol, fastFrom, fastSettle = true, s.capVolume(c), clientDuringWake, false
+		}
+	}
+	// Only to make the speaker quieter is there a hurry. A louder level waits
+	// for the read, which shows whether somebody is turning it down right now.
+	if fast && fastVol <= powerOn {
 		// The frames up to the zone frame showed only the mute and the
 		// power-on level, and both give way. The speaker answers slowly while
 		// it joins, so the read is saved: it kept a SoundTouch 10 at its
 		// power-on level for another second. Should the write fail, the way
 		// below reads and writes once more.
 		fastCtx, fastCancel := quietWakeStepCtx()
-		err := s.setOwnLevel(fastCtx, vol)
+		err := s.writeRestoredLevel(fastCtx, fastVol, powerOn, fastSettle)
 		fastCancel()
 		switch {
 		case err != nil:
-			s.logger.Info("wake: the speaker did not take its level at the zone join, trying once more", "vol", vol, "err", err)
-		case s.newPlayLevel.userChangedSince(since):
-			ours = vol
+			s.logger.Info("wake: the speaker did not take its level at the zone join, trying once more", "vol", fastVol, "err", err)
+			run.way = "at once, then read"
+		case s.newPlayLevel.userChangedSince(asked):
+			ours = fastVol
+			run.way = "at once, then read"
 		default:
-			s.wokenLevelSet(kind, why, vol, from, firmware, true, startOnPowerOn)
+			run.way = "at once"
+			s.wokenLevelSet(run, fastVol, fastFrom, firmware, true, fastSettle)
 			return
 		}
 	}
 	again := joined // one more round for a level set while the write below ran
 readLevel:
 	ctx, cancel := quietWakeStepCtx()
-	defer cancel()
 	v, err := s.ownVolume(ctx)
+	cancel()
 	// Asked after the read: it can take a second while the zone forms, and a
 	// level set in that second counts too.
-	client := 0
+	client, clientSet := 0, false
 	if forGroup {
-		if client = s.newPlayLevel.clientLevelSince(since); client > 0 {
-			vol, from = s.capVolume(client), "the level a client set during the wake"
+		if client, clientSet = s.newPlayLevel.clientLevelSince(since); clientSet {
+			vol, from = s.capVolume(client), clientDuringWake
 		}
+	}
+	if joined && powerOn == 0 && err == nil && v.Actual > vol {
+		// No wake since the agent started told the power-on level. Too loud and
+		// nobody seen setting it: it is taken for the firmware's.
+		powerOn = v.Actual
 	}
 	if err == nil && v.Actual != 0 {
 		replace := false
 		switch {
-		case client > 0:
+		case clientSet:
 			replace = (v.Actual == powerOn || v.Actual == ours) && v.Actual != vol
 		case startOnPowerOn:
 			replace = !s.newPlayLevel.userChangedSince(since)
@@ -268,8 +302,8 @@ readLevel:
 			replace = v.Actual != vol && s.nobodyAskedFor(v.Actual, powerOn, since)
 		}
 		if !replace {
-			s.leaveWokenLevel(ctx, kind, why, v.Actual)
-			if joined && v.Actual == vol && (client > 0 || !s.newPlayLevel.userChangedSince(since)) {
+			s.leaveWokenLevel(run, v.Actual)
+			if joined && v.Actual == vol && (clientSet || !s.newPlayLevel.userChangedSince(since)) {
 				// The zone join's own level can still land on top of it.
 				s.newPlayLevel.armEcho(vol, firmware, s.newPlayRestoreTimes().echo, 0)
 			}
@@ -281,8 +315,19 @@ readLevel:
 			firmware = v.Actual
 		}
 	}
+	settle := startOnPowerOn && !clientSet
 	started := time.Now()
-	if err := s.setOwnLevel(ctx, vol); err != nil {
+	// Not what the read left of its deadline: a speaker busy joining can need
+	// 3 s for each of the two.
+	writeCtx, writeCancel := quietWakeStepCtx()
+	defer writeCancel()
+	write := func() error { return s.writeRestoredLevel(writeCtx, vol, firmware, settle) }
+	if _, ok := s.newPlayLevel.clientLevelSince(asked); ok {
+		// A client set this level while STR was at it. The key frames that
+		// still wait behind this run are older.
+		write = func() error { return s.setOwnLevel(writeCtx, vol) }
+	}
+	if err := write(); err != nil {
 		s.logger.Warn("wake: could not restore the level after a "+kind, "vol", vol, "from", from, "why", why, "err", err)
 		return
 	}
@@ -290,13 +335,37 @@ readLevel:
 		again, ours = false, vol
 		goto readLevel
 	}
-	s.wokenLevelSet(kind, why, vol, from, firmware, joined || startOnPowerOn, startOnPowerOn && client == 0)
+	s.wokenLevelSet(run, vol, from, firmware, joined || startOnPowerOn, settle)
+}
+
+// restoreRun is one run of restoreWokenLevel, for its log lines. A zone join's
+// run holds up the gabbo read loop, so waited and the time since began say how
+// long a volume frame of the speaker waited behind it.
+type restoreRun struct {
+	kind, why string
+	waited    time.Duration // for the volume ceiling's write
+	began     time.Time     // once it had its turn
+	way       string        // written at once, or after a read
+}
+
+func (r restoreRun) attrs(args ...any) []any {
+	return append(args, "why", r.why, "way", r.way, "waitedMs", r.waited.Milliseconds(),
+		"tookMs", time.Since(r.began).Milliseconds())
+}
+
+// writeRestoredLevel writes a level back over the firmware's own and watches
+// the speaker's frames for a person's level the write landed on
+// (restoreWrite).
+func (s *Server) writeRestoredLevel(ctx context.Context, vol, firmware int, settle bool) error {
+	s.newPlayLevel.noteRestoreWrite(vol, firmware, settle)
+	s.noteOwnVolumeWrite(vol)
+	return s.writeOwnLevel(ctx, vol)
 }
 
 // wokenLevelSet notes that the level of a wake was put back. watch undoes the
 // firmware's power-on level landing on top of it, settle any level of its own
 // in the first seconds.
-func (s *Server) wokenLevelSet(kind, why string, vol int, from string, firmware int, watch, settle bool) {
+func (s *Server) wokenLevelSet(run restoreRun, vol int, from string, firmware int, watch, settle bool) {
 	s.noteLevelUnderCeiling(vol)
 	// A restored level is the listener's own, and a correction of it is about
 	// the wake, not a station (stationvolume.go).
@@ -318,14 +387,16 @@ func (s *Server) wokenLevelSet(kind, why string, vol int, from string, firmware 
 		}
 		s.newPlayLevel.armEcho(vol, firmware, t.echo, settleFor)
 	}
-	s.logger.Info("wake: level restored after a "+kind, "restored", true, "vol", vol, "from", from, "why", why)
+	s.logger.Info("wake: level restored after a "+run.kind, run.attrs("restored", true, "vol", vol, "from", from)...)
 }
 
 // leaveWokenLevel ends a hold on a level somebody set since the mute: it
 // stays, and only the volume ceiling is above it. The write for the ceiling is
 // made here because the frame that would trigger it may be long past.
-func (s *Server) leaveWokenLevel(ctx context.Context, kind, why string, level int) {
+func (s *Server) leaveWokenLevel(run restoreRun, level int) {
 	if capped := s.capVolume(level); capped != level {
+		ctx, cancel := quietWakeStepCtx()
+		defer cancel()
 		if err := s.setOwnLevel(ctx, capped); err != nil {
 			s.logger.Warn("wake: could not hold the released level to the maximum volume", "level", level, "max", capped, "err", err)
 		} else {
@@ -334,8 +405,8 @@ func (s *Server) leaveWokenLevel(ctx context.Context, kind, why string, level in
 		}
 	}
 	s.noteAwakeLevel(level)
-	s.logger.Info("wake: level released after a "+kind, "restored", false,
-		"reason", "the level was set since the mute, leaving it", "vol", level, "why", why)
+	s.logger.Info("wake: level released after a "+run.kind, run.attrs("restored", false,
+		"reason", "the level was set since the mute, leaving it", "vol", level)...)
 }
 
 // nobodyAskedFor reports whether level, found on a group member at the

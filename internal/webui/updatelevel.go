@@ -80,7 +80,7 @@ func (s *Server) dropUpdateLevel(why string) {
 // the level is held for the next power-on, which the app writes into its
 // update journal.
 func (s *Server) putBackUpdateLevel(ctx context.Context, w http.ResponseWriter, r *http.Request, vol int) {
-	s.noteOwnVolumeWrite(vol)
+	s.noteStrLevelWrite(vol)
 	if err := s.writeOwnLevel(ctx, vol); err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
