@@ -358,6 +358,8 @@ func (l *newPlayLevelState) restoreHit(level int, late bool) (lower int, hit boo
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	r := &l.restore
+	// A named key was pressed since, so a level STR wrote before is the key's.
+	keyed := l.userAt.After(r.at) && l.userAt.After(l.writtenAt)
 	switch {
 	case r.at.IsZero():
 		return 0, false
@@ -370,8 +372,7 @@ func (l *newPlayLevelState) restoreHit(level int, late bool) (lower int, hit boo
 		}
 		return lower, lower > 0
 	case level == 0 || level == r.firmware:
-	case late && !(l.userAt.After(r.at) && l.userAt.After(l.writtenAt)):
-		// Unless a named key was pressed since: then it is the key's.
+	case late && !keyed:
 	case level > r.vol:
 		r.lower = 0
 	case !r.settle || l.userAt.After(r.at):
