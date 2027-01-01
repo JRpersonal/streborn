@@ -832,7 +832,11 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 .member .mtop { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
 .member .mname { flex:1; min-width:0; overflow-wrap:anywhere; font-size:14px; }
 .gmark { width:1em; height:1em; vertical-align:-.125em; }
-.gmain { color:var(--accent); }
+/* The crown: larger than the text beside it, or its points run together (#2796).
+   The padding is room for a finger (a tap says what it means, wireFocusTips). */
+.gmain { color:var(--accent); padding:8px; margin:-8px; }
+.glock { color:var(--muted); }
+.gmain .gmark { width:calc(1em + 3px); height:calc(1em + 3px); }
 .member .mval { font-variant-numeric:tabular-nums; color:var(--muted); font-size:13px; min-width:32px; text-align:right; }
 .member input[type=range] { width:100%; accent-color:var(--accent); height:36px; }
 .member.off { opacity:.5; }
@@ -9231,12 +9235,12 @@ function memberRowsSig() {
   return zone.members.map(function(m){ return m.ip + (m.isMaster ? '*' : ''); }).join(',') + '|' + (T.memUpAria || '') + (zone.stereo ? '|pair' : '');
 }
 // The marks of a group, the desktop app's drawings: the crown is its main
-// speaker, the pin a permanent group. Inline, so they turn with the text.
+// speaker, the lock a permanent group. Inline, so they turn with the text.
 var CROWN_ICON = '<svg class="gmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 7.5l4.3 4.2L12 5l4.2 6.7 4.3-4.2-1.8 11H5.3z"/></svg>';
-var PIN_ICON = '<svg class="gmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5h8M9.5 3.5v6L6 13v2h12v-2l-3.5-3.5v-6"/><path d="M12 15v6"/></svg>';
-// groupHead writes a group card's heading, with the pin on a permanent one.
+var LOCK_ICON = '<svg class="gmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="11" width="13" height="9" rx="1.5" fill="currentColor"/><path d="M8.2 11V7.6a3.8 3.8 0 0 1 7.6 0V11"/></svg>';
+// groupHead writes a group card's heading, with the lock on a permanent one.
 function groupHead(el, text, permanent) {
-  if (el) el.innerHTML = (permanent ? PIN_ICON + ' ' : '') + escapeHtml(text);
+  if (el) el.innerHTML = (permanent ? '<span class="glock">' + LOCK_ICON + '</span> ' : '') + escapeHtml(text);
 }
 function mainMark() {
   return '<span class="gmain" role="img" aria-label="' + escapeHtml(T.mainSpk) + '" title="' + escapeHtml(T.mainSpk) + '">' + CROWN_ICON + '</span>';
@@ -15774,9 +15778,10 @@ async function savedGroupDelete(g) {
    moves through the page with Tab never saw what a button that is only an icon
    does, or why a key is marked. The control with the keyboard focus shows its
    title in one shared box; Escape closes it and leaves the focus where it is
-   (WCAG 1.4.13). Touch and mouse never open it (:focus-visible), text fields
-   are left out, and so is a title that repeats the words on the control. The
-   box is aria-hidden: a screen reader reads the control itself. */
+   (WCAG 1.4.13). Touch and mouse do not open it (:focus-visible), but for the
+   crown of a main speaker, a drawing whose title a finger cannot reach
+   otherwise (#2796). Text fields are left out, and so is a title that repeats
+   the words on the control. The box is aria-hidden: a screen reader reads the control itself. */
 function focusTipText(el) {
   var plain = function (s) { return String(s || '').replace(/\u00ad/g, '').replace(/\s+/g, ' ').trim(); };
   // A key's own words are its name; the reason sits on its mark.
@@ -15820,6 +15825,10 @@ function focusTipText(el) {
   document.addEventListener('focusout', hide);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); }, true);
   document.addEventListener('pointerdown', hide, true);
+  document.addEventListener('click', function (e) {
+    var mark = e.pointerType !== 'mouse' && e.target.closest ? e.target.closest('.gmain') : null;
+    if (mark) show(mark);
+  });
   // Tab scrolls the control into view and may do so after the focus moved.
   window.addEventListener('scroll', function () { if (!shownFor) return; if (shownFor.isConnected) show(shownFor); else hide(); }, true);
   window.addEventListener('resize', hide);
