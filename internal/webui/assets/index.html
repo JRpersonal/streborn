@@ -9430,6 +9430,7 @@ async function loadZone() {
   var card = document.getElementById('groupCard');
   var tab = document.getElementById('tabSpeakers'), dot = document.getElementById('tabDot');
   if (!z || !z.grouped) {
+    if (zone.grouped) loadRemembered().catch(function(){}); // the group that just ended can be started again
     zone = { grouped:false, stereo:false, pairName:'', members:[], master:false, masterName:'' };
     grpVol.shown = -1; grpVol.pending = null; // the next group starts from its own level
     if (card) card.style.display = 'none';
@@ -9443,6 +9444,9 @@ async function loadZone() {
   }
   zone.grouped = true;
   zone.stereo = !!z.stereo;
+  // The live card takes the place of the one that offers to start this group.
+  var rc = document.getElementById('rememberCard');
+  if (rc) rc.style.display = 'none';
   zone.pairName = z.stereoName || '';
   updateTopName();
   var had = {};
