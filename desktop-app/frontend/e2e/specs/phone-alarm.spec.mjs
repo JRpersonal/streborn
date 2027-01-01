@@ -156,15 +156,25 @@ test('fade in is saved with the alarm, and a new alarm starts with it on', async
   await expect(fade).toBeEnabled();
 });
 
-// Each chip's remove cross sits on the chip's own line, and no chip runs off
-// the screen.
+// Each chip's wastebasket, a finger wide, sits on the chip's own line, and no
+// chip runs off the screen.
+const TRASH = 'M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5';
 async function expectChipsFit(page, chips, w) {
   for (const box of await chips.evaluateAll((els) => els.map((e) => {
     const r = e.getBoundingClientRect();
-    const x = e.querySelector('[data-skip-del]').getBoundingClientRect();
-    return { right: r.right, sameLine: Math.abs((x.top + x.bottom) / 2 - (r.top + r.bottom) / 2) < 4 };
+    const del = e.querySelector('[data-skip-del]');
+    const x = del.getBoundingClientRect();
+    const g = del.querySelector('svg')?.getBoundingClientRect();
+    return { right: r.right, sameLine: Math.abs((x.top + x.bottom) / 2 - (r.top + r.bottom) / 2) < 4,
+      size: Math.min(x.width, x.height), drawn: [...del.querySelectorAll('path')].map((n) => n.getAttribute('d')), text: del.textContent,
+      off: g ? Math.max(Math.abs((g.left + g.right - x.left - x.right) / 2), Math.abs((g.top + g.bottom - x.top - x.bottom) / 2)) : -1, name: del.getAttribute('aria-label') };
   }))) {
     expect(box.sameLine).toBe(true);
+    expect(box).toMatchObject({ drawn: [TRASH], text: '' });
+    expect(box.name).toMatch(/\S \S/);
+    expect(box.off).toBeLessThan(1);
+    expect(box.off).toBeGreaterThanOrEqual(0);
+    expect(box.size).toBeGreaterThanOrEqual(44);
     expect(box.right).toBeLessThanOrEqual(w);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -200,7 +210,7 @@ for (const w of [390, 320]) {
 }
 
 // A whole range in one step (Ideas discussion #2312): From and To, one save,
-// one chip for the run, its days open on a tap, and one cross for all of them.
+// one chip for the run, its days open on a tap, and one wastebasket for all of them.
 for (const w of [390, 320]) {
   test(`skip range: add, open and remove at ${w}px`, async ({ phone }) => {
     const { page } = phone;

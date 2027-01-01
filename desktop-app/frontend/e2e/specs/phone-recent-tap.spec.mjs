@@ -15,6 +15,8 @@ const ROWS = '#recentList > .station';
 const plays = (handler, before) => handler.calls.slice(before)
   .filter((c) => c.method === 'POST' && new URL(c.url).pathname === '/api/play').length;
 
+const lastPlay = (handler) => JSON.parse(handler.calls.filter((c) => c.method === 'POST' && new URL(c.url).pathname === '/api/play').pop().body);
+
 async function ready(page) {
   await expect(page.locator(ROWS)).toHaveCount(3);
   await page.waitForLoadState('networkidle');
@@ -32,6 +34,19 @@ test('a tap on the name plays the row, and the row has no Play button any more',
   const before = handler.calls.length;
   await name.click();
   await expect.poll(() => plays(handler, before)).toBe(1);
+  expect(lastPlay(handler)).toMatchObject({ url: 'http://example.com/jazz24', title: 'Jazz24' });
+});
+
+test('a double tap plays the row once, and it can be tapped again', async ({ phone }) => {
+  const { page, handler } = phone;
+  await ready(page);
+  const name = page.locator(ROWS).filter({ hasText: 'Jazz24' }).locator('.rec-play');
+  const before = handler.calls.length;
+  await name.dblclick();
+  await expect.poll(() => page.evaluate(() => Object.keys(window.rowStarts).length)).toBe(0);
+  expect(plays(handler, before)).toBe(1);
+  await name.click();
+  await expect.poll(() => plays(handler, before)).toBe(2);
 });
 
 test('the keyboard plays the row too', async ({ phone }) => {
@@ -57,6 +72,26 @@ test('the thumb, the Spotify search and the remove button never play the row', a
   await expect.poll(() => handler.calls.slice(before).filter((c) => new URL(c.url).pathname.startsWith('/api/saved-songs')).length).toBeGreaterThan(0);
   expect(plays(handler, before)).toBe(0);
 });
+
+for (const lang of ['en', 'ar']) {
+  test.describe(`at 320 px, ${lang}`, () => {
+    test.use({ viewport: { width: 320, height: 844 }, phoneLang: lang });
+    test('a row is removed with the wastebasket, not a cross', async ({ phone }) => {
+      const { page } = phone;
+      await ready(page);
+      const label = await page.evaluate(() => window.T.recDel);
+      const del = page.locator(ROWS).getByRole('button', { name: `${label}: Jazz24` });
+      await expect(del).toHaveText('');
+      await expect(del.locator('svg path')).toHaveAttribute('d', 'M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5');
+      const b = await del.boundingBox();
+      const g = await del.locator('svg').boundingBox();
+      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(b.x + b.width / 2 - g.x - g.width / 2)).toBeLessThan(1);
+      expect(Math.abs(b.y + b.height / 2 - g.y - g.height / 2)).toBeLessThan(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    });
+  });
+}
 
 test('a row the page cannot start stays plain history', async ({ phone }) => {
   const { page, handler } = phone;
