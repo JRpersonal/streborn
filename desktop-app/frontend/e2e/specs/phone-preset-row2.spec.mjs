@@ -70,6 +70,15 @@ test.describe('row switch', () => {
     expect(await tileSlots(page)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
+  // The agent reports slot 11; the card names the key (#3042).
+  test.describe('a folder key whose music is gone', () => {
+    test.use({ phoneOverrides: { '/api/agent/version': { body: { ...PHONE.VERSION, staleFolderKeySlot: '11' } } } });
+    test('is called 55 for slot 11', async ({ phone }) => {
+      await expect(phone.page.locator('#lblStaleKey')).toContainText('55');
+      await expect(phone.page.locator('#lblStaleKey')).not.toContainText('11');
+    });
+  });
+
   // Who closed the tip while the keys were called "1 ×2" has not read what 11
   // means, so it is back once (#3042).
   test('a tip closed before the keys were called 11 to 66 shows again', async ({ phone }) => {

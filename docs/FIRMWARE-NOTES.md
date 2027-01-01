@@ -1351,7 +1351,7 @@ An EMPTY key emits no frame at all: the firmware refuses it (orange blink)
 before anything reaches the bus (#536). So a key whose single press is empty
 can never be double-pressed into its second row either, which is what an
 ST300 bundle showed (#1910). The reconcile therefore keeps a placeholder in
-STR's own UPnP form (`/stream/N`, name `2x`) on every key that has no
+STR's own UPnP form (`/stream/N`, name `11` to `66`, `2x` from older agents) on every key that has no
 first-row preset but a second-row station or a per-key webhook of either mode
 (`placeholderKeys` in `cmd/agent/reconcile.go`). The placeholder is never
 played. On such a key a single press plays the second row (there is nothing

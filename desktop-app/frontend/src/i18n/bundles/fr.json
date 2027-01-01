@@ -508,7 +508,7 @@
   "preset.key": "Touche {{n}}",
   "preset.nowKeyTitle": "Joue depuis la touche {{n}} de l’enceinte",
   "preset.row2.key": "Touche {{num}}, touche {{n}} deux fois",
-  "preset.row2.nowKeyTitle": "{{num}}: Joue depuis la touche {{n}} de l’enceinte, double appui",
+  "preset.row2.nowKeyTitle": "{{num}} : Joue depuis la touche {{n}} de l’enceinte, double appui",
   "preset.row2.tabOnce": "1-6",
   "preset.row2.tabTwice": "11-66",
   "preset.row2.tabOnceName": "Touches 1 à 6 de {{speaker}}, appui simple",

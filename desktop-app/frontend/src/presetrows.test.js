@@ -12,7 +12,7 @@ import {
   clampRow,
   copyRowsNote,
   keyLabel,
-  keyNum,
+  keyNum, keyNumText,
   keyNumHTML,
   keyWords,
   markRow2Seen,
@@ -60,6 +60,11 @@ describe('row mapping', () => {
 });
 
 describe('labels', () => {
+  it('names a slot an agent reports as a string, and keeps the fallback without one', () => {
+    expect(['1', '6', '7', '11', 12].map((s) => keyNumText(s))).toEqual(['1', '6', '11', '55', '66']);
+    expect([keyNumText(''), keyNumText(undefined), keyNumText('?', '?'), keyNumText('', '?')]).toEqual(['', '', '?', '?']);
+  });
+
   const t = translator('en');
   it('calls the keys pressed twice 11 to 66', () => {
     expect([1, 2, 3, 4, 5, 6].map((n) => keyLabel(n, t))).toEqual(['Key 1', 'Key 2', 'Key 3', 'Key 4', 'Key 5', 'Key 6']);

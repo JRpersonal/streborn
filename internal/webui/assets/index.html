@@ -4672,7 +4672,7 @@ async function refreshWedge() {
       var skSlot = av && av.staleFolderKeySlot ? String(av.staleFolderKeySlot) : '';
       skCard.style.display = skSlot ? '' : 'none';
       if (skSlot) {
-        document.getElementById('lblStaleKey').textContent = T.staleKeyTitle.replace('{n}', skSlot);
+        document.getElementById('lblStaleKey').textContent = T.staleKeyTitle.replace('{n}', keyName(skSlot));
         document.getElementById('staleKeyText').textContent = T.staleKeyText;
       }
     }

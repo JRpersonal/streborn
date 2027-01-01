@@ -28,6 +28,7 @@ import { escapeAttr, escapeHtml, holdRefusedBannerKey } from '../utils.js';
 import { state } from '../state.js';
 import { labelOf } from '../boxes.js';
 import { groupKeyErrorBanners } from '../groupkeys.js';
+import { keyNumText } from '../presetrows.js';
 import { restarts } from '../restartwait.js';
 import { isPortableSpeaker } from '../speakercheck.js';
 import { faultBlocking, faultText, faultTextKey, speakerFaultCodes } from '../speakerfaults.js';
@@ -110,8 +111,8 @@ export function itemText(item) {
       text: t(item.key, { name, reason: item.reason }),
       detail: item.key === 'speaker.groupKeyErrorBanner' ? '' : item.reason,
     };
-    case 'holdErr': return { text: t(item.key, { name, slot: item.slot }) };
-    case 'staleKey': return { text: t('speaker.staleFolderKeyBanner', { name, slot: item.slot }) };
+    case 'holdErr': return { text: t(item.key, { name, slot: keyNumText(item.slot, '?') }) };
+    case 'staleKey': return { text: t('speaker.staleFolderKeyBanner', { name, slot: keyNumText(item.slot) }) };
     case 'weakWifi': return { text: t('speaker.weakWifiDropoutBanner', { name }) };
     case 'badName': return { title: t('speaker.badNameBanner', { name }), text: t('speaker.badNameHint') };
     default: return { text: '' };

@@ -60,6 +60,13 @@ export function keyNum(slot) {
   return n > ROW_SIZE ? (n - ROW_SIZE) * 11 : n;
 }
 
+// keyNumText is keyNum for a slot as an agent reports it, a string that may be
+// empty or missing; fallback is what stands there then.
+export function keyNumText(slot, fallback = '') {
+  const n = Number(slot);
+  return Number.isInteger(n) && n > 0 ? String(keyNum(n)) : fallback;
+}
+
 // keyLabel is the label of a key on its own: "Key 1" or "Key 11".
 export function keyLabel(slot, t) {
   return t('preset.key', { n: keyNum(slot) });
