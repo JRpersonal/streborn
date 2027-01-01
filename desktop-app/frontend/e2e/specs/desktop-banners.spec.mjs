@@ -51,6 +51,19 @@ const LAYOUTS = [
 
 test.use({ fakeClock: true });
 
+// The agent reports slot 11; both sentences name the key (#3042).
+test.describe('classic layout: a key pressed twice in the speaker notices', () => {
+  test.use({ ui2: false, scenario: { boxPatches: { livingRoom: { staleFolderKeySlot: '11', holdRefusedSource: 'SPOTIFY', holdRefusedSlot: '11' } } } });
+  test('slot 11 is called key 55', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    const banner = page.locator('#boxIssueBanner');
+    await expect(banner).toContainText("key 55 can't find its music");
+    await expect(banner).toContainText('long press on key 55');
+    await expect(banner).not.toContainText('key 11');
+  });
+});
+
 // With the firewall patch discovery finds nobody, so the classic Music tab has
 // no presets to wait for (the fixture's default ready marker).
 const noSpeakerReady = (layout) => (layout.ui2 ? null : '#view-box');

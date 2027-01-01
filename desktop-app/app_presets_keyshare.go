@@ -89,7 +89,7 @@ func (a *App) PreviewKeyShare(srcHost string, srcPort int, srcSlot int, targets 
 		}
 		p, ok := sharedKey(src, srcSlot, tg.Slot)
 		if !ok {
-			return out, fmt.Errorf("key %d on the source is empty", srcSlot)
+			return out, fmt.Errorf("key %s on the source is empty", presetKeyName(srcSlot))
 		}
 		step.Name = p.Name
 		dst, derr := a.GetPresets(tg.Host, tg.Port)
@@ -128,7 +128,7 @@ func (a *App) ShareKey(srcHost string, srcPort int, srcSlot int, dstHost string,
 	}
 	p, ok := sharedKey(src, srcSlot, dstSlot)
 	if !ok {
-		return res, fmt.Errorf("key %d on the source is empty", srcSlot)
+		return res, fmt.Errorf("key %s on the source is empty", presetKeyName(srcSlot))
 	}
 	if err := a.waitCopyTargetReady(dstHost, dstPort); err != nil {
 		return res, err

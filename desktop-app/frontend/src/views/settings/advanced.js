@@ -8,6 +8,7 @@ import { boxIsPi } from '../../boxstate.js';
 import { $, escapeHtml, escapeAttr, showToast } from '../../utils.js';
 import { t } from '../../i18n/index.js';
 import { INFO_ICON, NEXT_ICON, PAUSE_ICON, PLAY_ICON, POWER_ICON_PATHS, PREV_ICON, THUMB_DOWN_ICON, THUMB_ICON, VOLUME_ICON, sized } from '../../glyphs.js';
+import { parsePresetConflict, presetConflictNote } from '../../presetmove.js';
 import { boxPresetRows, keyLabel, keyNum, rowSlots } from '../../presetrows.js';
 // Group keys (#863): the thumbs keys that carry a saved group are marked on
 // the remote key map; the document itself is edited on the Multi-Room tab.
@@ -145,6 +146,9 @@ function announceWebhooks(box, cfg) {
     window.dispatchEvent(new CustomEvent(WEBHOOKS_SAVED_EVENT, { detail: { host: box.host, port: box.port, cfg: JSON.parse(JSON.stringify(cfg)), from: 'keymap' } }));
   } catch { /* nobody listens */ }
 }
+
+// keyOptions is the six keys of a row as the choices of a select.
+const keyOptions = (row) => rowSlots(row).map((n) => `<option value="${n}">${escapeHtml(keyLabel(n, t))}</option>`).join('');
 
 export function renderAdvancedSections() {
   return {
@@ -316,7 +320,7 @@ export function renderAdvancedSections() {
       ${helpBlock(t('settingsView.urlPresetHelp'))}
       <div class="setting-row">
         <select id="urlPresetSlot" style="flex:0 0 130px;">
-          ${[...rowSlots(1), ...(boxPresetRows(state.settingsBox) >= 2 ? rowSlots(2) : [])].map(n => `<option value="${n}">${escapeHtml(keyLabel(n, t))}</option>`).join('')}
+          ${keyOptions(1)}${boxPresetRows(state.settingsBox) >= 2 ? `<optgroup label="${escapeAttr(t('ui2.speakers.keyEditor.rowTwice'))}">${keyOptions(2)}</optgroup>` : ''}
         </select>
         <input type="text" id="urlPresetName" autocomplete="off" placeholder="${escapeAttr(t('settingsView.urlPresetNamePlaceholder'))}" style="flex:1;" />
       </div>
@@ -931,9 +935,12 @@ export function wireAdvancedSections(ctx) {
       urlPresetBtn.disabled = true;
       try {
         await SetPreset(box.host, box.port, slot, name, url, '', 0, '', '');
-        reportDone(urlPresetBtn, t('settingsView.urlPresetSaved', { n: keyNum(slot, t) }));
+        reportDone(urlPresetBtn, t('settingsView.urlPresetSaved', { n: keyNum(slot) }));
         if (state.currentBox && state.currentBox.host === box.host) await deps.loadPresets();
-      } catch (e) { reportError(urlPresetBtn, e); }
+      } catch (e) {
+        const conflict = parsePresetConflict(e);
+        reportError(urlPresetBtn, conflict ? presetConflictNote(conflict, t) : e);
+      }
       urlPresetBtn.disabled = false;
     };
   }

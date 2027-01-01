@@ -41,6 +41,7 @@
 // speaker (blockedPanelHTML, blockedListHTML, below).
 
 import { escapeHtml } from './utils.js';
+import { keyNum } from './presetrows.js';
 import { spotifyAccountIdPrefix, spotifyAccountName } from './spotifyaccountlabel.js';
 import { blockInfoFromReply, keyBlock } from './spotifykeyblock.js';
 
@@ -291,7 +292,7 @@ function keysPlayAnyway(b, current) {
   return !!id && b.kind === 'refused' && id !== current && !!b.keysPlay;
 }
 
-// silentKeysOf are the numbers of the keys among presets saved under the
+// silentKeysOf are the slots of the keys among presets saved under the
 // account id that still get the badge (spotifykeyblock.js keyBlock), so this
 // list and the key cards always name the same ones. For an account whose keys
 // play anyway that is a key with its own Liked Songs, as in the agent's
@@ -300,7 +301,7 @@ function silentKeysOf(presets, id, info) {
   return accountKeys(presets.filter((p) => keyBlock(p, info)), id, '');
 }
 
-// accountKeys are the numbers of the Spotify keys among presets that play
+// accountKeys are the slots of the Spotify keys among presets that play
 // with the account id, in order: a key saved under it, and a key saved
 // without an account while id is the one logged in now (the speaker plays
 // such a key with that one, spotifykeyblock.js keyBlock).
@@ -314,6 +315,11 @@ export function accountKeys(presets, id, current) {
     if (own === id || (!own && !!current && id === current)) out.push(slot);
   }
   return out.sort((a, b) => a - b);
+}
+
+// keyNames lists slots as the user knows the keys: "2, 22, 44".
+function keyNames(slots) {
+  return slots.map((s) => keyNum(s)).join(', ');
 }
 
 // blockedName is what an entry of the list is called on screen: the
@@ -333,8 +339,8 @@ export function blockedName(b, t) {
   // account that plays (Jens, 2026-12-09).
   if (!keys.length && blockedReason(b) === 'login') return t('spotify.blocked.otherAccount');
   if (!keys.length) return t('spotify.blocked.namelessNoKey');
-  if (keys.length === 1) return t('spotify.blocked.namelessKey', { key: keys[0] });
-  return t('spotify.blocked.namelessKeys', { keys: keys.join(', ') });
+  if (keys.length === 1) return t('spotify.blocked.namelessKey', { key: keyNum(keys[0]) });
+  return t('spotify.blocked.namelessKeys', { keys: keyNames(keys) });
 }
 
 // blockedShortName is blockedName for an account known only by the start of
@@ -345,8 +351,8 @@ function blockedShortName(b, keys, t) {
   const id = b.short;
   if (!keys || (!keys.length && blockedReason(b) === 'login')) return t('spotify.accountIdPrefix', { id });
   if (!keys.length) return t('spotify.blocked.idNoKey', { id });
-  if (keys.length === 1) return t('spotify.blocked.idKey', { id, key: keys[0] });
-  return t('spotify.blocked.idKeys', { id, keys: keys.join(', ') });
+  if (keys.length === 1) return t('spotify.blocked.idKey', { id, key: keyNum(keys[0]) });
+  return t('spotify.blocked.idKeys', { id, keys: keyNames(keys) });
 }
 
 // blockedReason is why one entry of a reply's blockedAccounts is blocked, in
@@ -418,8 +424,8 @@ function loginFixInline(b) {
 export function keysPlayText(b, t) {
   const silent = (b && b.silentKeys) || [];
   const keys = (b && Array.isArray(b.keys) ? b.keys : []).filter((k) => !silent.includes(k));
-  if (keys.length === 1) return t('spotify.blocked.keysPlayKey', { key: keys[0] });
-  if (keys.length > 1) return t('spotify.blocked.keysPlayKeys', { keys: keys.join(', ') });
+  if (keys.length === 1) return t('spotify.blocked.keysPlayKey', { key: keyNum(keys[0]) });
+  if (keys.length > 1) return t('spotify.blocked.keysPlayKeys', { keys: keyNames(keys) });
   return t('spotify.blocked.keysPlay');
 }
 
@@ -428,7 +434,7 @@ export function keysPlayText(b, t) {
 export function keysSilentText(b, t) {
   const keys = (b && b.silentKeys) || [];
   if (!keys.length) return '';
-  return keys.length === 1 ? t('spotify.blocked.keysSilentKey', { key: keys[0] }) : t('spotify.blocked.keysSilentKeys', { keys: keys.join(', ') });
+  return keys.length === 1 ? t('spotify.blocked.keysSilentKey', { key: keyNum(keys[0]) }) : t('spotify.blocked.keysSilentKeys', { keys: keyNames(keys) });
 }
 
 // blockedListHTML is one line per blocked account: its name and a badge

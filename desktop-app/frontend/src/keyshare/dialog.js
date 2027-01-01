@@ -32,7 +32,7 @@ export function canShare(box) {
 
 // shareButtonHTML is the Share button in a key's head, beside rename and clear.
 export function shareButtonHTML(slot) {
-  const name = t('keyShare.btnTitle', { n: slot });
+  const name = t('keyShare.btnTitle', { n: keyNum(slot) });
   return `<span class="share" data-slot="${slot}" role="button" tabindex="0" title="${escapeAttr(name)}" aria-label="${escapeAttr(name)}">${SHARE_ICON}</span>`;
 }
 
@@ -153,7 +153,7 @@ async function review(mine) {
   m.targets = targets(m.sel, m.rows);
   m.move = moveTarget(m.sel, m.rows);
   $('keyShareIntro').textContent = m.targets.length ? t('keyShare.reviewIntro', { name: m.preset.name }) : '';
-  $('keyShareGo').textContent = m.targets.length ? t('keyShare.shareBtn') : t('preset.moveButton', { n: keyNum(m.move.slot, t) });
+  $('keyShareGo').textContent = m.targets.length ? t('keyShare.shareBtn') : t('preset.moveButton', { n: keyNum(m.move.slot) });
   $('keyShareBody').innerHTML = '';
   show('keyShareNext', false);
   show('keyShareBack', true);
@@ -195,7 +195,7 @@ async function review(mine) {
   if (m.move) {
     const line = m.move.old
       ? t('keyMove.reviewSwap', { name: m.move.old, key: keyLabel(m.move.slot, t) })
-      : t('preset.moveButton', { n: keyNum(m.move.slot, t) });
+      : t('preset.moveButton', { n: keyNum(m.move.slot) });
     parts.push(`<div class="keyshare-review" data-host="${escapeAttr(m.move.host)}"><h4>${escapeHtml(m.move.name)}</h4><p class="keyshare-line is-change" data-slot="${m.move.slot}">${escapeHtml(line)}</p></div>`);
   }
   $('keyShareBody').innerHTML = parts.join('');
@@ -230,8 +230,8 @@ async function moveOwn(m) {
   row.srcSlot = to;
   return {
     text: m.move.old
-      ? t('keyMove.swapped', { a: keyNum(from, t), b: keyNum(to, t) })
-      : t('preset.movedToKey', { n: keyNum(to, t), from: keyNum(from, t) }),
+      ? t('keyMove.swapped', { a: keyNum(from), b: keyNum(to) })
+      : t('preset.movedToKey', { n: keyNum(to), from: keyNum(from) }),
     kind: 'ok',
   };
 }

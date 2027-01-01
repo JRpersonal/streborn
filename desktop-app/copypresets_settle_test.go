@@ -267,7 +267,7 @@ func TestCopyStillReportsARealRejection(t *testing.T) {
 	if n != 1 {
 		t.Errorf("copied %d, want the one slot that was accepted", n)
 	}
-	if !strings.Contains(err.Error(), "preset 2") {
+	if !strings.Contains(err.Error(), "key 2") {
 		t.Errorf("error does not name the refused slot: %v", err)
 	}
 }

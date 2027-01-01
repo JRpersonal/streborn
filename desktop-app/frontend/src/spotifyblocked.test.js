@@ -97,7 +97,7 @@ describe('a blocked account by its keys', () => {
 
   it('names a nameless account by its keys, as used by no key, or in words without the keys', () => {
     expect(blockedName({ name: 'Ben', keys: [] }, t)).toBe('Ben');
-    expect(blockedName({ name: '', keys: [8, 10, 12] }, t)).toBe('spotify.blocked.namelessKeys|{"keys":"8, 10, 12"}');
+    expect(blockedName({ name: '', keys: [8, 10, 12] }, t)).toBe('spotify.blocked.namelessKeys|{"keys":"22, 44, 66"}');
     expect(blockedName({ name: '', keys: [5] }, t)).toBe('spotify.blocked.namelessKey|{"key":5}');
     expect(blockedName({ name: '', keys: [] }, t)).toBe('spotify.blocked.namelessNoKey');
     expect(blockedName({ name: '' }, t)).toBe('spotify.blocked.nameless');
@@ -108,13 +108,13 @@ describe('a blocked account by its keys', () => {
   it('names a nameless account by the start of its id, with its keys after it', () => {
     const short = 'c0ffee\u2026';
     expect(blockedName({ name: 'Ben', short, keys: [1] }, t)).toBe('Ben');
-    expect(blockedName({ name: '', short, keys: [8, 10, 12] }, t)).toBe('spotify.blocked.idKeys|{"id":"c0ffee\u2026","keys":"8, 10, 12"}');
+    expect(blockedName({ name: '', short, keys: [8, 10, 12] }, t)).toBe('spotify.blocked.idKeys|{"id":"c0ffee\u2026","keys":"22, 44, 66"}');
     expect(blockedName({ name: '', short, keys: [5] }, t)).toBe('spotify.blocked.idKey|{"id":"c0ffee\u2026","key":5}');
     expect(blockedName({ name: '', short, keys: [] }, t)).toBe('spotify.blocked.idNoKey|{"id":"c0ffee\u2026"}');
     expect(blockedName({ name: '', short }, t)).toBe('spotify.accountIdPrefix|{"id":"c0ffee\u2026"}');
     expect(blockedName({ name: '', short, kind: 'login', keys: [] }, t)).toBe('spotify.accountIdPrefix|{"id":"c0ffee\u2026"}');
     const html = blockedListHTML(blockedAccountsFromReply(np, {}, KEYS), t);
-    expect(html).toContain('spotify.blocked.idKeys|{&quot;id&quot;:&quot;c0ffee\u2026&quot;,&quot;keys&quot;:&quot;8, 10, 12&quot;}</span>');
+    expect(html).toContain('spotify.blocked.idKeys|{&quot;id&quot;:&quot;c0ffee\u2026&quot;,&quot;keys&quot;:&quot;22, 44, 66&quot;}</span>');
     expect(html).toContain('spotify.blocked.idNoKey|{&quot;id&quot;:&quot;b9c8d7\u2026&quot;}</span>');
     expect(html).not.toContain(NONAME.slice(0, 7));
     expect(html).not.toContain(BEN.slice(0, 7));
@@ -366,8 +366,8 @@ describe('a refused account whose keys play anyway (#2516, #1077)', () => {
     // Several of each, whatever order the speaker lists them in.
     const many = [sp(8, KEY1, 'spotify:user:x:collection'), sp(7, KEY1), sp(4, KEY1, liked[1].uri), sp(2, KEY1), sp(3, LOGGED)];
     const [b] = blockedAccountsFromReply(field, {}, many);
-    expect(keysPlayText(b, t)).toBe('spotify.blocked.keysPlayKeys|{"keys":"2, 7"}');
-    expect(keysSilentText(b, t)).toBe('spotify.blocked.keysSilentKeys|{"keys":"4, 8"}');
+    expect(keysPlayText(b, t)).toBe('spotify.blocked.keysPlayKeys|{"keys":"2, 11"}');
+    expect(keysSilentText(b, t)).toBe('spotify.blocked.keysSilentKeys|{"keys":"4, 22"}');
     expect(b.silentKeys).toEqual(many.filter((p) => keyBlock(p, info)).map((p) => p.slot).sort());
   });
 
@@ -417,6 +417,12 @@ describe('a refused account whose keys play anyway says so first (#1077)', () =>
 
   it('names one key, or none when the speaker\'s keys are not at hand', () => {
     expect(keysPlayText({ ...plays, keys: [3] }, t)).toBe('spotify.blocked.keysPlayKey|{"key":3}');
+    // Slot 11 is key 5 pressed twice, called 55 (#3042); the entry keeps slots.
+    expect(keysPlayText({ ...plays, keys: [11] }, t)).toBe('spotify.blocked.keysPlayKey|{"key":55}');
+    expect(keysSilentText({ silentKeys: [11] }, t)).toBe('spotify.blocked.keysSilentKey|{"key":55}');
+    expect(blockedName({ name: '', keys: [11] }, t)).toBe('spotify.blocked.namelessKey|{"key":55}');
+    expect(blockedName({ name: '', short: 'ab\u2026', keys: [11] }, t)).toBe('spotify.blocked.idKey|{"id":"ab\u2026","key":55}');
+    expect(accountKeys([{ slot: 11, type: 'spotify', account: 'a' }], 'a', '')).toEqual([11]);
     expect(keysPlayText({ ...plays, keys: [1, 4] }, t)).toBe('spotify.blocked.keysPlayKeys|{"keys":"1, 4"}');
     const { keys, ...nokeys } = plays;
     expect(keys).toEqual([1, 4]);
@@ -660,7 +666,7 @@ describe('a key whose account has no login on the speaker (#1077)', () => {
     const html = blockedListHTML(list, t);
     expect(html).toContain('Grace</span> <span class="spotify-blocked-badge">spotify.blocked.loginEnded</span>'
       + '<span class="spotify-blocked-fix">spotify.blocked.loginFix</span>');
-    expect(html).toContain('spotify.blocked.idKey|{&quot;id&quot;:&quot;5a305a\u2026&quot;,&quot;key&quot;:9}</span> '
+    expect(html).toContain('spotify.blocked.idKey|{&quot;id&quot;:&quot;5a305a\u2026&quot;,&quot;key&quot;:33}</span> '
       + '<span class="spotify-blocked-badge">spotify.blocked.noLogin</span><span class="spotify-blocked-fix">spotify.blocked.loginFix</span>');
     expect(html).not.toContain('spotify-blocked-plays');
     expect(html).not.toContain(GRACE);

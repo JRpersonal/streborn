@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -152,7 +153,7 @@ func (a *App) renamePresetByResave(host string, port int, slot int, name string)
 		p.Name = name
 		return a.boxPut(host, port, fmt.Sprintf("%s/%d", presetAPIPath, slot), p)
 	}
-	return fmt.Errorf("key %d holds nothing to rename", slot)
+	return fmt.Errorf("key %s holds nothing to rename", presetKeyName(slot))
 }
 
 // SaveLibraryPreset stores a preset saved from a DLNA media server (the Library
@@ -377,6 +378,16 @@ func (a *App) LogSpotifySaveGate(host string, slot int, canRecall, premiumRequir
 
 // presetRowSize is how many keys one row holds: the six hardware keys.
 const presetRowSize = 6
+
+// presetKeyName is what a slot is called in a text the user reads (discussion
+// #3042): "3" for key 3, "33" for key 3 pressed twice, so slots 7..12 are 11 to
+// 66. The agent's twin is presets.KeyName, the frontend's keyNum.
+func presetKeyName(slot int) string {
+	if slot > presetRowSize && slot <= 2*presetRowSize {
+		return strconv.Itoa((slot - presetRowSize) * 11)
+	}
+	return strconv.Itoa(slot)
+}
 
 // presetRowsFromVersion reads how many rows of keys an agent keeps from its
 // /api/agent/version answer: 2 when it reports presetRows "2" (slots 7 to 12
@@ -612,7 +623,7 @@ func (a *App) copyPresetsPerSlot(dstHost string, dstPort int, set []Preset) (int
 		if err != nil {
 			a.logger.Warn("copy presets: slot rejected by the target",
 				"dst", dstHost, "slot", p.Slot, "type", p.Type, "err", err)
-			slotErrs = append(slotErrs, fmt.Sprintf("preset %d (%s): %v", p.Slot, p.Name, err))
+			slotErrs = append(slotErrs, fmt.Sprintf("key %s (%s): %v", presetKeyName(p.Slot), p.Name, err))
 			continue
 		}
 		copied++
@@ -732,7 +743,7 @@ func (a *App) MovePreset(host string, port int, from, to int) error {
 		}
 	}
 	if moving == nil {
-		return fmt.Errorf("key %d holds no preset to move", from)
+		return fmt.Errorf("key %s holds no preset to move", presetKeyName(from))
 	}
 	if err := a.DeletePreset(host, port, from); err != nil {
 		return err
@@ -745,7 +756,7 @@ func (a *App) MovePreset(host string, port int, from, to int) error {
 		if rerr := a.boxPut(host, port, fmt.Sprintf("%s/%d", presetAPIPath, from), restore); rerr != nil {
 			a.logger.Error("preset move: the new key was refused AND the station could not be put back",
 				"box", host, "from", from, "to", to, "err", err, "restoreErr", rerr)
-			return fmt.Errorf("the station could not be moved to key %d and could not be put back on key %d: %w", to, from, errors.Join(err, rerr))
+			return fmt.Errorf("the station could not be moved to key %s and could not be put back on key %s: %w", presetKeyName(to), presetKeyName(from), errors.Join(err, rerr))
 		}
 		a.logger.Warn("preset move: the new key was refused, the station is back on its old key",
 			"box", host, "from", from, "to", to, "err", err)

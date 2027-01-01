@@ -38,6 +38,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/JRpersonal/streborn/internal/presets"
 )
 
 // NoticesFlagPath is the per-speaker switch for the notices. Absent means on.
@@ -142,13 +144,13 @@ func SavedByKey(key int, name string) Notice {
 	return keyNotice(NoticeSavedByKey, iconKeyCheck, key, "SAVED "+strconv.Itoa(key), name, 2500*time.Millisecond, 2)
 }
 
-// SavedFromApp: the app or the phone page stored something on key.
-func SavedFromApp(key int) Notice {
-	return keyNotice(NoticeSavedFromApp, iconKeyCheck, key, "SAVED "+strconv.Itoa(key), "From STR app", 2*time.Second, 2)
+// SavedFromApp: the app or the phone page stored something on slot, 1..12.
+func SavedFromApp(slot int) Notice {
+	return keyNotice(NoticeSavedFromApp, iconKeyCheck, presets.KeyOf(slot), "SAVED "+presets.KeyName(slot), "From STR app", 2*time.Second, 2)
 }
 
 // SavedOnRowTwo: a tap followed by a hold of key stored name on the key's
-// second row ("2X N", key pressed twice).
+// second row, named 11 to 66 (RowTwoLabel).
 func SavedOnRowTwo(key int, name string) Notice {
 	return keyNotice(NoticeSavedByKey, iconKeyCheck, key, "SAVED "+RowTwoLabel(key), name, 2500*time.Millisecond, 2)
 }
@@ -157,29 +159,31 @@ func SavedOnRowTwo(key int, name string) Notice {
 // sat on other, and other got what the second row had (otherName), or became
 // empty.
 func MovedToRowTwo(key, other int, otherName string) Notice {
-	where := strconv.Itoa(other)
-	if other > 6 && other <= 12 {
-		where = RowTwoLabel(other - 6)
-	}
-	l2 := "Old one on " + where
+	l2 := "Old one on " + presets.KeyName(other)
 	if otherName == "" {
-		l2 = where + " now empty"
-		if other <= 6 {
-			l2 = "Key " + l2
-		}
+		l2 = nowEmpty(other)
 	}
 	return keyNotice(NoticeSwapped, iconKeyCheck, key, "SAVED "+RowTwoLabel(key), l2, 3*time.Second, 2)
 }
 
-// RowTwoLabel names key n's second-row slot the way the display and the app
-// say it: "2X N", key n pressed twice.
-func RowTwoLabel(key int) string { return "2X " + strconv.Itoa(key) }
+// nowEmpty says that slot lost what it held: "Key 2 now empty", "22 now empty".
+// Without the word key on the second row, which has no key with that number.
+func nowEmpty(slot int) string {
+	if presets.IsRow2(slot) {
+		return presets.KeyName(slot) + " now empty"
+	}
+	return "Key " + presets.KeyName(slot) + " now empty"
+}
 
-// AlreadyOnKey: a save was refused because the item already sits on other.
-// A second-row slot (7..12) is named by its key pressed twice.
+// RowTwoLabel names key's second-row slot the way the display and the app say
+// it: 11 for key 1 pressed twice, 66 for key 6 (presets.KeyName).
+func RowTwoLabel(key int) string { return presets.KeyName(presets.Row2Slot(key)) }
+
+// AlreadyOnKey: a save was refused because the item already sits on other. A
+// second-row slot (7..12) is named 11 to 66, with its key on the icon.
 func AlreadyOnKey(other int) Notice {
-	if other > 6 && other <= 12 {
-		return keyNotice(NoticeAlreadyOnKey, iconKeyEqual, other-6, "ON "+RowTwoLabel(other-6), "Already saved", 3*time.Second, 2)
+	if presets.IsRow2(other) {
+		return keyNotice(NoticeAlreadyOnKey, iconKeyEqual, presets.KeyOf(other), "ON "+presets.KeyName(other), "Already saved", 3*time.Second, 2)
 	}
 	return keyNotice(NoticeAlreadyOnKey, iconKeyEqual, other, "ON KEY "+strconv.Itoa(other), "Already saved", 3*time.Second, 2)
 }
@@ -187,9 +191,9 @@ func AlreadyOnKey(other int) Notice {
 // Swapped: a held key took over the item that sat on other, and other got
 // what the held key had (otherName), or became empty.
 func Swapped(key, other int, otherName string) Notice {
-	l2 := "Old one now on " + strconv.Itoa(other)
+	l2 := "Old one now on " + presets.KeyName(other)
 	if otherName == "" {
-		l2 = "Key " + strconv.Itoa(other) + " now empty"
+		l2 = nowEmpty(other)
 	}
 	return keyNotice(NoticeSwapped, iconKeyCheck, key, "SAVED "+strconv.Itoa(key), l2, 3*time.Second, 2)
 }
@@ -251,6 +255,15 @@ func PresetPlaying(key int, name string) Notice {
 	return n
 }
 
+// PresetPlayingRowTwo is PresetPlaying for key pressed twice: the icon shows the
+// key, the line leads with the name of its second station, "11: Radio One".
+func PresetPlayingRowTwo(key int, name string) Notice {
+	if name == "" {
+		return PresetPlaying(key, RowTwoLabel(key))
+	}
+	return PresetPlaying(key, RowTwoLabel(key)+": "+name)
+}
+
 // PresetFailed: the station a preset key switched to did not start playing,
 // whatever the reason. Without it the track screen just came back with the new
 // name over silence, which read as playing.
@@ -260,12 +273,12 @@ func PresetFailed(key int, name string) Notice {
 	return n
 }
 
-// FolderMoved: a folder key whose saved file addresses the media server no
+// FolderMoved: a folder key (slot, 1..12) whose saved file addresses the media server no
 // longer has (a USB stick swapped on a router's media server: the server
 // answers, every old path is gone). Saving the folder on the key again is the
 // only cure, so the notice says that instead of a bare "failed".
-func FolderMoved(key int) Notice {
-	n := keyNotice(NoticeFolderMoved, iconKeyX, key, "KEY "+strconv.Itoa(key), "Music not found", 5*time.Second, 2)
+func FolderMoved(slot int) Notice {
+	n := keyNotice(NoticeFolderMoved, iconKeyX, presets.KeyOf(slot), "KEY "+presets.KeyName(slot), "Music not found", 5*time.Second, 2)
 	n.Line3 = fitLine("Save folder again", smoothSmall)
 	return n
 }

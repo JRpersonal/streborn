@@ -8,7 +8,7 @@ import { setLocale, t } from '../i18n/index.js';
 import { escapeHtml } from '../utils.js';
 import { state } from '../state.js';
 import {
-  ATTENTION_KINDS, attentionCardHTML, attentionChip, attentionItems, attentionNoteHTML, itemActions,
+  ATTENTION_KINDS, attentionCardHTML, attentionChip, attentionItems, attentionNoteHTML, itemActions, itemText,
   runAttentionAction, setSpeakerAttentionRunner, speakerAttention, speakerIssuesFrom,
 } from './attention.js';
 import { restarts } from '../restartwait.js';
@@ -35,6 +35,18 @@ describe('speakerIssuesFrom', () => {
   it('knows every classic banner kind', () => {
     expect(ATTENTION_KINDS).toEqual(['fwDead', 'wedged', 'fault', 'noNet', 'conflict', 'foreignCloud', 'storm',
       'keyErr', 'holdErr', 'staleKey', 'weakWifi', 'badName']);
+  });
+
+  // The agent reports the slot; the sentence names the key (#3042).
+  it('names the key of a lost folder and of a refused hold, slot 11 as key 55', () => {
+    const b = { ...kitchen, staleFolderKeySlot: '11', holdRefusedSource: 'SPOTIFY', holdRefusedSlot: '11' };
+    const items = speakerIssuesFrom({ staleKey: [b], holdErr: [b] }, label)[kitchen.host];
+    expect(items.map((i) => i.slot)).toEqual(['11', '11']);
+    for (const i of items) {
+      expect(itemText(i).text).toContain('key 55');
+      expect(itemText(i).text).not.toMatch(/\b11\b/);
+    }
+    expect(itemText({ kind: 'holdErr', key: 'speaker.holdRefusedBannerGeneric', name: 'Kitchen', slot: '?' }).text).toContain('key ?');
   });
 
   // The speaker's own Bose software stopped answering (boxHealth

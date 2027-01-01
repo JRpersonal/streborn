@@ -30,7 +30,7 @@ describe('drawPage', () => {
   // #2560: the pressed-twice marker is drawn on an ink capsule in the paper
   // colour, on the speaker sticker and on the remote sticker alike.
   for (const housing of ['white', 'dark']) {
-    it(`paints the 2× marker as a pill, ${housing} housing`, () => {
+    it(`paints the 11 marker as a pill, ${housing} housing`, () => {
       const twice = { name: 'Late Jazz', kind: 'station' };
       const keys = [1, 2, 3, 4, 5, 6].map((n) => ({ n, name: `Station ${n}`, kind: 'station', logo: null, twice: n === 1 ? twice : null }));
       const sp = { name: 'Den', model: 'SoundTouch 20', housing, keys, qr: 'data:image/png;base64,AAAA' };
@@ -38,7 +38,7 @@ describe('drawPage', () => {
       const { canvas, log } = recordingCanvas();
       drawPage(canvas, pages[0], { dpi: 72 });
       const pal = pages[0].pieces[0].pal;
-      const marks = log.map((e, i) => ({ e, i })).filter(({ e }) => e.op === 'text' && e.text === '2×');
+      const marks = log.map((e, i) => ({ e, i })).filter(({ e }) => e.op === 'text' && /^([1-6])\1$/.test(e.text));
       // The ST20 sticker and its remote sticker each carry one.
       expect(marks).toHaveLength(2);
       for (const { e, i } of marks) {

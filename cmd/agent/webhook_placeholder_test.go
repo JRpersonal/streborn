@@ -151,8 +151,8 @@ func TestPlaceholderKeysDecision(t *testing.T) {
 }
 
 func TestPlaceholderNames(t *testing.T) {
-	if got := (keyPlaceholder{slot: 1, playsRow2: true}).name(); got != row2PlaceholderName {
-		t.Fatalf("row-2 key name = %q, want %q", got, row2PlaceholderName)
+	if got := (keyPlaceholder{slot: 5, playsRow2: true}).name(); got != "55" {
+		t.Fatalf("row-2 key name = %q, want the key's name 55", got)
 	}
 	if got := (keyPlaceholder{slot: 1}).name(); got != webhookPlaceholderName {
 		t.Fatalf("webhook key name = %q, want %q", got, webhookPlaceholderName)
@@ -164,15 +164,18 @@ func TestPlaceholderNames(t *testing.T) {
 // forced pass, a foreign key is never touched, and a native leftover is
 // rewritten so STR decides what the press plays.
 func TestPlaceholderWrites(t *testing.T) {
-	keys := []keyPlaceholder{{slot: 1, playsRow2: true}, {slot: 2}, {slot: 3, playsRow2: true}, {slot: 4}}
+	keys := []keyPlaceholder{{slot: 1, playsRow2: true}, {slot: 2}, {slot: 3, playsRow2: true}, {slot: 4}, {slot: 6, playsRow2: true}}
 	boxLocs := map[int]string{
 		2: "http://127.0.0.1:8888/stream/2",
 		3: "https://api.deezer.com/user/me/flow",
 		4: ownNativeEntry(4, "Old station").Location,
+		// Written by an agent that named it "2x": told by the location alone,
+		// so the new name (66) is no reason to write (#3042).
+		6: "http://127.0.0.1:8888/stream/6",
 	}
 	got := placeholderWrites(keys, boxLocs, false, nil)
 	want := []boxcli.PresetSpec{
-		{Slot: 1, Name: row2PlaceholderName, StreamURL: boxurl.StreamSlot(1)},
+		{Slot: 1, Name: "11", StreamURL: boxurl.StreamSlot(1)},
 		{Slot: 4, Name: webhookPlaceholderName, StreamURL: boxurl.StreamSlot(4)},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -188,8 +191,8 @@ func TestPlaceholderWrites(t *testing.T) {
 	for _, w := range forced {
 		slots = append(slots, w.Slot)
 	}
-	if !reflect.DeepEqual(slots, []int{1, 2, 4}) {
-		t.Fatalf("forced pass writes slots %v, want [1 2 4] (never the foreign key 3)", slots)
+	if !reflect.DeepEqual(slots, []int{1, 2, 4, 6}) {
+		t.Fatalf("forced pass writes slots %v, want [1 2 4 6] (never the foreign key 3)", slots)
 	}
 }
 

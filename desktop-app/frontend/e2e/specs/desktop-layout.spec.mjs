@@ -374,7 +374,7 @@ test.describe('wide window, UI 2.0 preview, the Radio keys', () => {
       const bar = await page.locator('#view-box .ui2-radio-bar .search-input-row').boundingBox();
       expect(Math.abs(grid.width - bar.width), `the key grid and the search row differ: ${JSON.stringify({ grid, bar })}`).toBeLessThanOrEqual(2);
       expect(grid.x + grid.width, `the key grid leaves the window's right side empty: ${JSON.stringify(grid)}`).toBeGreaterThanOrEqual(width - 60);
-      // Twice (keys 7 to 12) follows the same rule.
+      // The second tab (keys 11 to 66) follows the same rule.
       const twice = page.locator('#presetRowTabs [role="tab"]').nth(1);
       await expect(twice).toBeVisible();
       await twice.click();

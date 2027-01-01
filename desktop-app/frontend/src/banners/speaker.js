@@ -12,6 +12,7 @@ import { groupKeyErrorBanners } from '../groupkeys.js';
 import { t } from '../i18n/index.js';
 import { noInternetBoxes } from '../nointernet.js';
 import { wedgeBannerLines } from '../powercycle.js';
+import { keyNumText } from '../presetrows.js';
 import { localizeStillRestarting, restarts } from '../restartwait.js';
 import { speakerIssuesFrom } from '../shell2/attention.js';
 import { renderShellSpeakers } from '../shell2/mount.js';
@@ -164,13 +165,13 @@ export function checkBoxIssueBanner() {
   if (holdErr.length) {
     const names = holdErr.map(b => getBoxLabel(b)).join(', ');
     msgs.push(escapeHtml(t(holdRefusedBannerKey(holdErr[0].holdRefusedSource), {
-      name: names, slot: holdErr[0].holdRefusedSlot || '?',
+      name: names, slot: keyNumText(holdErr[0].holdRefusedSlot, '?'),
     })));
   }
   if (staleKey.length) {
     const names = staleKey.map(b => getBoxLabel(b)).join(', ');
     msgs.push(escapeHtml(t('speaker.staleFolderKeyBanner', {
-      name: names, slot: staleKey[0].staleFolderKeySlot,
+      name: names, slot: keyNumText(staleKey[0].staleFolderKeySlot),
     })));
   }
   if (weakWifi.length) {

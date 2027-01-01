@@ -73,7 +73,7 @@ export function defaultSlot(keys, chosen = 0) {
 // empty key, or replace what is on it, named.
 export function keyHintText(keys, slot, t) {
   const k = (keys || []).find((x) => x.slot === slot);
-  const n = keyNum(slot, t);
+  const n = keyNum(slot);
   if (!k || k.empty) return t('ui2.speakers.keyEditor.hintEmpty', { n });
   return t('ui2.speakers.keyEditor.hintReplace', { n, current: k.name });
 }
@@ -122,7 +122,7 @@ export function refusalDetail(err) {
 export function saveOutcome(err, slot, t, speaker = '') {
   const conflict = parsePresetConflict(err);
   if (conflict) {
-    const n = keyNum(conflict.slot, t);
+    const n = keyNum(conflict.slot);
     const text = conflict.name
       ? t('ui2.speakers.keyEditor.conflict', { what: conflict.name, n, name: speaker })
       : t('ui2.speakers.keyEditor.conflictUnnamed', { n, name: speaker });
@@ -137,7 +137,7 @@ export function saveOutcome(err, slot, t, speaker = '') {
   if (code) {
     // The code itself is the last resort: it still names the reason.
     const reason = refusalDetail(err) || code;
-    return { tone: 'error', text: keyFailedVerdict(keyNum(slot, t), speaker, reason).text };
+    return { tone: 'error', text: keyFailedVerdict(keyNum(slot), speaker, reason).text };
   }
   return null;
 }

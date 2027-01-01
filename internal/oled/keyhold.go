@@ -68,7 +68,7 @@ func KeyHeld(key int) Notice {
 }
 
 // KeyHeldRowTwo is the screen while key is held after a tap, saving onto the
-// key's second row: the key with a busy badge, KEY 2X N, SAVING...
+// key's second row: the key with a busy badge, KEY 11 to KEY 66, SAVING...
 func KeyHeldRowTwo(key int) Notice {
 	return keyNotice(NoticeKeyHeld, iconKeyHold, key, "KEY "+RowTwoLabel(key), "Saving…", heldOutcomeWait, 2)
 }
@@ -129,7 +129,7 @@ func KeyHoldStart(key int, pressAt time.Time) { notices.holdStart(key, pressAt) 
 
 // KeyHoldStartRowTwo is KeyHoldStart for a tap followed by a hold of key,
 // which saves onto the key's second row (cmd/agent tapholdsave.go): the same
-// session, the screen names "2X N". Outcomes for key reach it as for a plain
+// session, the screen names 11 to 66. Outcomes for key reach it as for a plain
 // held key.
 func KeyHoldStartRowTwo(key int, pressAt time.Time) {
 	notices.holdStartScreen(key, pressAt, KeyHeldRowTwo(key))

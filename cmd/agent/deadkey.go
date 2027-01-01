@@ -284,24 +284,25 @@ func (h *presetWsHandler) playDeadKey(ctx context.Context, slot int, v deadKeyVe
 		h.logger.Warn("dead key: no recall path wired, the key cannot play", "slot", slot)
 		return
 	}
-	play, notice := deadKeyTarget(h.store, slot, v)
+	play, name := deadKeyTarget(h.store, slot, v)
+	notice := oled.PresetPlaying(slot, name)
 	if play != slot {
-		h.logger.Info("dead key: double press on key "+strconv.Itoa(slot)+" -> row 2 slot "+strconv.Itoa(play)+" '"+notice+"'",
+		h.logger.Info("dead key: double press on key "+strconv.Itoa(slot)+" -> row 2 slot "+strconv.Itoa(play)+" '"+name+"'",
 			"key", slot, "slot", play, "gapMs", v.Gap.Milliseconds())
-		notice = "2x " + notice
+		notice = oled.PresetPlayingRowTwo(slot, name)
 	} else if v.Double {
 		h.logger.Info("dead key: double press on key "+strconv.Itoa(slot)+": row 2 slot "+strconv.Itoa(presets.Row2Slot(slot))+" empty, playing row 1",
 			"key", slot, "gapMs", v.Gap.Milliseconds())
 	}
-	showNotice(oled.PresetPlaying(slot, notice))
+	showNotice(notice)
 	playCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	name, err := h.playSlotFn(playCtx, play)
+	played, err := h.playSlotFn(playCtx, play)
 	if err != nil {
 		h.logger.Warn("dead key: slot "+strconv.Itoa(play)+" did not start", "slot", play, "key", slot, "source", v.Source, "err", err)
 		return
 	}
-	h.logger.Info("dead key: playing slot "+strconv.Itoa(play)+" '"+name+"'", "slot", play, "key", slot, "was", v.Source)
+	h.logger.Info("dead key: playing slot "+strconv.Itoa(play)+" '"+played+"'", "slot", play, "key", slot, "was", v.Source)
 }
 
 // deadKeyTarget picks the slot a dead key's press plays and the name for its

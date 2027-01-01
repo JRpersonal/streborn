@@ -757,7 +757,9 @@ the speaker as `LOCAL_INTERNET_RADIO` items whose station document the agent
 serves (`/core02/.../orion/station` on `:8888`), so the firmware starts its own
 key. When the speaker does not register that source, the agent starts the key
 itself over UPnP (`cmd/agent/nativepresets.go`).
-Slots 7 to 12 live only in STR's store: a double press of key n plays slot
+Slots 7 to 12 live only in STR's store. What a person reads calls them 11, 22,
+33, 44, 55 and 66 (`presets.KeyName`, `keyNum` in `presetrows.js`, `keyName` on
+the phone page): a double press of key n plays slot
 6+n (`cmd/agent/doublepress.go`), and tap-then-hold saves what played onto it
 (`cmd/agent/tapholdsave.go`). Holding a key is read from the firmware's key
 trace and saved by the agent (`cmd/agent/holdsave.go`). An item that already
