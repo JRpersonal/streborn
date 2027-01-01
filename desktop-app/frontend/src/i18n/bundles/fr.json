@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} joue sur {{name}}.",
   "deezer.linkFailed": "La lecture n'a pas démarré : {{err}}",
   "deezer.linkNotLinked": "Cette enceinte n'a pas de compte Deezer, et aucun nouveau compte ne peut être associé sans le cloud Bose. Écoute Deezer depuis ton téléphone en Bluetooth, ou en AirPlay si l'enceinte le propose.",
-  "deezer.linkUnavailable": "La connexion Deezer de l'enceinte ne fonctionne pas pour le moment. Vérifie la section Deezer de la vue Spotify & Deezer.",
+  "deezer.linkUnavailable": "La connexion Deezer de l'enceinte ne fonctionne pas pour le moment. Vérifie la section Deezer sous Services musicaux.",
   "deezer.linkUnresolved": "Ce n'est pas un lien vers une playlist, un album ou un titre Deezer. Ouvre-le dans un navigateur et copie l'adresse depuis la barre d'adresse.",
   "deezer.home.title": "Connexions Deezer chez toi",
   "deezer.home.hint": "Une connexion ne va vers une autre enceinte que lorsque tu appuies sur Copier. La connexion elle-même n'est jamais affichée.",

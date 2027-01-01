@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} 正在 {{name}} 上播放。",
   "deezer.linkFailed": "沒有開始播放：{{err}}",
   "deezer.linkNotLinked": "這台喇叭沒有 Deezer 帳號，而沒有 Bose 雲端就無法連結新的帳號。請用手機透過 Bluetooth 播放 Deezer，或在喇叭支援時透過 AirPlay 播放。",
-  "deezer.linkUnavailable": "喇叭的 Deezer 登入目前無法使用。請查看 Spotify & Deezer 頁面的 Deezer 區塊。",
+  "deezer.linkUnavailable": "喇叭的 Deezer 登入目前無法使用。請查看「音樂服務」中的 Deezer 區塊。",
   "deezer.linkUnresolved": "這不是 Deezer 播放清單、專輯或曲目的連結。請在瀏覽器中開啟它，並從網址列複製網址。",
   "deezer.home.title": "你家中的 Deezer 登入",
   "deezer.home.hint": "只有在你按下「複製」時，登入才會傳到另一台喇叭。登入本身永遠不會顯示。",

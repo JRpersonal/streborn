@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} groja per {{name}}.",
   "deezer.linkFailed": "Nepavyko paleisti: {{err}}",
   "deezer.linkNotLinked": "Šis garsiakalbis neturi Deezer paskyros, o be Bose debesies naujos susieti neįmanoma. Leiskite Deezer iš telefono per Bluetooth arba per AirPlay, jei garsiakalbis jį turi.",
-  "deezer.linkUnavailable": "Garsiakalbio Deezer prisijungimas šiuo metu neveikia. Patikrinkite Spotify & Deezer rodinio Deezer skiltį.",
+  "deezer.linkUnavailable": "Garsiakalbio Deezer prisijungimas šiuo metu neveikia. Patikrinkite Deezer skiltį kortelėje „Muzikos paslaugos“.",
   "deezer.linkUnresolved": "Tai ne Deezer grojaraščio, albumo ar kūrinio nuoroda. Atidarykite ją naršyklėje ir nukopijuokite adresą iš adreso juostos.",
   "deezer.home.title": "Deezer prisijungimai jūsų namuose",
   "deezer.home.hint": "Prisijungimas į kitą garsiakalbį patenka tik tada, kai paspaudžiate Kopijuoti. Pats prisijungimas niekada nerodomas.",

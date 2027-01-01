@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} soi: {{name}}.",
   "deezer.linkFailed": "Se ei käynnistynyt: {{err}}",
   "deezer.linkNotLinked": "Tässä kaiuttimessa ei ole Deezer-tiliä, eikä uutta voi liittää ilman Bosen pilvipalvelua. Soita Deezeriä puhelimesta Bluetoothin kautta tai AirPlaylla, jos kaiuttimessa on se.",
-  "deezer.linkUnavailable": "Kaiuttimen Deezer-kirjautuminen ei toimi juuri nyt. Tarkista Deezer-osio Spotify & Deezer -näkymässä.",
+  "deezer.linkUnavailable": "Kaiuttimen Deezer-kirjautuminen ei toimi juuri nyt. Tarkista Deezer-osio välilehdellä Musiikkipalvelut.",
   "deezer.linkUnresolved": "Tämä ei ole Deezer-soittolistan, -albumin tai -kappaleen linkki. Avaa se selaimessa ja kopioi osoite osoiteriviltä.",
   "deezer.home.title": "Deezer-kirjautumiset kotonasi",
   "deezer.home.hint": "Kirjautuminen siirtyy toiseen kaiuttimeen vain, kun painat Kopioi. Itse kirjautumistietoja ei koskaan näytetä.",

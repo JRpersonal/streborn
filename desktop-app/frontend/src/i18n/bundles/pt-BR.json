@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} está tocando em {{name}}.",
   "deezer.linkFailed": "Não começou a tocar: {{err}}",
   "deezer.linkNotLinked": "Esta caixa de som não tem conta do Deezer, e não dá para vincular uma nova sem a nuvem da Bose. Toque o Deezer pelo celular via Bluetooth, ou via AirPlay se a caixa de som tiver.",
-  "deezer.linkUnavailable": "O login do Deezer da caixa de som não está funcionando agora. Confira a parte do Deezer na tela Spotify & Deezer.",
+  "deezer.linkUnavailable": "O login do Deezer da caixa de som não está funcionando agora. Confira a parte do Deezer em Serviços de música.",
   "deezer.linkUnresolved": "Este não é um link de playlist, álbum ou faixa do Deezer. Abra no navegador e copie o endereço da barra de endereços.",
   "deezer.home.title": "Logins do Deezer na sua casa",
   "deezer.home.hint": "Um login só vai para outra caixa de som quando você clica em Copiar. O login em si nunca é mostrado.",

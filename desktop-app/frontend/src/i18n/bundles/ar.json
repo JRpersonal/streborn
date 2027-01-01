@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "يُشغَّل {{title}} على {{name}}.",
   "deezer.linkFailed": "لم يبدأ التشغيل: {{err}}",
   "deezer.linkNotLinked": "لا يوجد حساب Deezer على هذه السمّاعة، ولا يمكن ربط حساب جديد من دون سحابة Bose. شغّل Deezer من هاتفك عبر Bluetooth، أو عبر AirPlay إن كانت السمّاعة تدعمه.",
-  "deezer.linkUnavailable": "تسجيل دخول Deezer على السمّاعة لا يعمل حاليًا. تحقّق من قسم Deezer في شاشة Spotify & Deezer.",
+  "deezer.linkUnavailable": "تسجيل دخول Deezer على السمّاعة لا يعمل حاليًا. تحقّق من قسم Deezer ضمن خدمات الموسيقى.",
   "deezer.linkUnresolved": "هذا ليس رابطًا لقائمة تشغيل أو ألبوم أو مقطوعة من Deezer. افتحه في متصفح وانسخ العنوان من شريط العنوان.",
   "deezer.home.title": "تسجيلات دخول Deezer في منزلك",
   "deezer.home.hint": "لا ينتقل تسجيل الدخول إلى سمّاعة أخرى إلا عندما تضغط على نسخ. ولا يُعرض تسجيل الدخول نفسه أبدًا.",

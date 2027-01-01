@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} spilles på {{name}}.",
   "deezer.linkFailed": "Det startet ikke: {{err}}",
   "deezer.linkNotLinked": "Denne høyttaleren har ingen Deezer-konto, og en ny kan ikke kobles til uten Bose-skyen. Spill Deezer fra mobilen via Bluetooth, eller via AirPlay der høyttaleren har det.",
-  "deezer.linkUnavailable": "Deezer-innloggingen på høyttaleren virker ikke akkurat nå. Sjekk Deezer-delen i visningen Spotify og Deezer.",
+  "deezer.linkUnavailable": "Deezer-innloggingen på høyttaleren virker ikke akkurat nå. Sjekk Deezer-delen under Musikktjenester.",
   "deezer.linkUnresolved": "Dette er ikke en lenke til en Deezer-spilleliste, et album eller et spor. Åpne den i en nettleser og kopier adressen fra adresselinjen.",
   "deezer.home.title": "Deezer-innlogginger hjemme hos deg",
   "deezer.home.hint": "En innlogging går bare til en annen høyttaler når du trykker Kopier. Selve innloggingen vises aldri.",

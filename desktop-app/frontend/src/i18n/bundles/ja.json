@@ -3362,7 +3362,7 @@
   "deezer.linkStarted": "{{title}} を {{name}} で再生中です。",
   "deezer.linkFailed": "開始できませんでした: {{err}}",
   "deezer.linkNotLinked": "このスピーカーには Deezer アカウントがなく、Bose クラウドなしでは新しくリンクできません。スマートフォンから Bluetooth で、またはスピーカーが対応していれば AirPlay で Deezer を再生してください。",
-  "deezer.linkUnavailable": "スピーカーの Deezer ログインは現在機能していません。Spotify & Deezer 画面の Deezer セクションを確認してください。",
+  "deezer.linkUnavailable": "スピーカーの Deezer ログインは現在機能していません。「音楽サービス」の Deezer セクションを確認してください。",
   "deezer.linkUnresolved": "これは Deezer のプレイリスト、アルバム、曲のリンクではありません。ブラウザーで開き、アドレスバーからアドレスをコピーしてください。",
   "deezer.home.title": "ご家庭の Deezer ログイン",
   "deezer.home.hint": "ログインがほかのスピーカーに渡るのは、「コピー」を押したときだけです。ログインそのものは表示されません。",
