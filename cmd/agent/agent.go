@@ -1912,6 +1912,7 @@ func (a *agent) buildBoxLink() error {
 	// the tap before it may still wait behind a slow one (holdframes.go).
 	holdSave.framesWaiting = wsClient.FramesWaiting
 	holdSave.userPlayedSince = webuiSrv.UserPlayedSince
+	holdSave.overtakenBy = wsHandler.overtakenBy
 	// A wake the ring logs while the bus has had the speaker on all along
 	// is not a power-on (a CineMate's display waking for STR's radio).
 	wsHandler.busAwakeFor = wsClient.AwakeFor

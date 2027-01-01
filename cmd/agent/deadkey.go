@@ -260,7 +260,7 @@ func (h *holdSaver) deadKeyPress(p holdPress) bool {
 	if !v.Dead {
 		return false
 	}
-	if wait := p.at.Add(deadKeyDecideAfter).Sub(h.now()); wait > 0 {
+	if wait := p.at.Add(deadKeyDecideAfter).Sub(h.now()); wait > 0 && !h.clearDoubleTap(p) {
 		h.sleep(wait)
 	}
 	// The group's main speaker got the same remote press: it was meant for
@@ -276,6 +276,10 @@ func (h *holdSaver) deadKeyPress(p holdPress) bool {
 		h.press.dead = true
 		v.Double, v.Gap = h.deadKeyDoubleLocked(p)
 	}
+	otherKey := ""
+	if h.leftAt.After(p.at) {
+		otherKey = h.leftBy
+	}
 	screen := h.press.seq == p.seq && h.press.screen
 	h.mu.Unlock()
 	if screen {
@@ -286,12 +290,49 @@ func (h *holdSaver) deadKeyPress(p holdPress) bool {
 			"slot", p.slot, "source", v.Source, "because", why)
 		return true
 	}
+	if by := h.deadKeyOvertaken(p, otherKey); by != "" {
+		h.logger.Info("dead key: something else was asked for while the press waited, not playing the key",
+			"slot", p.slot, "by", by)
+		return true
+	}
 	h.logger.Info("dead key: the speaker lost key "+strconv.Itoa(p.slot)+" and the press did nothing, STR plays it and re-registers the keys",
 		"slot", p.slot, "source", v.Source, "why", v.Why, "name", v.Name, "type", v.Type,
 		"listedKeys", v.Listed, "producer", p.producer.String(), "origin", string(p.origin),
 		"double", v.Double, "gapMs", v.Gap.Milliseconds())
 	h.spawn(func() { h.playDeadKey(p.slot, v) })
 	return true
+}
+
+// clearDoubleTap reports whether p is the second press of a double press that
+// the firmware itself has called a tap. The wait for deadKeyDecideAfter exists
+// for a store of the firmware's own, and that only follows a hold verdict. Its
+// verdicts and the press lines come from one log in order, so a tap verdict
+// after p's line is p's. Not while a bus frame waits: it may be the key's.
+func (h *holdSaver) clearDoubleTap(p holdPress) bool {
+	h.mu.Lock()
+	double, _ := h.deadKeyDoubleLocked(p)
+	tap := h.verdictAt.After(p.at) && !h.verdictHold
+	h.mu.Unlock()
+	return double && tap && (h.framesWaiting == nil || !h.framesWaiting(h.now()))
+}
+
+// deadKeyOvertaken names what the listener did between press p and the moment
+// its key would play, "" when nothing: playing it then would wake a speaker
+// that was just switched off, or take it from what was chosen since. otherKey
+// is the other key pressed since (noteOtherKey).
+func (h *holdSaver) deadKeyOvertaken(p holdPress, otherKey string) string {
+	if h.overtakenBy != nil {
+		if by := h.overtakenBy(p.at); by != "" {
+			return by
+		}
+	}
+	if h.userPlayedSince != nil && h.userPlayedSince(p.at) {
+		return "something else was started"
+	}
+	if otherKey != "" {
+		return "key " + otherKey
+	}
+	return ""
 }
 
 // checkDeadKey is the one-shot for a physical press the analytics line did

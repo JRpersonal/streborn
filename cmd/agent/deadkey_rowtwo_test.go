@@ -170,3 +170,136 @@ func TestAKeyWithOnlyASecondRowOtherwiseUnchanged(t *testing.T) {
 		t.Fatalf("played %v on an unreadable list", r.recalled)
 	}
 }
+
+// What the listener does between the press and the play wins, on the key's own
+// station as on its second row: STR neither wakes a speaker just switched off
+// nor takes it from what was chosen since. The volume keys choose nothing.
+func TestALostKeyStandsDownForWhatCameAfterThePress(t *testing.T) {
+	rowOne := presets.New()
+	_ = rowOne.SetSlot(presets.Preset{Slot: 3, Name: "Three", StreamURL: "http://radio.example/three", Type: "radio"})
+	pressed := func(names ...string) func(*rowTwoOnlyRig) {
+		return func(r *rowTwoOnlyRig) {
+			for i, name := range names {
+				r.key(name, boxlog.StatePressed, 1500+300*i)
+				r.key(name, boxlog.StateReleased, 1560+300*i)
+			}
+		}
+	}
+	for _, c := range []struct {
+		name  string
+		then  func(*rowTwoOnlyRig)
+		plays bool
+	}{
+		{"nothing", func(*rowTwoOnlyRig) {}, true},
+		{"volume and mute", pressed("VOLUME_UP", "VOLUME_DOWN", "MUTE"), true},
+		{"POWER", pressed("POWER"), false},
+		{"AUX", pressed("AUX_INPUT"), false},
+		{"AUX, then volume", pressed("AUX_INPUT", "VOLUME_UP"), false},
+		{"stopped in the app", func(r *rowTwoOnlyRig) {
+			stopped := r.at(1500)
+			r.hs.overtakenBy = (&presetWsHandler{appStoppedSince: stopped.After}).overtakenBy
+		}, false},
+		{"played in the app", func(r *rowTwoOnlyRig) {
+			started := r.at(1500)
+			r.hs.userPlayedSince = started.After
+		}, false},
+		{"played in the app before the press", func(r *rowTwoOnlyRig) {
+			started := r.at(-500)
+			r.hs.userPlayedSince = started.After
+		}, true},
+	} {
+		for _, row := range []struct {
+			name  string
+			store *presets.Store
+			taps  []int
+			slot  int
+		}{
+			{"own station", rowOne, []int{0}, 3},
+			{"second row", row2OnlyStore(t), []int{0, 250}, 9},
+		} {
+			t.Run(c.name+", "+row.name, func(t *testing.T) {
+				r := newRowTwoOnlyRig(t, row.store, nil, 1, 2)
+				for _, ms := range row.taps {
+					r.tap(ms)
+				}
+				c.then(r)
+				r.fireAfter(holdConfirmAfter)
+				want := []int(nil)
+				if c.plays {
+					want = []int{row.slot}
+				}
+				if !reflect.DeepEqual(r.recalled, want) || r.asks.ask.Load() != c.plays {
+					t.Fatalf("recalled %v, want %v (asked %v)\n%s", r.recalled, want, r.asks.ask.Load(), r.log.String())
+				}
+				if len(r.savedSlots()) != 0 {
+					t.Fatalf("saved %v", r.savedSlots())
+				}
+			})
+		}
+	}
+
+	// During the wait itself.
+	r := newRowTwoOnlyRig(t, rowOne, nil, 1, 2)
+	r.during = func() { r.key("POWER", boxlog.StatePressed, 500) }
+	r.tap(0)
+	r.fireAfter(holdConfirmAfter)
+	if len(r.recalled) != 0 {
+		t.Fatalf("POWER during the wait still played %v", r.recalled)
+	}
+}
+
+// Only a double press the firmware called a tap plays without the wait for a
+// store of the firmware's own.
+func TestOnlyAClearDoubleTapSkipsTheWait(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		press func(*rowTwoOnlyRig)
+		quick bool
+	}{
+		{"two taps", func(r *rowTwoOnlyRig) { r.tap(0); r.tap(250) }, true},
+		{"the second has no verdict", func(r *rowTwoOnlyRig) {
+			r.tap(0)
+			r.key("PRESET_3", boxlog.StatePressed, 250)
+		}, false},
+		{"a frame still waits", func(r *rowTwoOnlyRig) {
+			r.hs.framesWaiting = func(time.Time) bool { return true }
+			r.tap(0)
+			r.tap(250)
+		}, false},
+	} {
+		r := newRowTwoOnlyRig(t, row2OnlyStore(t), nil, 1, 2)
+		start := r.now
+		c.press(r)
+		r.fireAfter(holdConfirmAfter)
+		want := 250*time.Millisecond + deadKeyDecideAfter
+		if c.quick {
+			want = holdConfirmAfter
+		}
+		if got := r.now.Sub(start); got != want || !reflect.DeepEqual(r.recalled, []int{9}) {
+			t.Errorf("%s: played %v after %v, want [9] after %v", c.name, r.recalled, got, want)
+		}
+	}
+}
+
+// The consent of a dead-key press ends when the speaker goes to a source the
+// listener chose after it, and not on the change the key's own play makes.
+func TestDeadKeyConsentEndsWithANewSource(t *testing.T) {
+	for _, c := range []struct {
+		to   string
+		keep bool
+	}{{"UPNP", true}, {"LOCAL_INTERNET_RADIO", true}, {"INVALID_SOURCE", true}, {"BLUETOOTH", false}, {"AIRPLAY", false}} {
+		h := &presetWsHandler{resync: newResyncAsks()}
+		h.resync.requestDeadKey(nil, 3, "PANDORA")
+		h.resync.deadKeyAt.Add(-int64(time.Second))
+		h.OnSourceChanged(context.Background(), "PANDORA", c.to)
+		if ok, _ := h.resync.deadKeyConsent(time.Now()); ok != c.keep {
+			t.Errorf("to %s: consent %v, want %v", c.to, ok, c.keep)
+		}
+	}
+	a := newResyncAsks()
+	a.requestDeadKey(nil, 3, "BLUETOOTH")
+	a.endDeadKeyConsent(time.Now().Add(-time.Second))
+	if ok, _ := a.deadKeyConsent(time.Now()); !ok {
+		t.Error("a source frame from before the press ended its consent")
+	}
+}

@@ -219,6 +219,9 @@ type holdSaver struct {
 	// userPlayedSince reports whether somebody started something to play after
 	// t (webui.Server.UserPlayedSince). nil: never.
 	userPlayedSince func(t time.Time) bool
+	// overtakenBy names the stop or switch-off that came after t
+	// (presetWsHandler.overtakenBy), "" for none. nil: never.
+	overtakenBy func(t time.Time) string
 
 	mu sync.Mutex
 	// tap is the newest selection frame a person caused (tapholdsave.go).
@@ -244,6 +247,11 @@ type holdSaver struct {
 	otherName  string
 	otherUp    time.Time
 	otherTrace bool
+	// leftAt / leftBy are the newest physical press of a key that is neither
+	// a preset nor a volume key: it asks for something other than a preset
+	// pressed before it (deadKeyOvertaken).
+	leftAt time.Time
+	leftBy string
 	// fwStoreSlot / fwStoreAt are the newest store of the firmware's own
 	// hold gesture that reached the marge keeper (NoteFirmwareStore).
 	fwStoreSlot int
@@ -377,6 +385,13 @@ func (h *holdSaver) noteOtherKey(ev boxlog.KeyEvent) {
 	}
 	if ev.At.After(h.otherAt) || h.otherAt.IsZero() {
 		h.otherAt, h.otherName, h.otherTrace = ev.At, ev.Name, ev.Origin == boxlog.OriginTrace
+	}
+	switch ev.Name {
+	case "VOLUME_UP", "VOLUME_DOWN", "MUTE":
+	default:
+		if ev.At.After(h.leftAt) {
+			h.leftAt, h.leftBy = ev.At, ev.Name
+		}
 	}
 	p := h.press
 	hit := p.slot != 0 && !p.combo && p.producer.Physical() &&

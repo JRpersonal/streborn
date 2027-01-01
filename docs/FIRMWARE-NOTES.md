@@ -1374,8 +1374,9 @@ five minutes, and on a source the listener chose until that ends. Until then
 the key is empty for the speaker and a press leaves only the key trace (#3016,
 a SoundTouch 20; no log was sent, so that the write was still waiting there is
 an assumption). STR therefore reads two quick presses in the key trace as the
-double press and plays the second row about 4 s after them, as for any key the
-speaker lost (`cmd/agent/deadkey.go`). That a double press of an empty key
+double press and plays the second row about 2.5 s after them when the firmware
+called the second one a tap, 4 s otherwise, unless the listener asked for
+something else in between (`cmd/agent/deadkey.go`). That a double press of an empty key
 reaches the trace was seen on an ST30 (2026-11-22). A Wave or CineMate reports
 no preset keys there, so on those the key stays silent until the placeholder is
 written.
