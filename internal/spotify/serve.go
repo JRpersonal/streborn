@@ -686,6 +686,12 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 		// (#973). Absent on an agent older than this, which the apps read as
 		// "cannot tell" and treat as before.
 		CanRecall bool `json:"canRecall"`
+		// SavedLoginBlocked says why a speaker nobody is signed in on cannot
+		// play with the logins it keeps, "free" or "refused"
+		// (savedloginblocked.go). CanRecall is true there all the same, since
+		// a key of such an account still tries it. Absent when a login can be
+		// used, and on an older agent: the apps read that as nothing known.
+		SavedLoginBlocked string `json:"savedLoginBlocked,omitempty"`
 		// Product is what the speaker believes the account plan is: "premium",
 		// "free", "open", or absent when it could not find out. The third state
 		// is the point: premiumRequired false means EITHER a Premium account or
@@ -725,6 +731,7 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 		AccountNames:       m.AccountNames(),
 		PremiumRequired:    premiumRequired,
 		CanRecall:          m.CanRecall(r.Context()),
+		SavedLoginBlocked:  m.savedLoginBlocked(refusedUser),
 		Product:            product,
 		LowDisk:            lowDisk,
 		LowDiskFreeKB:      lowDiskFreeKB,

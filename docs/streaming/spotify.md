@@ -152,9 +152,9 @@ most recently rejected login is kept, so this names one account at most, and
 a rejected login is not listed again as refused), or `noLogin` (a Spotify key
 on the speaker is saved under the account and the speaker holds no usable
 login of it: Spotify ended it before the one `loginRejected` names, or the
-speaker never had one; listed only while somebody is logged in, never for the
-account logged in or one already listed, `keyloginmissing.go`, discussion
-#1077). The desktop app draws `noLogin` as "Not signed in on this speaker" and
+speaker never had one; listed while somebody is logged in, and while nobody is
+although the speaker keeps a login, never for the account logged in or one
+already listed, `keyloginmissing.go`, discussion #1077). The desktop app draws `noLogin` as "Not signed in on this speaker" and
 a `loginRejected` account a key here uses as "Spotify ended this login", both
 with the keys in the name and the tap that signs the account in on the same
 line; older apps skip the unknown kind. Absent when nothing is
@@ -172,6 +172,29 @@ of keys 2, 5"): the accounts list reads the keys (`GetPresets`) of every
 speaker that reports a blocked account, once per read of the list, so this
 works on every speaker's row, not only the selected one's
 (`views/spotifykeysknown.js`).
+
+A speaker can keep logins and still be unable to play any key. Once the account
+that plays is removed and only accounts Spotify refuses are left, nobody is
+signed in, and no start signs in with one of those (`bestStoredLogin`), while
+`canRecall` stays true (discussion #2737, ST10, v1.26.4: the tab read "Has an
+account" and the removed account's keys had no badge). `/spotify/info` then
+says `savedLoginBlocked`, `free` or `refused` (`savedloginblocked.go`). "Free"
+needs both the refusal on record and the plan the speaker read while that
+account was signed in; a login nothing is on record against is never called
+blocked, since the next press tries it. The Music services tab says "Needs
+Premium" or "Account refused" from it. It clears when any account signs in, or
+when the refused account plays again (its own key, or a tap in the Spotify app).
+
+A key whose account is listed as `noLogin` is badged amber "Not logged in" when
+nothing plays it instead: `savedLoginBlocked` with nobody signed in, a refused
+account signed in, or a key with the account's own Liked Songs, which never
+plays with another account. With a free account signed in it stays "Needs
+Premium". A key saved without an account wears the same word under
+`savedLoginBlocked`. The phone page marks the same keys. While a key waits for
+a login, `/spotify/info` is read again every few seconds (`loginWaits`). A
+`noLogin` key counts for that only while nobody is signed in or the account
+signed in is blocked: next to a playing account, somebody else's Liked Songs
+may keep the mark for good, and the usual five minutes apply.
 
 A key saved without an account (saved while the phone played to the speaker's
 native entry, not the "(STR)" one) plays with the account logged in now. When

@@ -78,7 +78,7 @@ function spotifyKeyUsableFor(box) {
       if (!np) return;
       noteSpotifyInfo(box.host, np);
       const canRecall = np.canRecall === null || np.canRecall === undefined ? true : !!np.canRecall;
-      cache[box.host] = canRecall && !np.premiumRequired;
+      cache[box.host] = canRecall && !np.premiumRequired && !np.savedLoginBlocked;
     })
     .catch(() => {
       state.spotifyKeyUsablePending = '';

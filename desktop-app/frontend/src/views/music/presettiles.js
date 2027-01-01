@@ -395,7 +395,7 @@ export function renderPresets() {
       // (keymenu.js, discussion #1587).
       const block = keyBlockOn(state.currentBox && state.currentBox.host, p);
       // A press just said the same in its error line: once is enough.
-      const saidByPress = hasErr && block && block.kind === 'nobody';
+      const saidByPress = hasErr && block && (block.kind === 'nobody' || block.kind === 'noLogin');
       const blockBadge = saidByPress ? '' : keyBlockBadgeHTML(block, t, { slot: i, scope: 'tiles' });
       div.innerHTML = `
         <div class="preset-head"><span class="num">${numHTML}</span><span class="preset-acts">${keyMenuButtonHTML(i, t('keyMenu.actions', { key: label }), t('keyMenu.tip'))}</span></div>
