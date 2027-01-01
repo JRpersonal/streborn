@@ -8,6 +8,7 @@
 
 import { test, expect } from '../fixtures.mjs';
 import { onHost } from '../helpers/mockclient.mjs';
+import { NEXT_STATUS } from '../helpers/statuspoll.mjs';
 import { ROSTER } from '../../testkit/demo-data.mjs';
 
 const LR = ROSTER.livingRoom;
@@ -84,7 +85,7 @@ test.describe('UI 2.0: the speaker goes to standby', () => {
     await expect(page.locator('#statusMain .now')).toBeVisible();
     const player = await playerBox(page);
     await setPlaying(page, LR.host, 'STANDBY');
-    await expect(line(page)).toHaveText('Standby', { timeout: 15_000 });
+    await expect(line(page)).toHaveText('Standby', NEXT_STATUS);
     await expect(rowPill(page)).toHaveText('Standby');
     expect(await painted(page)).toEqual({ word: false, edge: false });
     expect(await playerBox(page)).toEqual(player);
