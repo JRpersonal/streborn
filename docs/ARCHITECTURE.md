@@ -6,58 +6,76 @@ repeat the project pitch (see [`README.md`](../README.md)) or the
 threat model (see [`THREAT-MODEL.md`](./THREAT-MODEL.md)). It focuses
 on **components, tech stack, and data flow**.
 
-## Big picture
+## Data flow at a glance
 
-Three things talk to each other. The diagram is arranged so that what
-leaves your network is readable at a glance: **every arrow that crosses the
-dashed line is an outbound internet connection, and it is labelled with what
-it carries.** The diagram shows the everyday paths; the table below it lists
-every outbound connection, including the ones that only happen when you ask
-for them.
+An arrow starts at the side that opens the connection. Solid arrows stay in
+your home. Dotted arrows go to the internet.
 
 ```mermaid
-flowchart LR
-  subgraph Home["🏠 Your home network"]
+flowchart TB
+  subgraph Home["Your home network"]
     direction TB
-    Desktop["💻 ST Reborn app<br/>Windows / macOS / Linux"]
-    Phone["📱 Phone remote<br/>a web page the speaker serves<br/>no app store, no account"]
-    NAS["🗄️ Your media server<br/>optional: FRITZ!Box, Synology, Plex"]
-    subgraph Speaker["🔊 Bose SoundTouch speaker"]
+    App["ST Reborn app<br/>on a computer"]
+    Phone["Phone<br/>opens the page the speaker serves"]
+    Hub["Smart home hub<br/>optional"]
+    NAS["Music server<br/>optional"]
+    subgraph Speaker["Inside the SoundTouch speaker"]
       direction TB
-      Agent["STR agent<br/>phone remote  ·  stream proxy<br/>presets  ·  local cloud stand-in"]
-      BoseFW["Bose firmware, untouched<br/>audio, buttons, display"]
-      GLR["go-librespot<br/>Spotify Connect"]
+      Agent["STR agent<br/>phone page, presets, groups,<br/>passes the radio stream on"]
+      BoseFW["Bose firmware<br/>plays the sound, reads the keys"]
+      Engine["go-librespot<br/>Spotify Connect"]
     end
+    Other["Your other speakers<br/>with STR"]
   end
 
-  subgraph Net["🌐 Public internet"]
+  subgraph Net["Internet"]
     direction TB
-    RB["radio-browser.info<br/>station directory"]
-    CDN["Radio station servers"]
-    Logos["Station websites<br/>logo images"]
-    SpotifyAP["Spotify"]
-    GH["github.com<br/>STR releases"]
-    Time["Time check<br/>cloudflare, google, ..."]
+    Station["The radio station"]
+    Directory["radio-browser.info<br/>station search"]
+    Spotify["Spotify"]
+    Updates["github.com and st-reborn.de<br/>updates of STR"]
+    Cloud["Bose cloud<br/>switched off on 6 May 2026"]
   end
 
-  Desktop <--> Agent
-  Phone <--> Agent
-  NAS --> Agent
-  Agent <--> BoseFW
-  Agent <--> GLR
+  App -->|"control, install, update"| Agent
+  Phone -->|"control"| Agent
+  Hub <-->|"commands in, key presses out"| Agent
+  Agent <-->|"groups"| Other
+  Agent -->|"your music"| NAS
+  Agent -->|"play, volume"| BoseFW
+  BoseFW -->|"questions for the cloud,<br/>fetches the sound"| Agent
+  Engine -->|"Spotify sound"| Agent
 
-  Desktop -. "station search" .-> RB
-  Desktop -. "update check" .-> GH
-  Phone -. "station search" .-> RB
-  Agent -. "the audio stream" .-> CDN
-  Agent -. "station logos" .-> Logos
-  Agent -. "clock, after a power cut" .-> Time
-  GLR -. "Spotify audio" .-> SpotifyAP
+  App -.-> Directory
+  Phone -.-> Directory
+  App -.-> Updates
+  Agent -.-> Updates
+  Agent -.->|"the stream"| Station
+  Engine -.-> Spotify
+  BoseFW -.-x|"no longer used"| Cloud
 
-  style Home fill:#cfe8ff,stroke:#1f6feb,stroke-width:3px,color:#000
-  style Speaker fill:#eaf3ff,stroke:#1f6feb,color:#000
-  style Net fill:#fff4e5,stroke:#d97706,stroke-width:3px,stroke-dasharray:8 5,color:#000
+  style Home fill:transparent,stroke:#1f6feb,stroke-width:3px
+  style Speaker fill:transparent,stroke:#1f6feb
+  style Net fill:transparent,stroke:#d97706,stroke-width:3px,stroke-dasharray:8 5
+  style Cloud fill:#eeeeee,stroke:#888888,stroke-dasharray:4 4,color:#555
 ```
+
+**Inside the speaker.** The Bose firmware stays as it is and still does the
+playing. Where it used to ask the Bose cloud, it now asks the STR agent, a
+program on the same speaker. That is done with entries in the speaker's own
+`/etc/hosts`: the cloud names point to `127.0.0.1`, the speaker itself.
+
+**Inside the home network.** The app, the phone and a smart home hub talk to the
+agent directly. No server outside takes part, and there is no login. Anyone in
+the home network can use the speaker (see [`THREAT-MODEL.md`](./THREAT-MODEL.md)).
+
+**To the internet.** The music itself, the station search, logos, the clock and
+updates. The table below lists every connection.
+
+**Example: you press key 2 and it holds a radio station.** The firmware sees
+the key and asks the agent for the station. The agent connects to the station
+on the internet and passes the stream on to the firmware, which plays it. No
+computer and no phone is needed for that.
 
 ### Who reaches the internet, and who does not
 
@@ -66,48 +84,51 @@ flowchart LR
 | **Desktop app** | radio-browser.info | only while you search for a station |
 | **Desktop app** | st-reborn.de | update check at startup, the Wishes list |
 | **Desktop app** | github.com | downloading a new version |
+| **Desktop app** | station websites, icons.duckduckgo.com | station logos |
+| **Desktop app** | translate.googleapis.com | only when you have an announcement text translated |
 | **Desktop app** | downloads.bose.com, archive.org | only when you start a speaker firmware update: the app fetches the image and hands it to the speaker (see [`FIRMWARE-UPDATE.md`](./FIRMWARE-UPDATE.md)) |
 | **Phone remote** | radio-browser.info | only while you search for a station, **from the phone itself**, not through the speaker |
 | **Speaker (agent)** | the radio station's server | while a station plays |
-| **Speaker (agent)** | station websites | to fetch the logo shown on the display |
-| **Speaker (agent)** | a few well-known hosts | one time check after a power cut: the speaker has no clock battery, and a wrong clock breaks HTTPS and Spotify |
+| **Speaker (agent)** | station websites, icons.duckduckgo.com | logos for the display and the phone page |
+| **Speaker (agent)** | translate.google.com | only for an announcement given as text: Google turns it into speech. A clip of your own, given as an address, does not go there |
+| **Speaker (agent)** | www.google.com, www.cloudflare.com, www.bose.com, 1.1.1.1, 8.8.8.8 | asked for the time when the clock is wrong after a power cut, until one of them answers: the speaker has no clock battery, and a wrong clock breaks HTTPS and Spotify |
+| **Speaker (agent)** | st-reborn.de | while somebody has the phone page open: whether the mobile app is open to testers, asked again after 6 hours at the earliest |
 | **Speaker (agent)** | github.com | while somebody has the phone page open: to look for a newer STR, at most once a day per phone by itself and whenever More is opened or a check or update is tapped there; and for a speaker self-update you start from it (see [`SELF-UPDATE.md`](./SELF-UPDATE.md)) |
 | **Speaker (agent)** | api.deezer.com, opml.radiotime.com | resolving a Deezer link or a TuneIn station you play |
-| **Speaker (go-librespot)** | Spotify | while Spotify plays |
-| **Speaker (Bose firmware)** | Pandora, iHeartRadio, Deezer | only while one of those services plays, with the login the speaker already holds |
+| **Speaker (agent)** | the address you enter | webhooks on a key, and a stream or announcement address of your own |
+| **Speaker (go-librespot)** | Spotify | once an account has been used on the speaker |
+| **Speaker (Bose firmware)** | Spotify, Pandora, iHeartRadio, Deezer, TuneIn | the firmware's own players, when you use them |
+| **Speaker (Bose firmware)** | a time server, worldwide.bose.com and, on `scm` speakers, events.api.bosecm.com | what the firmware asks by itself. STR leaves these names alone, see [Telemetry](#telemetry-analytics-and-privacy) |
 
-Never reaches the Bose cloud: **the Bose firmware**. That is the point of
-the project. Its cloud calls are redirected to the agent on the speaker itself
-(`/etc/hosts`), so `streaming.bose.com` and the `bmx-cloud` services resolve
-to `127.0.0.1` and are answered locally. The speaker works with the internet
-unplugged, apart from the audio itself. The firmware's own music clients
-(Pandora, iHeartRadio, Deezer) still talk to their services while they play.
+The names of the Bose cloud the speaker depended on (`streaming.bose.com`,
+`content.api.bose.io` and Bose's TuneIn address) resolve to `127.0.0.1` on the
+speaker and are answered there. The names of the firmware's old Alexa client
+point there too, so they do not leave the house. With the internet unplugged,
+the speaker still works with music from your own network.
 
-**No STR component calls the Bose cloud services the speaker used to depend
-on, and none calls a server that holds an account for you.** Two deliberate
-exceptions touch Bose hosts: the desktop app downloads a firmware image from
-Bose's own download host when you start a firmware update, and the speaker's
-clock check asks a few well-known hosts, `www.bose.com` among them, for a
-`Date` header. There is no STR account, no telemetry, and no analytics. The
-releases come from GitHub and the station directory is a public community
-service; both are third parties you can verify for yourself.
+**No STR component uses a server that holds an account for you**, and there is
+no STR account and no telemetry. STR itself contacts a Bose host in two cases:
+the desktop app downloads a firmware image from Bose when you start a firmware
+update, and the clock check can ask `www.bose.com` for the time. Releases come
+from GitHub, and the station directory is a public community service.
 
 ### Which port, and why two of them
 
-The desktop app and the phone remote reach the agent on **`:8888`** on sm2
-chassis (ST10 `rhino`, sm2 ST30/ST20) and on **`:17008`** on whitelisted
-chassis (Portable `taigan`, scm ST20/ST30, Wave `lisa`), where an iptables
+The agent always listens on `:8888`. Most sm2 speakers (SoundTouch 10 and 300,
+and the sm2 versions of the 20 and 30) let that port through. On other chassis
+(Portable, the scm versions of the SoundTouch 20, 30 and Wave, the SA-4) the
+agent is reached on **`:17008`**, where an iptables
 PREROUTING REDIRECT forwards `:17008` to `:8888` because the chipset firewall
-drops the direct port. Both apps try one and fall back to the other, so this
+drops the direct port. Some sm2 speakers need `:17008` as well, so the model
+name alone does not settle it. Both apps try one and fall back to the other, so this
 is invisible in normal use. It matters when reading a log: an address with
 `:17008` in it is the same agent, reached the long way round. See
 [`MODEL-VARIANTS.md`](./MODEL-VARIANTS.md).
 
 ## Three engineering views
 
-The "Big picture" above is a **trust** diagram: it answers "what leaves my
-network". It is deliberately not an engineering drawing. The three views
-below are, and each one answers a different question:
+The sketch at the top answers "what leaves my network". The three views
+below are engineering drawings, and each one answers a different question:
 
 | View | Question it answers | Source of truth below |
 |---|---|---|
@@ -135,15 +156,17 @@ flowchart TB
     RB["radio-browser.info"]
     CDN["Radio CDNs<br/>audio and station logos"]
     SPOT["Spotify access points"]
-    GH["github.com and st-reborn.de<br/>update check"]
+    GH["github.com and st-reborn.de<br/>update check and download"]
+    SVC["Pandora, iHeartRadio, Deezer<br/>and Spotify, the firmware's own players"]
     TIME["Clock check<br/>HEAD, Date header only"]
     TTS["Google Translate<br/>announcements only"]
   end
 
   subgraph HOME["Home network"]
     direction TB
-    APP["ST Reborn app on the PC<br/>listens on nothing, except<br/>during a factory-reset unlock"]
+    APP["ST Reborn app on the PC<br/>takes no TCP connection, except<br/>during a factory reset unlock"]
     PHONE["Phone remote<br/>a page the speaker serves"]
+    HUB["Smart home hub"]
     NAS["DLNA media server"]
     PEER["Another speaker<br/>running the STR agent"]
 
@@ -153,7 +176,7 @@ flowchart TB
         W["8888: webui, phone page,<br/>stream proxy, Spotify stream"]
         M["443 and 9080: marge, 8081: BMX<br/>the local cloud stand-in"]
       end
-      GLR["go-librespot<br/>local API on 3678"]
+      GLR["go-librespot<br/>local API on 3678, Spotify Connect<br/>on a port picked at each start"]
       subgraph FW["Bose firmware, stock"]
         F90["8090 BoseApp REST"]
         F91["8091 UPnP AVTransport"]
@@ -164,18 +187,22 @@ flowchart TB
   end
 
   APP -->|"HTTP /api on 17008 or 8888"| W
-  PHONE -->|"HTTP /api, polling, no WebSocket"| W
+  PHONE -->|"HTTP /api on 17008 or 8888, no WebSocket"| W
+  HUB -->|"HTTP /api on 17008 or 8888"| W
+  W -->|"webhook, UDP or Wake-on-LAN, on a key press"| HUB
+  PHONE -->|"Spotify Connect, log in and control"| GLR
   APP -->|"HTTP 8090, install and settings"| F90
   APP -->|"TCP 17000, stick-free SSH unlock"| F17
   APP -->|"SSH 22, install, uninstall, log export"| BOX
   PEER -->|"HTTP 17008, pulls the master audio"| W
-  W -->|"HTTP 17008, zones, group keys, volume"| PEER
+  W -->|"HTTP 17008 or 8888, groups, volume"| PEER
+  W -->|"SOAP 8091, a follower in a mirror group"| PEER
   APP <-.->|"mDNS 5353"| W
   W -->|"SSDP 1900 and SOAP, library browse"| NAS
 
   W -->|"SOAP 8091, SetURI, Play, Stop"| F91
   W -->|"HTTP 8090, presets, volume, zones"| F90
-  F80 -->|"push only, key and power events"| W
+  W <-->|"WebSocket 8080, events in, balance out"| F80
   W -->|"TCP 17000, wake, log facilities"| F17
   F90 -->|"HTTPS 443 to streaming.bose.com,<br/>pinned to 127.0.0.1 by /etc/hosts"| M
   F91 -->|"HTTP 8888, pulls the audio"| W
@@ -185,39 +212,43 @@ flowchart TB
   W -.->|"clock, after a power cut"| TIME
   W -.->|"announcement text to speech"| TTS
   GLR -.->|"Spotify audio"| SPOT
+  FW -.->|"only while one of them plays"| SVC
+  W -.->|"update, looked for from the phone page"| GH
   APP -.->|"station search"| RB
   PHONE -.->|"station search, from the phone itself"| RB
   APP -.->|"update check and download"| GH
 
-  style HOME fill:#cfe8ff,stroke:#1f6feb,stroke-width:3px,color:#000
-  style BOX fill:#eaf3ff,stroke:#1f6feb,color:#000
-  style AGENT fill:#dff0d8,stroke:#2f855a,color:#000
-  style FW fill:#f5f5f5,stroke:#666,color:#000
-  style WAN fill:#fff4e5,stroke:#d97706,stroke-width:3px,stroke-dasharray:8 5,color:#000
+  style HOME fill:transparent,stroke:#1f6feb,stroke-width:3px
+  style BOX fill:transparent,stroke:#1f6feb
+  style AGENT fill:transparent,stroke:#2f855a
+  style FW fill:transparent,stroke:#666
+  style WAN fill:transparent,stroke:#d97706,stroke-width:3px,stroke-dasharray:8 5
 ```
 
 Five things this drawing is meant to make obvious, because each of them
 has cost real debugging time:
 
-1. **The Bose firmware never leaves the house.** Every one of its cloud
-   calls terminates on the same speaker, in the agent. That is the whole
-   project in one arrow.
-2. **`:17008` is not only how the app reaches a BCO box.** On *every*
-   chassis a follower pulls the master's audio from
-   `master:17008/stream/<slot>` while a mirror group plays, so it is an
-   audio path between speakers, not just a control path
+1. **The cloud questions of the Bose firmware end on the same speaker**, in
+   the agent. That is the whole project in one arrow. Its own music players
+   (Pandora, iHeartRadio, Deezer, its Spotify entry) still talk to their
+   services.
+2. **`:17008` is not only how the app reaches a BCO speaker.** While a mirror
+   group plays, the follower is given `<main speaker>:17008/stream/<slot>` as
+   its stream address, so it is an audio path between speakers too
    (`mirrorStreamPort`, `internal/webui/zones_reconcile.go`).
 3. **mDNS always advertises port 8888**, even on chassis where 8888 is
    not reachable from the LAN. That is why both the app and the agent
    probe and fall back rather than trusting the SRV record.
-4. **The gabbo bus is push only.** STR subscribes to nothing and sends
-   nothing on it beyond protocol pings. It connects to `ws://box:8080/`
-   and names `gabbo` as the WebSocket **subprotocol**, not as a path.
-5. **The PC listens exactly once**: during the install unlock of a
+4. **The gabbo bus is for listening.** STR subscribes to nothing. Besides
+   protocol pings it sends one thing there, the balance of a stereo pair,
+   which the firmware takes nowhere else (`internal/boxws/send.go`). It
+   connects to `ws://127.0.0.1:8080/` and names `gabbo` as the WebSocket
+   **subprotocol**, not as a path.
+5. **The PC accepts TCP connections in one case only**: during the install unlock of a
    speaker that holds no Bose account (factory reset) the app binds
    `:19080` and the *speaker* calls back into it every 60
-   seconds. Outside that one flow the app opens connections and accepts
-   none.
+   seconds. Besides that it only hears multicast: mDNS, and SSDP on UDP 1900
+   for music servers and speakers that announce themselves.
 
 ---
 
@@ -264,10 +295,10 @@ flowchart TB
   T2 -.->|"shadows, never edits"| RO
   BIN -->|"heals and trims, never deletes"| BOSE
 
-  style NV fill:#dff0d8,stroke:#2f855a,stroke-width:3px,color:#000
-  style TMP fill:#fff4e5,stroke:#d97706,color:#000
-  style RO fill:#f5f5f5,stroke:#666,color:#000
-  style USB fill:#eaf3ff,stroke:#1f6feb,color:#000
+  style NV fill:transparent,stroke:#2f855a,stroke-width:3px
+  style TMP fill:transparent,stroke:#d97706
+  style RO fill:transparent,stroke:#666
+  style USB fill:transparent,stroke:#1f6feb
 ```
 
 **Power on to "the agent is listening"**, in the order it actually
@@ -319,8 +350,8 @@ what the separate factory-reset path is for.
 
 ### View 3: components and libraries
 
-About fifty Go packages in two modules. They are drawn in layers, and the
-layers are real: nothing in a lower layer imports anything above it.
+The Go packages of both modules, drawn in layers: nothing in a lower layer
+imports anything above it.
 
 ```mermaid
 flowchart TB
@@ -366,26 +397,28 @@ flowchart TB
   WEBUI --> STORES
   WEBUI --> WIRE
   WEBUI --> DLNA
+  WEBUI -->|"stereo pairs, music logins"| CLOUD
   AUDIO --> WIRE
   AUDIO -->|"supervises, local API"| GLRP
   CLOUD --> WIRE
   STORES --> ATOMIC
   WIRE --> EXT
 
-  style M1 fill:#dff0d8,stroke:#2f855a,color:#000
-  style M2 fill:#cfe8ff,stroke:#1f6feb,color:#000
-  style SHARED fill:#eaf3ff,stroke:#1f6feb,color:#000
+  style M1 fill:transparent,stroke:#2f855a
+  style M2 fill:transparent,stroke:#1f6feb
+  style SHARED fill:transparent,stroke:#1f6feb
 ```
 
 **The seams are the interesting part.** Several edges you would expect to
 find do not exist, on purpose. They are wired up at the composition root
 instead, which is what lets the packages be tested without a speaker:
 
-- `internal/webui` does **not** import `internal/spotify`. Twenty-four
-  function values are passed in instead, so the HTTP surface can be
-  tested with no Spotify engine anywhere near it.
-- `internal/webui` does **not** import `internal/marge` either; six
-  method values do that job.
+- `internal/webui` does **not** import `internal/spotify`. Function values are
+  passed in instead, so the HTTP surface can be tested with no Spotify engine
+  anywhere near it.
+- `internal/webui` uses `internal/marge` only for the types of the stereo pair
+  record and of the kept music service logins. The stores themselves are handed
+  in (`internal/webui/options.go`).
 - `internal/boxws` knows nothing about presets, zones or webhooks. It
   emits typed events through a `Handler` interface, and the
   implementation that decides what to do with them lives in `cmd/agent`.
@@ -467,10 +500,18 @@ update page on `:17008`; on a speaker with STR the agent streams it on to
 automation is described in [`CONTROL-API.md`](./CONTROL-API.md) and
 [`HOME-ASSISTANT.md`](./HOME-ASSISTANT.md).
 
+The agent also watches the speaker's memory. When free memory falls below
+6 MB, it restarts the speaker before the firmware runs out of it. It does not
+do that while music plays, and after a key press or a command it waits for a
+quiet moment, at most five minutes. Below 4 MB it restarts also during
+playback, and the station or file that was playing goes on afterwards
+(`memoryGuardCheck` in `cmd/agent/sysmon.go`).
+
 **Smart home.** Box events (a remote-control key, the power button, an
 AUX change) can fire user-configured HTTP webhooks, UDP packets or
 Wake-on-LAN (NAND `webhooks.json`), so a key press can drive Home
-Assistant, ioBroker, Node-RED, or any endpoint on the LAN. Preset, AUX
+Assistant, ioBroker, Node-RED, or any endpoint on the LAN. The overview of
+everything for a smart home is [`SMART-HOME.md`](./SMART-HOME.md). Preset, AUX
 and power come off the gabbo bus; Back, Forward, Thumbs up/down and
 Play/Pause come from the speaker's own key trace, which the agent reads
 out of the firmware's RAM-only syslog ring (`internal/boxlog`, see
@@ -540,7 +581,7 @@ firmware ports are stock. External reachability splits by chassis:
   them past the Bose stock firewall (`INPUT_ACCEPT_PORTS`, re-asserted
   while the agent runs).
 - **Whitelisted chassis (Portable `taigan`, ST20 `spotty` and `scm`,
-  scm ST30, Wave `lisa`, and sm2 boxes that carry the SMSC bridge)**:
+  scm ST30, scm Wave `lisa`, and some sm2 boxes that carry the SMSC bridge)**:
   the network chipset accepts inbound external TCP only to listeners
   owned by a Bose binary, so STR's own ports are **not** reachable from
   the LAN directly. STR installs an iptables PREROUTING `REDIRECT` that
@@ -553,10 +594,12 @@ firmware ports are stock. External reachability splits by chassis:
 | Port | Listener | Role | LAN reachable |
 |---|---|---|---|
 | 22 | sshd (Bose, started by STR) | **Opt-in.** `run.sh` (`ensure_sshd_running`) force-starts sshd only when the NAND marker `/mnt/nv/streborn/enable-ssh` is present. Otherwise SSH follows Bose's own gate: open while an STR stick with `remote_services` is inserted, closed on a stickless steady-state boot. The app reopens it for one session through the agent (`/api/agent/enable-ssh`, gone after the next reboot) or through the `:17000` unlock; the Settings switch (`/api/agent/ssh`) sets the NAND marker (see `THREAT-MODEL.md`). | LAN (only while enabled) |
-| 443 | STR marge HTTPS | TLS cloud stand-in for `streaming.bose.com` after the hosts redirect. Bound directly by the agent (`--listen-marge-tls :443` in `run.sh`). | loopback (firmware) |
+| 443 | STR marge HTTPS | TLS cloud stand-in for `streaming.bose.com` after the hosts redirect. Bound directly by the agent (`--listen-marge-tls :443` in `run.sh`). | Only the firmware needs it, over loopback. It listens on all interfaces, so on sm2 the speaker's own subnet reaches it too |
 | 3678 | go-librespot local API (started by STR) | The agent's `spotify.Manager` drives playback here (`/player/play`, shuffle, next, volume) and reads track events. | loopback |
-| 7000 | STSCertified (Bose) | TLS endpoint inside the firmware. Untouched. | internal |
-| 8080 | WebServer / gabbo (Bose) | The WebSocket bus, at `ws://127.0.0.1:8080/`: `gabbo` is the WebSocket **subprotocol**, not a path. STR connects as a client and only receives, it subscribes to nothing and sends nothing but protocol pings. The connection is kept genuinely persistent via ping/pong keepalive (a silent ~11 min client-side self-timeout was fixed in v0.9.21; see `FIRMWARE-NOTES.md`). | LAN, no login |
+| 7000 | AirPlay (Bose) | On speakers with AirPlay, announced as `_airplay._tcp` and `_raop._tcp`. Untouched. | LAN |
+| 8200 | Spotify Connect (Bose) | The speaker's own Spotify entry, without (STR) in its name. The port number was seen on one SoundTouch 300 ([#2549](https://github.com/JRpersonal/streborn/discussions/2549)). | LAN |
+| picked at each start | Spotify Connect (go-librespot) | The Spotify entry with (STR) in its name. The number is announced over mDNS (`_spotify-connect._tcp`). | LAN |
+| 8080 | WebServer / gabbo (Bose) | The WebSocket bus, at `ws://127.0.0.1:8080/`: `gabbo` is the WebSocket **subprotocol**, not a path. STR connects as a client and receives events. It sends only protocol pings and the balance of a stereo pair. The connection is kept genuinely persistent via ping/pong keepalive (a silent ~11 min client-side self-timeout was fixed in v0.9.21; see `FIRMWARE-NOTES.md`). | LAN, no login |
 | 8081 | STR BMX stub | Healthz-only placeholder for `content.api.bose.io`; the `/bmx/registry/v1/services` route is answered by marge via the hosts rewrite. | sm2: direct (INPUT ACCEPT) / whitelisted chassis: loopback |
 | 8090 | BoseApp (Bose) | REST: `/info`, `/now_playing`, `/presets`, `/select`, `/volume`, zones, ... STR reads and writes here. | LAN, no login |
 | 8091 | UPnP AVTransport (Bose) | STR sets the stream URL via SetURI; the speaker fetches and decodes. | LAN, no login |
@@ -564,7 +607,7 @@ firmware ports are stock. External reachability splits by chassis:
 | 8443 | _(nobody)_ | Flag default of `--listen-marge-tls` for a run off the speaker. `run.sh` passes `:443`, so nothing binds 8443 on a speaker; the number only remains in the ACCEPT/REDIRECT port lists. | none |
 | 8888 | STR webui + streamproxy | `/api/*` for the desktop app, the `/stream/<slot>` radio reverse proxy that survives CDN token expiry, and `/spotify/stream.ogg` (the raw Ogg the box pulls for Spotify). HLS playlists are converted to one continuous ADTS/MP3 stream; `/api/stream-status` reports upstream failures. | sm2: direct (INPUT ACCEPT) / whitelisted chassis: via :17008 REDIRECT |
 | 9080 | STR marge HTTP | Plain-HTTP marge listener and the spy log (`/__spy/log`). No rule in the boot path redirects the firmware's outbound :80 here any more; the firmware reaches marge over TLS on :443. | sm2: direct (INPUT ACCEPT) / whitelisted chassis: loopback |
-| 17000 | TAP command shell (Bose) | Stock telnet-style diagnostic shell (`envswitch`, `sys configuration`, `sys reboot`). The desktop app drives it for the stick-free SSH unlock during a network install and for uninstall/repair (`desktop-app/telnet_enable_ssh.go`, `internal/boxcli`). STR does not bind it. | LAN |
+| 17000 | TAP command shell (Bose) | Stock telnet-style diagnostic shell (`envswitch`, `sys configuration`, `sys reboot`). The desktop app drives it for the stick-free SSH unlock during a network install and for uninstall/repair (`desktop-app/telnet_enable_ssh.go`, `internal/boxcli`). STR does not bind it. | LAN, no login |
 | 17002 | STR BatteryMonitor fallback | **Portable only.** Bound when the Bose `BatteryMonitor` service is wedged, so BoseApp's battery client connects instead of connect-storming a dead port. This is the ~27 min reboot fix (v0.6.18); see [`FIRMWARE-NOTES.md`](./FIRMWARE-NOTES.md). | loopback (firmware) |
 | 17008 | SoftwareUpdate (Bose) | On whitelisted chassis (taigan, spotty, scm) this is STR's external entry point: the PREROUTING REDIRECT sends external :17008 to loopback :8888, which is how the desktop app reaches the agent. | external entry (whitelisted chassis) |
 | 40020 | scmmond (Bose) | System-control / battery-MCU manager that feeds `BatteryMonitor`. STR does not bind it. | internal |
@@ -598,11 +641,13 @@ proxy dials the station through `netutil.DialGuardSSRF`.
 
 ### On the desktop app host
 
-The desktop app listens on one port, and only during one flow: while it
+The desktop app opens one TCP port, and only during one flow: while it
 unlocks a speaker that holds no Bose account (factory reset), it binds
 `:19080` (the next free port up to `:19085`) and the speaker calls back into
 it (`desktop-app/telnet_bootstrap_marge.go`). The Windows firewall prompt
-belongs to this. Everything else is outbound.
+belongs to this. It also joins two multicast groups to hear announcements:
+mDNS (UDP 5353) and SSDP (UDP 1900, `dlna/announce.go`). Everything else is
+outbound.
 
 ## Communication flows
 
@@ -639,18 +684,30 @@ sequenceDiagram
   participant RB as radio-browser.info
   participant SP as STR streamproxy
   participant Spk as Bose firmware
+  participant CDN as Radio station
   User->>App: Type query "1live"
   App->>RB: HTTPS GET /stations/search (app-side, direct)
   RB-->>App: JSON, ranked by votes
   User->>App: Click play
-  App->>Agent: POST /api/play {url, name, icon}
-  Agent->>Spk: SetURI on :8091 with<br/>http://127.0.0.1:8888/stream/raw?u=<b64>
+  App->>Agent: POST /api/play {url, title, icon, codec}
+  Agent->>Spk: POST :8090/select, the station as the speaker's own<br/>LOCAL_INTERNET_RADIO item
+  Spk->>Agent: asks for the station document
+  Agent-->>Spk: stream address on 127.0.0.1:8888
   Spk->>SP: GET /stream/raw?u=<b64>
-  SP->>UpstreamCDN: Follow redirects, stream bytes
-  UpstreamCDN-->>SP: audio/mpeg
-  SP-->>Spk: audio/mpeg<br/>(reconnect on EOF without dropping the box's TCP)
-  Spk-->>User: Audio out
+  SP->>CDN: follow redirects, open the stream
+  CDN-->>SP: audio
+  SP-->>Spk: audio<br/>(a dropped connection is opened again, the speaker does not notice)
+  Spk-->>User: Sound
+  opt the speaker refuses the item
+    Agent->>Spk: SetURI and Play on :8091 with the same stream address
+  end
 ```
+
+**Stop and Pause while a station loads.** The firmware accepts a stop key
+during that time and ignores it. So the agent watches the speaker for up to
+20 seconds after a stop or pause and sends the key again once the station
+plays. Anything newer ends the watch, such as another play, another source or
+switching off (`internal/webui/stopfollow.go`).
 
 The streamproxy on `:8888` is the load-bearing mechanism: the speaker
 sees a stable `http://127.0.0.1:8888/stream/<slot>` URL forever, while
@@ -678,23 +735,26 @@ sequenceDiagram
   participant User
   participant Spk as Bose firmware
   participant WS as gabbo bus, ws://127.0.0.1:8080/
-  participant Agent as STR boxws hook
+  participant Agent as STR agent
   participant SP as STR streamproxy
-  User->>Spk: Press preset 2
-  Spk->>WS: <updates><nowSelectionUpdated><preset id="2">...
-  WS-->>Agent: XML frame
-  Agent->>Agent: parse, slot=2,<br/>read presets.json
-  Agent->>Spk: AVTransport SetURI on :8091<br/>http://127.0.0.1:8888/stream/2
+  User->>Spk: Press key 2
+  Spk->>Agent: asks for the station stored on the key
+  Agent-->>Spk: stream address on 127.0.0.1:8888/stream/2
   Spk->>SP: GET /stream/2
-  SP-->>Spk: audio bytes
-  Spk-->>User: Plays slot 2
+  SP-->>Spk: audio
+  Spk-->>User: Plays key 2
+  Spk->>WS: nowSelectionUpdated, preset id 2
+  WS-->>Agent: the event, slot 2
+  opt the key could not be stored as a station
+    Agent->>Spk: SetURI and Play on :8091 with /stream/2
+  end
 ```
 
-The diagram shows the fallback. STR keeps twelve presets. Slots 1 to 6 are
-the speaker's own keys, stored on the box as `LOCAL_INTERNET_RADIO` items
-whose station document the agent serves, so the firmware starts its own key
-and then pulls `/stream/<slot>`; the UPnP `SetURI` push above is what happens
-when the box does not register that source (`cmd/agent/nativepresets.go`).
+STR keeps twelve presets. Slots 1 to 6 are the speaker's own keys, stored on
+the speaker as `LOCAL_INTERNET_RADIO` items whose station document the agent
+serves (`/core02/.../orion/station` on `:8888`), so the firmware starts its own
+key. When the speaker does not register that source, the agent starts the key
+itself over UPnP (`cmd/agent/nativepresets.go`).
 Slots 7 to 12 live only in STR's store: a double press of key n plays slot
 6+n (`cmd/agent/doublepress.go`), and tap-then-hold saves what played onto it
 (`cmd/agent/tapholdsave.go`). Holding a key is read from the firmware's key
@@ -710,7 +770,7 @@ locally and points the box at its Ogg output.
 ```mermaid
 sequenceDiagram
   participant User
-  participant Agent as STR boxws hook
+  participant Agent as STR agent
   participant GLR as go-librespot :3678
   participant SP as STR /spotify/stream.ogg
   participant Spk as Bose UPnP :8091
@@ -752,14 +812,35 @@ Key points and their rationale:
   account's audio during the gap and can wedge. The clean fix is native
   multi-account in go-librespot (fork issue #1); tracked separately.
 
+### 3c. Groups
+
+```mermaid
+sequenceDiagram
+  participant App as App, phone page or hub
+  participant Agent as Agent of the main speaker
+  participant Main as Bose firmware, main speaker
+  participant Member as Another speaker
+  App->>Agent: POST /api/box/zone with all members
+  alt native group, the normal way
+    Agent->>Main: POST :8090/setZone
+    Main->>Member: the firmware joins the speakers and keeps them in sync
+  else mirror group, only when the request asks for it
+    Agent->>Member: SetURI and Play on :8091 with the main speaker's stream
+    Member->>Agent: fetches the stream on :17008
+  end
+```
+
+The firmware joins speakers only inside one network, so all speakers of a group
+belong in the same subnet (see [`VLAN-SETUP.md`](./VLAN-SETUP.md)).
+
 ### 4. Marge: local cloud stand-in
 
 ```mermaid
 sequenceDiagram
-  participant Spk as Bose STSCertified
+  participant Spk as Bose firmware
   participant Hosts as /etc/hosts (bind mount)
   participant Marge as STR marge stub
-  Note over Hosts: streaming.bose.com -> 127.0.0.1<br/>*.api.bose.io -> 127.0.0.1<br/>TuneIn partner -> 127.0.0.1
+  Note over Hosts: streaming.bose.com -> 127.0.0.1<br/>content.api.bose.io -> 127.0.0.1<br/>TuneIn partner -> 127.0.0.1
   Spk->>Hosts: resolve streaming.bose.com
   Hosts-->>Spk: 127.0.0.1
   Spk->>Marge: TLS connect :443<br/>(STR CA installed in box trust store)
@@ -898,8 +979,30 @@ Only runs of the same app version, and only for a day.
 
 Build-stamp coupling is critical: the desktop app and the embedded
 ARM agent must come from the same release pipeline run, or the
-version check loops. See the build-stamp-sync memory and
+version check loops. See the
 `Makefile` `wails-build`, which produces both from one checkout.
+
+### 6b. A speaker updates itself from the phone page
+
+```mermaid
+sequenceDiagram
+  participant Phone as Phone page
+  participant Agent as Agent on the speaker
+  participant GH as GitHub Releases
+  Phone->>Agent: check, by itself at most once a day per phone
+  Agent->>GH: GET update.json and its signature
+  Agent->>Agent: signature valid and version newer?
+  Agent-->>Phone: a newer STR is out
+  Note over Phone: one line on the Listen tab, nothing is installed yet
+  Phone->>Agent: install, after a tap and a confirmation
+  Agent->>GH: download the agent
+  Agent->>Agent: size and SHA-256 as signed? then install and restart
+  Agent->>GH: after the restart, the Spotify engine where it has to come back
+```
+
+The page speaks only for the speaker it is open on. "Update all speakers" does
+the same on one speaker after the other. Only a release signed with STR's key
+installs, and only a newer one. Details: [`SELF-UPDATE.md`](./SELF-UPDATE.md).
 
 ### 7. Desktop app auto-update check
 
@@ -980,7 +1083,7 @@ time and never an address from the request.
 | Station homepages (the homepage host radio-browser lists for a station), only for stations you play or keep on a key | Desktop app (Go, `ResolveStationLogo` with `allowHomepage`: preset key tiles, key stickers, Recently played), and the speaker agent when a radio key is saved and for the phone remote's keys (`/art?home=`) | Optional, cosmetic. Never for a search result, a browse list or a favorites list: a station you have not played is not asked (the station sees your address anyway once its stream plays); those tiles use the radio-browser favicon, the homepage `/favicon.ico`, DuckDuckGo and the monogram. For a station you play or keep, STR tries the station's own logos first: it reads the head of the station's homepage (`https://<homepage host>/`, at most 256 KB, stopping at `</head>`) for the large icon it declares (`apple-touch-icon`, a `rel="icon"` of 120 px or more, or the web app manifest's icon) and fetches that icon to check it is an image of at least 120 px. Only the homepage host is asked, never a stream host, never a shared or dynamic-DNS host, an IP address or a LAN name; HTTPS only. Answers are cached per host (desktop: for the app run; agent: a day). The agent fetches through its public-only dialer (no address inside the user's network). Nothing but a plain page request is sent. `stationicon/`. |
 | Favicon service (`icons.duckduckgo.com`) | Desktop app webview, and the phone remote through the speaker agent's `/art` proxy, only when a station tile has no usable logo of its own (after the homepage's declared icon, the radio-browser favicon and the homepage `/favicon.ico`) | Optional, cosmetic. The browser requests a `<domain>.ico` URL to fetch a station's logo. Only the radio station's own public domain is sent, never user data. When DuckDuckGo also has nothing, the fallback is a locally generated letter monogram (a `data:` URI, no network). Google's favicon service is deliberately not used (data mining). The phone remote (the page the speaker serves) asks the same hosts in the same order as the desktop app (#1467), but its DuckDuckGo lookups go through the agent's `/art` proxy, so the request leaves from the SPEAKER: still only the station's public domain, and never a LAN host (IP addresses, single-label and `.local` names are never looked up; `internal/webui/stationart.go`, `presetLogoHosts` in `internal/webui/assets/index.html`). The station's own logo and its homepage `/favicon.ico` are fetched by the phone's browser directly. See the logo cascade in `desktop-app/frontend/src/logos.js`; the order everywhere is: homepage's declared icon, radio-browser favicon, homepage `/favicon.ico`, DuckDuckGo, local monogram. |
 
-Bose's own cloud endpoints (`streaming.bose.com`, `*.api.bose.io`,
+Bose's own cloud endpoints (`streaming.bose.com`, `content.api.bose.io`,
 TuneIn partner URL) are **redirected to localhost** by `/etc/hosts`
 and answered by marge. No outbound traffic is needed there.
 
@@ -991,7 +1094,7 @@ the app. The complete picture of what talks to what:
 
 | Component | Talks to | What is sent |
 |---|---|---|
-| Speaker (agent + firmware) | **Never** the Bose cloud | STR redirects the Bose cloud hostnames to localhost and answers them itself (marge). The speaker reaches the LAN, the upstream radio CDN (audio, proxied), station logo hosts, station homepages (the page head, for the icon the station declares, for stations you keep on a key) and `icons.duckduckgo.com` through its `/art` proxy and preset save (the logo on its own display and the phone remote's key logos; a station's public domain only, never a LAN host), and, only when the user enables them, Spotify access points (go-librespot) and the user's own configured webhook URLs. Radio search/metadata is no longer fetched by the speaker; the desktop app queries radio-browser.info directly (app-first). |
+| Speaker (agent + firmware) | Not the Bose cloud it depended on | STR redirects those Bose hostnames to localhost and answers them itself (marge). Two names stay at real DNS, see below the table. The speaker reaches the LAN, the upstream radio CDN (audio, proxied), station logo hosts, station homepages (the page head, for the icon the station declares, for stations you keep on a key) and `icons.duckduckgo.com` through its `/art` proxy and preset save (the logo on its own display and the phone remote's key logos; a station's public domain only, never a LAN host), Google's speech service for an announcement given as text (only the text is sent), and, only when the user enables them, Spotify access points (go-librespot) and the user's own configured webhook URLs. Radio search/metadata is no longer fetched by the speaker; the desktop app queries radio-browser.info directly (app-first). |
 | Desktop app | `st-reborn.de` update-check, once at startup and once after downloading an app update (`ev=update-download`, `to=<new version>`, `via=app` or `winget`), so updates and first installs can be counted apart | Running version, build stamp, OS, CPU arch, UI locale, for the update also the new version. No account, no device ID, no personal data. Opt-out: `STR_NO_UPDATE_CHECK=1`. The Wishes tab downloads `st-reborn.de/ideas.json` (titles already translated at the website build); nothing is sent with it. Radio search runs in the app (direct to radio-browser.info); only the audio CDN stream flows through the speaker agent. |
 | Desktop app | Station homepages, for stations you play or keep on a key | The head of a station's homepage, to find the large icon the station declares (tried before any other logo on a key or a Recently-played entry, never for search or browse results). A plain page request to the station's own public homepage host; nothing else is sent. |
 | Desktop app webview | `icons.duckduckgo.com` | Only a radio station's own domain, to fetch its logo when the station ships no usable artwork. No user data, no account, no identifier. When DuckDuckGo also has nothing, a local letter monogram is drawn with no network call. Google's favicon service was deliberately not used. |
