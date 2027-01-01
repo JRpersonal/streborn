@@ -1220,10 +1220,16 @@ html:not(.ui2) .zone-card-name { padding-inline-end: 16px; }
 .box-group-c2 { --bg-color: var(--group-c2); }
 .box-group-c3 { --bg-color: var(--group-c3); }
 .box-group-c4 { --bg-color: var(--group-c4); }
+/* The crown of a main speaker, wherever it stands: larger than the text beside
+   it, or its points run together (#2796). */
+.box-group-master svg,
+.ui2-spk-main svg,
+.zone-card.master .zone-card-tick svg { width: calc(1em + 3px); height: calc(1em + 3px); }
 /* Crown on the group's master speaker pill. */
 .box-group-master { color: var(--brand); margin-inline-end: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; }
-/* "permanent" chip on a group frame: this group re-forms by itself. */
-.box-group-perm { font-size: 10px; font-weight: 600; margin-left: 6px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--bg-color, var(--c-border-2)); color: var(--bg-color, var(--c-muted)); white-space: nowrap; }
+/* "permanent" on a group frame: this group re-forms by itself. Quiet words with
+   the lock, no outline and no colour: it is not a button (#2796). */
+.box-group-perm { font-size: 11px; font-weight: 600; margin-inline-start: 6px; color: var(--c-muted); white-space: nowrap; }
 /* Group name header on the multiroom frame — full width so the pills wrap
    below it; coloured to match the frame so the zone is obvious at a glance. */
 /* No opacity here. Blending the caption 10% into the surface cost about half a
@@ -3681,7 +3687,7 @@ html.a11y-light .setup-ap-push-warn span { color: #3b3317; }
 .zone-permanent-card input[type="checkbox"] { margin-top: 2px; flex: 0 0 auto; width: 17px; height: 17px; cursor: pointer; }
 .zone-permanent-body { display: flex; flex-direction: column; gap: 3px; }
 .zone-permanent-title { font-weight: 600; display: flex; align-items: center; gap: 7px; }
-.zone-permanent-icon { font-size: 15px; }
+.zone-permanent-icon { font-size: 15px; color: var(--c-muted); }
 
 /* Live groups and stereo pairs, framed in the same colours the Music-tab
    speaker picker uses (.box-group / .box-group-cN), so an existing group reads

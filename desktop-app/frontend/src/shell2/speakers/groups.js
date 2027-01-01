@@ -50,7 +50,7 @@
 // and nothing touches the DOM at import: main.js imports this before the
 // views exist.
 
-import { PIN_ICON } from '../../glyphs.js';
+import { LOCK_ICON } from '../../glyphs.js';
 import { state } from '../../state.js';
 import { t } from '../../i18n/index.js';
 import { escapeAttr, escapeHtml, getBoxLabel } from '../../utils.js';
@@ -189,7 +189,8 @@ function pageHTML() {
     + '</div>';
 }
 
-// A fixed group's pill carries the pin in place of the dot.
+// "Fixed group" says what the group is: the lock in place of the dot, and no
+// outline (u-pill--plain).
 function pillHTML(kind, key, mark = '<span class="u-pill-dot" aria-hidden="true"></span>') {
   return `<span class="u-pill u-pill--${kind}">${mark}${escapeHtml(t(key))}</span>`;
 }
@@ -274,7 +275,7 @@ function arrange(root) {
       const g = kind === 'stored' ? stored.find((s) => s.masterKey === mk) : null;
       const mb = g ? g.masterBox : masterBoxForKey(mk, zl, boxes);
       const name = mb ? nameOf(mb) : t('multiroom.groupLabelPrefix');
-      const pills = (perm ? pillHTML('accent', 'ui2.speakers.groups.pillFixed', PIN_ICON) : '')
+      const pills = (perm ? pillHTML('plain', 'ui2.speakers.groups.pillFixed', LOCK_ICON) : '')
         + (kind === 'stored' ? pillHTML('muted', 'ui2.speakers.groups.pillSaved') : pillHTML('ok', 'ui2.speakers.groups.pillNow'));
       const note = fr.querySelector('.zone-frame-note');
       sec = perm ? 'fixed' : 'now';

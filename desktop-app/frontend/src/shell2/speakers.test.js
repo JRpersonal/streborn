@@ -1,7 +1,7 @@
 // The UI 2.0 sidebar speaker list (#1284): one row per speaker, the playing
 // group pinned, "+" and "-" exactly where the group edit would act.
 import { describe, it, expect } from 'vitest';
-import { PIN_ICON } from '../glyphs.js';
+import { LOCK_ICON } from '../glyphs.js';
 import { readFileSync } from 'node:fs';
 import { actionLabel, pairIconShown, rovingIndex, rowNameShown, sidebarHTML, sidebarModel, sidebarSignature, speakerRowLabel } from './speakers.js';
 import { groupMemberBoxes, stereoPairsOf } from '../groups.js';
@@ -416,7 +416,7 @@ describe('sidebar speaker markup', () => {
     expect(sidebarSignature({ ...fixed, pinned: noStar(fixed.pinned) })).not.toBe(sidebarSignature(temp));
     expect(fixed.headingKey).toBe(temp.headingKey);
     expect(sidebarSignature(fixed)).not.toBe(sidebarSignature(temp));
-    expect(sidebarHTML(fixed)).toContain(`<li class="ui2-spk-fixed">${PIN_ICON} ${en['ui2.speakers.groups.pillFixed']}</li>`);
+    expect(sidebarHTML(fixed)).toContain(`<li class="ui2-spk-fixed">${LOCK_ICON} ${en['ui2.speakers.groups.pillFixed']}</li>`);
     expect(sidebarHTML(temp)).not.toContain('ui2-spk-fixed');
     // Every model field sidebarHTML reads is in the signature.
     const base = sidebarSignature(temp);

@@ -11,6 +11,10 @@
 // button is left out too. A key's "Blocked" badge has its own tooltip
 // (keyblocktip.js).
 //
+// A mark that is only a drawing (data-tap-tip, the crown of a main speaker)
+// shows its title on a tap too: a finger has no hover (#2796). The mark is no
+// button, so the tap does what it does anywhere else on that spot.
+//
 // The box is aria-hidden: a screen reader reads the title from the control.
 //
 // Runtime only: wireFocusTips touches the DOM when called, once.
@@ -74,6 +78,11 @@ export function wireFocusTips() {
   document.addEventListener('focusout', () => { if (shownFor) hideFocusTip(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && shownFor) hideFocusTip(); }, true);
   document.addEventListener('pointerdown', () => { if (shownFor) hideFocusTip(); }, true);
+  // A mouse has the browser's own tooltip on the mark.
+  document.addEventListener('click', (e) => {
+    const mark = e.pointerType !== 'mouse' && e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-tap-tip]') : null;
+    if (mark) showFocusTip(mark);
+  });
   // Tab scrolls the control into view first and focuses it after, so a scroll
   // that moves the control away from its tooltip closes it.
   window.addEventListener('scroll', () => {

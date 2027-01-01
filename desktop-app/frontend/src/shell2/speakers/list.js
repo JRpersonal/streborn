@@ -47,7 +47,7 @@
 // the DOM work happens only inside renderSpeakerList, never at import (main.js
 // imports this before the view containers exist).
 
-import { PIN_ICON } from '../../glyphs.js';
+import { LOCK_ICON } from '../../glyphs.js';
 import { getLocale, t } from '../../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../../utils.js';
 import { roomItems } from '../rooms.js';
@@ -81,7 +81,7 @@ export const LIST_PILL_ORDER = Object.freeze([
 // The two pills only the list draws; the others are pill.js's own.
 const LIST_PILLS = Object.freeze({
   updateReady: { key: 'ui2.speakers.list.pill.updateReady', tone: 'accent' },
-  fixedGroup: { key: 'ui2.speakers.list.pill.fixedGroup', tone: 'muted', mark: PIN_ICON },
+  fixedGroup: { key: 'ui2.speakers.list.pill.fixedGroup', tone: 'plain', mark: LOCK_ICON },
 });
 
 const FLAG_OF = Object.freeze({
