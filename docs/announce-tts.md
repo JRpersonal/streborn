@@ -174,8 +174,15 @@ privacy simply do not use announcements.
 
 - Longer text has been less reliable than short text on some boxes (#125); the
   200-character cap keeps announcements in safe territory while that is improved.
-- `url` may be used instead of `text` to play any reachable audio file (http, or
-  https which the agent fetches and re-serves) as the announcement.
+- `url` may be used instead of `text` to play an audio file (http, or https
+  which the agent fetches and re-serves) as the announcement. It may live on
+  any other device in the LAN or on the internet, not on the speaker itself
+  (its own music stick excepted), and has to be audio: a web page, XML, JSON or
+  a picture is refused (`internal/webui/announce_source.go`). A server that
+  names no type, or `application/octet-stream`, is fine: the first bytes and
+  then the file name decide.
+- The request has to come straight from the speaker's own network; one that
+  passed a reverse proxy is answered `403`.
 - `"group":true` plays the announcement on every speaker of the group (#2007).
   The speaker that takes the request fetches the clip once and hands the bytes
   to the others through `POST /api/announce/clip`; a speaker that already plays

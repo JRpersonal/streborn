@@ -1366,6 +1366,9 @@ type Server struct {
 	announceMu    sync.Mutex
 	announceAudio []byte
 	announceMime  string
+	// announceHTTP replaces announceFetchClient in tests: the real one refuses
+	// loopback, and a test server is loopback. nil in production.
+	announceHTTP *http.Client
 
 	// spotifyAPIPlay is the last Spotify start of POST /api/spotify/play and
 	// how it ended, for its GET (spotifyplay_http.go).
