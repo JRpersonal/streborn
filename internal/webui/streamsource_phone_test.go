@@ -197,7 +197,7 @@ function setPlayIcon(b) { b.className += ' play-ic'; b.title = T.play; }
 function stationBtns(row) { var g = document.createElement('span'); g.className = 'sbtns'; row.appendChild(g); return g; }
 function findFail() { return T.cantStart; }
 function playRefusal() { return ''; }
-var tabs = [], postPlays = [], nowTexts = [], refreshes = 0;
+var tabs = [], postPlays = [], nowTexts = [], refreshes = 0, rowLast = null;
 function showTab(n) { tabs.push(n); }
 function showListen() { showTab('Play'); }
 function startLock(key, play) { return play(); }

@@ -6928,10 +6928,17 @@ function showPairFollowerNotice(d) {
 // postPlay sends one play request and reads the answer the way api() cannot:
 // ok when it started, handled when the refusal was already shown to the user
 // (the stereo follower notice), so the caller shows its own message only for
-// everything else.
+// everything else. handled is also the answer of a start the user has since
+// replaced with another one (rowLast): it writes nothing over the newer one.
+// Should it play all the same, the speaker's own status says so.
 async function postPlay(path, body) {
   rowNoteClear();
+  var run = rowLast;
   var r = await apiDetail(path, 'POST', body);
+  if (rowLast !== run) {
+    if (r.ok) { forgetStationPlay(); setTimeout(refreshStatus, 1500); }
+    return { ok: false, handled: true, late: true, status: r.status, data: r.data };
+  }
   if (r.ok) return { ok: true, handled: false, status: r.status, data: r.data };
   if (r.status === 409 && isPairFollowerRefusal(r.data)) {
     showPairFollowerNotice(r.data);
@@ -6946,10 +6953,13 @@ async function postPlay(path, body) {
 
 async function playSlot(n, tile, name) {
   rowNoteClear();
+  // A tapped key is the newest start; a Spotify row already is (startLock).
+  if (tile) { rowStarts = {}; rowLast = {}; }
+  var run = rowLast;
   setLit(n);
   hideMoveOffer();
   setNow((name ? T.starting + ' ' + name : T.starting), T.pleaseWait);
-  pendingStart = { slot: n, until: Date.now() + PENDING_START_MS };
+  var pend = pendingStart = { slot: n, until: Date.now() + PENDING_START_MS };
   forgetStationPlay();
   var res = await apiDetail('/api/play/' + n, 'POST');
   if (res.ok) {
@@ -6958,6 +6968,9 @@ async function playSlot(n, tile, name) {
     [1200, 3000, 6000, 10000, 15000, PENDING_START_MS + 1000].forEach(function(ms){
       setTimeout(refreshStatus, ms);
     });
+  } else if (rowLast !== run) {
+    // Something else was started since: only this key's own frame goes.
+    if (pendingStart === pend) { clearPendingStart(); setLit(0); }
   } else if (res.status === 409 && isPairFollowerRefusal(res.data)) {
     clearPendingStart();
     showPairFollowerNotice(res.data);
@@ -11055,7 +11068,7 @@ async function startPandora(st, btn, say) {
     setNow(T.starting + ' ' + name, T.pleaseWait);
     setTimeout(refreshStatus, 1500);
     setTimeout(refreshStatus, 3500);
-  } else if (!isPairFollowerRefusal(res.data)) {
+  } else if (!res.late && !isPairFollowerRefusal(res.data)) {
     // That refusal opens the Listen tab with its own card; a broken pair's
     // card stands there too, out of sight from a list on the Find tab.
     say(res.handled ? T.pairBroken : findFail(res));
@@ -11216,8 +11229,10 @@ async function sxmPlay(idx, btn) {
   var url = sxmSavedURL();
   if (!st || !url) return;
   press(btn);
+  var run = rowLast;
   var r = await apiDetail('/api/streamsource/playback?url=' + encodeURIComponent(url)
     + '&id=' + encodeURIComponent(st.id) + '&type=' + encodeURIComponent(st.stream_type || 'audio'), 'GET', null, 12000);
+  if (rowLast !== run) return; // something else was started since
   if (!r || !r.ok || !r.data || !r.data.streamURL) {
     sxmMsg((r && r.data && playRefusal(r.data)) || T.cantStart, true);
     return;
@@ -11972,7 +11987,7 @@ function wireAlarmSkip(root) {
         var kept = list.filter(function(d) { return d < from || d > to; });
         if (kept.length === list.length) return false;
         doc.skipDates = kept;
-      }).then(function(){ settle(root); }); // the next day may stand here now
+      }).then(function(){ settle(document.getElementById('panelPlay')); }); // something else may stand here now
     });
   });
 }
@@ -14348,7 +14363,7 @@ async function ssRowAction(act, x, btn) {
   if (act === 'remove') {
     ssData.songs = ssData.songs.filter(function(y){ return y.id !== x.id; });
     renderSavedSongs(); ssPaintThumbs();
-    settle(document.getElementById('savedSongsCard'));
+    settle(document.getElementById('panelPlay'));
     var ok = await fetch('/api/saved-songs?id=' + encodeURIComponent(x.id), { method: 'DELETE' }).then(function(r){ return r.ok; }, function(){ return false; });
     if (!ok) { ssStatus(escapeHtml(fmt(T.ssFailed, { error: '' }))); loadSavedSongs(); return; }
     if (ssUndoTimer) clearTimeout(ssUndoTimer);
@@ -14608,28 +14623,29 @@ function rowName(text, play, key) {
 // second tap that comes after a quick answer; the 30 s free an entry whose
 // answer never comes. The lock is kept under the key, not on the button: a list
 // drawn again meanwhile has new buttons.
-// Another entry stays free: a wrong tap is corrected at once. From then on a row
-// tapped before says no more that it failed.
+// Another entry stays free: a wrong tap is corrected at once. Only the newest
+// start is locked, so going back to an earlier entry starts that one again.
+// rowLast is the newest start; an older one's answer no longer shows (postPlay).
 // startOnce is that for a Recently played or Pandora row: its play gets the
 // button and say(text), which writes into the station's row.
 var rowStarts = {}, rowLast = null, rowNoteEl = null;
 async function startOnce(btn, play, key) {
   if (rowStarts[key]) return;
-  var run = {};
   var row = btn.closest('.station'), list = row.parentNode, same = sameView(row);
   var say = function(text){
-    if (rowLast !== run) return;
     var now = Array.prototype.filter.call(list.querySelectorAll('.rec-play'), function(b){ return b.dataset.start === key; })[0];
     rowNote(now ? now.closest('.station') : row, text, same);
   };
-  await startLock(key, function(){ return play(btn, say); }, run);
+  await startLock(key, function(){ return play(btn, say); });
 }
-async function startLock(key, play, run) {
+async function startLock(key, play) {
   if (rowStarts[key]) return;
-  rowStarts[key] = rowLast = run || {};
+  var run = rowLast = {};
+  rowStarts = {};
+  rowStarts[key] = run;
   var after = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
   try { await Promise.all([Promise.race([play(), after(30000)]), after(600)]); }
-  finally { delete rowStarts[key]; }
+  finally { if (rowStarts[key] === run) delete rowStarts[key]; }
 }
 // rowNote says in the tapped row why it did not start, scrolled clear of the
 // tab bar when the user still looks at that place. The message line at the top
@@ -14807,8 +14823,9 @@ async function deleteRecent(e, btn) {
     return;
   }
   await loadRecent();
-  // The next row has moved up to where this one was.
-  settle(document.getElementById('recentCard'));
+  // The next row has moved up to where this one was, after the last one the
+  // next card.
+  settle(document.getElementById('panelPlay'));
 }
 // renderRecentFoot paints the "clear the list" control under the rows. The
 // confirmation is inline (two buttons in place of one), never a browser

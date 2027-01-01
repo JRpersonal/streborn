@@ -33,7 +33,7 @@ function load({ answer, origin = { protocol: 'http:', port: '8080' } }) {
   const shown = [];
   const notices = [];
   const fns = new Function('rowNoteClear', 'apiDetail', 'showPairFollowerNotice', 'showPlayNotice', 'location', 'T',
-    `${src}; return { isPairFollowerRefusal, pairMasterLink, postPlay, playRefusal };`)(
+    `var rowLast = null; ${src}; return { isPairFollowerRefusal, pairMasterLink, postPlay, playRefusal };`)(
     () => {},
     async () => answer,
     (d) => shown.push(d),
