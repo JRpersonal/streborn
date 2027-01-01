@@ -9474,7 +9474,7 @@ async function loadZone() {
   // the group hangs off, and "play here" on a follower's page read as if a
   // play there would form it (Jens, 2026-09-07).
   if (z.permanent && !zone.stereo) {
-    if (sum && zone.master) sum.textContent += ' ' + fmt(T.permGrpSum, { master: zone.masterName || lastBoxName || '' });
+    if (sum && zone.master) sum.textContent += ' \u00b7 ' + fmt(T.permGrpSum, { master: zone.masterName || lastBoxName || '' });
   }
   var lblUn = document.getElementById('lblUngroup');
   if (lblUn) lblUn.textContent = zone.stereo ? T.unpair : T.ungroup;
@@ -9487,7 +9487,7 @@ async function loadZone() {
   var btn = document.getElementById('btnUngroup');
   if (btn) {
     btn.style.display = zone.master ? '' : 'none';
-    if (!zone.master && sum) sum.textContent += ' ' + fmt(T.grpFollow, { name: zone.masterName });
+    if (!zone.master && sum) sum.textContent += ' \u00b7 ' + fmt(T.grpFollow, { name: zone.masterName });
   }
   // Settle the scope BEFORE the slider adopts the group level. On the first
   // read after the page opens the scope is still 'one' (nothing was known to
