@@ -23,6 +23,7 @@ import ja from './bundles/ja.json';
 import uk from './bundles/uk.json';
 import nl from './bundles/nl.json';
 import pl from './bundles/pl.json';
+import cs from './bundles/cs.json';
 import lt from './bundles/lt.json';
 import lv from './bundles/lv.json';
 import tr from './bundles/tr.json';
@@ -44,7 +45,7 @@ import { getUi2Preview } from '../uipreview.js';
 // display falls back to English (deliberately NOT Russian). See
 // project_bose_language_enum.
 const BUNDLES = {
-  en, de, fr, es, it, ja, uk, nl, pl, lt, lv, tr, ar,
+  en, de, fr, es, it, ja, uk, nl, pl, cs, lt, lv, tr, ar,
   'zh-Hant': zhHant, 'zh-Hans': zhHans, 'pt-BR': ptBR,
   sv, da, nb, fi,
 };
@@ -67,7 +68,7 @@ function applyDirection(code) {
 }
 
 // The language picker renders in this order: alphabetical by each
-// language's own endonym (Deutsch, English, ..., Latviešu, Lietuvių,
+// language's own endonym (Čeština, Deutsch, English, ..., Latviešu, Lietuvių,
 // ..., Türkçe, Українська, 日本語). localeCompare's default Unicode
 // collation puts Latin first, then Cyrillic, then CJK, which matches.
 export const AVAILABLE_LOCALES = Object.freeze(

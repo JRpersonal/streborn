@@ -695,6 +695,8 @@ func (a *agent) buildMarge() error {
 	// the log could only say the process was gone. See crashforensics.go.
 	noteAgentStart(bootReason, logger)
 	webui.RegisterDebugSection("last_exit", lastExitSnapshot)
+	// What holds the memory now and what held it on the way down (memuse.go).
+	webui.RegisterDebugSection("memory_use", memUseSnapshot)
 	// STR's own splash on the Portable's OLED after an install, an update or
 	// a box boot (internal/oled; a no-op on every other panel and when the
 	// user switched it off). Decided here because the OTA marker is consumed
@@ -1482,6 +1484,7 @@ func (a *agent) buildBoxLink() error {
 		showDisplayMessage: webuiSrv.ShowKeyMessage,
 		noteBoxHealthy:     webuiSrv.NoteBoxHealthy,
 		appStoppedSince:    webuiSrv.AppStoppedSince,
+		switchedOffSince:   webuiSrv.SwitchedOffSince,
 		// A Spotify key the speaker refused counts toward the restart hint
 		// (#2451).
 		noteSpeakerRefusal: webuiSrv.NoteSpeakerRefusedStream,
@@ -1571,7 +1574,7 @@ func (a *agent) buildBoxLink() error {
 		playSlotFn: webuiSrv.PlaySlotForKey,
 		// A key press arms the watch for the speaker's own Bose Spotify
 		// grabbing the speaker straight back (nativespotifyguard.go).
-		noteKeyPress: webuiSrv.NoteKeyPress,
+		noteKeyPress: webuiSrv.NoteKeyPressAt,
 		// What a Spotify key press ended with, for the apps (#2318).
 		noteSpotifyKeyOutcome: webuiSrv.NoteSpotifyKeyOutcome,
 		noteSpotifyKeyNoLogin: webuiSrv.NoteSpotifyKeyNoLogin,
@@ -1751,6 +1754,11 @@ func (a *agent) buildBoxLink() error {
 	// Where the trace names the volume key, that is what proves a person
 	// pressed it; a trace that stopped proves nothing either way.
 	webuiSrv.SetVolumeKeyTraceHealthyFn(keyTrace.Healthy)
+	// A soundbar the TV wakes and that goes back to the radio by itself is put
+	// back on the TV only when nobody pressed a key (webui/tvwake.go).
+	webuiSrv.SetKeySinceFn(keyTrace.KeySince)
+	webuiSrv.SetActivitySinceFn(wsClient.UserActivitySince)
+	webuiSrv.SetTVReturnHook(wsHandler.firstPress.cancel)
 	webui.RegisterDebugSection("group_volume_follow", func() any { return webuiSrv.GroupVolumeFollowSnapshot() })
 	// The per-station volume offsets the speaker learned, read-only.
 	webui.RegisterDebugSection("station_volume", func() any { return webuiSrv.StationVolumeSnapshot() })
@@ -1829,8 +1837,8 @@ func (a *agent) buildBoxLink() error {
 		save:    webuiSrv.SaveSnapshot,
 		play:    wsHandler.playTapHoldSlot,
 		grouped: wsHandler.group.grouped,
-		tracePresses: func(key int, since time.Time) int {
-			return keyTrace.PhysicalPressesSince(fmt.Sprintf("PRESET_%d", key), since)
+		tracePresses: func(key int, since, until time.Time) int {
+			return keyTrace.PhysicalPressesBetween(fmt.Sprintf("PRESET_%d", key), since, until)
 		},
 		loading: wsHandler.keyRecallLoading,
 	}
@@ -1894,6 +1902,10 @@ func (a *agent) buildBoxLink() error {
 	// arrives with the key stamp the standby classifier reads); the ring's
 	// copy waits for it and only goes through when the bus stays silent.
 	wsHandler.busLive = wsClient.Connected
+	// A hold is judged only once the frames that came in with it are handled:
+	// the tap before it may still wait behind a slow one (holdframes.go).
+	holdSave.framesWaiting = wsClient.FramesWaiting
+	holdSave.userPlayedSince = webuiSrv.UserPlayedSince
 	// A wake the ring logs while the bus has had the speaker on all along
 	// is not a power-on (a CineMate's display waking for STR's radio).
 	wsHandler.busAwakeFor = wsClient.AwakeFor

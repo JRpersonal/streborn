@@ -146,7 +146,7 @@ describe('the keyShare strings', () => {
 
   it('are in every bundle, with the placeholders of the English text', () => {
     const holes = (s) => [...String(s).matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();
-    expect(files.length).toBe(20);
+    expect(files.length).toBe(21);
     for (const f of files) {
       const b = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
       for (const k of keyShareKeys()) {

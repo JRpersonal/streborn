@@ -308,11 +308,13 @@ func logResourceHealth(logger *slog.Logger, sp *spotify.Manager) {
 		"engineRSSKB", engRSS,
 	}
 	why, worth := resourceHealthWorthLogging(avail, total, rss, threads, engRSS, time.Now())
-	if !worth {
+	if worth {
+		logger.Info("resource health", append(attrs, "why", why)...)
+	} else {
 		logger.Debug("resource health", attrs...)
-		return
 	}
-	logger.Info("resource health", append(attrs, "why", why)...)
+	// Who holds the rest, when that is worth a line (memuse.go).
+	noteMemoryUse(logger, avail, total)
 }
 
 // resourceHealthWorthLogging decides, and records the new baseline when it says
@@ -364,17 +366,15 @@ func moved(prev, cur int64, frac float64) bool {
 	return d >= frac
 }
 
-// memory-guard tunables. The Bose firmware retains memory in proportion to
-// the audio it receives within ONE logical Ogg stream (about 1.25 bytes per
-// byte, field-measured 2026-09-07 on a SoundTouch 20) and frees it at the
-// next BOS with a new serial: a real track boundary, or the seam the Spotify
-// drain cuts into a long track (internal/spotify/oggchain.go). A pause, a
-// standby or an HTTP re-attach frees nothing; a reboot frees everything. So
-// a normal playlist stays flat and a single hour-long track is the case that
-// used to run into this guard. The guard stays as the backstop underneath:
-// it reboots the box ONLY when memory is critically low AND nothing is
-// playing, so a leak from any other source (the BoseApp fd-leak family) is
-// reset during idle and never causes an OOM mid-playback.
+// memory-guard tunables. The guard is the backstop for memory that only a
+// reboot gives back, whoever took it: a long file the speaker fetches itself
+// (docs/FIRMWARE-NOTES.md), the BoseApp fd-leak family, and the losses around
+// source switches of #3016, whose owner the memory use line (memuse.go) is
+// there to name. A normal Spotify playlist stays flat, and so does one long
+// track since the engine lets go of the audio it has played
+// (docs/streaming/spotify.md). It reboots the box when memory is critically
+// low AND nothing is playing AND nobody is using the speaker right now, so
+// the loss is reset during idle and never causes an OOM mid-playback.
 const (
 	// Live observation (2026-06-05, 35 min continuous Spotify with the 16 KB
 	// flush fix): memAvail declined to a self-limiting floor of ~9 MB (brief
@@ -382,7 +382,8 @@ const (
 	// backstop only: 6 MB sits below the normal ~9 MB idle floor (no reboot
 	// after a normal session) yet above the danger zone. When idle the leak
 	// does not grow, so a low reading is stable and the 5-min cycle is fine.
-	// The chain seam's memory gate sits at twice this (chainLowWaterKB).
+	// The chain seam's memory gate sits at twice this (chainLowWaterKB; the
+	// seam itself is off by default).
 	memGuardThresholdKB = 6 * 1024
 	// While Spotify streams one long logical stream the retention is GROWING,
 	// so the old "never interrupt playback" hold-off let it run to an
@@ -390,12 +391,91 @@ const (
 	// Below this critical floor we reboot even during playback: a clean reboot
 	// + auto-resume beats the firmware OOM. Set below the ~4.4 MB
 	// normal-session dip so it only fires on a genuine runaway, not a healthy
-	// self-limiting session. With the chain seam in place a long track should
-	// never get here; a guard line during Spotify playback now means the seam
-	// did not free (see the chain's latch warning and engineRSSKB).
+	// self-limiting session.
 	memGuardCriticalKB   = 4 * 1024
 	memGuardMinUptimeSec = 900 // never reboot in the first 15 min (boot-loop guard)
+
+	// memGuardUserQuiet is how long the speaker must have been out of use
+	// (no music, no key, no app command) before the guard restarts it. In
+	// #3016 the restart came 25 s after the music broke off and 4 s after a
+	// preset key. Two minutes span two checks, and they cover a key the
+	// speaker's log hands over late: one pressed at 10:51:00 was read at
+	// 10:51:28 there, so for half a minute only the music before it tells.
+	// A key counts from when it was read, which errs on the listener's side.
+	memGuardUserQuiet = 2 * time.Minute
+	// memGuardUserHoldMax bounds the wait as a whole: a speaker this low on
+	// memory answers every key late, and the speaker itself can report
+	// activity nobody caused.
+	memGuardUserHoldMax = 5 * time.Minute
+	// memGuardCalmChecks is how many checks in a row must find enough memory,
+	// or music, before the next wait gets its full length again. A reading
+	// that swings around the threshold would otherwise renew it every time.
+	memGuardCalmChecks = 3
+	// memGuardWatchKB: from here down a check asks the speaker whether it
+	// plays, to know later when music last ran. Above it only STR's own
+	// Spotify state is looked at, which costs nothing.
+	memGuardWatchKB = 2 * memGuardThresholdKB
 )
+
+// memGuardUse is what the guard remembers about the use of the speaker. Only
+// the guard's own goroutine touches it.
+type memGuardUse struct {
+	playedAt time.Time // the last check that found music playing
+	since    time.Time // when the running wait began, zero: none
+	calm     int       // checks in a row without need for a wait
+}
+
+// notePlaying records what a check found at now.
+func (g *memGuardUse) notePlaying(playing bool, now time.Time) {
+	if playing {
+		g.playedAt = now
+	}
+}
+
+// noteCalm records a check that needed no wait.
+func (g *memGuardUse) noteCalm() {
+	if g.calm++; g.calm >= memGuardCalmChecks {
+		g.since = time.Time{}
+	}
+}
+
+// lastUse is when the speaker was last in use, given the last key or command.
+func (g *memGuardUse) lastUse(lastAction time.Time) time.Time {
+	if g.playedAt.After(lastAction) {
+		return g.playedAt
+	}
+	return lastAction
+}
+
+// inUse reports whether t lies within the quiet time before now.
+func inUse(t, now time.Time) bool { return !t.IsZero() && now.Sub(t) < memGuardUserQuiet }
+
+// hold reports whether the restart waits at now. Below the critical floor it
+// never does.
+func (g *memGuardUse) hold(availKB int64, lastUse, now time.Time) bool {
+	g.calm = 0
+	if availKB <= memGuardCriticalKB || !inUse(lastUse, now) {
+		return false
+	}
+	if g.since.IsZero() {
+		g.since = now
+	}
+	return now.Sub(g.since) < memGuardUserHoldMax
+}
+
+// attrs are the log fields of a wait and of the restart after it; -1: never.
+func (g *memGuardUse) attrs(lastUse, now time.Time) []any {
+	ago, held := -1, 0
+	if !lastUse.IsZero() {
+		ago = int(now.Sub(lastUse).Seconds())
+	}
+	if !g.since.IsZero() {
+		held = int(now.Sub(g.since).Seconds())
+	}
+	return []any{"lastUseAgoSec", ago, "heldSec", held}
+}
+
+var guardUse memGuardUse
 
 // memGuardTestFlag is a one-shot NAND flag for a field test of the guard and
 // of the resume after it: while it exists, the next check acts as if memory
@@ -415,22 +495,32 @@ func consumeMemGuardTestFlag(logger *slog.Logger) bool {
 // memoryGuardCheck reboots the box when free memory is critically low and the
 // box is idle, to clear the accumulated firmware leak from Spotify playback.
 // Conservative and heavily logged: it skips while Spotify streams, while the
-// box is playing anything (do not interrupt radio either), and early after
-// boot. The reboot itself clears the condition, so no loop stamp is needed.
+// box is playing anything (do not interrupt radio either), for a short time
+// after music, a key press or an app command, and early after boot. The reboot
+// itself clears the condition, so no loop stamp is needed.
 // A box that plays gets a resume marker first (webui.PlanRestartResume), so
 // the agent after the reboot carries on with the station or the file, at the
 // position the file had.
 func memoryGuardCheck(logger *slog.Logger, sp *spotify.Manager, boxHost string, srv *webui.Server) {
-	avail, _ := readMemKB()
+	avail, total := readMemKB()
+	// The guard looks every minute, the health line every five: a fall from
+	// 11 to 6 MB fits between two health lines (#3016).
+	noteMemoryUse(logger, avail, total)
 	forced := consumeMemGuardTestFlag(logger)
+	playing := sp != nil && sp.Streaming()
+	if !playing && (forced || (avail >= 0 && avail <= memGuardWatchKB)) {
+		playing = boxIsPlaying(boxHost)
+	}
+	now := time.Now()
+	guardUse.notePlaying(playing, now)
 	if !forced && (avail < 0 || avail > memGuardThresholdKB) {
+		guardUse.noteCalm()
 		return // healthy
 	}
 	if up := readUptimeSec(); !forced && up >= 0 && up < memGuardMinUptimeSec {
 		logger.Warn("memory guard: low memAvail but uptime too short, holding off", "memAvailKB", avail, "uptimeSec", up)
 		return
 	}
-	playing := (sp != nil && sp.Streaming()) || boxIsPlaying(boxHost)
 	if !forced && playing && avail > memGuardCriticalKB {
 		// Tolerate low memory during playback to avoid interrupting, but only down
 		// to the critical floor. The Spotify manager's single-connection invariant
@@ -438,13 +528,26 @@ func memoryGuardCheck(logger *slog.Logger, sp *spotify.Manager, boxHost string, 
 		// runaway, where a controlled reboot + auto-resume beats the uncontrolled
 		// firmware OOM (garbled audio then crash).
 		logger.Warn("memory guard: low memAvail but playing and above critical, holding off", "memAvailKB", avail, "criticalKB", memGuardCriticalKB)
+		guardUse.noteCalm()
+		return
+	}
+	lastUse := guardUse.playedAt
+	if srv != nil {
+		lastUse = guardUse.lastUse(srv.LastUserAction())
+	}
+	if !forced && guardUse.hold(avail, lastUse, now) {
+		logger.Warn("memory guard: low memAvail but the speaker is in use, holding off for a moment",
+			append([]any{"memAvailKB", avail, "maxSec", int(memGuardUserHoldMax.Seconds())}, guardUse.attrs(lastUse, now)...)...)
 		return
 	}
 	if why := webui.RebootUnsafe(); why != "" {
 		logger.Warn("memory guard: memAvail critically low, but not rebooting: "+why, "memAvailKB", avail, "playing", playing)
 		return
 	}
-	logger.Warn("memory guard: memAvail critically low, rebooting box to clear firmware leak", "memAvailKB", avail, "playing", playing)
+	logger.Warn("memory guard: memAvail critically low, rebooting box to clear firmware leak",
+		append([]any{"memAvailKB", avail, "playing", playing}, guardUse.attrs(lastUse, now)...)...)
+	// The last chance to see who holds the memory: the restart gives it back.
+	logMemoryUse(logger, "guard-restart")
 	if playing && srv != nil {
 		srv.PlanRestartResume()
 	}

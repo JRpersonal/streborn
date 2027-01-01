@@ -89,6 +89,9 @@ type Reader struct {
 	eventsSeen   uint64
 	lastPress    map[int]KeyEvent
 	history      []KeyEvent
+	// lastWebKey is the newest key sent over the speaker's /key, kept out of
+	// history (SetWebKeyHandler).
+	lastWebKey KeyEvent
 	// presetTraced: the trace has read a person pressing a preset key since
 	// the agent started, so on this speaker it reports preset presses.
 	presetTraced bool
@@ -365,6 +368,14 @@ func (r *Reader) Inject(ev KeyEvent) {
 // logread had delivered it, for tests of the consumers.
 func (r *Reader) InjectLine(line string, now time.Time) { r.handleLine(line, now) }
 
+// InjectRunning makes the reader count as following the ring, for tests of the
+// consumers.
+func (r *Reader) InjectRunning() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.running, r.lastLine = true, time.Now()
+}
+
 // LastPlaybackFailure returns the firmware's newest playback failure reason
 // (a BAD_URL, no first frame, a terminal server error, an underrun) if it
 // arrived within the last d, so a recall that gave up can say why the box
@@ -462,18 +473,68 @@ func (r *Reader) LastKeyEventWithin(d time.Duration) (KeyEvent, bool) {
 	return last, true
 }
 
-// PhysicalPressesSince counts the presses of the named key (e.g. "PRESET_1")
-// a person made on the speaker or its remote, read at or after since. The
+// KeySince returns the name of a key event, a press or any other state, read
+// at or after since ("" for none): a key on the speaker or its remote, or one
+// sent over the speaker's /key by an app, Home Assistant or STR. known is false
+// when "none" means nothing: the trace is not running, or it has not reported a
+// key pressed on this speaker yet. Even then an sm2 speaker can leave a press
+// out (none of those out of standby on an ST10, a preset key on the TV input of
+// an ST300), so "none" alone does not prove that nobody pressed.
+func (r *Reader) KeySince(since time.Time) (name string, known bool) {
+	healthy := r.Healthy()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.lastWebKey.Name != "" && !r.lastWebKey.At.Before(since) {
+		return r.lastWebKey.Name, true
+	}
+	if len(r.history) == 0 {
+		return "", false
+	}
+	if last := r.history[len(r.history)-1]; !last.At.Before(since) {
+		return last.Name, true
+	}
+	return "", healthy
+}
+
+// PhysicalKeyNear reports whether a key match accepts was pressed on the speaker
+// or its remote and read less than d away from at, on either side.
+func (r *Reader) PhysicalKeyNear(at time.Time, d time.Duration, match func(name string) bool) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, e := range r.history {
+		if e.Producer.Physical() && e.At.Sub(at).Abs() < d && match(e.Name) {
+			return true
+		}
+	}
+	return false
+}
+
+// LastPhysicalPress returns the newest key press of any kind a person made on
+// the speaker or its remote.
+func (r *Reader) LastPhysicalPress() (KeyEvent, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for i := len(r.history) - 1; i >= 0; i-- {
+		if e := r.history[i]; e.Pressed() && e.Producer.Physical() {
+			return e, true
+		}
+	}
+	return KeyEvent{}, false
+}
+
+// PhysicalPressesBetween counts the presses of the named key (e.g. "PRESET_1")
+// a person made on the speaker or its remote, read from since up to until. The
 // double-press detector uses it inside a group, where the firmware announces
 // one physical press as two selections (#1110): only the trace can tell two
 // presses from one press and its echo. The history keeps the last historyLen
-// events, far more than the second or two the detector looks back.
-func (r *Reader) PhysicalPressesSince(name string, since time.Time) int {
+// events, far more than the second or two the detector looks back. The upper end
+// matters when the question comes late: a press made since is another one.
+func (r *Reader) PhysicalPressesBetween(name string, since, until time.Time) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	n := 0
 	for _, e := range r.history {
-		if e.Name == name && e.Pressed() && e.Producer.Physical() && !e.At.Before(since) {
+		if e.Name == name && e.Pressed() && e.Producer.Physical() && !e.At.Before(since) && !e.At.After(until) {
 			n++
 		}
 	}

@@ -56,9 +56,13 @@ async function reload(page, shown = RUNS) {
   await expect(page.locator('#ver')).toContainText(shown);
 }
 // The wait after opening, and then some: 20 seconds of the page's time in steps,
-// with a moment for the answers of the status poll in between.
+// each followed by two requests of its own: by then the page has the answers to
+// what the step made it ask.
 async function later(page) {
-  for (let i = 0; i < 5; i += 1) { await page.clock.runFor(4000); await page.waitForTimeout(60); }
+  for (let i = 0; i < 5; i += 1) {
+    await page.clock.runFor(4000);
+    await page.evaluate(async () => { for (let n = 0; n < 2; n += 1) await (await fetch('/api/agent/version')).text(); });
+  }
 }
 const line = (page) => page.locator('#updNote');
 
@@ -73,7 +77,7 @@ for (const [layout, stored] of [['new', '1'], ['classic', '0']]) {
     await expect(line(page)).toBeVisible();
     expect(asked.check).toBe(1);
 
-    const go = page.getByRole('button', { name: 'Software update v1.27.0 is available.' });
+    const go = page.getByRole('button', { name: 'Software update · v1.27.0 is available.' });
     await page.clock.runFor(500); // settled, it takes taps again
     await page.evaluate(() => window.scrollTo(0, 0));
     // The whole line leads there, not only the arrow.
@@ -343,6 +347,16 @@ test('not moved in under a finger that is down', async ({ phone }) => {
   await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
   await page.clock.runFor(6000);
   await expect(line(page)).toBeVisible();
+});
+
+test('Czech: the line names STR once', async ({ phone }) => {
+  const { page } = phone;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, { release: 'v1.27.0' }, { lang: 'cs' });
+  await later(page);
+  await expect(page.locator('#updNoteTxt')).toHaveText('Aktualizace softwaru · K dispozici je STR v1.27.0.');
+  await expect(page.locator('#updNoteClose')).not.toHaveAttribute('aria-label', 'Close');
+  if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/update-note-czech-390.png`, animations: 'disabled' });
 });
 
 test('Arabic: the line runs from right to left', async ({ phone }) => {

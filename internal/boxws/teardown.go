@@ -77,8 +77,12 @@ const (
 // of which flap the source through INVALID_SOURCE) rather than a deliberate user
 // stop. Only a genuine stop must fire OnUserStop; a teardown must not, or the
 // latched user-stop suppresses the drop recovery and the recall retry and the
-// preset buttons look dead (#ST30 2026-07-11). Returns the reason for the log.
-func (c *Client) stopStateIsTeardown(np *wsNowPlaying) (bool, string) {
+// preset buttons look dead (#ST30 2026-07-11). at is when the frame arrived: the
+// preset press it may belong to is stamped the same way, so a slow handler in
+// between cannot push the two apart. STR's recall starts only when the press is
+// handled, though, and ends the old station then, so a stop that came in soon
+// after that is excused as well (#252). Returns the reason for the log.
+func (c *Client) stopStateIsTeardown(np *wsNowPlaying, at time.Time) (bool, string) {
 	// The frame itself admits the box could not hold STR's source: either the
 	// nowPlaying source attribute or its nested ContentItem reads INVALID_SOURCE
 	// (the failed self-activation) or STANDBY (a power-off teardown, already
@@ -91,7 +95,8 @@ func (c *Client) stopStateIsTeardown(np *wsNowPlaying) (bool, string) {
 		}
 	}
 	c.mu.Lock()
-	sincePress := time.Since(c.lastPresetPressAt)
+	sincePress := at.Sub(c.lastPresetPressAt)
+	sinceHandled := at.Sub(c.lastPresetHandledAt)
 	sinceInvalid := time.Since(c.lastInvalidSourceAt)
 	sinceStandbyFlap := time.Since(c.lastStandbyFlapAt)
 	sinceOwnCmd := time.Since(c.lastOwnCmdAt)
@@ -102,6 +107,9 @@ func (c *Client) stopStateIsTeardown(np *wsNowPlaying) (bool, string) {
 	c.mu.Unlock()
 	if pressSet && sincePress < presetTeardownWindow {
 		return true, "preset selected " + sincePress.Round(time.Millisecond).String() + " ago"
+	}
+	if pressSet && sinceHandled >= 0 && sinceHandled < presetTeardownWindow {
+		return true, "recall of a preset press that had waited began " + sinceHandled.Round(time.Millisecond).String() + " ago"
 	}
 	if invalidSet && sinceInvalid < invalidSourceTeardownWindow {
 		return true, "source flapped to INVALID_SOURCE " + sinceInvalid.Round(time.Millisecond).String() + " ago"
@@ -171,7 +179,7 @@ func (c *Client) NoteOwnKeyPress() {
 	c.mu.Lock()
 	now := time.Now()
 	c.lastOwnCmdAt = now
-	c.lastOwnKeyAt = now
+	c.noteOwnKeyLocked(now)
 	c.mu.Unlock()
 }
 
@@ -186,16 +194,34 @@ func (c *Client) NoteOwnKeyPress() {
 // stays a user stop. Call it BEFORE sending the key. Safe for concurrent use.
 func (c *Client) NoteOwnKeyEcho() {
 	c.mu.Lock()
-	c.lastOwnKeyAt = time.Now()
+	c.noteOwnKeyLocked(time.Now())
 	c.mu.Unlock()
 }
 
-// ownKeyEcho reports whether a userActivityUpdate arriving now is the echo of
-// one of STR's own key presses.
-func (c *Client) ownKeyEcho() bool {
+// ownKeysKept is how many of STR's own key presses are remembered: more than
+// it sends inside ownKeyEchoWindow.
+const ownKeysKept = 8
+
+// noteOwnKeyLocked records an own key press. Callers hold c.mu.
+func (c *Client) noteOwnKeyLocked(now time.Time) {
+	c.ownKeysAt = append(c.ownKeysAt, now)
+	if n := len(c.ownKeysAt); n > ownKeysKept {
+		c.ownKeysAt = append(c.ownKeysAt[:0], c.ownKeysAt[n-ownKeysKept:]...)
+	}
+}
+
+// ownKeyEcho reports whether a userActivityUpdate that arrived at at is the echo
+// of one of STR's own key presses. The stamp is set before the key is sent, so a
+// frame from before it is a person's.
+func (c *Client) ownKeyEcho(at time.Time) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return !c.lastOwnKeyAt.IsZero() && time.Since(c.lastOwnKeyAt) < ownKeyEchoWindow
+	for _, sent := range c.ownKeysAt {
+		if !at.Before(sent) && at.Sub(sent) < ownKeyEchoWindow {
+			return true
+		}
+	}
+	return false
 }
 
 // LastOwnTransportCommand returns when STR last issued a transport-mutating

@@ -609,8 +609,8 @@ func TestPhoneCardOffersUpdateAllByDefault(t *testing.T) {
 
 func TestPhoneCardFleetStringsInEveryLocale(t *testing.T) {
 	bundles := strings.Count(indexHTML, "suHead:\"")
-	if bundles != 20 {
-		t.Fatalf("%d locale bundles carry the update card, want 20", bundles)
+	if bundles != 21 {
+		t.Fatalf("%d locale bundles carry the update card, want 21", bundles)
 	}
 	for _, key := range []string{"sfAll", "sfOnly", "sfAllLink", "sfThis", "sfNeeds", "sfWaiting", "sfCurrent",
 		"sfOld", "sfUnreach", "suEngineByUpd", "sfChecking", "sfReboot", "sfConfirm", "sfRunning", "sfSummary", "sfLoading",

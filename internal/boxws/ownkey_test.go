@@ -53,7 +53,7 @@ func TestKeyPressLongAfterOwnKeyStillVetoes(t *testing.T) {
 	h := &recHandler{}
 	c := newTestClient(h)
 	c.mu.Lock()
-	c.lastOwnKeyAt = time.Now().Add(-10 * time.Second)
+	c.ownKeysAt = []time.Time{time.Now().Add(-10 * time.Second)}
 	c.lastOwnCmdAt = time.Now().Add(-500 * time.Millisecond)
 	c.mu.Unlock()
 	c.handleMessage(context.Background(), []byte(`<userActivityUpdate deviceID="x"/>`))

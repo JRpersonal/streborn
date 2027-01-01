@@ -103,7 +103,7 @@ const GROUP = { playing: { livingRoom: 'PLAY_STATE', bedroom: 'PLAY_STATE' }, zo
 const WIDE = '#ui2Player * { letter-spacing: 1.5px !important; }';
 for (const [scale, scenario, places, font] of [
   ['1', GROUP, [['de', 1000], ['es', 1000], ['ar', 1000], ['es', 1040], ['de', 1101]], WIDE],
-  ['1', GROUP, [['en', 1000], ['de', 1000], ['es', 1000], ['pl', 1000], ['lv', 1000], ['ar', 1000], ['es', 1040], ['lv', 1040], ['ar', 1040]]],
+  ['1', GROUP, [['en', 1000], ['de', 1000], ['es', 1000], ['pl', 1000], ['cs', 1000], ['lv', 1000], ['ar', 1000], ['es', 1040], ['lv', 1040], ['ar', 1040]]],
   ['2', {}, [['en', 1000], ['de', 1000], ['ar', 1000]]],
 ]) {
   for (const [locale, width] of places) {

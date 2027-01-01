@@ -117,6 +117,16 @@ type Server struct {
 	// whether this speaker has one, and which one STR's playback took the
 	// speaker away from, so Stop can hand it back (consoleinput.go).
 	consoleIn consoleInputState
+	// tvWake follows a soundbar the TV wakes right after the radio was
+	// switched off (tvwake.go). keySinceFn is the key trace's word on a
+	// person at the keys, activitySinceFn the bus's userActivityUpdate frames,
+	// tvReturnHook what the agent drops when STR selects the TV again,
+	// ownWriteFn a test seam (nil = ownBoxWriteSince).
+	tvWake          tvWake
+	keySinceFn      func(since time.Time) (key string, known bool)
+	activitySinceFn func(since time.Time) []time.Time
+	tvReturnHook    func()
+	ownWriteFn      func(offAt, since time.Time) string
 	// stationVol learns and applies a per-station volume offset
 	// (stationvolume.go, own mutex). stationVolumePath overrides its NAND
 	// file and stationVolT its clock for the tests (empty / nil =
@@ -1105,6 +1115,9 @@ type Server struct {
 	// (#419). nil or all-zero (a firmware that never sends the frame) falls back
 	// to the conservative power-off handling.
 	userActivityFn func() time.Time
+	// lastUserCommand is when the last request arrived that asked something
+	// of the speaker (lastaction.go).
+	lastUserCommand atomic.Pointer[time.Time]
 
 	// Alarm snooze seams (alarmsnooze.go): nil means production, the tests
 	// set a faster clock and box-free implementations on their own server.
@@ -2717,7 +2730,7 @@ func (s *Server) Run(ctx context.Context) error {
 	// keep alive requests.
 	srv := &http.Server{
 		Addr:              s.addr,
-		Handler:           corsMiddleware(newCrossOriginGuard(s.logger).handler(mux)),
+		Handler:           corsMiddleware(newCrossOriginGuard(s.logger).handler(s.noteUserCommands(mux))),
 		ReadHeaderTimeout: agentReadHeaderTimeout,
 		IdleTimeout:       agentIdleTimeout,
 	}

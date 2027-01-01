@@ -99,6 +99,10 @@ const (
 	nowPlayingHistoryLen = 6
 )
 
+// tapSnapStartedSince is the snapshot code of a tap handled so late that
+// something else had been started by then.
+const tapSnapStartedSince = "started-since"
+
 // tapMark is the newest selection frame a person caused: the tap a hold may
 // follow.
 type tapMark struct {
@@ -170,8 +174,9 @@ type tapHoldWiring struct {
 	play func(ctx context.Context, key, slot int)
 	// grouped reports whether the speaker is (or may be) in a zone or pair.
 	grouped func() (grouped, known bool)
-	// tracePresses counts the key trace's physical presses of key since t.
-	tracePresses func(key int, since time.Time) int
+	// tracePresses counts the key trace's physical presses of key read from
+	// since up to until.
+	tracePresses func(key int, since, until time.Time) int
 	// loading reports whether the recall the last press of key started is
 	// still loading (presetWsHandler.keyRecallLoading). nil: never.
 	loading func(key int) bool
@@ -202,6 +207,11 @@ func (h *holdSaver) NoteTap(key int, at time.Time, own bool, snapshot func() web
 	}
 	h.mu.Lock()
 	h.tap = tapMark{key: key, at: at, frames: 1, snap: snap}
+	if h.fwStoreSlot == key && h.tap.canBeHoldStore(h.fwStoreAt) {
+		// This frame waited, and the firmware has stored the hold after it
+		// already: when it did says when that key was down (keyDownBy).
+		h.tap.storeAt = h.fwStoreAt
+	}
 	h.mu.Unlock()
 }
 
@@ -393,7 +403,7 @@ func (h *holdSaver) tapHoldVerdict(p holdPress) (t tapMark, ok bool, why string)
 	}
 	n := 0
 	if h.tapHold.tracePresses != nil {
-		n = h.tapHold.tracePresses(p.slot, t.at.Add(-doublePressTraceLookback))
+		n = h.tapHold.tracePresses(p.slot, t.at.Add(-doublePressTraceLookback), p.at)
 	}
 	switch {
 	case n >= 2:
@@ -454,6 +464,10 @@ func (h *holdSaver) saveRowTwo(p holdPress, holdAt time.Time, t tapMark) {
 	if !t.snap.Savable() {
 		h.logger.Info(prefix+" -> nothing to save, nothing that can be kept played before the tap",
 			append(attrs, "before", t.snap.Source, "code", t.snap.Code)...)
+		if t.snap.Code == tapSnapStartedSince {
+			h.notify(oled.NotSavedNow(key))
+			return
+		}
 		h.notify(oled.NotSaved(key))
 		return
 	}
@@ -552,21 +566,26 @@ func (h *presetWsHandler) noteTap(key int, at time.Time) {
 	if h.holdSaver == nil || !h.holdSaver.tapHoldEnabled() {
 		return
 	}
-	h.holdSaver.NoteTap(key, at, h.isOwnSelection(key), func() webui.PlayingSnapshot {
+	h.holdSaver.NoteTap(key, at, h.isOwnSelection(key, at), func() webui.PlayingSnapshot {
 		doc := h.nowPlaying.before(at.Add(-tapNowPlayingGuard))
 		if h.snapshotFn == nil {
 			return webui.PlayingSnapshot{Code: "no-web-server"}
+		}
+		if played := h.holdSaver.userPlayedSince; played != nil && played(at) {
+			// The frame waited, and the agent's memory names what was started
+			// meanwhile, not what played before the tap.
+			return webui.PlayingSnapshot{Code: tapSnapStartedSince}
 		}
 		return h.snapshotFn(doc)
 	})
 }
 
 // isOwnSelection is ownSelection with the test seam.
-func (h *presetWsHandler) isOwnSelection(key int) bool {
+func (h *presetWsHandler) isOwnSelection(key int, at time.Time) bool {
 	if h.ownSelectionFn != nil {
 		return h.ownSelectionFn(key)
 	}
-	return ownSelection(key)
+	return ownSelection(key, at)
 }
 
 // playTapHoldSlot plays slot after a tap+hold of key, superseding the tap's

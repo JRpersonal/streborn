@@ -52,7 +52,7 @@ describe('ownEntrySaveNote', () => {
 });
 
 describe('the note in every language', () => {
-  const files = ['ar', 'da', 'de', 'en', 'es', 'fi', 'fr', 'it', 'ja', 'lt', 'lv', 'nb', 'nl', 'pl', 'pt-BR', 'sv', 'tr', 'uk', 'zh-Hans', 'zh-Hant'];
+  const files = ['ar', 'da', 'de', 'en', 'es', 'fi', 'fr', 'it', 'ja', 'lt', 'lv', 'nb', 'nl', 'pl', 'cs', 'pt-BR', 'sv', 'tr', 'uk', 'zh-Hans', 'zh-Hant'];
   for (const lang of files) {
     it(lang, () => {
       const b = JSON.parse(readFileSync(join(bundleDir, `${lang}.json`), 'utf8'));
@@ -73,8 +73,8 @@ describe('the phone page says it too', () => {
     expect(body.indexOf('spotifyPlaysOnOwnEntry(src, loc)')).toBeLessThan(body.indexOf("putPresetSlot(slot, body, '?save=live')"));
     expect(body).toContain('ownEntrySaveNote(ownEntry, body.account)');
   });
-  it('carries the note in all 20 languages', () => {
-    expect((html.match(/spOwnEntryNamed:"[^"]*\{account\}[^"]*"/g) || []).length).toBe(20);
-    expect((html.match(/spOwnEntry:"[^"]*\(STR\)[^"]*"/g) || []).length).toBe(20);
+  it('carries the note in all 21 languages', () => {
+    expect((html.match(/spOwnEntryNamed:"[^"]*\{account\}[^"]*"/g) || []).length).toBe(21);
+    expect((html.match(/spOwnEntry:"[^"]*\(STR\)[^"]*"/g) || []).length).toBe(21);
   });
 });

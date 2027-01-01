@@ -117,7 +117,8 @@ func (r *Reader) SetComboHandler(h func(at time.Time)) {
 // SetWebKeyHandler installs the hook for keys sent over the speaker's HTTP
 // API. They are kept out of the key handler and the key history on purpose:
 // those answer "what did a person press", and a key STR sends itself must
-// never mask or impersonate one. Set before Run; nil disables it.
+// never mask or impersonate one. Only KeySince counts them as well. Set before
+// Run; nil disables it.
 func (r *Reader) SetWebKeyHandler(h Handler) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -147,6 +148,7 @@ func (r *Reader) handleGestureLines(line string, now time.Time) bool {
 	}
 	if ev, ok := ParseWebKeyLine(line, now); ok {
 		r.mu.Lock()
+		r.lastWebKey = ev
 		h := r.webKeyHandler
 		r.mu.Unlock()
 		if h != nil {
