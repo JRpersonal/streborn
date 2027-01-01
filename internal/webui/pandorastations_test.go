@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
 )
@@ -144,9 +145,15 @@ func TestPandoraPlayReplaysListedItem(t *testing.T) {
 	box.stations = []boxapi.ServiceStation{st}
 	s.handlePandoraStations(httptest.NewRecorder(), nativeReq(http.MethodGet, "/api/pandora/stations", "", "192.168.1.5:5000", ""))
 	w := httptest.NewRecorder()
+	before := time.Now()
+	time.Sleep(clockTick)
 	s.handlePandoraPlay(w, nativeReq(http.MethodPost, "/api/pandora/play", `{"location":"111","name":"Jazz Radio"}`, "192.168.1.5:5000", "application/json"))
 	if w.Code != http.StatusOK || len(box.selected) != 1 || box.selected[0] != st.ContentItem {
 		t.Fatalf("play: %d, selected %v", w.Code, box.selected)
+	}
+	// The resumes stand down for it like for any other play.
+	if !s.requestedPlaySince(before) || !s.standbyStop.userPlayedAfter(before) {
+		t.Error("the play was not stamped")
 	}
 }
 

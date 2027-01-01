@@ -1759,6 +1759,7 @@ func (a *agent) buildBoxLink() error {
 	// only when nobody pressed a key (webui/tvwake.go).
 	webuiSrv.SetKeySinceFn(keyTrace.KeySince)
 	webuiSrv.SetActivitySinceFn(wsClient.UserActivitySince)
+	webuiSrv.SetFramesWaitingFn(wsClient.FramesWaiting)
 	webui.RegisterDebugSection("group_volume_follow", func() any { return webuiSrv.GroupVolumeFollowSnapshot() })
 	// The per-station volume offsets the speaker learned, read-only.
 	webui.RegisterDebugSection("station_volume", func() any { return webuiSrv.StationVolumeSnapshot() })

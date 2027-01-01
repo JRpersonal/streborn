@@ -869,14 +869,19 @@ type Server struct {
 	// deferredDrops counts dropDeferredResume, so a resume that was taken is
 	// not put back after the user switched the speaker off.
 	deferredDrops uint64
-	// deferredLeftAt is when the bus last reported the speaker leaving
-	// standby. Guarded by deferredMu.
-	deferredLeftAt time.Time
+	// deferredLeftAt and deferredEnteredAt are when the bus last reported the
+	// speaker leaving standby and going there. Guarded by deferredMu.
+	deferredLeftAt, deferredEnteredAt time.Time
+	// deferredRunWoke is the switch-on the running deferred resume acts on,
+	// zero when none runs. Guarded by deferredMu.
+	deferredRunWoke time.Time
+	// deferredTimes is the clock of the push; nil = production.
+	deferredTimes *deferredTiming
+	// framesWaitingFn is boxws.Client.FramesWaiting.
+	framesWaitingFn func(until time.Time) bool
 	// deferredKeys tells a second key from the one that switched the speaker
 	// on. Has its own lock.
 	deferredKeys deferredKeyLog
-	// deferredPush watches the deferred resume's own push (deferredpush.go).
-	deferredPush deferredPushWatch
 
 	// trackLens remembers the lengths of the library files played directly, so
 	// a key saved or recalled without a stored length can still end on time

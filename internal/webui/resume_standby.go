@@ -1430,12 +1430,6 @@ func (s *Server) HandleEnterStandby() {
 	// spontaneous and wake the box right back up. A fresh user-stop always
 	// means deliberate: keep the conservative handling.
 	deliberateStop := s.userStoppedRecently()
-	// The deferred resume's own push decides about its standby edges itself
-	// (deferredpush.go). Without any key signal the handling below stays.
-	if !deliberateStop && !lastKey.IsZero() && s.deferredPushStandby() {
-		s.logger.Info("standby bounce: source dropped during or right after the deferred resume's push, a key frame close to it will count as a switch-off")
-		return
-	}
 	recallActive := !playStart.IsZero() && now.Sub(playStart) < userPlayGuardWindow
 	// A key press only reads as "the user powered the box off mid-recall" when
 	// it is BOTH newer than the press that started the recall (outside the

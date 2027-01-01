@@ -583,7 +583,7 @@ func TestDeferredResumeStandsDownForAStartClaimedSinceTheWake(t *testing.T) {
 
 // off is the speaker going back to standby, with or without a key.
 func (r *deferredRig) off(key bool) {
-	at := time.Now()
+	at := time.Now().Add(deferredSwitchOnKeyLag)
 	if !key {
 		at = at.Add(-time.Minute)
 	}

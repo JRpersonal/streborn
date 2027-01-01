@@ -24,13 +24,8 @@ package webui
 // STR's wake, so the station does not come back at that switch-on.
 
 import (
-	"context"
-	"errors"
 	"sync"
 	"time"
-
-	"github.com/JRpersonal/streborn/internal/boxwrites"
-	"github.com/JRpersonal/streborn/internal/upnp"
 )
 
 // deferredResume is a stream the firmware dropped while the box was (or went)
@@ -47,6 +42,10 @@ type deferredResume struct {
 	// silent, zero once its report of leaving standby was used. wokeAt is the
 	// switch-on that was for.
 	unpushedAt, wokeAt time.Time
+	// undecided: the speaker went to standby during the push, and a late key
+	// frame may still say that it was switched off (deferredpush.go).
+	// flapped: that wait is over and was for a flap, there is no second one.
+	undecided, flapped bool
 }
 
 const (
@@ -108,7 +107,16 @@ func (s *Server) dropDeferredOnKeyOff() {
 	if s.userActivityFn == nil || s.wokenForClip() {
 		return
 	}
-	if at := s.userActivityFn(); !at.IsZero() && time.Since(at) <= powerKeyAdjacencyWindow {
+	at := s.userActivityFn()
+	// While a resume runs, the key that switched the speaker on is close to
+	// every edge; only another one is a switch-off.
+	s.deferredMu.Lock()
+	woke := s.deferredRunWoke
+	s.deferredMu.Unlock()
+	if !woke.IsZero() && !s.secondKeySince(woke) {
+		return
+	}
+	if !at.IsZero() && time.Since(at) <= powerKeyAdjacencyWindow {
 		s.dropDeferredResume("switched off with a key")
 	}
 }
@@ -130,7 +138,7 @@ func (s *Server) keepDeferredResume(d *deferredResume, drops uint64) {
 // from since then is the newer word, and again says to run the resume for it. A
 // second key since the switch-on is the user switching it off: nothing is kept.
 func (s *Server) keepDeferredUnpushed(d *deferredResume, wake deferredWake, readAt time.Time) (kept, again bool) {
-	secondKey := s.deferredKeys.secondSince(wake.at)
+	secondKey := s.deferredKeys.othersSince(wake.at) > 0
 	s.deferredMu.Lock()
 	defer s.deferredMu.Unlock()
 	if secondKey || s.deferred != nil || s.deferredDrops != wake.drops {
@@ -152,7 +160,7 @@ func (s *Server) deferredOnWakeEdge() {
 	s.deferredMu.Lock()
 	s.deferredLeftAt = time.Now()
 	again := false
-	if d := s.deferred; d != nil {
+	if d := s.deferred; d != nil && !d.undecided {
 		again = time.Since(d.unpushedAt) <= deferredResumeLateEdge
 		d.unpushedAt = time.Time{}
 	}
@@ -161,6 +169,13 @@ func (s *Server) deferredOnWakeEdge() {
 		s.logger.Info("deferred resume: the speaker has left standby now, running the kept resume again")
 		go s.RunDeferredResume()
 	}
+}
+
+// NoteUserActivity takes a key frame, at the time it arrived: the read loop can
+// be seconds behind. Keys STR pressed itself do not come here. Must not block.
+func (s *Server) NoteUserActivity(at time.Time) {
+	s.deferredKeys.note(at)
+	s.dropDeferredOnSecondKey(at)
 }
 
 // dropDeferredOnSecondKey ends a resume that was just kept for a speaker in
@@ -175,15 +190,16 @@ func (s *Server) dropDeferredOnSecondKey(at time.Time) {
 		wokeAt = d.wokeAt
 	}
 	s.deferredMu.Unlock()
-	if recent && s.deferredKeys.secondSince(wokeAt) {
+	if recent && s.deferredKeys.othersSince(wokeAt) > 0 {
 		s.dropDeferredResume("another key was pressed right after the switch-on")
 	}
 }
 
-// deferredKeyLog holds when the last two key frames arrived.
+// deferredKeyLog holds when the last presses arrived, oldest first.
 type deferredKeyLog struct {
-	mu         sync.Mutex
-	prev, last time.Time
+	mu      sync.Mutex
+	presses []time.Time
+	last    time.Time
 }
 
 func (k *deferredKeyLog) note(at time.Time) {
@@ -191,18 +207,31 @@ func (k *deferredKeyLog) note(at time.Time) {
 	defer k.mu.Unlock()
 	// One press can send more than one frame.
 	if at.Sub(k.last) >= deferredKeyRepeat {
-		k.prev = k.last
+		if len(k.presses) >= 8 {
+			k.presses = append(k.presses[:0], k.presses[1:]...)
+		}
+		k.presses = append(k.presses, at)
 	}
 	k.last = at
 }
 
-// secondSince reports a key that is not the one behind the switch-on at wokeAt.
-// That one's frame arrives within deferredSwitchOnKeyLag of it, on either side.
-func (k *deferredKeyLog) secondSince(wokeAt time.Time) bool {
+// othersSince counts the presses since the switch-on at wokeAt that are not the
+// one behind it. That one's frame arrives within deferredSwitchOnKeyLag of it,
+// on either side.
+func (k *deferredKeyLog) othersSince(wokeAt time.Time) int {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	return k.last.Sub(wokeAt) >= deferredSwitchOnKeyLag ||
-		k.prev.Sub(wokeAt) > -deferredSwitchOnKeyLag && k.last.After(k.prev)
+	n, own := 0, false
+	for _, at := range k.presses {
+		switch d := at.Sub(wokeAt); {
+		case d <= -deferredSwitchOnKeyLag:
+		case d < deferredSwitchOnKeyLag && !own:
+			own = true
+		default:
+			n++
+		}
+	}
+	return n
 }
 
 // RunDeferredResume replays a stream armed by armDeferredResume, if any. Wired
@@ -227,6 +256,11 @@ func (s *Server) RunDeferredResume() {
 		s.deferredMu.Unlock()
 		return
 	}
+	if d.undecided {
+		s.deferredMu.Unlock()
+		s.logger.Info("deferred resume: waiting whether the speaker was switched off during the push, not resuming yet")
+		return
+	}
 	// A play, an alarm or a group woke the speaker, nobody switched it on.
 	// Kept, not dropped: if that play comes to nothing, the next switch-on
 	// still brings the station back; if it plays, the resume is stale.
@@ -237,7 +271,13 @@ func (s *Server) RunDeferredResume() {
 	}
 	s.deferred = nil
 	wake.drops = s.deferredDrops
+	s.deferredRunWoke = wake.at
 	s.deferredMu.Unlock()
+	defer func() {
+		s.deferredMu.Lock()
+		s.deferredRunWoke = time.Time{}
+		s.deferredMu.Unlock()
+	}()
 	if !s.resumeOnPowerOnEnabled() {
 		s.logger.Info("deferred resume: power-on resume disabled for this box, not resuming")
 		return
@@ -274,14 +314,6 @@ func (s *Server) RunDeferredResume() {
 		s.logger.Info("deferred resume: a zone formed while the resume waited, standing down")
 		return
 	}
-	// From here on a standby edge or a key belongs to the push.
-	begin := s.deferredPush.start(wake.at)
-	pushed := false
-	defer func() {
-		if !pushed {
-			s.deferredPush.stop()
-		}
-	}()
 	readAt := time.Now()
 	why, unsure := s.speakerTakenSinceWake(d.boxURL)
 	if unsure != "" {
@@ -303,33 +335,7 @@ func (s *Server) RunDeferredResume() {
 	if s.deferredResumeOvertaken(d, wake) {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	// Ledger: the one autonomous UPnP push the agent performs (all other
-	// pushes are user actions). Source is by definition just-out-of-standby.
-	boxwrites.Note("upnp-resume", "standby-exit")
-	pushed = true
-	ctx = upnp.WithPlayGate(ctx, func() bool { return s.mayPlayDeferred(wake, begin) })
-	_, err := s.resumePushLocked(ctx, "deferred resume", true, d.boxURL, d.title, d.art, d.mime, d.capturedTS)
-	s.deferredPush.done()
-	// A key on the speaker does not wait for the command lock. What it started
-	// is not this push's to stop.
-	if s.userPlayedSincePush(begin) {
-		s.deferredPush.stop()
-		s.logger.Info("deferred resume: a newer play started while the stream was being handed over, leaving it alone")
-		return
-	}
-	if withheld := errors.Is(err, upnp.ErrPlayWithheld); withheld || s.deferredPush.wentOff() || s.deferredDropsNow() != wake.drops {
-		s.haltDeferredPushLocked()
-		s.logger.Info("deferred resume: the speaker went off or was stopped while the stream was being handed over, not playing it", "playSent", !withheld)
-		return
-	}
-	if err != nil {
-		s.logger.Warn("deferred resume: re-push failed", "err", err, "url", d.boxURL)
-		return
-	}
-	s.logger.Info("deferred resume: restored the stream the firmware had dropped, on the user's own wake (#487)",
-		"url", d.boxURL, "title", d.title)
+	s.pushDeferredLocked(d, wake, readAt, false)
 }
 
 // deferredWake is the standby exit a deferred resume acts on: when it came, the

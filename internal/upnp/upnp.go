@@ -111,6 +111,9 @@ func (r *Renderer) PlayURL(ctx context.Context, streamURL, title, iconURL string
 	if resolved != "" && resolved != streamURL {
 		streamURL = resolved
 	}
+	if !gateOpen(ctx, false) {
+		return ErrPlayWithheld
+	}
 	if err := r.SetURI(ctx, streamURL, title, iconURL); err != nil {
 		return fmt.Errorf("SetURI: %w", err)
 	}
@@ -164,6 +167,9 @@ func (r *Renderer) PlayURLMime(ctx context.Context, streamURL, title, iconURL, m
 
 // PlayURLTrack is PlayURLMime for a file of known length, see TrackMeta.
 func (r *Renderer) PlayURLTrack(ctx context.Context, streamURL, title, iconURL, mime string, track TrackMeta) error {
+	if !gateOpen(ctx, false) {
+		return ErrPlayWithheld
+	}
 	start := time.Now()
 	if err := r.SetURITrack(ctx, streamURL, title, iconURL, mime, track); err != nil {
 		return fmt.Errorf("SetURI: %w", err)
