@@ -18,6 +18,8 @@ const LR = ROSTER.livingRoom;
 const BR = ROSTER.bedroom;
 const group = { master: LR.deviceID, senderIP: LR.host, members: [LR, BR].map((b) => ({ deviceID: b.deviceID, ip: b.host })) };
 const GROUPED = { playing: { livingRoom: 'PLAY_STATE', bedroom: 'PLAY_STATE' }, zones: { livingRoom: group, bedroom: group } };
+const pair = { stereo: { id: 'pair-demo', masterDeviceID: LR.deviceID, name: 'Lounge', members: [LR, BR].map((b, i) => ({ deviceID: b.deviceID, ip: b.host, role: i ? 'RIGHT' : 'LEFT' })) } };
+const PAIRED = { playing: GROUPED.playing, zones: { livingRoom: pair, bedroom: pair } };
 // The app looks at its known speakers once a minute, and at an idle one's
 // status every 15 s.
 const LOOK = 62_000;
@@ -319,25 +321,40 @@ test.describe('radio has no end', () => {
   });
 });
 
-test.describe('in a group', () => {
-  test.use({ ui2: true, fakeClock: true, scenario: GROUPED });
+// In a group and as a stereo pair: the speaker you control leads, the other one
+// plays along.
+for (const ui2 of [true, false]) {
+  for (const [what, scenario] of [['group', GROUPED], ['pair', PAIRED]]) {
+    const name = `${what}-${ui2 ? 'ui2' : 'classic'}`;
+    test.describe(`the speaker you control leads a ${name}`, () => {
+      test.use({ ui2, fakeClock: true, scenario });
 
-  test('a member that is offline changes nothing, the main speaker takes the song along', async ({ app, mock }) => {
-    test.setTimeout(60_000);
-    const { page } = app;
-    await settle(page, 20_000);
-    await play(page, 'radio playing');
-    await runFor(page, 33_000);
-    await listed(mock, [BR]);
-    await runFor(page, LOOK);
-    await showsRadio(page);
-    await expect(page.locator('#trackProgress')).toBeVisible();
-    await shot(page, 'group-member');
+      test('the other one offline changes nothing, the main one takes the song along and brings it back', async ({ app, mock }) => {
+        test.setTimeout(90_000);
+        const { page } = app;
+        await settle(page, 20_000);
+        await play(page, 'radio playing');
+        await runFor(page, 33_000);
+        await listed(mock, [BR]);
+        await runFor(page, LOOK);
+        await showsRadio(page);
+        await expect(page.locator('#trackProgress')).toBeVisible();
+        await shot(page, `${name}-other`);
 
-    await silent(mock);
-    await listed(mock, [LR]);
-    await runFor(page, LOOK);
-    await showsGone(page);
-    await shot(page, 'group-main');
-  });
-});
+        await silent(mock);
+        await listed(mock, [LR]);
+        await runFor(page, LOOK);
+        await showsGone(page);
+        await shot(page, `${name}-main`);
+
+        await play(page, 'radio playing');
+        await listed(mock, []);
+        await look(page);
+        await showsRadio(page);
+        await runFor(page, 2_000);
+        await expect(page.locator('#trackProgress')).toBeVisible();
+        await shot(page, `${name}-back`);
+      });
+    });
+  }
+}
