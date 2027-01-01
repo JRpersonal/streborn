@@ -145,6 +145,9 @@ const (
 	// disconnect). Ring only: the agent's music stick code logs its own
 	// reading of the stick once per change (usbdisk.go).
 	ClassUSBDisk Class = "usb_disk"
+	// ClassWiFiDriver is the kernel reporting on the radio: its firmware
+	// restarted, or the access point went silent. Ring only (wifidrop.go).
+	ClassWiFiDriver Class = "wifi_driver"
 )
 
 // Event is one classified firmware line.
@@ -249,6 +252,8 @@ func Classify(l Line) (Class, bool) {
 	// shapes, and none of the cases below should see a kernel line.
 	case l.Process == "kernel" && isUSBDiskLine(m):
 		return ClassUSBDisk, true
+	case l.Process == "kernel" && isWiFiDriverLine(m):
+		return ClassWiFiDriver, true
 	case strings.Contains(m, "PlaybackFailure"):
 		return ClassPlayFailure, true
 	case strings.Contains(m, "SERVER ERROR: Server state"):
@@ -778,9 +783,12 @@ func (f *forensics) observe(line string, now time.Time) (ev Event, logIt bool, o
 	// The play failure joins them because the group-audio fault counts its
 	// slave failures over time (webui/groupaudiofault.go), and the Wi-Fi
 	// quality line because the signal history pairs each reading with what
-	// the speaker was doing when it arrived (webui/wifiquality.go).
+	// the speaker was doing when it arrived (webui/wifiquality.go). The
+	// supplicant and radio lines open and close the Wi-Fi outages
+	// (wifidrop.go).
 	backlog := (isOffset || class == ClassPlayStaleURL || class == ClassPlayUnderrun || class == ClassUSBDisk ||
-		class == ClassPlayFailure || class == ClassWiFiQuality) && lineIsBacklog(l.Stamp, now)
+		class == ClassPlayFailure || class == ClassWiFiQuality ||
+		class == ClassWPASupplicant || class == ClassWiFiDriver) && lineIsBacklog(l.Stamp, now)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.tail.push(tailLine)

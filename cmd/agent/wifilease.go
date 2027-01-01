@@ -275,6 +275,10 @@ type leaseRecovery struct {
 	// lastCarrierIface is the Wi-Fi interface of the last tick, for the
 	// debug section's carrier view.
 	lastCarrierIface string
+	// dropAttrs says what wpa_supplicant logged about the outage iface is in
+	// (boxlog/wifidrop.go), for the lines about a missing carrier; nil when
+	// the speaker's log is not read.
+	dropAttrs func(iface string) []any
 }
 
 var errWPAMissing = errors.New("no wpa_cli on this speaker")
@@ -614,8 +618,18 @@ func (r *leaseRecovery) reconnect(now time.Time, obs leaseObservation, st wpaSta
 	}
 	r.logger.Warn("wifi lease recovery: Wi-Fi has not been associated for "+lost.Round(time.Minute).String()+
 		" and "+why+", asked it to connect again",
-		"iface", obs.Iface, "wpaState", st.State, "command", cmd, "attempt", r.attempts, "failedInARow", r.failedInARow,
-		"commandOK", rec.CommandOK, "reply", strings.TrimSpace(out), "err", errString(err))
+		append([]any{"iface", obs.Iface, "wpaState", st.State, "command", cmd, "attempt", r.attempts,
+			"failedInARow", r.failedInARow, "commandOK", rec.CommandOK, "reply", strings.TrimSpace(out),
+			"err", errString(err)}, r.lossAttrs(obs)...)...)
+}
+
+// lossAttrs is what wpa_supplicant logged about the outage obs.Iface is in,
+// nothing while it has carrier.
+func (r *leaseRecovery) lossAttrs(obs leaseObservation) []any {
+	if r.dropAttrs == nil || obs.Carrier {
+		return nil
+	}
+	return r.dropAttrs(obs.Iface)
 }
 
 // attempt performs one reassociation. Caller holds r.mu.
@@ -691,7 +705,7 @@ func (r *leaseRecovery) judgeLast(now time.Time, obs leaseObservation) {
 	}
 	r.failedInARow++
 	r.logger.Warn("wifi lease recovery: "+last.Outcome+" after the "+last.Kind,
-		"attempt", r.attempts, "failedInARow", r.failedInARow, "nextGap", r.nextGap().String())
+		append([]any{"attempt", r.attempts, "failedInARow", r.failedInARow, "nextGap", r.nextGap().String()}, r.lossAttrs(obs)...)...)
 }
 
 // nextGap is the wait between the last attempt and the next one. Caller holds
@@ -719,7 +733,7 @@ func (r *leaseRecovery) skip(reason string, level slog.Level, obs leaseObservati
 	}
 	r.lastSkip = reason
 	r.logger.Log(context.Background(), level, "wifi lease recovery: no lease but not acting: "+reason,
-		"iface", obs.Iface, "reason", obs.Reason)
+		append([]any{"iface", obs.Iface, "reason", obs.Reason}, r.lossAttrs(obs)...)...)
 }
 
 func (r *leaseRecovery) markUnsupported(why string) {
