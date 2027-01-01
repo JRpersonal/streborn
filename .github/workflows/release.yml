@@ -2544,7 +2544,7 @@ jobs:
           | Windows | Windows 10 or 11, 64-bit. The app uses Microsoft Edge WebView2; Windows 7 and 8 are not supported. |
           | macOS | macOS 12 Monterey or newer. |
           | Linux | 64-bit (x86_64) with WebKitGTK (webkit2gtk 4.x) on a current glibc-based distribution. |
-          | Speaker | Bose SoundTouch 10, 20, 30 or Portable on the final Bose firmware (27.0.6). |
+          | Speaker | On the final Bose firmware (27.0.6): SoundTouch 10, 20, 30, Portable and 300, Wave SoundTouch, SoundTouch or CineMate 120, 130, 220 and 520, Lifestyle 135, 535, 600 and 650, SA-4 and SA-5 amplifiers, Wireless Link Adapter. |
 
           ### Verify your download
 
@@ -2583,7 +2583,7 @@ jobs:
               echo "**macOS:** this build is ad-hoc signed and not notarized, so Gatekeeper warns on first launch." ;;
           esac
           echo
-          echo "Any warning you do see, and the exact click path past it, is documented on the website Verify page."
+          echo "Any warning you do see, and the exact click path past it, is shown on the download card at st-reborn.de."
           # VirusTotal: linked to the permanent per-hash report so it survives and
           # matches what the website renders from manifest.json's sha256. Only when
           # VT_API_KEY is set (the upload step above ran), else the links would 404.
