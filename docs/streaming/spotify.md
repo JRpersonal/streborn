@@ -102,7 +102,7 @@ the run, the timestamps of each source and of the last clear. For the apps
 the speaker also keeps
 a sticky, per-account record (`internal/spotify/accountrefused.go`,
 discussion #1671): each refusal episode (either trip above, deduplicated
-within the 30 s run gap) asks the engine once which account is logged in
+within the 30 s run gap of one engine run) asks the engine once which account is logged in
 and stores it in `sp-accounts/refused.json` beside `names.json` and
 `plans.json`, written only when an account is added or removed. The first
 audio page the Ogg drain sees for that account (real decoded audio, which a
@@ -1961,7 +1961,14 @@ that account (`accountOfRun`), the refusal is recorded at once and the
 account is chosen again; if that now gives `fallback-to-stored-account`, the
 same press switches to that account and plays the key. Never a second play
 under the refused account, and only once per press: the replay's result is
-final. Log line: "Spotify refused the key's own account on this press;
+final. A failed play counts as refused only by what the engine reported since
+that play began and in the same engine run (`playDenialHint`; the replay asks
+for the same account only, an engine restart within the press is fine): the
+refusal of an account left seconds before used to be taken for it, and the
+working account switched to was stored as refused. A speaker that still holds such a wrong
+record drops it through the daily retry above, with the account's first audio:
+one try a day, used up as well when that play fails for another reason.
+Log line: "Spotify refused the key's own account on this press;
 playing the key once more with a stored account that can".
 
 Each recall that passes over a key's account writes one INFO line

@@ -21,6 +21,8 @@
 // exactly as it did when it lived at module scope in main.js.
 
 import { state } from '../state.js';
+import { REFRESH_ICON } from '../glyphs.js';
+import { hideShownPasswords } from '../showpassword.js';
 import {
   $,
   escapeHtml,
@@ -81,7 +83,7 @@ function mountSettingsShell() {
     <div class="settings-box-switcher">
       <span class="muted small">${escapeHtml(t('settingsView.forSpeaker'))}</span>
       <select id="settingsBoxSelect"></select>
-      <button class="btn-icon" id="settingsRefreshBtn" title="${escapeAttr(t('settingsView.refreshListTitle'))}"><span class="refresh-icon">&#x21bb;</span></button>
+      <button class="btn-icon" id="settingsRefreshBtn" title="${escapeAttr(t('settingsView.refreshListTitle'))}"><span class="refresh-icon">${REFRESH_ICON}</span></button>
     </div>
     <div id="settingsBody">
       <div class="muted">${escapeHtml(t('settingsView.selectFirst'))}</div>
@@ -628,6 +630,9 @@ function renderBoxSettings(s, box) {
   for (const p of parts) byGroup[p.group] = (byGroup[p.group] || '') + p.html;
 
   $('settingsBody').innerHTML = byGroup.top + byGroup.bottom + groupSettingsSections(byGroup);
+  $('settingsBody').querySelectorAll('.settings-group').forEach((g) => {
+    g.addEventListener('toggle', () => hideShownPasswords(g));
+  });
 
   // Handlers go on once the markup exists, never from inside a template
   // literal: a call placed in there renders as literal text on the page

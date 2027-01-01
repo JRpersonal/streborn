@@ -153,6 +153,94 @@ else
 fi
 if [ -e "$WORK/keep.sh.new" ]; then fail "a refused install left its staging file behind"; else ok; fi
 
+# ---- NUL bytes ---------------------------------------------------------------
+#
+# A damaged stick often returns a zeroed block. sh -n mostly accepts such a
+# copy, so the installer has to look for the NUL bytes itself. Both twins run,
+# with the shipped run.sh and with a script whose damage sits in a comment.
+
+zeroed() {
+    # $1 = source, $2 = damaged copy, $3 = first zeroed byte, $4 = how many
+    cp "$1" "$2"
+    dd if=/dev/zero of="$2" bs=1 seek="$3" count="$4" conv=notrunc 2>/dev/null
+}
+nul_refused() {
+    # $1 = what, $2 = damaged script
+    cp "$WORK/keep.sh" "$WORK/nul_dst.sh"
+    install_boot_script "$2" "$WORK/nul_dst.sh"
+    check "$1 is refused" 1 $?
+    if cmp -s "$WORK/keep.sh" "$WORK/nul_dst.sh"; then ok; else fail "$1 changed the working script"; fi
+    if [ -e "$WORK/nul_dst.sh.new" ]; then fail "$1 left its staging file behind"; else ok; fi
+}
+good_installed() {
+    # $1 = what, $2 = good script
+    cp "$WORK/keep.sh" "$WORK/nul_dst.sh"
+    install_boot_script "$2" "$WORK/nul_dst.sh"
+    check "$1: a good script gets in" 0 $?
+    if cmp -s "$2" "$WORK/nul_dst.sh"; then ok; else fail "$1: the good script was not installed whole"; fi
+}
+
+make_script "$WORK/plain.sh" 100
+for twin in "$RC" "$RUN"; do
+    eval "$(extract "$twin")"
+    _n=$(basename "$twin")
+    for src in "$WORK/plain.sh" "$RUN"; do
+        _w="$_n twin, $(basename "$src")"
+        _sz=$(wc -c < "$src" | tr -d " \t")
+        good_installed "$_w" "$src"
+        zeroed "$src" "$WORK/nul.sh" 0 512
+        nul_refused "$_w with a zeroed first block" "$WORK/nul.sh"
+        zeroed "$src" "$WORK/nul.sh" $(( _sz / 1024 * 512 )) 512
+        nul_refused "$_w with a zeroed middle block" "$WORK/nul.sh"
+        zeroed "$src" "$WORK/nul.sh" $(( _sz - 1 )) 1
+        nul_refused "$_w with a zeroed last byte" "$WORK/nul.sh"
+    done
+    good_installed "$_n twin, the shipped rc.local" "$RC"
+
+    # The point of the check: sh -n has nothing against this one.
+    zeroed "$WORK/plain.sh" "$WORK/nul.sh" 1024 512
+    if sh -n "$WORK/nul.sh" 2>/dev/null; then ok; else fail "sh -n refuses the zeroed comment block, so this file no longer shows the gap"; fi
+
+    # Cut off in the middle of a line, inside a comment: this parses too.
+    head -c 3000 "$WORK/plain.sh" > "$WORK/cut.sh"
+    if sh -n "$WORK/cut.sh" 2>/dev/null; then ok; else fail "sh -n refuses the cut comment, so this file no longer shows the gap"; fi
+    if [ -n "$(tail -c 1 "$WORK/cut.sh")" ]; then ok; else fail "the cut falls on a line end"; fi
+    nul_refused "$_n twin, plain.sh cut in a line" "$WORK/cut.sh"
+    for src in "$RC" "$RUN"; do
+        # The last line without its end, as short a cut as there is.
+        head -c $(( $(wc -c < "$src") - 1 )) "$src" > "$WORK/cut.sh"
+        nul_refused "$_n twin, $(basename "$src") without its last byte" "$WORK/cut.sh"
+    done
+    tail() { return 127; }
+    good_installed "$_n twin, tail is missing" "$WORK/plain.sh"
+    tail() { command tail -n 10 "$3"; }
+    good_installed "$_n twin, tail ignores -c" "$WORK/plain.sh"
+    unset -f tail
+
+    # A tool that fails in the NUL check says nothing about the script. The
+    # stand-ins fail there only; the size check before it needs both tools.
+    tr() {
+        case "$*" in
+            *000*) [ "$TR_DIES" = early ] || head -c 700; return 1 ;;
+            *) command tr "$@" ;;
+        esac
+    }
+    for TR_DIES in early midway; do
+        good_installed "$_n twin, tr dies $TR_DIES" "$WORK/plain.sh"
+    done
+    unset -f tr
+    wc() {
+        echo x >> "$WORK/wc_calls"
+        # Third call: source size, copy size, NUL check.
+        [ "$(grep -c x "$WORK/wc_calls")" = 3 ] && return 1
+        command wc "$@"
+    }
+    rm -f "$WORK/wc_calls"
+    good_installed "$_n twin, wc fails" "$WORK/plain.sh"
+    if [ "$(grep -c x "$WORK/wc_calls")" -ge 3 ]; then ok; else fail "the wc stand-in never reached the NUL check"; fi
+    unset -f wc
+done
+
 # ---- a legitimate shrink is still allowed ----------------------------------
 #
 # The floor is there for truncation, not to freeze the script's size. Slightly
@@ -304,6 +392,18 @@ if cmp -s "$RC" "$SANDBOX/nv/rc.local"; then ok; else fail "rc.local did not red
 if cmp -s "$RUN" "$SANDBOX/nv/streborn/run-override.sh"; then ok; else fail "rc.local did not redeploy run-override.sh from the stick"; fi
 if grep -q "nv/rc.local redeployed from stick" "$SANDBOX/nv/streborn/boot.log" 2>/dev/null; then ok; else fail "rc.local did not log the rc.local redeploy as a success"; fi
 if grep -q "run-override.sh redeployed from stick" "$SANDBOX/nv/streborn/boot.log" 2>/dev/null; then ok; else fail "rc.local did not log the run-override.sh redeploy as a success"; fi
+
+# The same boot with a stick that returns both scripts cut off in a line: the
+# speaker keeps the ones it has.
+reset_sandbox
+for f in rc.local run.sh; do
+    head -c $(( $(wc -c < "$HERE/../$f") - 1 )) "$HERE/../$f" > "$SANDBOX/stick/$f"
+done
+cp "$RC" "$SANDBOX/nv/rc.local"
+cp "$RUN" "$SANDBOX/nv/streborn/run-override.sh"
+sh "$WORK/rc_part.sh" >/dev/null 2>&1
+if cmp -s "$RC" "$SANDBOX/nv/rc.local" && cmp -s "$RUN" "$SANDBOX/nv/streborn/run-override.sh"; then ok; else fail "a boot with a cut-off stick replaced a working script"; fi
+if [ "$(grep -c "did not validate, keeping the working one" "$SANDBOX/nv/streborn/boot.log")" = 2 ]; then ok; else fail "the two refusals are not in boot.log"; fi
 
 # ---- rc.local waits for a stick only when one can still appear -------------
 #

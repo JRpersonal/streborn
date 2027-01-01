@@ -28,6 +28,7 @@
 // it; mount.js paints it on every speaker repaint.
 
 import { t } from '../i18n/index.js';
+import { REFRESH_ICON, sized } from '../glyphs.js';
 import { escapeAttr } from '../utils.js';
 import { stateSearchAgain, stateSearchBusy } from './state.js';
 
@@ -37,15 +38,11 @@ export const RESCAN_MIN_MS = 600;
 // turn (shell2.css, 1.1 s) plus a margin; then the arrow stops regardless.
 const STOP_WITHIN_MS = 1300;
 
-const RESCAN_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"'
-  + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
-  + '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4.2h-4.2"/></svg>';
-
 // rescanHTML is Search speakers again, once, in the logo's row (markup.js).
 export function rescanHTML() {
   const name = t('topbar.refreshTitle');
   return `<button type="button" class="ui2-spk-rescan" id="ui2SpkRescan" aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}">`
-    + `<span class="ui2-spk-rescan-icon">${RESCAN_ICON}</span></button>`;
+    + `<span class="ui2-spk-rescan-icon">${sized(REFRESH_ICON, 18)}</span></button>`;
 }
 
 let env = {};

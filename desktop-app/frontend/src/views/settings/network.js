@@ -3,6 +3,8 @@
 // the radio search region.
 
 import { state, saveSearchCountry } from '../../state.js';
+import { REFRESH_ICON } from '../../glyphs.js';
+import { fillSavedPassword, showPasswordButtonHTML, wireShowPassword } from '../../showpassword.js';
 import { $, escapeHtml, escapeAttr, showToast } from '../../utils.js';
 import { t } from '../../i18n/index.js';
 import { COUNTRIES, optFlag } from '../../localization.js';
@@ -87,14 +89,14 @@ export function renderNetworkSections(ctx) {
         <div id="wlanStoreHint" class="muted small" style="margin-bottom:6px" hidden>${escapeHtml(t('settingsView.wlanStoreHint'))}</div>
         <div class="wlan-row">
           <select id="boxWlanSelect"><option value="" disabled selected hidden>${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option></select>
-          <button class="btn btn-icon-sm" id="boxWlanRefresh" title="${escapeAttr(t('settingsView.wlanRefreshTitle'))}">&#x21bb;</button>
+          <button class="btn btn-icon-sm" id="boxWlanRefresh" title="${escapeAttr(t('settingsView.wlanRefreshTitle'))}">${REFRESH_ICON}</button>
         </div>
         <input type="text" id="boxWlanSSID" placeholder="${escapeAttr(t('settingsView.wlanSsidPlaceholder'))}" />
         <label style="display:block;margin:4px 0 0"><input type="checkbox" id="boxWlanHidden" /> ${escapeHtml(t('settingsView.wlanHiddenToggle'))}</label>
         <small class="muted small" style="display:block;margin-bottom:4px">${escapeHtml(t('settingsView.wlanHiddenHint'))}</small>
         <div class="wlan-row">
           <input type="password" id="boxWlanPass" placeholder="${escapeAttr(t('settingsView.wlanPassPlaceholder'))}" />
-          <button class="btn btn-icon-sm" id="boxWlanShowPass" title="${escapeAttr(t('settingsView.wlanShowPass'))}">&#128065;</button>
+          ${showPasswordButtonHTML('boxWlanShowPass')}
         </div>
         <div id="boxWlanForgetOthersRow">
           <label style="display:block;margin:4px 0 0"><input type="checkbox" id="boxWlanForgetOthers" checked /> ${escapeHtml(t('settingsView.wlanForgetOthersToggle'))}</label>
@@ -223,8 +225,10 @@ function wireWlanSwitch(box, currentSsid) {
     });
   }
   paintWifiCopyNote();
+  const hidePass = wireShowPassword($('boxWlanShowPass'), $('boxWlanPass'));
   async function openForStore() {
     setStoreMode(true);
+    hidePass();
     form.classList.remove('hidden');
     // BCO chassis do not report the SSID, so the computer's own network is the
     // best guess there: the speaker was set up from it in nearly every case.
@@ -233,8 +237,7 @@ function wireWlanSwitch(box, currentSsid) {
     if (ssid && $('boxWlanSSID')) $('boxWlanSSID').value = ssid;
     if (ssid && !isMacOS) {
       try {
-        const pw = await TryWiFiPassword(ssid);
-        if (pw && $('boxWlanPass')) $('boxWlanPass').value = pw;
+        fillSavedPassword($('boxWlanPass'), await TryWiFiPassword(ssid));
       } catch {}
     }
     // The Network section and its group start folded up: open every <details>
@@ -246,6 +249,7 @@ function wireWlanSwitch(box, currentSsid) {
   toggle.onclick = () => {
     // The toggle is the switch form: moving the speaker, never the copy.
     setStoreMode(false);
+    hidePass(); // whether it opens or closes
     form.classList.toggle('hidden');
     if (!form.classList.contains('hidden')) {
       loadBoxWlanList();
@@ -302,15 +306,8 @@ function wireWlanSwitch(box, currentSsid) {
     $('boxWlanSSID').value = v;
     if (isMacOS) return; // #88: don't trigger System-keychain admin prompt
     try {
-      const pw = await TryWiFiPassword(v);
-      if (pw) $('boxWlanPass').value = pw;
+      fillSavedPassword($('boxWlanPass'), await TryWiFiPassword(v));
     } catch {}
-  };
-  $('boxWlanShowPass').onclick = () => {
-    const i = $('boxWlanPass');
-    const b = $('boxWlanShowPass');
-    if (i.type === 'password') { i.type = 'text'; b.innerHTML = '&#128064;'; }
-    else { i.type = 'password'; b.innerHTML = '&#128065;'; }
   };
   // saveCopyOnly writes the owner's network as STR's copy, store-only, and
   // reports whether it handled the save. false means the agent is too old for
@@ -329,6 +326,7 @@ function wireWlanSwitch(box, currentSsid) {
       for (const b of state.boxes || []) { if (b && b.host === box.host) b.wlanCredsMissing = false; }
       box.wlanCredsMissing = false;
       $('boxWlanPass').value = '';
+      hidePass();
       form.classList.add('hidden');
       storeMode = false;
       paintWifiCopyNote();
@@ -401,6 +399,7 @@ function wireWlanSwitch(box, currentSsid) {
       let info = {};
       try { info = await r.json(); } catch {}
       $('boxWlanPass').value = '';
+      hidePass();
       form.classList.add('hidden');
       // A speaker on a network cable keeps its Wi-Fi radio off while the
       // cable is in, so the agent stored the network instead of switching

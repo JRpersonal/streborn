@@ -337,6 +337,34 @@ its agent is reachable directly once `run.sh` opens `:8888` with an
 `detect_series_one` returns 1 for the *whitelisted* chassis
 (`taigan`/`spotty`/`scm`), not for `rhino`.
 
+## An ST10 can lose the firewall rule that lets its own LAN in
+
+On `rhino` (ST10) Bose's daemon `Firewall -4i wlan0
+/etc/init.d/Firewalls/update_iptables` rebuilds the whole filter table and
+takes the subnets from `ip addr show dev wlan0`. The INPUT chain it writes ends
+in
+
+```
+-A INPUT -i wlan0 -p tcp -m tcp --dport 17008 -j DROP
+-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A INPUT -s <own subnet> -i wlan0 -j ACCEPT
+-A INPUT -i wlan0 -j DROP
+```
+
+Measured on one ST10 on 2026-12-31: Wi-Fi dropped for a second during boot, and
+the chain came out without the third line. The speaker kept playing and
+answered on STR's own ports and ping, while `:8090`, `:8080`, `:8091`,
+`:17000`, SSH, discovery and groups were dead from the LAN for as long as the
+chain stood. That the daemon does not always run the script again when the
+address returns is an inference from this one case.
+
+`run.sh` repairs it in its 30 s firewall pass (`fw_heal_lan_accept`): a
+`-i IFACE -j DROP` with no ACCEPT for the interface's current subnet above it
+gets exactly the missing line, directly above the DROP. Chains without such a
+DROP are left alone. The setup log says "accept rule put back above its DROP",
+and `net_reachability.lan_accept_repair` in the diagnostic gives the last
+repair and the last failed try of the current boot.
+
 ## Bose internal HTTP buffer cap
 
 Bose's internal HTTP library (used by `BoseApp` on `:8090` and the
@@ -569,6 +597,68 @@ main speaker, and after fifteen minutes without a new failure, which is
 checked when the fault list is read. It is a notice, not an error: the group
 plays on. Nothing of its own is read or written: the syslog reader and the
 gabbo zone frame already deliver both halves.
+
+## A CineMate 220 whose install access opens late, or not at all
+
+On a CineMate 220 (`/info` type `Cinemate`, `sm2`, `lisa`, firmware 27.0.6)
+the stick-free unlock over `:17000` failed on every attempt from 2026-12-27 to
+12-31, with `:22` closed for 180 s and, on 12-31, for 240 s after the restart.
+`:22` was seen open once: in the failure report gathered about two seconds
+after the stock addresses had been written back and the next restart sent
+(2026-12-29 12:03). So the injected command does run on this chassis. What
+starts it is **not known**: a late run from the first start, the write of the
+stock addresses, or the second restart all fit.
+
+The write ORDER over `:17000` decides what survives the restart, the same rule
+measured on a poisoned SoundTouch 20 (gesellix/Bose-SoundTouch#471, documented
+in `telnet_bootstrap_marge.go`): **`envswitch boseurls set` commits the running
+configuration layer as it stands when it runs, and a `sys configuration` write
+issued AFTER it does not survive the next start.** `margeServerUrl` and
+`swUpdateUrl` have an `envswitch` form; `statsServerUrl` and `bmxRegistryUrl`
+have none, so they can only be written with `sys configuration` and only persist
+if an `envswitch` is committed after them.
+
+That rule explains the PARTIAL leftovers. The restore STR used to send
+(`envswitch` first, then the four `sys configuration` lines) left exactly
+`statsServerUrl` and `bmxRegistryUrl` on the unlock's `str-setup.invalid` after
+the restart, and those are precisely the two that have no `envswitch` form and
+so depend on a commit after them: measured that way at the start of the next
+attempt five times. The unlock's OWN injection writes already end with
+`envswitch`, so the injected `margeServerUrl` is committed and survives the
+first start, which is why the injection fires at all; it is the restore, not the
+unlock, whose order lost those two stock values.
+
+One attempt (12-29 11:38) is **not** explained by the write order: it began with
+the WHOLE injection back, all five values, not just the two orderless ones, and
+`:22` was closed, eleven minutes after the restart. Other attempts (11:24 and
+12:00) began fully stock. That does not show that the old restore worked: 11:24
+fits a speaker that never restarted, 12:00 probably followed a factory reset.
+
+STR now sends the restore's four `sys configuration` stock writes first and an
+`envswitch` last (it still opens with one too, so a dropped session leaves the
+persistent layer clean), so the stock addresses are committed. The restore is
+only treated as done once all four addresses read back stock, not when the
+write merely returned without an error (envswitch can answer without "OK":
+gesellix/Bose-SoundTouch#515); a restore that cannot be confirmed is retried,
+and if it still cannot the install says the cloud addresses may be wrong rather
+than that they were put back.
+
+A restart counts only once STR has seen the speaker go down: ten seconds
+without an answer on `:8090` and `:17000`, since a real one is silent for 45 s
+and more and a gap in the Wi-Fi is not. At least one logged attempt never
+went down after `sys reboot`. If the speaker is still up 25 s after the command
+it is sent again. If it stays up after that too, the install asks the owner to
+unplug it for ten seconds. This happens at the FIRST start, while the injection
+is written, because only a start with the injection in place can run it. The
+closing restart, after the restore, is sent again once but asks nobody: a power
+cut would no longer open the access then. "Still restarting" and the read-backs
+are reported only for a restart that was seen. `:22` is watched without a gap
+(`unlockwatch.go`); look for "install access (port 22)" and "read the addresses
+back" in a report.
+
+What first OPENS `:22` on this chassis is still **not proven**: a late run from
+the first start, or the closing restart, both fit the one sighting. The new
+read-back lines are there so the next bundle settles it.
 
 ## A CineMate that joins a group can hang on DOWNLOAD
 

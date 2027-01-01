@@ -98,20 +98,23 @@ const GROUP = { playing: { livingRoom: 'PLAY_STATE', bedroom: 'PLAY_STATE' }, zo
 // A press must not move the button it was made on: at 1000px, in a group, the
 // bar moved over the buttons on a pause and stayed there, and the group's mute
 // came to stand under the pointer. From the first press on play as well, when
-// there is no time on the line yet.
-for (const [scale, scenario, places] of [
+// there is no time on the line yet. The group once more in a much wider font:
+// the name of its slider was whole on Windows only (Linux: "115 of 136px").
+const WIDE = '#ui2Player * { letter-spacing: 1.5px !important; }';
+for (const [scale, scenario, places, font] of [
+  ['1', GROUP, [['de', 1000], ['es', 1000], ['ar', 1000], ['es', 1040], ['de', 1101]], WIDE],
   ['1', GROUP, [['en', 1000], ['de', 1000], ['es', 1000], ['pl', 1000], ['lv', 1000], ['ar', 1000], ['es', 1040], ['lv', 1040], ['ar', 1040]]],
   ['2', {}, [['en', 1000], ['de', 1000], ['ar', 1000]]],
 ]) {
   for (const [locale, width] of places) {
-    test.describe(`play and pause, ${scale === '1' ? 'in a group' : 'one speaker, text size 2'}, ${locale}, ${width}px`, () => {
+    test.describe(`play and pause, ${scale === '1' ? 'in a group' : 'one speaker, text size 2'}${font ? ', wide font' : ''}, ${locale}, ${width}px`, () => {
       test.use({ ui2: true, fakeClock: true, appLocale: locale, scale, viewport: { width, height: 536 }, scenario });
 
       test('the pause button stays where it is', async ({ app }) => {
         test.setTimeout(90_000);
         const { page } = app;
         await settle(page, 9_000);
-        await page.addStyleTag({ content: KILL_ANIM });
+        await page.addStyleTag({ content: KILL_ANIM + (font || '') });
         // One speaker's line is only too long with a key and a Mac's wider
         // letters, and only while it has the time on it.
         const long = scale !== '1';
@@ -135,6 +138,97 @@ for (const [scale, scenario, places] of [
     });
   }
 }
+
+// One digit more in the time, in window widths where the line just fits.
+test.describe('the time passes ten minutes', () => {
+  test.use({ ui2: true, fakeClock: true, scale: '2', viewport: { width: 1240, height: 640 } });
+
+  test('the pause button stays where it is', async ({ app }) => {
+    test.setTimeout(150_000);
+    const { page } = app;
+    await settle(page, 9_000);
+    await page.addStyleTag({ content: KILL_ANIM });
+    await play(page, 'spotify playing');
+    const time = (positionSec) => page.evaluate((s) => window.__strMock.set('TrackPosition', { value: { positionSec: s, durationSec: 640, seekable: false, clock: 'spotify' } }), positionSec);
+    const words = bundle('en')['preset.key'].replace('{{n}}', '11');
+    const at = async () => {
+      await fromKey(page, words);
+      await runFor(page, 60);
+      return page.evaluate(() => [document.querySelector('#trackElapsed').textContent.length, Math.round(document.querySelector('#pauseBtn').getBoundingClientRect().left)]);
+    };
+    // Through when the page has told its observers about the new size.
+    const resize = async (width) => {
+      await page.setViewportSize({ width, height: 640 });
+      await page.evaluate(() => new Promise((done) => {
+        new ResizeObserver((_, o) => { o.disconnect(); done(); }).observe(document.querySelector('#ui2Player'));
+      }));
+    };
+    // Where the line moves from above the buttons to beside them depends on the
+    // font, so the narrowest width beside them is looked for first.
+    const aside = async (width) => {
+      await resize(1600);
+      await runFor(page, 60);
+      await resize(width);
+      return (await at())[1] >= 200;
+    };
+    await time(560);
+    await runFor(page, 6_000);
+    let [above, beside] = [1000, 1600];
+    expect([await aside(above), await aside(beside)]).toEqual([false, true]);
+    while (beside - above > 4) {
+      const mid = (above + beside) >> 1;
+      if (await aside(mid)) beside = mid;
+      else above = mid;
+    }
+    const moved = [];
+    const places = new Set();
+    for (let width = above - 16; width <= above + 24; width += 4) {
+      await time(560);
+      await runFor(page, 6_000);
+      await resize(1600);
+      await runFor(page, 60);
+      await resize(width);
+      const [short, before] = await at();
+      await time(605);
+      await runFor(page, 6_500);
+      const [long, after] = await at();
+      expect([short, long]).toEqual([4, 5]);
+      places.add(before < 200 ? 'above the buttons' : 'beside them');
+      if (before !== after) moved.push(`${width}: ${before} -> ${after}`);
+    }
+    expect(moved).toEqual([]);
+    expect([...places], 'the widths cover the change').toHaveLength(2);
+  });
+});
+
+test.describe('the time on the line', () => {
+  test.use({ ui2: true, fakeClock: true });
+
+  test('goes together with the music, and a station is measured without a bar', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    const time = page.locator('#trackProgress');
+    for (const [what, bar] of [['spotify', 'block'], ['radio', 'none']]) {
+      await play(page, `${what} playing`);
+      await runFor(page, 33_000);
+      await expect(time).toBeVisible();
+      await play(page, `${what} paused`);
+      const word = page.locator('#statusMain .now-state');
+      const playing = await word.textContent();
+      for (let i = 0; i < 200 && await word.textContent() === playing; i++) await runFor(page, 100);
+      expect(await word.textContent()).not.toBe(playing);
+      await expect(time).toBeHidden({ timeout: 1 });
+      const shown = await page.evaluate(() => {
+        const player = document.querySelector('#ui2Player');
+        player.classList.add('is-fitting');
+        const d = getComputedStyle(document.querySelector('#trackBar')).display;
+        player.classList.remove('is-fitting');
+        return d;
+      });
+      expect(shown, what).toBe(bar);
+    }
+  });
+});
 
 test.describe('the words for a state', () => {
   test.use({ ui2: true, fakeClock: true });

@@ -30,7 +30,6 @@ import { goSourceLabelKey, goSourceListWords, goSourceTarget } from './gotosourc
 import { openMusicService } from '../views/musicservices.js';
 import { wirePopover } from './popover.js';
 import { refreshSleepMore, wireSleepMore } from './sleepmore.js';
-import { transportGlyph, transportLabel } from './transport.js';
 import { watchLineFit } from './bitratefit.js';
 import { rovingIndex, sidebarHTML, sidebarModel, sidebarSignature } from './speakers.js';
 import { morphHTML } from './morph.js';
@@ -302,23 +301,21 @@ function quietPlayerClock() {
   main.setAttribute('aria-live', 'polite');
 }
 
-// nameTransport keeps the player's round transport buttons told apart and
-// named. The preview draws Play, Pause and Stop as glyphs (shell2.css); the
-// words nowplaying.js writes into the buttons stay their accessible names and
-// become their tooltips here, and the Play/Pause button says which glyph it
-// shows (data-ui2-glyph), on every change of its words. The classic layout
-// never runs this.
+// nameTransport keeps the player's round transport buttons named. The preview
+// shows only the icon nowplaying.js and the markup write into them (glyphs.js);
+// the words beside it are drawn at size 0 (shell2.css), stay the accessible
+// names and become the tooltips here, on every change. The classic layout never
+// runs this.
 function nameTransport() {
   const pp = byId('pauseBtn');
   const stop = byId('stopBtn');
   if (stop) {
-    const label = transportLabel(stop.textContent);
+    const label = stop.textContent.trim();
     if (label) stop.title = label;
   }
   if (!pp) return;
   const sync = () => {
-    pp.dataset.ui2Glyph = transportGlyph(pp.innerHTML);
-    const label = transportLabel(pp.textContent);
+    const label = pp.textContent.trim();
     if (label && pp.title !== label) pp.title = label;
   };
   sync();
@@ -1377,16 +1374,16 @@ function applyPlayerGroup() {
 // levelsText names who plays along with the controlled speaker, from the same
 // group the sidebar pins (sidebarModel), so the two never disagree. full is
 // the sentence ("Living Room + 1 more"), the button's title and the end of
-// its name; short ("Living Room +1") is what the button shows, so a long word
-// for "more" never cuts the name off.
+// its name; short and more ("Living Room", " +1") are what the button shows, so
+// a long word for "more" never cuts the name off.
 function levelsText(model) {
   const cur = state.currentBox;
-  if (!cur) return { full: '', short: '' };
+  if (!cur) return { full: '', short: '', more: '' };
   const name = label(cur);
   const n = model.memberCount || 0;
-  if (n > 0) return { full: t('ui2.player.outputGroup', { name, n }), short: `${name} +${n}` };
+  if (n > 0) return { full: t('ui2.player.outputGroup', { name, n }), short: name, more: ` +${n}` };
   const solo = t('ui2.player.outputSolo', { name });
-  return { full: solo, short: solo };
+  return { full: solo, short: solo, more: '' };
 }
 
 // renderShellSpeakers repaints the sidebar's speaker list from the shared
@@ -1553,6 +1550,9 @@ function paintSpeakers(force) {
   }
   const text = byId('ui2LevelsText');
   if (text) text.textContent = levels.short;
+  // How many more: beside the name, so a long name is cut and the number is not.
+  const more = byId('ui2LevelsMore');
+  if (more) more.textContent = levels.more;
   const btn = byId('ui2LevelsBtn');
   if (btn) {
     if (levels.full) {

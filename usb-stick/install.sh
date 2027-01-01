@@ -117,11 +117,48 @@ remove_rival_mod_leftovers() {
     return 0
 }
 
+# boot_script_damaged says (exit 0) that $1 cannot be a whole boot script: it is
+# empty, has NUL bytes (a stick read error often leaves a zeroed block, which
+# bash skips without a word), stops in the middle of a line (cut off, which can
+# still parse), or the shell finds a syntax error in it.
+#
+# Only proof counts, as in install_boot_script (rc.local/run.sh) and the agent's
+# bootScriptSyntaxError: a tr that fails adds the whole file through cat, a wc
+# that fails counts nothing, and a shell that is missing, killed or fails for
+# another reason says nothing about the script.
+boot_script_damaged() {
+    [ -s "$1" ] || return 0
+    _bsd_sz=$(wc -c < "$1" 2>/dev/null | tr -d " \t")
+    _bsd_tsz=$({ tr -d '\000' < "$1" || cat "$1"; } 2>/dev/null | wc -c 2>/dev/null | tr -d " \t")
+    [ "${_bsd_tsz:-$_bsd_sz}" -lt "$_bsd_sz" ] 2>/dev/null && return 0
+    _bsd_end=$(tail -c 1 "$1" 2>/dev/null)
+    # Exactly one byte: a tail that does not know -c would print whole lines.
+    [ "${#_bsd_end}" = 1 ] && return 0
+    _bsd_msg=$(LC_ALL=C sh -n "$1" 2>&1)
+    _bsd_rc=$?
+    [ "$_bsd_rc" -ne 0 ] && [ "$_bsd_rc" -lt 126 ] || return 1
+    case "$_bsd_msg" in
+        *[Ss]"yntax error"*|*"nexpected EOF"*) return 0 ;;
+    esac
+    return 1
+}
+
 phase1_install() {
     if [ ! -f "$RC_SRC" ]; then
         echo "ERROR: $RC_SRC not found" >&2
         exit 1
     fi
+    # Before the first change to the speaker: a damaged script must not replace
+    # a working one. Keep the words "I/O error": the desktop app reads them
+    # (installRunScript) and then installs over the network without the stick.
+    # The shell's own message stays out, it quotes script text the app could
+    # take for another cause.
+    for f in "$RC_SRC" "$RUN_SRC"; do
+        if [ -f "$f" ] && boot_script_damaged "$f"; then
+            echo "ERROR: $f is damaged (stick I/O error?)" >&2
+            exit 1
+        fi
+    done
     # Before the NAND space checks below: AfterTouch's directory can be large,
     # and freeing it first can be what lets the agent copy fit.
     remove_rival_mod_leftovers

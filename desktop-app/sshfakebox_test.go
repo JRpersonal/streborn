@@ -43,6 +43,8 @@ type fakeSSHBox struct {
 	corruptNext  bool
 	// noSpace makes a preamble that gates on df refuse with STR_NO_SPACE.
 	noSpace bool
+	// answer, when set, is asked first; ok=false leaves the command to exec.
+	answer func(cmd string) (out string, code int, ok bool)
 	// Observations for the assertions.
 	uploads      int
 	verifiedWith []string
@@ -70,6 +72,11 @@ func (b *fakeSSHBox) exec(cmd string, stdin []byte) (out string, code int) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.cmds = append(b.cmds, cmd)
+	if b.answer != nil {
+		if out, code, ok := b.answer(cmd); ok {
+			return out, code
+		}
+	}
 	switch {
 	case cmd == "echo STR_SSH_OK":
 		return "STR_SSH_OK\n", 0

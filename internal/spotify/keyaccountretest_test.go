@@ -164,6 +164,17 @@ func TestPlayAccountRetriesAPassedOverKeyAccount(t *testing.T) {
 			if cred, _ := m.readStateCredential(); cred.Username != c.wantLogin {
 				t.Errorf("engine logs in as %q, want %q", cred.Username, c.wantLogin)
 			}
+			if c.refused && c.wantLogin == keyOwner {
+				// Also how an account stored as refused by mistake comes back.
+				m.noteAccountStreamed()
+				m.bg.Wait()
+				if isRefused(m, keyOwner) {
+					t.Error("the account plays and is still stored as refused")
+				}
+				if got := m.chooseKeyAccount(keyOwner, plainList, loggedIn); got.plays != keyOwner {
+					t.Errorf("the next press plays as %q, want the key's own account", got.plays)
+				}
+			}
 			if c.wantOwnPlan != "" {
 				m.mu.Lock()
 				got := m.accountPlans[keyOwner].Product

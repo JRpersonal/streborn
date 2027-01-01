@@ -40,7 +40,7 @@ import { groupCardsByDay } from './recentdays.js';
 // The preview's look of this view; every rule sits under html.ui2.
 import '../shell2/recent.css';
 import { libraryFavFields } from '../libraryfav.js';
-import { PLAY_ICON } from '../glyphs.js';
+import { PLAY_ICON, PLUS_ICON, TRASH_ICON } from '../glyphs.js';
 import { saved, loadSavedSongs, onSavedSongsChange } from '../savedsongs/store.js';
 import { exportLine, isSongSaved, rowSong, savableCardSource, spotifySearchURL } from '../savedsongs/model.js';
 import { thumbButtonHTML, setThumbPressed, toggleRowSong } from '../savedsongs/thumb.js';
@@ -412,17 +412,17 @@ function recentCardHTML(c, i, nowPlaying) {
   } else if (isRadio) {
     const fav = deps.isFav ? deps.isFav(cardStation(c)) : false;
     actions = `<button class="btn btn-mini rc-play" id="recPlay${i}" title="${escapeAttr(t('search.playNow'))}" aria-label="${escapeAttr(t('search.playNow'))}">${PLAY_ICON}</button>`
-      + `<button class="btn btn-mini rc-pick" id="recPick${i}" title="${escapeAttr(t('search.assignToKey'))}">&#10133;</button>`
+      + `<button class="btn btn-mini rc-pick" id="recPick${i}" title="${escapeAttr(t('search.assignToKey'))}">${PLUS_ICON}</button>`
       + `<button class="btn btn-mini rc-fav${fav ? ' is-fav' : ''}" id="recFav${i}" title="${escapeAttr(fav ? t('search.removeFav') : t('search.addFav'))}">${fav ? '&#9733;' : '&#9734;'}</button>`;
   } else {
     const canPlay = c.source === 'pandora' ? !!c.url : c.playSlot != null;
     actions = (canPlay
       ? `<button class="btn btn-mini rc-play" id="recPlay${i}" title="${escapeAttr(t('search.playNow'))}" aria-label="${escapeAttr(t('search.playNow'))}">${PLAY_ICON}</button>`
       : '')
-      + `<button class="btn btn-mini rc-pick" id="recPick${i}" title="${escapeAttr(t('search.assignToKey'))}">&#10133;</button>`;
+      + `<button class="btn btn-mini rc-pick" id="recPick${i}" title="${escapeAttr(t('search.assignToKey'))}">${PLUS_ICON}</button>`;
   }
   // Remove-this-card button: drops the card from the box's history.
-  if (!shell2Mounted()) actions += `<button class="btn btn-mini rc-del" id="recDel${i}" title="${escapeAttr(t('recent.removeCard'))}">&times;</button>`;
+  if (!shell2Mounted()) actions += `<button class="btn btn-mini rc-del" id="recDel${i}" title="${escapeAttr(t('recent.removeCard'))}" aria-label="${escapeAttr(t('recent.removeCard'))}">${TRASH_ICON}</button>`;
   // nowPlaying is decided by the caller (the newest matching card only, #761),
   // not per-card, so a station in history several times lights up once.
   // "Now playing" badge, reusing the preset tile's own state label so the wording
@@ -536,7 +536,7 @@ function ui2CardActions(c, i, isRadio) {
     html += btn('rc-fav' + (fav ? ' is-fav' : ''), 'recFav' + i, favLabel(name, fav), fav ? '&#9733;' : '&#9734;', ` aria-pressed="${fav}"`);
   }
   const speakers = [...new Set((c.members && c.members.length ? c.members.map((m) => m.boxName) : [c.boxName]).filter(Boolean))];
-  html += btn('rc-del', 'recDel' + i, t('ui2.recent.removeFrom', { name, speakers: speakers.join(', ') }), '&times;');
+  html += btn('rc-del', 'recDel' + i, t('ui2.recent.removeFrom', { name, speakers: speakers.join(', ') }), TRASH_ICON);
   return html;
 }
 

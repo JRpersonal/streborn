@@ -5,13 +5,15 @@
 // is not, and a press that could not be delivered must not leave the icon
 // claiming it was.
 
+import { MUTED_ICON, VOLUME_ICON } from './glyphs.js';
+
 // muteView maps a mute state to what the button renders. The muted state is
 // carried by the glyph itself, the crossed-out speaker, rather than by a colour
 // alone, so it is still readable to somebody who cannot see the colour.
 export function muteView(muted) {
   const on = !!muted;
   return {
-    glyph: on ? '&#128263;' : '&#128266;',
+    glyph: on ? MUTED_ICON : VOLUME_ICON,
     pressed: on,
     labelKey: on ? 'controls.unmute' : 'controls.mute',
   };
