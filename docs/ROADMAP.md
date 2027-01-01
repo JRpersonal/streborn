@@ -8,6 +8,18 @@ What comes next is decided by the wish list, not by this file.
 - **The ST Reborn app for iPhone and Android is in beta** (the most voted wish, [#1123](https://github.com/JRpersonal/streborn/discussions/1123)). How to join: [st-reborn.de/app](https://st-reborn.de/app) and [`MOBILE-BETA.md`](MOBILE-BETA.md). Both apps go into the stores together once Google grants production access and no blocker bug is open.
 - **Bugs** are GitHub issues. Since 2026-10-28 Issues hold bug reports only; a wish that arrives as an issue moves to Ideas.
 
+## The next twelve months (2027)
+
+What I intend to work on. It is a direction, not a promise of dates.
+
+- **Keep the speakers working**: fix bugs, follow changes at the radio directory and at Spotify, and keep every speaker model in [`MODELS.md`](MODELS.md) supported.
+- **Bring the phone apps from beta into the stores** ([#1123](https://github.com/JRpersonal/streborn/discussions/1123)).
+- **Protect the agent's update, engine and SSH endpoints** in the home network, while playback control stays open ([#1589](https://github.com/JRpersonal/streborn/discussions/1589)).
+- **Finish the new look** of the app and the phone page ([#1587](https://github.com/JRpersonal/streborn/discussions/1587)) and STR's own speaker display ([#1588](https://github.com/JRpersonal/streborn/discussions/1588)).
+- **The most voted ideas** that are technically possible.
+
+What I do not intend to do: a cloud service or an account for STR, support for speakers that are not SoundTouch, changes to the Bose firmware itself, and the wishes listed in [`NOT-POSSIBLE.md`](NOT-POSSIBLE.md).
+
 Per-model support state lives in [`MODELS.md`](MODELS.md).
 
 ## The 1.0 bar
