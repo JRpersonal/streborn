@@ -35,8 +35,6 @@ type pushRig struct {
 	// during runs while the speaker answers the named call.
 	duringMu sync.Mutex
 	during   map[string]func()
-	// standbys counts the requests to switch the speaker off.
-	standbys atomic.Int32
 	// pushed is set once the first push is over. The speaker's hooks are set
 	// before it, so what they say afterwards depends on it.
 	pushed atomic.Bool
@@ -82,7 +80,6 @@ func newPushRig(t *testing.T) *pushRig {
 	}))
 	t.Cleanup(srv.Close)
 	r.s.renderer = &upnp.Renderer{ControlURL: srv.URL, Client: srv.Client()}
-	r.s.sleepStandbyFn = func(context.Context, string) error { r.standbys.Add(1); return nil }
 	r.s.ownTransportCmdFn = time.Now
 	r.s.deferredTimes = &testDeferredTiming
 	r.box.item = nowPlayingSnapshot{Source: "INVALID_SOURCE"}
@@ -217,8 +214,8 @@ func TestAQuickOffMeetsNoDeferredPush(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 		r.goesOff()
 		<-done
-		if acts, _ := r.rec.snapshot(); slices.Contains(acts, "SetAVTransportURI") || r.standbys.Load() != 0 {
-			t.Errorf("key %v: calls %v, standbys %d", key, acts, r.standbys.Load())
+		if acts, _ := r.rec.snapshot(); slices.Contains(acts, "SetAVTransportURI") {
+			t.Errorf("key %v: calls %v", key, acts)
 		}
 		if key && r.armed() {
 			t.Error("still armed after the off key")
@@ -278,8 +275,8 @@ func TestASwitchOffDuringTheDeferredPushEndsSilent(t *testing.T) {
 			r.comesBack()
 			r.s.RunDeferredResume()
 			settled()
-			if acts, _ := r.rec.snapshot(); !r.silenced() || r.armed() || r.standbys.Load() != 0 {
-				t.Errorf("%s, back on %v: calls %v, armed %v, standbys %d", action, backOn, acts, r.armed(), r.standbys.Load())
+			if acts, _ := r.rec.snapshot(); !r.silenced() || r.armed() {
+				t.Errorf("%s, back on %v: calls %v, armed %v", action, backOn, acts, r.armed())
 			}
 			if !r.s.standbyStoppedRecently() || !r.s.userStoppedRecently() {
 				t.Errorf("%s: another recovery may start the station again", action)
@@ -347,11 +344,6 @@ func TestAStopDuringTheDeferredPushHolds(t *testing.T) {
 	r.s.RunDeferredResume()
 	if r.plays() != 0 || r.armed() {
 		t.Errorf("%d Play, armed %v after the stop", r.plays(), r.armed())
-	}
-	r.key(0)
-	settled()
-	if n := r.standbys.Load(); n != 0 {
-		t.Errorf("switched off %d times", n)
 	}
 }
 
@@ -554,5 +546,108 @@ func TestRestoredIsLoggedOnlyWhenTheSpeakerPlays(t *testing.T) {
 		if got := strings.Contains(buf.String(), "does not play the stream it was handed"); got == plays {
 			t.Errorf("plays %v: failure logged %v", plays, got)
 		}
+	}
+}
+
+// powerOn is both resumes running on one power-on, as the agent starts them.
+func (r *pushRig) powerOn(hold time.Duration) {
+	timing := productionResumeTiming
+	timing.wakeSettle = hold
+	r.s.resumeTiming = &timing
+	r.s.deferredTimes = &deferredTiming{hold: hold, taken: time.Minute}
+	r.s.boxHost = "" // no wake call
+	r.s.resumeNetProbeFn = func(context.Context, string) (bool, string) { return true, "" }
+	r.s.playStateFn = func() (standby, busy bool) {
+		np := r.box.state()
+		return np.Source == "STANDBY", false
+	}
+	r.key(-time.Minute)
+	go r.s.RunDeferredResume()
+	r.s.ResumeLastPlay()
+}
+
+// One power-on, one Play, whichever resume it is for.
+func TestOnePowerOnStartsTheStationOnce(t *testing.T) {
+	t.Parallel()
+	for name, prepare := range map[string]func(s *Server){
+		"armed":     func(*Server) {},
+		"not armed": func(s *Server) { s.dropDeferredResume("test") },
+		"armed too long ago": func(s *Server) {
+			s.deferred.armedAt = time.Now().Add(-deferredResumeTTL - time.Hour)
+		},
+		"armed for an older play": func(s *Server) { s.deferred.capturedTS = s.deferred.capturedTS.Add(-time.Hour) },
+	} {
+		r := newPushRig(t)
+		prepare(r.s)
+		r.powerOn(100 * time.Millisecond)
+		eventually(func() bool { return r.plays() > 0 })
+		time.Sleep(300 * time.Millisecond)
+		if n := r.plays(); n != 1 {
+			t.Errorf("%s: %d Play", name, n)
+		}
+	}
+}
+
+// Switched on and 1.5 s later off again with nothing armed: the power-on resume
+// waits like the other one, and a push that meets the standby ends.
+func TestAQuickOffMeetsNoPowerOnResume(t *testing.T) {
+	t.Parallel()
+	r := newPushRig(t)
+	r.s.dropDeferredResume("test")
+	r.powerOn(500 * time.Millisecond)
+	time.Sleep(300 * time.Millisecond)
+	r.s.NoteBoxSourceChanged("UPNP", "INVALID_SOURCE") // the wait starts again
+	time.Sleep(350 * time.Millisecond)
+	r.goesOff() // past a wait that had not
+	time.Sleep(800 * time.Millisecond)
+	if acts, _ := r.rec.snapshot(); slices.Contains(acts, "SetAVTransportURI") {
+		t.Errorf("calls %v", acts)
+	}
+
+	r = newPushRig(t)
+	r.s.dropDeferredResume("test")
+	r.once("SetAVTransportURI", func() { time.Sleep(clockTick); r.goesOff(); r.comesBack() })
+	r.powerOn(50 * time.Millisecond)
+	eventually(r.silenced)
+	time.Sleep(200 * time.Millisecond)
+	if acts, _ := r.rec.snapshot(); !r.silenced() || r.plays() != 0 {
+		t.Errorf("calls %v, want no Play and an empty transport", acts)
+	}
+}
+
+// The speaker fetches the station already, buffering and not yet playing. Bare
+// buffering can be the firmware stuck on its last selection.
+func TestTheDeferredResumeLeavesAStationThatIsBeingFetched(t *testing.T) {
+	t.Parallel()
+	for _, fetched := range []bool{true, false} {
+		r := newPushRig(t)
+		r.box.play(nowPlayingSnapshot{Source: "UPNP", Location: boxurl.StreamSlot(1), PlayStatus: "BUFFERING_STATE"})
+		at := time.Now().Add(-time.Hour)
+		if fetched {
+			at = time.Now().Add(time.Minute)
+		}
+		r.s.streamActivityFn = func() (time.Time, time.Time) { return at, time.Time{} }
+		r.s.RunDeferredResume()
+		if n := r.plays(); (n == 0) != fetched {
+			t.Errorf("fetched %v: %d Play", fetched, n)
+		}
+	}
+}
+
+// The speaker's log reports the wake long before the bus: the resume has looked
+// and found standby by then, and runs once more on the bus's report.
+func TestTheDeferredResumeRunsOnALateBusReport(t *testing.T) {
+	t.Parallel()
+	r := newPushRig(t)
+	r.setAwake(false)
+	r.s.RunDeferredResume()
+	if r.plays() != 0 || !r.armed() {
+		t.Fatalf("%d Play, armed %v; want it kept", r.plays(), r.armed())
+	}
+	r.comesBack()
+	eventually(func() bool { return r.plays() > 0 })
+	settled()
+	if n := r.plays(); n == 0 || r.armed() {
+		t.Errorf("%d Play, armed %v; want the station", n, r.armed())
 	}
 }

@@ -628,6 +628,8 @@ func (s *Server) NoteBoxSourceChanged(from, to string) {
 			// the speaker came back playing by itself (startvolume.go).
 			s.startVolumeOnWakeEdge(to)
 			s.unmuteAfterSwitchOff()
+			// The syslog can report the wake long before this edge.
+			go s.resumeDeferred(s.wakeNow())
 		}
 		// A power-on watch looks again at once instead of at its next poll.
 		s.kickStartVolumeWatch()

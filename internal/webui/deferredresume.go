@@ -111,7 +111,7 @@ func (s *Server) keepDeferredResume(d *deferredResume, drops uint64) {
 // waitDeferredQuiet returns once the speaker has been on since wokeAt with no
 // key and no source change for the hold. A speaker switched on and right off
 // again is off by then, and no push of ours can meet it on its way.
-func (s *Server) waitDeferredQuiet(wokeAt time.Time) {
+func (s *Server) waitDeferredQuiet(wokeAt time.Time, hold time.Duration) {
 	for {
 		s.deferredMu.Lock()
 		last := s.deferredStirredAt
@@ -122,7 +122,7 @@ func (s *Server) waitDeferredQuiet(wokeAt time.Time) {
 		if s.userActivityFn != nil && s.userActivityFn().After(last) {
 			last = s.userActivityFn()
 		}
-		rest := s.deferredClock().hold - time.Since(last)
+		rest := hold - time.Since(last)
 		if rest <= 0 {
 			return
 		}
@@ -138,10 +138,29 @@ func (s *Server) waitDeferredQuiet(wokeAt time.Time) {
 // expired arm cancel it. The opt-out includes the speaker's "resume the last
 // station on power-on": it promises silence when the speaker is switched on.
 func (s *Server) RunDeferredResume() {
-	wake := deferredWake{at: time.Now(), gen: s.play.gen()}
 	// the speaker was switched on: its start level applies once it plays,
 	// also when it resumes its station by itself and nothing below runs
+	wake := s.wakeNow()
 	s.applyStartVolumeAfterPowerOn()
+	s.resumeDeferred(wake)
+}
+
+func (s *Server) wakeNow() deferredWake { return deferredWake{at: time.Now(), gen: s.play.gen()} }
+
+// deferredOwnsWake reports an armed resume that will act on this power-on, so
+// that the power-on resume leaves it to that one. One that is too old or
+// overtaken by a later play will not.
+func (s *Server) deferredOwnsWake() bool {
+	s.deferredMu.Lock()
+	d := s.deferred
+	s.deferredMu.Unlock()
+	return d != nil && time.Since(d.armedAt) <= deferredResumeTTL && !resumeIsStale(d.boxURL, d.capturedTS, s.play.current())
+}
+
+// resumeDeferred is RunDeferredResume for any report of a wake. One wake can
+// have several, seconds apart: the first run that is through its wait takes the
+// resume.
+func (s *Server) resumeDeferred(wake deferredWake) {
 	if s.wokenForClip() {
 		s.logger.Debug("deferred resume: STR woke this speaker for a clip, keeping the resume for the user's own wake")
 		return
@@ -160,7 +179,7 @@ func (s *Server) RunDeferredResume() {
 		return
 	}
 	s.deferredMu.Unlock()
-	s.waitDeferredQuiet(wake.at)
+	s.waitDeferredQuiet(wake.at, s.deferredClock().hold)
 	s.deferredMu.Lock()
 	d := s.deferred
 	s.deferred = nil
@@ -213,6 +232,9 @@ func (s *Server) RunDeferredResume() {
 		s.keepDeferredResume(d, wake.drops)
 		s.logger.Info("deferred resume: not pushing, the speaker may be off", "because", unsure)
 		return
+	}
+	if why == "" && s.fetchedSince(wake.at) {
+		why = "it fetches a stream already"
 	}
 	if why != "" {
 		s.logger.Info("deferred resume: the speaker was given something else to play, standing down", "why", why)

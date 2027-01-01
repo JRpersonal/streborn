@@ -49,25 +49,11 @@ func (s *Server) deferredClock() deferredTiming {
 // last look at the speaker began, second that this is the repeated push. The
 // caller holds boxCmdMu.
 func (s *Server) pushDeferredLocked(d *deferredResume, wake deferredWake, readAt time.Time, second bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
 	// Ledger: the one autonomous UPnP push the agent performs (all other
 	// pushes are user actions). Source is by definition just-out-of-standby.
 	boxwrites.Note("upnp-resume", "standby-exit")
-	uriSent := false
-	ctx = upnp.WithPlayGate(ctx, func(sent bool) bool {
-		uriSent = uriSent || sent
-		return s.mayPlayDeferred(wake, readAt, sent)
-	})
-	folder, err := s.resumePushLocked(ctx, "deferred resume", true, d.boxURL, d.title, d.art, d.mime, d.capturedTS)
-	// A key on the speaker does not wait for the command lock. What it started
-	// is not this push's to stop.
-	if s.newerPlaySince(readAt) {
-		s.logger.Info("deferred resume: a newer play started while the stream was being handed over, leaving it alone")
-		return
-	}
-	if withheld := errors.Is(err, upnp.ErrPlayWithheld); withheld || s.wentOffSince(readAt) || s.deferredDropsNow() != wake.drops {
-		s.haltDeferredPushLocked(d, wake, readAt, uriSent, !withheld)
+	folder, over, err := s.pushResumeGatedLocked("deferred resume", d, wake, readAt)
+	if over {
 		return
 	}
 	if err != nil {
@@ -77,6 +63,31 @@ func (s *Server) pushDeferredLocked(d *deferredResume, wake deferredWake, readAt
 	s.logger.Info("deferred resume: handed the stream the firmware had dropped to the speaker, on the user's own wake (#487)",
 		"url", d.boxURL, "title", d.title, "secondTry", second)
 	time.AfterFunc(s.deferredClock().taken, func() { s.checkDeferredTaken(d, wake, readAt, folder || second) })
+}
+
+// pushResumeGatedLocked pushes d for a resume nobody waits for, and sends nothing
+// more once the speaker goes off or something newer starts: then it is over.
+// The caller holds boxCmdMu.
+func (s *Server) pushResumeGatedLocked(label string, d *deferredResume, wake deferredWake, readAt time.Time) (folder, over bool, err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	uriSent := false
+	ctx = upnp.WithPlayGate(ctx, func(sent bool) bool {
+		uriSent = uriSent || sent
+		return s.mayPlayDeferred(wake, readAt, sent)
+	})
+	folder, err = s.resumePushLocked(ctx, label, true, d.boxURL, d.title, d.art, d.mime, d.capturedTS)
+	// A key on the speaker does not wait for the command lock. What it started
+	// is not this push's to stop.
+	if s.newerPlaySince(readAt) {
+		s.logger.Info(label + ": a newer play started while the stream was being handed over, leaving it alone")
+		return folder, true, err
+	}
+	if withheld := errors.Is(err, upnp.ErrPlayWithheld); withheld || s.wentOffSince(readAt) || s.deferredDropsNow() != wake.drops {
+		s.haltDeferredPushLocked(label, d, wake, readAt, uriSent, !withheld)
+		return folder, true, err
+	}
+	return folder, false, err
 }
 
 // deferredPushOutdated says what ended the push's claim on the speaker since
@@ -92,13 +103,20 @@ func (s *Server) deferredPushOutdated(d *deferredResume, wake deferredWake, read
 	case s.userActivityFn != nil && s.userActivityFn().After(readAt):
 		return "a key was pressed"
 	}
-	if s.streamActivityFn != nil {
+	if s.fetchedSince(readAt) {
 		// Taken and lost again is the drop recovery's business.
-		if fetch, _ := s.streamActivityFn(); fetch.After(readAt) {
-			return "it has fetched the stream"
-		}
+		return "it has fetched the stream"
 	}
 	return ""
+}
+
+// fetchedSince reports that the speaker fetched a stream from STR after t.
+func (s *Server) fetchedSince(t time.Time) bool {
+	if s.streamActivityFn == nil {
+		return false
+	}
+	fetch, _ := s.streamActivityFn()
+	return fetch.After(t)
 }
 
 // checkDeferredTaken looks once whether the speaker plays what it was handed,
@@ -179,7 +197,7 @@ func (s *Server) mayPlayDeferred(wake deferredWake, since time.Time, uriSent boo
 
 // haltDeferredPushLocked silences a push the speaker went off or was stopped
 // under. The caller holds boxCmdMu.
-func (s *Server) haltDeferredPushLocked(d *deferredResume, wake deferredWake, readAt time.Time, uriSent, playSent bool) {
+func (s *Server) haltDeferredPushLocked(label string, d *deferredResume, wake deferredWake, readAt time.Time, uriSent, playSent bool) {
 	endFolder := func() {
 		if s.queue != nil && s.queue.isActive() {
 			s.stopQueueForStandby("the speaker went off while the folder was being resumed")
@@ -190,7 +208,7 @@ func (s *Server) haltDeferredPushLocked(d *deferredResume, wake deferredWake, re
 		// Nothing reached the speaker. Without a key, the next switch-on
 		// brings the station.
 		s.keepDeferredResume(d, wake.drops)
-		s.logger.Info("deferred resume: the speaker went off or was stopped right before the push, nothing sent")
+		s.logger.Info(label + ": the speaker went off or was stopped right before the push, nothing sent")
 		return
 	}
 	// A station, an input or a stream of somebody else's is not ours to stop.
@@ -200,7 +218,7 @@ func (s *Server) haltDeferredPushLocked(d *deferredResume, wake deferredWake, re
 		why = "a newer play was started"
 	}
 	if why != "" {
-		s.logger.Info("deferred resume: the speaker was given something else during the push, leaving it alone", "why", why)
+		s.logger.Info(label+": the speaker was given something else during the push, leaving it alone", "why", why)
 		return
 	}
 	// No other recovery starts the stream again.
@@ -209,10 +227,10 @@ func (s *Server) haltDeferredPushLocked(d *deferredResume, wake deferredWake, re
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := s.renderer.Stop(ctx); err != nil {
-		s.logger.Debug("deferred resume: transport stop returned (expected if already off)", "err", err)
+		s.logger.Debug(label+": transport stop returned (expected if already off)", "err", err)
 	}
 	if err := s.renderer.ClearURI(ctx); err != nil {
-		s.logger.Debug("deferred resume: transport clear returned (expected if already off)", "err", err)
+		s.logger.Debug(label+": transport clear returned (expected if already off)", "err", err)
 	}
-	s.logger.Info("deferred resume: the speaker went off or was stopped during the push, silenced it", "playSent", playSent, "wentOff", s.wentOffSince(readAt))
+	s.logger.Info(label+": the speaker went off or was stopped during the push, silenced it", "playSent", playSent, "wentOff", s.wentOffSince(readAt))
 }

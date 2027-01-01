@@ -57,7 +57,7 @@ type resumeTiming struct {
 
 // productionResumeTiming holds the real values; the tests shrink copies of it.
 var productionResumeTiming = resumeTiming{
-	wakeSettle:           2 * time.Second,
+	wakeSettle:           3 * time.Second,
 	spontaneousOffSettle: 3 * time.Second,
 	settleWindow:         6 * time.Second,
 	settleStep:           750 * time.Millisecond,
@@ -126,7 +126,13 @@ func (s *Server) ResumeLastPlay() {
 	// (or weekend) standby still expects the last station back, like Bose did
 	// (#119 Klaus). The persisted lastPlay (NAND) survives the agent restart that
 	// a long standby often triggers, so this age is what actually gates now.
-	gen := s.play.gen()
+	wake := s.wakeNow()
+	// One resume per wake (#487).
+	if s.deferredOwnsWake() {
+		s.logger.Info("wake resume: the stream the firmware dropped is waiting for this power-on, leaving it to the deferred resume")
+		go s.resumeDeferred(wake)
+		return
+	}
 	lp, tooOld, ok := s.play.rearmForResume(resumeMaxAge)
 	if !ok {
 		if tooOld {
@@ -158,8 +164,9 @@ func (s *Server) ResumeLastPlay() {
 		// Let the power transition settle so the box's reported state is
 		// unambiguous before we decide. The DO_NOT_RESUME wake that triggers this
 		// fires on a power-on, but the box can also reach standby again right
-		// after, so settle then read the real state.
-		time.Sleep(s.resumeTimes().wakeSettle)
+		// after, so settle then read the real state. A key or a source change
+		// starts the settle again: a push must not meet a quick off.
+		s.waitDeferredQuiet(wake.at, s.resumeTimes().wakeSettle)
 		var priorRead boxReading
 		select {
 		case priorRead = <-priorCh:
@@ -255,6 +262,8 @@ func (s *Server) ResumeLastPlay() {
 			}
 		}
 
+		readAt := time.Now()
+		wake.drops = s.deferredDropsNow()
 		// Genuine power-on: an explicit "play it again", so drop the recent
 		// user-stop (the power-off emitted STOP_STATE) that would otherwise
 		// suppress this resume and the auto-re-push.
@@ -288,7 +297,7 @@ func (s *Server) ResumeLastPlay() {
 		// The generation also moves for a play that leaves no record (a
 		// Pandora key).
 		cur := s.play.current()
-		if s.play.gen() != gen || resumeIsStale(boxURL, capturedTS, cur) {
+		if s.play.gen() != wake.gen || resumeIsStale(boxURL, capturedTS, cur) {
 			s.logger.Info("wake resume: a newer play started while this resume waited, standing down",
 				"captured", boxURL, "current", lastPlayURL(cur))
 			return
@@ -296,10 +305,13 @@ func (s *Server) ResumeLastPlay() {
 		// Count the attempt and persist BEFORE the push: if this stream crashes
 		// the box, the incremented count is what the next boot loads (#381).
 		s.noteAutoResumeAttempt()
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
 		// A folder the power-off ended plays on from its track (#1765).
-		folder, err := s.resumePushLocked(ctx, "wake resume", true, boxURL, title, art, mime, capturedTS)
+		folder, over, err := s.pushResumeGatedLocked("wake resume",
+			&deferredResume{boxURL: boxURL, title: title, art: art, mime: mime, capturedTS: capturedTS, droppedAt: capturedTS, armedAt: time.Now()},
+			wake, readAt)
+		if over {
+			return
+		}
 		if err != nil {
 			s.logger.Warn("wake resume: play failed", "err", err, "url", boxURL)
 			return

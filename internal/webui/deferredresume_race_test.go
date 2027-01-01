@@ -528,6 +528,7 @@ func TestPowerOnResumeLeavesAPlayWithoutARecord(t *testing.T) {
 	t.Parallel()
 	for _, newer := range []bool{false, true} {
 		r := newDeferredRigAt(t, "")
+		r.s.dropDeferredResume("test")
 		timing := productionResumeTiming
 		timing.wakeSettle = time.Millisecond
 		r.s.resumeTiming = &timing
