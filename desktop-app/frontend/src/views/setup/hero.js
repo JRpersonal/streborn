@@ -7,7 +7,7 @@
 
 import { state } from '../../state.js';
 import { REFRESH_ICON } from '../../glyphs.js';
-import { showPasswordButtonHTML, wireShowPassword } from '../../showpassword.js';
+import { fillSavedPassword, hidePassword, showPasswordButtonHTML, wireShowPassword } from '../../showpassword.js';
 import { $, escapeHtml, escapeAttr } from '../../utils.js';
 import { t, getLocale } from '../../i18n/index.js';
 import { langOptionsHtml } from '../settings.js';
@@ -272,8 +272,7 @@ async function onCardWifiSelect() {
   if (!v || isMacOS) return;
   try {
     const pw = await TryWiFiPassword(v);
-    const passEl = $('netWlanPass');
-    if (pw && passEl) passEl.value = pw;
+    fillSavedPassword($('netWlanPass'), pw);
   } catch {}
 }
 
@@ -446,6 +445,7 @@ async function startNetworkInstall(box) {
     // a partner that has let go (see stereoinstall.js). A cancel returns through
     // the finally below, which hands the Install button back.
     if (await askAboutStereoPair(box) === 'cancel') return;
+    hidePassword($('netWlanPass')); // taken for the install, nothing left to check
     await waitForBoxAfterSetup({ ssid: '', pass: '', html: lead, knownBox: box, wifiForBox, nameForBox, langForBox, tzForBox, format24ForBox });
   } finally {
     networkInstallRunning = false;

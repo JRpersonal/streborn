@@ -586,7 +586,7 @@ export function renderBoxSelect() {
     chip.onclick = open;
     chip.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') open(e); };
   });
-  // The x of a greyed tile: ask, then take the entry off the list.
+  // The wastebasket of a greyed tile: ask, then take the entry off the list.
   sel.querySelectorAll('.box-remove').forEach(x => {
     const ask = (e) => {
       e.stopPropagation();
@@ -615,7 +615,7 @@ export function renderBoxSelect() {
   deps.renderFirewallBanner();
 }
 
-// removeFromListDialog is the x on a greyed tile: it says what removing means
+// removeFromListDialog is the wastebasket on a greyed tile: it says what removing means
 // (the entry goes, the speaker is not touched, a speaker that is found again
 // comes back) and, on a yes, takes the entry off the list. The outcome is a
 // toast: removed, or why the entry stays (the speaker answers again, an update

@@ -25,7 +25,7 @@
 
 import { $, escapeHtml, escapeAttr } from '../utils.js';
 import { REFRESH_ICON } from '../glyphs.js';
-import { showPasswordButtonHTML, wireShowPassword } from '../showpassword.js';
+import { hideShownPasswords, showPasswordButtonHTML, wireShowPassword } from '../showpassword.js';
 import { t, getLocale } from '../i18n/index.js';
 import { COUNTRIES, optFlag } from '../localization.js';
 // langOptionsHtml + wireCombobox are exported by the settings view (the Bose
@@ -45,6 +45,7 @@ import {
 // The entry points other files import from here (main.js, views/boxpicker.js,
 // shell2/setup/wizard.js). They live in the topic modules now.
 export { loadWifiProfiles, refreshDrives, initSetupView };
+
 export { installRunActive } from './setup/hero.js';
 export { renderSetupTargetPicker } from './setup/picker.js';
 
@@ -196,4 +197,5 @@ function mountSetupShell() {
   };
   $('wlanSelect').onchange = onWifiSelect;
   wireShowPassword($('wlanShowPass'), $('wlanPass'));
+  $('setupStickDetails').addEventListener('toggle', (e) => hideShownPasswords(e.currentTarget));
 }
