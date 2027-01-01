@@ -289,7 +289,7 @@ test.describe('a double tap that removes takes one away', () => {
   test('in the days without an alarm', async ({ phone }) => {
     const { page, handler } = phone;
     await page.setViewportSize({ width: 320, height: 844 });
-    const days = ['2028-11-01', '2028-11-03', '2028-11-05'];
+    const days = ['2099-11-01', '2099-11-03', '2099-11-05'];
     const saves = [];
     handler.options.overrides = { ...handler.options.overrides, '/api/alarms': { body: { ...PHONE.ALARMS, skipDates: days } } };
     await page.route('**/api/alarms', (route) => {
@@ -304,7 +304,7 @@ test.describe('a double tap that removes takes one away', () => {
     await expect(chips).toHaveCount(3);
     await page.waitForLoadState('networkidle');
     await tapTwice(page, chips.first().locator('[data-skip-del]'), () => saves.length, chips);
-    expect(saves[1].skipDates).toEqual(['2028-11-05']);
+    expect(saves[1].skipDates).toEqual(['2099-11-05']);
   });
 
   test('in the saved songs', async ({ phone }) => {
