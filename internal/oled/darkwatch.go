@@ -61,6 +61,10 @@ type DarkPanelHooks struct {
 	// Recover asks the firmware to draw its screen again (the standby clock
 	// nudge) and reports whether it sent anything.
 	Recover func(ctx context.Context) bool
+	// Hold names a reason to wait with the next step, "" when there is none:
+	// the nudge (restart false) or the restart (true). Nil never waits. The
+	// clock is then looked at again with the next long look.
+	Hold func(restart bool) string
 	// Restart is the last step for a display the nudge did not bring back:
 	// it may restart the speaker (its own rules decide) and reports whether
 	// it did. Nil leaves a stuck display at the WARN.
@@ -218,6 +222,7 @@ const (
 	darkRecovered  darkVerdict = "nudged, clock back"
 	darkLeft       darkVerdict = "dark, nudge not sent"
 	darkStuck      darkVerdict = "stuck, not restarted"
+	darkHeld       darkVerdict = "stuck, waiting for something else to end"
 	darkRestarted  darkVerdict = "stuck, restarted"
 )
 
@@ -243,6 +248,24 @@ func (w darkWatch) info(msg string, args ...any) {
 		return
 	}
 	w.logger.Info(msg, args...)
+}
+
+// held reports, and logs, that the next step has to wait.
+func (w darkWatch) held(reason string, restart bool) bool {
+	if w.hooks.Hold == nil {
+		return false
+	}
+	why := w.hooks.Hold(restart)
+	if why == "" {
+		return false
+	}
+	step := "nudge"
+	if restart {
+		step = "restart"
+	}
+	w.logger.Warn("display: the standby clock is stuck, but the next step waits; the clock is looked at again later",
+		"reason", reason, "step", step, "why", why)
+	return true
 }
 
 func (w darkWatch) run(ctx context.Context, reason string) darkVerdict {
@@ -288,6 +311,9 @@ func (w darkWatch) run(ctx context.Context, reason string) darkVerdict {
 	}
 	w.logger.Warn("display: the standby clock is not being drawn a minute after STR let go of the panel or the speaker went to standby",
 		append(append([]any{"reason", reason, "afterSec", int(w.second.Seconds())}, second.attrs()...), w.threadInfo()...)...)
+	if w.held(reason, false) {
+		return darkHeld
+	}
 	if w.hooks.Recover == nil || !w.hooks.Recover(ctx) {
 		return darkLeft
 	}
@@ -332,6 +358,9 @@ func (w darkWatch) run(ctx context.Context, reason string) darkVerdict {
 	}
 	w.logger.Warn("display: the standby clock stayed dark for minutes after the nudge; asking for a restart of the speaker",
 		append([]any{"reason", reason, "stuckMin", int((w.afterNudge + w.restartAfter).Minutes())}, last.attrs()...)...)
+	if w.held(reason, true) {
+		return darkHeld
+	}
 	if w.hooks.Restart(ctx) {
 		return darkRestarted
 	}

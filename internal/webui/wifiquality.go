@@ -56,7 +56,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/wlanlive"
@@ -189,34 +188,24 @@ func (s *Server) seedWifiPlayState() {
 // wifiUploadBusy marks an upload being received until the returned func is
 // called. Safe to defer.
 func (s *Server) wifiUploadBusy() (done func()) {
-	end := s.wifiQ.beginUpload(time.Now)
-	uploadsRunning.Add(1)
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			uploadEndedAt.Store(time.Now().UnixNano())
-			uploadsRunning.Add(-1)
-			end()
-		})
-	}
+	return s.wifiQ.beginUpload(time.Now)
 }
 
-// uploadsRunning counts the uploads this agent is receiving, uploadEndedAt is
-// when the last one ended (0: none yet).
-var (
-	uploadsRunning atomic.Int32
-	uploadEndedAt  atomic.Int64
-)
+// uploadWithin reports whether an upload runs or ended less than d ago.
+func (q *wifiQuality) uploadWithin(d time.Duration, now time.Time) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.uploads > 0 || (!q.uploadEnd.IsZero() && now.Sub(q.uploadEnd) < d)
+}
 
-// UploadWithin reports whether the speaker is receiving an update (STR, its
-// Spotify engine or the speaker's own firmware) or finished receiving one less
-// than d ago. A restart the agent starts on its own stays away from that.
-func UploadWithin(d time.Duration) bool {
-	if uploadsRunning.Load() > 0 || processOTAState.updating() {
-		return true
-	}
-	ended := uploadEndedAt.Load()
-	return ended != 0 && time.Since(time.Unix(0, ended)) < d
+// UpdateBusy reports whether this speaker takes part in an update right now: it
+// receives one (STR, its Spotify engine, the speaker's own firmware) or did so
+// less than settle ago, it updates itself, or it drives an "update all" run for
+// the other speakers. A restart the agent starts on its own stays away from
+// all of them.
+func (s *Server) UpdateBusy(settle time.Duration) bool {
+	return s.wifiQ.uploadWithin(settle, time.Now()) ||
+		s.otaSt().updating() || s.selfUpd.isBusy() || s.fleet.running()
 }
 
 func (q *wifiQuality) beginUpload(clock func() time.Time) func() {

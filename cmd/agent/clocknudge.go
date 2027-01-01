@@ -36,7 +36,6 @@ import (
 	"github.com/JRpersonal/streborn/internal/alarm"
 	"github.com/JRpersonal/streborn/internal/boxapi"
 	"github.com/JRpersonal/streborn/internal/oled"
-	"github.com/JRpersonal/streborn/internal/webui"
 )
 
 // clockNudge is what the nudge needs from the speaker. Fields, so the rules
@@ -181,11 +180,18 @@ func darkPanelHooks(bc *boxapi.Client, alarms *alarm.Store, logger *slog.Logger)
 				why:          "the standby clock was not drawn a minute after a release or a standby",
 			}.run(ctx)
 		},
+		Hold: func(restart bool) string {
+			// A nil *webui.Server must not become a non-nil interface.
+			var busy stuckDisplayBusy
+			if s := heldWebui.Load(); s != nil {
+				busy = s
+			}
+			return stuckDisplayHold(busy, alarms, restart, time.Now())
+		},
 		Restart: func(ctx context.Context) bool {
 			return stuckDisplayRestart{
 				uptime:    uptimeDuration,
 				inStandby: inStandby,
-				hold:      func(now time.Time) string { return stuckDisplayHold(alarms, webui.UploadWithin, now) },
 				lastAt:    func() (time.Time, bool) { return readStuckDisplayStamp(stuckDisplayStamp) },
 				stamp:     func(at time.Time) error { return writeStuckDisplayStamp(stuckDisplayStamp, at) },
 				reboot:    rebootSpeaker,

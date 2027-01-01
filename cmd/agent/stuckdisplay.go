@@ -15,10 +15,10 @@ package main
 // the nudge did not help and the speaker then stayed in standby, stuck, for
 // ten more minutes. The rules here keep it from ever becoming a loop or a
 // surprise: the speaker must be in standby right now, up for at least 15
-// minutes, not about to ring an alarm, not receiving an update, and not
-// restarted for this reason in the last 24 hours (a stamp on NAND, written
-// before the restart; a stamp that cannot be written means no restart). Every
-// way out is logged.
+// minutes, and not restarted for this reason in the last 24 hours (a stamp on
+// NAND, written before the restart; a stamp that cannot be written means no
+// restart). Every way out is logged. An alarm that is snoozed or about to ring, and an update
+// this speaker takes part in, only put it off (stuckDisplayHold).
 
 import (
 	"context"
@@ -56,13 +56,11 @@ const (
 type stuckDisplayRestart struct {
 	uptime    func() time.Duration // negative when unreadable
 	inStandby func(ctx context.Context) (bool, error)
-	// hold names a reason not to restart right now, "" when there is none.
-	hold   func(now time.Time) string
-	lastAt func() (time.Time, bool)
-	stamp  func(time.Time) error
-	reboot func() error
-	now    func() time.Time
-	logger *slog.Logger
+	lastAt    func() (time.Time, bool)
+	stamp     func(time.Time) error
+	reboot    func() error
+	now       func() time.Time
+	logger    *slog.Logger
 }
 
 // run restarts the speaker when every rule allows it. Reports whether the
@@ -83,10 +81,6 @@ func (r stuckDisplayRestart) run(ctx context.Context) bool {
 			return false
 		}
 	}
-	if why := r.hold(now); why != "" {
-		r.logger.Warn("display: not restarting the speaker for its stuck display, " + why)
-		return false
-	}
 	standby, err := r.inStandby(ctx)
 	if err != nil || !standby {
 		r.logger.Info("display: not restarting the speaker for its stuck display, it is not in standby or its state is unreadable",
@@ -106,11 +100,29 @@ func (r stuckDisplayRestart) run(ctx context.Context) bool {
 	return true
 }
 
-// stuckDisplayHold is the production hold: an alarm that rings soon, or an
-// upload that runs or ended a moment ago.
-func stuckDisplayHold(alarms *alarm.Store, uploadWithin func(time.Duration) bool, now time.Time) string {
-	if uploadWithin(stuckDisplayUploadGap) {
-		return "it is receiving an update or got one a moment ago"
+// stuckDisplayBusy is what the hold asks the web server.
+type stuckDisplayBusy interface {
+	// AlarmWaiting: an alarm is snoozed or just starting. It lives in RAM
+	// only, and a speaker going to standby ends it.
+	AlarmWaiting() bool
+	// UpdateBusy: this speaker receives, fetches or hands out an update, or
+	// received something less than settle ago.
+	UpdateBusy(settle time.Duration) bool
+}
+
+// stuckDisplayHold names what the nudge (restart false) or the restart (true)
+// of a stuck display has to wait for, "" for nothing. The nudge is a standby,
+// which the speaker may report like a switch-off, so it waits for a snoozed
+// alarm too; an update or a later alarm is no trouble for it.
+func stuckDisplayHold(busy stuckDisplayBusy, alarms *alarm.Store, restart bool, now time.Time) string {
+	if busy != nil && busy.AlarmWaiting() {
+		return "an alarm is snoozed or just starting"
+	}
+	if !restart {
+		return ""
+	}
+	if busy != nil && busy.UpdateBusy(stuckDisplayUploadGap) {
+		return "an update is running or ended a moment ago"
 	}
 	if alarms != nil {
 		if at, _, ok := alarms.Get().NextFire(now); ok && at.Sub(now) < stuckDisplayAlarmGap {
