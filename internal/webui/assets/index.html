@@ -5710,7 +5710,9 @@ function measurePresetTools() {
   var head = document.getElementById('presetHead');
   var tools = document.getElementById('presetTools');
   if (!head || !tools || tools.hidden) return;
-  var w = tools.getBoundingClientRect().width;
+  // offsetWidth, not getBoundingClientRect: larger text is a zoom, which the
+  // rectangle has in it already, and the heading lost a third of its room.
+  var w = tools.offsetWidth;
   if (w > 0) head.style.setProperty('--phtools', Math.ceil(w + 8) + 'px');
 }
 (function observePresetTools() {
