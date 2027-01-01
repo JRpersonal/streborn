@@ -59,6 +59,11 @@ const (
 	// answer. When the resume itself had to wait for the lock, the second
 	// group read (boxInZone, up to 6 s on a silent speaker) comes on top.
 	deferredResumeReadBudget = 2 * time.Second
+	// deferredResumeLateEdge is how long after the speaker still read STANDBY
+	// its own bus report of leaving it runs the resume again. The syslog ring
+	// can be a second or more ahead of the bus, whose report is then dropped
+	// as the duplicate (cmd/agent/powergate.go, five seconds).
+	deferredResumeLateEdge = 10 * time.Second
 )
 
 // armDeferredResume stores the resume of the dropped play lp for the next user
@@ -107,6 +112,29 @@ func (s *Server) keepDeferredResume(d *deferredResume, drops uint64) {
 	defer s.deferredMu.Unlock()
 	if s.deferred == nil && s.deferredDrops == drops {
 		s.deferred = d
+	}
+}
+
+// keepDeferredAsleep is keepDeferredResume for a speaker that reads STANDBY.
+// It went back without a key, or its wake was reported before it was through:
+// then its own report of leaving standby runs the resume (deferredOnWakeEdge).
+func (s *Server) keepDeferredAsleep(d *deferredResume, drops uint64) {
+	s.keepDeferredResume(d, drops)
+	s.deferredMu.Lock()
+	s.deferredAsleepAt = time.Now()
+	s.deferredMu.Unlock()
+}
+
+// deferredOnWakeEdge runs a resume that just found the speaker still in
+// standby, now that the bus reports it out of it. Called on the gabbo read
+// loop, so the resume gets its own goroutine.
+func (s *Server) deferredOnWakeEdge() {
+	s.deferredMu.Lock()
+	again := s.deferred != nil && !s.deferredAsleepAt.IsZero() && time.Since(s.deferredAsleepAt) <= deferredResumeLateEdge
+	s.deferredAsleepAt = time.Time{}
+	s.deferredMu.Unlock()
+	if again {
+		go s.RunDeferredResume()
 	}
 }
 
@@ -179,7 +207,14 @@ func (s *Server) RunDeferredResume() {
 		s.logger.Info("deferred resume: a zone formed while the resume waited, standing down")
 		return
 	}
-	if why := s.speakerTakenSinceWake(d.boxURL); why != "" {
+	why, asleep := s.speakerTakenSinceWake(d.boxURL)
+	if asleep {
+		// Never power it on (#487): on scm firmware a push does.
+		s.keepDeferredAsleep(d, wake.drops)
+		s.logger.Info("deferred resume: the speaker is in standby, not pushing")
+		return
+	}
+	if why != "" {
 		s.logger.Info("deferred resume: the speaker was given something else to play, standing down", "why", why)
 		return
 	}
@@ -237,6 +272,8 @@ func (s *Server) deferredResumeOvertaken(d *deferredResume, wake deferredWake) b
 	}
 	var why string
 	switch {
+	case s.deferredDropsNow() != wake.drops:
+		why = "switched off, stopped or given something else since the wake"
 	case s.userStoppedRecently() || s.standbyStoppedRecently():
 		why = "a deliberate stop"
 	case resumeIsStale(d.boxURL, d.capturedTS, s.play.current()):
@@ -255,6 +292,12 @@ func (s *Server) deferredResumeOvertaken(d *deferredResume, wake deferredWake) b
 	return true
 }
 
+func (s *Server) deferredDropsNow() uint64 {
+	s.deferredMu.Lock()
+	defer s.deferredMu.Unlock()
+	return s.deferredDrops
+}
+
 // speakerTakenSinceWake says what the speaker is on when that is not the
 // dropped stream's to replace, "" when the resume may push.
 //
@@ -265,17 +308,21 @@ func (s *Server) deferredResumeOvertaken(d *deferredResume, wake deferredWake) b
 // it says that station stands still: then nothing is starting there. A
 // UPnP stream other than ours that is running belongs to whoever sent it. A
 // speaker that does not answer is no evidence and does not cancel the resume.
-func (s *Server) speakerTakenSinceWake(boxURL string) string {
+// asleep is a speaker that says it is in standby: nothing may be pushed to it.
+func (s *Server) speakerTakenSinceWake(boxURL string) (why string, asleep bool) {
 	np, err := s.readBoxNowWithin(deferredResumeReadBudget)
 	if err != nil {
-		return ""
+		return "", false
+	}
+	if np.Source == "STANDBY" {
+		return "", true
 	}
 	nativeStarting := np.Source == "LOCAL_INTERNET_RADIO" && np.Status() != "STOP_STATE"
 	if nativeStarting || !resumeSafeSource(np.Source) {
-		return "source " + np.Source
+		return "source " + np.Source, false
 	}
 	if loc := np.Location(); loc != "" && np.IsBusy() && !sameStream(loc, boxURL) {
-		return "another stream is playing"
+		return "another stream is playing", false
 	}
-	return ""
+	return "", false
 }

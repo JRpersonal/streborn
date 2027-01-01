@@ -45,7 +45,10 @@ type deferredRig struct {
 	finished chan struct{}
 }
 
-func newDeferredRig(t *testing.T) *deferredRig {
+// A host:port is not a bare host: whatever has no seam fails at once.
+func newDeferredRig(t *testing.T) *deferredRig { return newDeferredRigAt(t, "127.0.0.1:1") }
+
+func newDeferredRigAt(t *testing.T, host string) *deferredRig {
 	t.Helper()
 	r := &deferredRig{rec: &uriRecorder{}, box: &fakeWakingBox{level: 5},
 		asked: make(chan struct{}), finished: make(chan struct{})}
@@ -54,8 +57,9 @@ func newDeferredRig(t *testing.T) *deferredRig {
 	srv := httptest.NewServer(r.rec)
 	t.Cleanup(srv.Close)
 	s.renderer = &upnp.Renderer{ControlURL: srv.URL, Client: srv.Client()}
-	// A host:port is not a bare host: whatever has no seam fails at once.
-	s.boxHost = "127.0.0.1:1"
+	s.boxHost = host
+	// Alone, so a play on record starts no group panel round beside the test.
+	s.zoneKnown = true
 	if err := s.presets.SetSlot(presets.Preset{Slot: 1, Name: "Station", Type: "radio", StreamURL: "http://radio.example/live.mp3"}); err != nil {
 		t.Fatal(err)
 	}
@@ -523,12 +527,11 @@ func TestDeferredResumeHonoursThePowerOnSetting(t *testing.T) {
 func TestPowerOnResumeLeavesAPlayWithoutARecord(t *testing.T) {
 	t.Parallel()
 	for _, newer := range []bool{false, true} {
-		r := newDeferredRig(t)
+		r := newDeferredRigAt(t, "")
 		timing := productionResumeTiming
 		timing.wakeSettle = time.Millisecond
 		r.s.resumeTiming = &timing
 		r.s.resumeNetProbeFn = func(context.Context, string) (bool, string) { return true, "" }
-		r.s.boxHost = ""
 		r.s.playStateFn = func() (standby, busy bool) { return false, false }
 		r.box.awake, r.box.item = true, nowPlayingSnapshot{Source: "INVALID_SOURCE"}
 		r.s.boxCmdMu.Lock()
@@ -557,8 +560,7 @@ func TestPowerOnResumeLeavesAPlayWithoutARecord(t *testing.T) {
 func TestAnAppSwitchOffEndsTheDeferredResume(t *testing.T) {
 	for status, kept := range map[int]bool{http.StatusOK: false, http.StatusInternalServerError: true} {
 		standbyAnswers(t, status)
-		r := newDeferredRig(t)
-		r.s.boxHost = "192.0.2.1"
+		r := newDeferredRigAt(t, "192.0.2.1")
 		r.s.boxStandby(nil, "power")
 		if r.armed() != kept {
 			t.Errorf("standby answered %d: armed %v, want %v", status, r.armed(), kept)
@@ -577,5 +579,91 @@ func TestDeferredResumeStandsDownForAStartClaimedSinceTheWake(t *testing.T) {
 	r.wait(t)
 	if got := pushed(r.rec); len(got) != 0 {
 		t.Errorf("pushed %v", got)
+	}
+}
+
+// off is the speaker going back to standby, with or without a key.
+func (r *deferredRig) off(key bool) {
+	at := time.Now()
+	if !key {
+		at = at.Add(-time.Minute)
+	}
+	r.s.userActivityFn = func() time.Time { return at }
+	r.box.mu.Lock()
+	r.box.awake = false
+	r.box.mu.Unlock()
+	r.s.NoteBoxSourceChanged("INVALID_SOURCE", "STANDBY")
+}
+
+// On and off again while the resume is on its way: nothing is pushed, a push
+// can switch the speaker back on. A key ends the resume, a flap nobody pressed
+// keeps it.
+func TestDeferredResumeNeverPushesToASpeakerBackInStandby(t *testing.T) {
+	t.Parallel()
+	for _, key := range []bool{true, false} {
+		check := func(t *testing.T, r *deferredRig) {
+			t.Helper()
+			r.wait(t)
+			if got := pushed(r.rec); len(got) != 0 {
+				t.Errorf("key %v: pushed %v to a speaker in standby", key, got)
+			}
+			if r.armed() == key {
+				t.Errorf("key %v: armed %v", key, r.armed())
+			}
+			// STR's own record of the key is enough, without the speaker.
+			if n := r.boxReads.Load(); key && n != 0 {
+				t.Errorf("read the speaker %d times after the key", n)
+			}
+		}
+		t.Run("while it waits for the lock", func(t *testing.T) {
+			r := newDeferredRig(t)
+			r.s.boxCmdMu.Lock()
+			r.wake()
+			r.off(key)
+			r.s.boxCmdMu.Unlock()
+			check(t, r)
+		})
+		t.Run("while it reads the group", func(t *testing.T) {
+			r := newDeferredRig(t)
+			plain := r.s.fetchZoneFn
+			r.s.fetchZoneFn = func(ctx context.Context, host string) (boxapi.Zone, error) {
+				r.off(key)
+				return plain(ctx, host)
+			}
+			r.wake()
+			check(t, r)
+		})
+	}
+}
+
+// The key that switched it off is announced only after the speaker was read.
+func TestAKeyOffAnnouncedLateEndsTheKeptResume(t *testing.T) {
+	t.Parallel()
+	r := newDeferredRig(t)
+	r.s.RunDeferredResume()
+	if got := pushed(r.rec); len(got) != 0 || !r.armed() {
+		t.Fatalf("pushes %v, armed %v; want none and kept", got, r.armed())
+	}
+	r.off(true)
+	if r.armed() {
+		t.Error("still armed after the key")
+	}
+}
+
+// The syslog ring reported the wake before the speaker was through: the bus
+// report, dropped as the duplicate by the agent, still brings the station.
+func TestDeferredResumeRunsWhenTheSpeakerLeavesStandbyLate(t *testing.T) {
+	t.Parallel()
+	r := newDeferredRig(t)
+	r.s.RunDeferredResume()
+	r.box.mu.Lock()
+	r.box.awake, r.box.item = true, nowPlayingSnapshot{Source: "INVALID_SOURCE"}
+	r.box.mu.Unlock()
+	r.s.NoteBoxSourceChanged("STANDBY", "INVALID_SOURCE")
+	for deadline := time.Now().Add(5 * time.Second); len(pushed(r.rec)) == 0 && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := pushed(r.rec); len(got) != 1 {
+		t.Errorf("pushes %v, want the station once", got)
 	}
 }
