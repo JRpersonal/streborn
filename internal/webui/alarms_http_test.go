@@ -180,7 +180,7 @@ func TestAlarmsEndpointRefusesAnEmptyKey(t *testing.T) {
 	}{
 		{"new alarm with an id", `{"zone":"Europe/Berlin","alarms":[{"id":"wake","enabled":true,"hour":6,"minute":30,"days":[1],"slot":2}]}`, "key 2 is empty"},
 		{"new alarm without an id", `{"zone":"Europe/Berlin","alarms":[{"enabled":true,"hour":6,"minute":30,"days":[1],"slot":2}]}`, "key 2 is empty"},
-		{"second row", `{"zone":"Europe/Berlin","alarms":[{"id":"wake","enabled":true,"hour":6,"minute":30,"days":[1],"slot":8}]}`, "key 22 is empty"},
+		{"second row", `{"zone":"Europe/Berlin","alarms":[{"id":"wake","enabled":true,"hour":6,"minute":30,"days":[1],"slot":8}]}`, "key 2 (twice) is empty"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

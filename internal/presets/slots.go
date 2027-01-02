@@ -40,13 +40,24 @@ func KeyOf(slot int) int {
 	return 0
 }
 
-// KeyName is what a slot is called wherever a person reads it (discussion
-// #3042): "3" for key 3, and "33" for key 3 pressed twice, so 7..12 are 11, 22,
-// 33, 44, 55 and 66. The number says what to press. Slot numbers stay 1..12 in
-// the API, in files, in logs and in webhooks. An invalid slot is its number.
+// KeyName is what a person reads for a slot after the word "key" (discussion
+// #3042): "3" for key 3, and "3, twice" for key 3 pressed twice, slots 7..12.
+// Pictures show the same as one or two small key caps. It closes a phrase; a
+// sentence that goes on after the key takes KeyNameInside. Slot numbers stay
+// 1..12 in the API, in files, in logs and in webhooks. An invalid slot is its
+// number.
 func KeyName(slot int) string {
 	if IsRow2(slot) {
-		return strconv.Itoa(KeyOf(slot) * 11)
+		return strconv.Itoa(KeyOf(slot)) + ", twice"
+	}
+	return strconv.Itoa(slot)
+}
+
+// KeyNameInside is KeyName for the middle of a sentence: "key 3 (twice) is
+// empty".
+func KeyNameInside(slot int) string {
+	if IsRow2(slot) {
+		return strconv.Itoa(KeyOf(slot)) + " (twice)"
 	}
 	return strconv.Itoa(slot)
 }

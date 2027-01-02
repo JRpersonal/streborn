@@ -25,12 +25,19 @@ func TestSlotLayout(t *testing.T) {
 	}
 }
 
-// The second row is called 11 to 66 wherever a person reads it (#3042).
+// The second row is called by the press wherever a person reads it (#3042).
 func TestKeyName(t *testing.T) {
-	want := map[int]string{1: "1", 6: "6", 7: "11", 8: "22", 9: "33", 10: "44", 11: "55", 12: "66", 0: "0", 13: "13"}
+	want := map[int]string{1: "1", 6: "6", 7: "1, twice", 8: "2, twice", 9: "3, twice", 10: "4, twice", 11: "5, twice", 12: "6, twice", 0: "0", 13: "13"}
 	for slot, name := range want {
 		if got := KeyName(slot); got != name {
 			t.Errorf("KeyName(%d) = %q, want %q", slot, got, name)
+		}
+		inside := name
+		if IsRow2(slot) {
+			inside = KeyName(KeyOf(slot)) + " (twice)"
+		}
+		if got := KeyNameInside(slot); got != inside {
+			t.Errorf("KeyNameInside(%d) = %q, want %q", slot, got, inside)
 		}
 	}
 }

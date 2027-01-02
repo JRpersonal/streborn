@@ -104,7 +104,7 @@ func TestPhoneRemoteLocalesCarryTheAlarm(t *testing.T) {
 func TestPhoneRemoteAlarmWarnsAboutAnEmptyKey(t *testing.T) {
 	for _, want := range []string{
 		"function alarmKeyEmpty(slot)",
-		"if (alarmKeyEmpty(slot)) return fmt(T.alarmKeyEmpty, { n: keyName(slot) });",
+		"if (alarmKeyEmpty(slot)) return fmtKey(T.alarmKeyEmpty, { n: slot });",
 		"var empty = alarmKeyEmpty(i);",
 		"if (alarmKeyEmpty(alarmDraft.slot)) {",
 		"if (c.checked && alarmKeyEmpty(a.slot)) {",

@@ -59,12 +59,12 @@ test.describe('row switch', () => {
     await seg(page, 1).click();
     await seg(page, 2).click();
     await expect(page.locator('#row2Hint')).toBeHidden();
-    expect(await page.evaluate(() => localStorage.getItem('str.remote.row2TipClosed.11'))).toBe('1');
-    // The tile says "#11" (#3042), and a screen reader hears the press too.
-    await expect(page.locator('#presets .preset').first().locator('.num')).toContainText('#11');
+    expect(await page.evaluate(() => localStorage.getItem('str.remote.row2TipClosed.caps'))).toBe('1');
+    // The tile shows two key caps (#3042), and a screen reader hears the press.
+    await expect(page.locator('#presets .preset').first().locator('.kcaps i')).toHaveText(['1', '1']);
     await expect(page.locator('#presets .preset[data-slot="9"]')).toContainText('Jazz Lounge');
     await expect(page.locator('#presets .preset[data-slot="10"]')).toHaveClass(/empty/);
-    await expect(page.getByRole('button', { name: /^#11, Key 1 twice, Radio KEXP/ })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /^Key 1, press twice Radio KEXP/ })).toHaveCount(1);
 
     await seg(page, 1).click();
     expect(await tileSlots(page)).toEqual([1, 2, 3, 4, 5, 6]);
@@ -73,17 +73,17 @@ test.describe('row switch', () => {
   // The agent reports slot 11; the card names the key (#3042).
   test.describe('a folder key whose music is gone', () => {
     test.use({ phoneOverrides: { '/api/agent/version': { body: { ...PHONE.VERSION, staleFolderKeySlot: '11' } } } });
-    test('is called 55 for slot 11', async ({ phone }) => {
-      await expect(phone.page.locator('#lblStaleKey')).toContainText('55');
+    test('is key 5, twice, for slot 11', async ({ phone }) => {
+      await expect(phone.page.locator('#lblStaleKey')).toContainText('Key 5 (twice)');
       await expect(phone.page.locator('#lblStaleKey')).not.toContainText('11');
     });
   });
 
-  // Who closed the tip while the keys were called "1 ×2" has not read what 11
-  // means, so it is back once (#3042).
-  test('a tip closed before the keys were called 11 to 66 shows again', async ({ phone }) => {
+  // Who closed the tip while the keys were called 11 to 66 has not read what
+  // the two key caps mean, so it is back once (#3042).
+  test('a tip closed before the keys were drawn as caps shows again', async ({ phone }) => {
     const { page } = phone;
-    await page.evaluate(() => localStorage.setItem('str.remote.row2TipClosed', '1'));
+    await page.evaluate(() => localStorage.setItem('str.remote.row2TipClosed.11', '1'));
     await bootDone(page);
     await seg(page, 2).click();
     await expect(page.locator('#row2Hint')).toBeVisible();
@@ -111,7 +111,7 @@ test.describe('empty row 2', () => {
     await expect(page.locator('#row2Save')).toBeVisible();
     expect(await tileSlots(page)).toEqual([7, 8, 9, 10, 11, 12]);
     await expect(page.locator('#presets .preset.empty')).toHaveCount(6);
-    await expect(page.locator('#presets .preset').first().locator('.num')).toContainText('#11');
+    await expect(page.locator('#presets .preset').first().locator('.kcaps i')).toHaveText(['1', '1']);
     await seg(page, 1).click();
     await bootDone(page);
     await expect(page.locator('#row2Hint')).toBeHidden();
@@ -136,7 +136,7 @@ test.describe('empty row 2', () => {
     const req = await save;
     await page.mouse.up();
     expect(req.postDataJSON()).toEqual({ slot: 9 });
-    await expect(page.locator('#holdNote')).toHaveText('Saved to key 33');
+    await expect(page.locator('#holdNote')).toHaveText('Saved to key 3, twice');
   });
 
   test.describe('German at 390x844', () => {
@@ -158,7 +158,7 @@ test.describe('empty row 2', () => {
 });
 
 test.describe('saving onto row 2', () => {
-  test('Find saves a station onto "Key 33"', async ({ phone }) => {
+  test('Find saves a station onto key 3 pressed twice', async ({ phone }) => {
     const { page, handler } = phone;
     await bootDone(page);
     await page.locator('#tabBrowse').click();
@@ -169,12 +169,12 @@ test.describe('saving onto row 2', () => {
     await expect(page.locator('#pickRow2Hint')).toBeHidden();
     await page.locator('#pickRowSw button[data-row="2"]').click();
     await expect(page.locator('#pickRowSw button[data-row="2"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.slotpick button').nth(2)).toContainText('#33');
+    await expect(page.locator('.slotpick button').nth(2).locator('.kcaps i')).toHaveText(['3', '3']);
     await expect(page.locator('#pickRow2Hint')).toBeVisible();
     const put = page.waitForRequest((r) => r.method() === 'PUT' && new URL(r.url()).pathname === '/api/presets/9');
     await page.locator('.slotpick button[data-slot="9"]').click();
     expect((await put).postDataJSON().slot).toBe(9);
-    await expect(page.locator('#searchMsg')).toHaveText('Saved to key 33');
+    await expect(page.locator('#searchMsg')).toHaveText('Saved to key 3, twice');
     expect(sent(handler)).not.toContain('PUT /api/presets/3');
   });
 
@@ -183,7 +183,7 @@ test.describe('saving onto row 2', () => {
       phoneRow2: true,
       phoneOverrides: { '/api/presets/3': { status: 409, body: { code: 'already-on-slot', slot: 8, name: 'Classic FM' } } },
     });
-    test('names a row-2 key as "key 22" and moves across rows', async ({ phone }) => {
+    test('names a row-2 key as "key 2, twice" and moves across rows', async ({ phone }) => {
       const { page } = phone;
       await bootDone(page);
       await page.locator('#tabBrowse').click();
@@ -191,7 +191,7 @@ test.describe('saving onto row 2', () => {
       await page.locator('#btnSearch').click();
       await page.locator('#results .station').first().getByRole('button', { name: /^Save to key/ }).click();
       await page.locator('.slotpick button[data-slot="3"]').click();
-      await expect(page.locator('#results')).toContainText('is already on key 22');
+      await expect(page.locator('#results')).toContainText('is already on key 2, twice');
       const move = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/box/preset-move');
       await page.getByRole('button', { name: 'Move it to key 3' }).click();
       expect((await move).postDataJSON()).toEqual({ from: 8, to: 3 });
@@ -200,7 +200,7 @@ test.describe('saving onto row 2', () => {
 });
 
 test.describe('alarm', () => {
-  // The row-2 keys of the mock: key 33 (slot 9) holds Jazz Lounge, key 44 (slot 10) is empty. An
+  // The row-2 keys of the mock: slot 9 holds Jazz Lounge, slot 10 is empty. An
   // alarm only saves on a key that holds something (#1897).
   test.use({ phoneRow2: true });
 
@@ -212,7 +212,7 @@ test.describe('alarm', () => {
     await page.locator('#alarmTime').fill('07:15');
     await page.locator('#alarmRowSw button[data-row="2"]').click();
     await expect(page.locator('#alarmSlots button')).toHaveCount(6);
-    await expect(page.locator('#alarmSlots button').first()).toContainText('11');
+    await expect(page.locator('#alarmSlots button').first().locator('.kcaps i')).toHaveText(['1', '1']);
     await expect(page.locator('#alarmRow2Hint')).toContainText('11 = press key 1 twice');
     // The switch re-renders the editor; the typed time survives it.
     await expect(page.locator('#alarmTime')).toHaveValue('07:15');
@@ -233,7 +233,7 @@ test.describe('alarm', () => {
       const { page } = phone;
       await bootDone(page);
       // An alarm stored on a key that was emptied later says so (#1897).
-      await expect(page.locator('#alarmList')).toContainText('Key 44 (empty)');
+      await expect(page.locator('#alarmList')).toContainText('Key 4, twice (empty)');
       await page.locator('#alarmList [data-alarm-edit="0"]').click();
       await expect(page.locator('#alarmRowSw button[data-row="2"]')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('#alarmSlots [data-alarm-slot="10"]')).toHaveClass(/armed/);
@@ -342,7 +342,7 @@ test.describe('an agent without the second row', () => {
     // 12px since the card headings grew (#1587); before that 18px.
     await expect(page.locator('#lblPresets')).toHaveCSS('margin-top', '12px');
     expect(await tileSlots(page)).toEqual([1, 2, 3, 4, 5, 6]);
-    await expect(page.locator('#presets .preset').first().locator('.num')).toHaveText('#1 Radio');
+    await expect(page.locator('#presets .preset').first().locator('.num')).toHaveText('1 Radio');
     await page.locator('#alarmList [data-alarm-edit="0"]').click();
     await expect(page.locator('#alarmRowSw')).toHaveCount(0);
     await expect(page.locator('#alarmSlots button')).toHaveCount(6);

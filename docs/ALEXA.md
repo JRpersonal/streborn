@@ -70,7 +70,7 @@ then `8888`, and keep the one where `GET .../api/agent/version` answers with a
 | What you want | Call |
 |---|---|
 | Play key 1 to 6 (here key 2) | `POST http://192.0.2.10:17008/api/play/2` |
-| Play key 11, 22, 33, 44, 55 or 66: in the address they are `7`, `8`, `9`, `10`, `11` and `12` (here key 11) | `POST http://192.0.2.10:17008/api/play/7` |
+| Play key 1 to 6, twice (the second station of a key): in the address they are `7`, `8`, `9`, `10`, `11` and `12` (here key 1, twice) | `POST http://192.0.2.10:17008/api/play/7` |
 | Stop | `POST http://192.0.2.10:17008/api/stop` |
 | Pause / continue | `POST .../api/pause`, `POST .../api/resume` |
 | Switch the speaker off | `POST .../api/box/power` with body `{"on":false}` |
