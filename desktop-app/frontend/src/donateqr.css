@@ -1,0 +1,42 @@
+/* donateqr.css: the PayPal QR code beside the support buttons (donateqr.js).
+   33 modules at 3px each: 99px, sharp at 100 % and read from arm's length. It
+   is not a control, so it has no hover and no focus. */
+.donate-qr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.donate-qr[hidden] { display: none; }
+.donate-qr-code {
+  flex: 0 0 auto;
+  width: 99px;
+  height: 99px;
+  border-radius: 4px;
+}
+.donate-qr-text {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: start;
+  overflow-wrap: break-word;
+}
+.donate-qr-text b { display: block; }
+
+/* UI 2.0: the sidebar's card, and the support section of Help and info. */
+html.ui2 .donate-qr-text { font-size: var(--u-fs-sm); }
+html.ui2 #ui2Sidebar .donate-qr { margin-top: var(--u-space-2); }
+html.ui2 #view-help .donate-qr { justify-content: flex-start; margin-top: var(--u-space-3); }
+
+/* A short sidebar lays the buttons side by side (shell2.css) and has no room
+   for the code. */
+@container ui2side (height < 560px) {
+  html.ui2 #ui2Sidebar .donate-qr { display: none; }
+}
+
+/* The classic rail: the full panel in a tall window only, never the strip. */
+.donate-side .donate-qr { display: none; }
+@media (width >= 62em) and (height >= 44em) {
+  .donate-side .donate-qr { display: flex; flex-direction: column; gap: 4px; }
+  .donate-side .donate-qr-text { font-size: 11px; text-align: center; }
+}
