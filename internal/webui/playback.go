@@ -176,10 +176,8 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) {
 	if req.Mime != "" {
 		s.warmFileServing(r.Context(), fileRelayOrigin(usbLoopbackURL(req.URL)), req.Mime)
 	}
-	// Before the lock too, so an announcement that holds it while it waits for
-	// a phone gives way (phoneWatch). Not for an address refused below.
-	if isHTTPURL(usbLoopbackURL(req.URL)) {
-		s.noteRequestedPlay()
+	if isHTTPURL(usbLoopbackURL(req.URL)) { // anything else is refused below
+		s.notePlayWaiting()
 	}
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()

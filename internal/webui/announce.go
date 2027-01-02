@@ -732,7 +732,7 @@ func (s *Server) restoreAfterAnnounceWith(ctx context.Context, run announceRun, 
 			"source", prev.Source)
 		return
 	}
-	s.resumeAfterAnnounce(ctx, prev)
+	s.resumeAfterAnnounce(ctx, run.began, prev)
 }
 
 // switchedOffNow reports whether the speaker is in standby, on two reads in a
@@ -819,7 +819,7 @@ func announceWasPlaying(status string) bool {
 //     Input switch does, see resumeInputAfterAnnounce (#2389).
 //   - Anything else (AirPlay, the speaker's own Spotify entry) is left alone:
 //     STR cannot start it, and pushing its location over UPnP only fails.
-func (s *Server) resumeAfterAnnounce(ctx context.Context, prev nowPlayingSnapshot) {
+func (s *Server) resumeAfterAnnounce(ctx context.Context, began time.Time, prev nowPlayingSnapshot) {
 	if prev.Source == "" {
 		return // unknown, said so when the reads failed
 	}
@@ -834,7 +834,7 @@ func (s *Server) resumeAfterAnnounce(ctx context.Context, prev nowPlayingSnapsho
 	case strings.EqualFold(src, "UPNP"):
 		s.resumeUPnPAfterAnnounce(ctx, prev)
 	case isInputSource(src):
-		s.resumeInputAfterAnnounce(ctx, prev)
+		s.resumeInputAfterAnnounce(ctx, began, prev)
 	default:
 		s.logger.Info("announce: the previous source is not one STR can resume, leaving it",
 			"source", src, "location", truncateLoc(prev.Location))
@@ -856,7 +856,7 @@ func isInputSource(src string) bool {
 // preset and the phone's music stayed paused (#2389). A socket sounds as soon
 // as it is selected. Bluetooth was paused by the STOP key before the clip, so
 // the speaker's PLAY key asks the phone to go on, unless it already did.
-func (s *Server) resumeInputAfterAnnounce(ctx context.Context, prev nowPlayingSnapshot) {
+func (s *Server) resumeInputAfterAnnounce(ctx context.Context, began time.Time, prev nowPlayingSnapshot) {
 	src := strings.TrimSpace(prev.Source)
 	body, ok := s.contentItemForSource(ctx, src, prev.Account)
 	if !ok {
@@ -872,7 +872,7 @@ func (s *Server) resumeInputAfterAnnounce(ctx context.Context, prev nowPlayingSn
 		s.logger.Info("announce: switched back to the interrupted input", "source", src)
 		return
 	}
-	w := s.watchPhone(src)
+	w := s.watchPhone(src, began)
 	playing, onSource := w.await(ctx)
 	switch {
 	case w.gaveWay != "":
@@ -893,8 +893,10 @@ const bluetoothPlayPresses = 4
 // holds boxCmdMu, so a play asked for meanwhile waits behind it: the watch ends
 // as soon as somebody asks for something else, and at until in any case.
 type phoneWatch struct {
-	s     *Server
-	src   string
+	s   *Server
+	src string
+	// began is the start of the announcement: what somebody asked for since
+	// then counts, also while the source was looked up and selected.
 	began time.Time
 	until time.Time
 	// bufferUntil is how long a starting phone is left alone, counted from the
@@ -904,9 +906,8 @@ type phoneWatch struct {
 	status, gaveWay string
 }
 
-func (s *Server) watchPhone(src string) *phoneWatch {
-	now := time.Now()
-	return &phoneWatch{s: s, src: src, began: now, until: now.Add(s.announceTimes().phoneWait)}
+func (s *Server) watchPhone(src string, began time.Time) *phoneWatch {
+	return &phoneWatch{s: s, src: src, began: began, until: time.Now().Add(s.announceTimes().phoneWait)}
 }
 
 // askToPlayOn presses the speaker's PLAY key until the phone plays. One
@@ -954,9 +955,12 @@ func (w *phoneWatch) askToPlayOn(ctx context.Context) {
 // userWantsElse reports, and keeps in gaveWay, whether somebody asked for
 // another play, a stop or a pause since the watch began.
 func (w *phoneWatch) userWantsElse() bool {
-	if w.s.explicitStopAfter(w.began) {
+	switch {
+	case w.s.explicitStopAfter(w.began):
 		w.gaveWay = "stop or pause was pressed"
-	} else {
+	case w.s.playWaitingSince(w.began):
+		w.gaveWay = "a play waits for the announcement to end"
+	default:
 		w.gaveWay = w.s.newerPlayDuringAnnounce(announceRun{began: w.began}, false)
 	}
 	return w.gaveWay != ""
