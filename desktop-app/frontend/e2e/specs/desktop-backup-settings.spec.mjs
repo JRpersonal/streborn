@@ -145,7 +145,7 @@ for (const theme of ['dark', 'light']) {
       await expect(res).toBeVisible();
       await expect(res).toContainText('Kitchen (old) → Hallway');
       await expect(res.locator('[data-bk-skipped]')).toContainText('Low-battery tone (this speaker does not have it)');
-      await expect(res).toContainText('Permanent group (speakers not found: Bath)');
+      await expect(res).toContainText('Fixed group (speakers not found: Bath)');
       await shot(card, `backup-settings-restore-result-${theme}`);
     });
   });

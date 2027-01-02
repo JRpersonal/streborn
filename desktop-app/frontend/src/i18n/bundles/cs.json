@@ -421,7 +421,7 @@
   "speaker.updateChipTitle": "Na reproduktoru běží {{box}}, v aplikaci {{app}}. Kliknutím otevřete nastavení reproduktoru.",
   "speaker.playingNow": "Právě hraje",
   "speaker.groupLabelTitle": "Skupina multiroom, kterou vede {{name}}",
-  "speaker.permanentBadge": "trvalá",
+  "speaker.permanentBadge": "Trvalá skupina",
   "speaker.permanentTitle": "Trvalá skupina: vytvoří se sama pokaždé, když začne hrát hlavní reproduktor, i po pohotovostním režimu nebo restartu.",
   "speaker.editTitle": "Nastavení tohoto reproduktoru",
   "speaker.noneSelected": "Není vybrán žádný reproduktor.",
