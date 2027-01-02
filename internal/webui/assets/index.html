@@ -2175,6 +2175,10 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div class="card" id="suCard">
 <div class="label" id="lblSu">Software update</div>
 <div class="sum" id="suStatus"></div>
+<!-- A missing Spotify engine and the button that brings it back, above the
+     speaker list: below it they were off a phone's screen (#2796). -->
+<div class="msg bad" id="suEngineNote" hidden></div>
+<button class="btn" id="btnSuEngine" style="width:100%;margin:8px 0;display:none"><span id="lblSuEngineBtn">Install the Spotify engine</span></button>
 <a class="sunotes" id="suNotes" target="_blank" rel="noopener" hidden></a>
 <div id="suFleet" style="display:none">
 <ul class="sufleet" id="suFleetList"></ul>
@@ -2182,7 +2186,6 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 </div>
 <button class="btn" id="btnSu" style="width:100%"><span id="lblSuBtn">Check for updates</span></button>
 <button type="button" class="share-reset suonly" id="btnSuOnly" style="display:none">Only this speaker</button>
-<button class="btn" id="btnSuEngine" style="width:100%;margin-top:8px;display:none"><span id="lblSuEngineBtn">Install the Spotify engine</span></button>
 <div class="msg" id="suMsg"></div>
 </div>
 
@@ -4596,17 +4599,19 @@ function libServerBtn(id) {
     return b.udn && key(b.udn) === key(id);
   })[0];
 }
+// showCardTop scrolls to a card's top. The header stays on top of the page, so
+// the card stops below it.
+function showCardTop(card) {
+  card.style.scrollMarginTop = (document.querySelector('header').offsetHeight + 8) + 'px';
+  card.scrollIntoView({ block: 'start' });
+}
 // openLibServer goes from a server's name on the Speakers tab to its folders on
 // the Find tab (#3064). A server the Find tab does not list still ends at the
 // library card, which says what there is.
 async function openLibServer(id, name) {
   var panel = document.getElementById('panelBrowse'), card = document.getElementById('browseCard');
   var b = libServerBtn(id);
-  // The header stays on top of the page, so the card stops below it.
-  var show = function(){
-    card.style.scrollMarginTop = (document.querySelector('header').offsetHeight + 8) + 'px';
-    card.scrollIntoView({ block: 'start' });
-  };
+  var show = function(){ showCardTop(card); };
   showTab('Browse');
   settle(panel);
   show();
@@ -12803,7 +12808,7 @@ function spkNamePaint() {
   window.noEngineIs = function(v) { gone = v; paint(); };
   go.addEventListener('click', function(){
     document.getElementById('tabMore').click();
-    document.getElementById('suCard').scrollIntoView({ block: 'center' });
+    showCardTop(document.getElementById('suCard'));
   });
 })();
 (function wireSpkName(){
@@ -13657,7 +13662,7 @@ function renderDeezerLink(q, link) {
     go.addEventListener('click', function(){
       document.getElementById('tabMore').click();
       var card = document.getElementById('suCard');
-      card.scrollIntoView({ block: 'center' });
+      showCardTop(card);
       /* The button just went out of sight with its tab; a screen reader and
          the keyboard go on at the card. */
       card.tabIndex = -1; card.focus({ preventScroll: true });
@@ -13834,6 +13839,8 @@ function renderDeezerLink(q, link) {
     // A Raspberry Pi speaker takes no Spotify engine and no app update: the
     // whole card is hidden by CSS; also stand the engine button and note down.
     if (isPiSpeakerPage()) { engNote = ''; if (be) be.style.display = 'none'; }
+    var en = document.getElementById('suEngineNote');
+    if (en) { en.hidden = busy || !engNote; en.textContent = engNote; }
     if (stBusy && lostSince) {
       /* The last answer is old: say that, not its percentage. A restart
          only when the speaker said so or the download was through. */
@@ -13873,14 +13880,13 @@ function renderDeezerLink(q, link) {
       show(fill(T.suDl, String(pct)), false, true);
     } else if (st.state === 'rebooting') show(T.suReboot, false, true);
     else if (st.state === 'engine') show(T.suEngine, false, true);
-    else if (st.state === 'failed') show(fill(T.suFail, humanErr(st.error)) + (engNote ? ' ' + engNote : ''), true);
+    else if (st.state === 'failed') show(fill(T.suFail, humanErr(st.error)), true);
     else if (target && st.current && st.current.indexOf(target) === 0) show(fill(T.suDone, target));
     /* The page was reloaded, or the phone threw the tab away, while the
        speaker restarted: target lived in this page only, so a finished run
        said nothing and read as a failed one. The speaker keeps its last
        result; a recent one for the version it runs now is that same news. */
     else if (suRecentDone(st)) show(fill(T.suDone, st.last.version));
-    else if (engNote) show(engNote, true);
     else if (otherPhone()) show(T.sfOther, true);
     else if (planning || probing) show(T.sfLoading);
     else if (onlyThis && fleet() && st.available) show(T.sfOneNote + (suGroupNoteDue() ? ' ' + T.suGrpNote : ''));
