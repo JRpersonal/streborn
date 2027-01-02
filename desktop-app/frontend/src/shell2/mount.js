@@ -930,7 +930,7 @@ function openSpeakerCard(host) {
 // nothing: the speaker you control stays, as with a row's "Update". The card
 // takes the keyboard once the speaker has answered, not its button, so a held
 // Enter cannot start the update.
-function openSpeakerUpdate(host) {
+export function openSpeakerUpdate(host) {
   const page = byId('view-settings');
   const before = page && page.querySelector('.update-banner');
   if (!openSpeakers('speaker', { host, tab: 'overview', keepCurrent: true }) || !page) return;

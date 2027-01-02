@@ -16,9 +16,17 @@ import {
   stickOnStrVerdict, stickOnStrMessage, STR_RESTART_BUDGET_MS,
 } from './strrestart.js';
 import { onlyStrSpeakers, stockCandidateVerdict, strRestartingSince, timeoutMessageKey } from './awaitverdict.js';
+import {
+  markTold, newStickWatch, noStickAnywhere, noteAgent, stickHolders, strToAsk, toldRestarting,
+} from './strstick.js';
 
 // Where an owner gets an older app, to prepare a stick with an older STR.
 const RELEASES_URL = 'https://github.com/JRpersonal/streborn/releases';
+
+// How long the wait looks without finding anything it can act on.
+const AWAIT_MS = 6 * 60 * 1000;
+
+const boxName = (box) => box.friendlyName || box.name || box.model || 'SoundTouch';
 
 // showAwaitBoxReadyPanel renders the "do this on the speaker now" instructions
 // plus a confirm button that stays DISABLED while a background watcher works out
@@ -85,7 +93,13 @@ let watchGeneration = 0;
 //   - the stick went into a speaker that already runs STR: it was seen running
 //     STR, went away, and answers as STR again with a stick in it (#2096,
 //     strrestart.js). Said plainly, in green, instead of running into the
-//     "the stick wasn't read" timeout.
+//     "the stick wasn't read" timeout,
+//   - the stick sits in a speaker that runs STR and has not restarted with it
+//     (#2734, strstick.js): named at once, with what a restart would do and the
+//     way to its update, which needs no stick,
+//   - every speaker found runs STR and none has a stick: said after the first
+//     search. Neither of the two is a failure, so neither is red, and the wait
+//     goes on for as long as the panel is on screen.
 // A separate 1s ticker keeps the countdown live between polls.
 async function watchForSpeakerReady({ ssid, pass, html, generation }) {
   const statusEl = $('setupAwaitStatus');
@@ -99,8 +113,9 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
   const watcherStart = Date.now();
   // Six minutes, moved out while a speaker seen running STR in this wait is
   // restarting (strRestartDeadline).
-  let deadline = watcherStart + 6 * 60 * 1000;
+  let deadline = watcherStart + AWAIT_MS;
   const strTrack = newStrRestartTracker();
+  const stickWatch = newStickWatch();
   const fwCache = {}; // host -> { at, info }; firmware does not change mid-watch
   // TWO timestamps, and the difference between them is the whole point.
   //
@@ -123,15 +138,17 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
   let ready = false;
   let aborted = false; // a link (try-anyway / choose-different) took over
 
+  let hintShown = ''; // the markup of the hint on screen, '' for any other text
   const setStatus = (cls, txt, extraHtml) => {
     if (!mine()) return;
+    hintShown = '';
     statusEl.innerHTML = `<span class="${cls}">${escapeHtml(txt)}</span>` + (extraHtml || '');
   };
 
   // The 1s ticker only refreshes the countdown while we are in a searching
   // state (liveSearchKey set); other states show a steady message and issue no
   // probes from the ticker.
-  let liveSearchKey = null;
+  let liveSearchKey = 'setup.awaitSearching';
   let ticker = setInterval(() => {
     if (!liveSearchKey) return;
     setStatus('muted small', t(liveSearchKey, { remaining: formatRemaining(deadline - Date.now()) }));
@@ -163,8 +180,7 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
   // the agent's stickRead, never inferred here (#2597).
   const showStickOnStr = (box, before, now, stickRead) => {
     liveSearchKey = null; lastSeenState = 'str-stick';
-    const name = box.friendlyName || box.name || box.model || 'SoundTouch';
-    const msg = stickOnStrMessage({ name, before, now, stickRead });
+    const msg = stickOnStrMessage({ name: boxName(box), before, now, stickRead });
     setStatus('setup-ok', t(msg.key, msg.vars),
       `<div class="muted small">${escapeHtml(t('setup.awaitStickOnStrTakeOut'))}</div>` +
       `<div class="muted small">${escapeHtml(t('setup.awaitStickOnStrOlder'))} ` +
@@ -179,6 +195,68 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
     });
   };
 
+  // A hint is no failure: plain text, drawn only when it changed, so a link in
+  // it keeps the keyboard. While the panel is on screen the wait does not run
+  // out on it, also not over a computer that slept; with the panel away it ends
+  // like any other.
+  const stayOnHint = () => {
+    if (hintShown && statusEl.offsetParent !== null) deadline = Math.max(deadline, Date.now() + AWAIT_MS);
+  };
+  const showHint = (seen, parts, updates = {}) => {
+    if (!mine()) return;
+    liveSearchKey = null; lastSeenState = seen;
+    const html = `<div class="setup-await-hint">${parts.map((p) => `<p>${p}</p>`).join('')}</div>`;
+    if (html === hintShown) { stayOnHint(); return; }
+    statusEl.innerHTML = html;
+    hintShown = html;
+    stayOnHint();
+    statusEl.querySelectorAll('.setup-await-update').forEach((a) => {
+      a.onclick = (e) => { e.preventDefault(); deps.openSpeakerUpdate(updates[a.dataset.host]); };
+    });
+  };
+  const say = (key, vars) => escapeHtml(t(key, vars));
+  // showHolders names the speakers that run STR and have the stick in them.
+  const showHolders = (holders, looking = true) => {
+    const parts = [];
+    const updates = {};
+    for (const h of holders) {
+      const known = (state.boxes || []).find((b) => b && b.host === h.box.host);
+      const box = { ...known, ...h.box, version: h.version };
+      const due = deps.boxNeedsUpdate(box);
+      updates[box.host] = box;
+      const head = h.read && !due
+        ? say('setup.awaitStickOnStrSame', { name: boxName(box), now: h.version })
+        : say('setup.awaitStrStick', { name: boxName(box), version: h.version });
+      let more = '';
+      if (due) {
+        more = ` ${say('setup.awaitStrStickUpdate')} <a href="#" class="setup-await-update" data-host="${escapeHtml(box.host)}">${say('ui2.side.lock.toUpdate')}</a>`;
+      } else if (!h.read) more = ` ${say('setup.awaitStrStickCurrent')}`;
+      parts.push(head + more);
+    }
+    parts.push(say(holders.some((h) => !h.read) ? 'setup.awaitStrStickRestart' : 'setup.awaitStickOnStrTakeOut'));
+    if (looking) parts.push(say('setup.awaitStrStickOther'));
+    showHint('str-stick-in', parts, updates);
+    markTold(stickWatch, holders, boxName);
+  };
+  // showStickInStr takes the status line for a stick known to be in an STR
+  // speaker that has not read it: that speaker waiting for its restart, or in
+  // it. A search for another speaker goes on behind it.
+  let holders = [];
+  const showStickInStr = (now) => {
+    const gone = toldRestarting(stickWatch, strTrack, now);
+    if (gone) {
+      deadline = Math.max(deadline, gone.downAt + STR_RESTART_BUDGET_MS);
+      // Missing in one search is not a restart yet.
+      if (gone.downAt === now) return true;
+      liveSearchKey = null; lastSeenState = 'str-restarting';
+      setStatus('muted small', t('setup.awaitStrRestarting', { name: gone.name }));
+      return true;
+    }
+    const unread = holders.filter((h) => !h.read);
+    if (unread.length) showHolders(unread);
+    return unread.length > 0;
+  };
+
   while (Date.now() < deadline && !ready && !aborted && mine()) {
     let list = [];
     try { list = (await DiscoverBoxes(4)) || []; } catch {}
@@ -190,8 +268,15 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
     // a stick is in and how long it has been up, so a discovery hiccup on an
     // unrelated speaker is not taken for it.
     let stickOnStr = false;
-    for (const { box, before, downAt } of trackStrRestarts(strTrack, list, Date.now())) {
-      if (wantedHost && box.host !== wantedHost) {
+    const passAt = Date.now();
+    // A hint may stand for as long as the panel is open: search less often
+    // once the usual wait is over.
+    const rest = async () => {
+      await sleep(passAt - watcherStart < AWAIT_MS ? 3000 : 15000);
+      stayOnHint();
+    };
+    for (const { box, before, downAt } of trackStrRestarts(strTrack, list, passAt)) {
+      if (wantedHost && box.host !== wantedHost && !(box.host in stickWatch.told)) {
         markStrBackSettled(strTrack, box.host, box.version);
         continue;
       }
@@ -203,6 +288,22 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
       showStickOnStr(box, before, (agent && agent.version) || box.version, agent && agent.stickRead);
       stickOnStr = true;
       break;
+    }
+    // What the speakers that run STR say about a stick in them (#2734).
+    if (!stickOnStr) {
+      const asked = await Promise.all(strToAsk(stickWatch, list, passAt).map(async (box) => {
+        let agent = null;
+        try { agent = await BoxAgentVersion(box.host, box.port || 0); } catch {}
+        return { box, agent };
+      }));
+      if (!mine() || aborted) break;
+      for (const { box, agent } of asked) {
+        const back = noteAgent(stickWatch, box.host, agent, passAt);
+        if (!back || stickOnStr || (wantedHost && box.host !== wantedHost && !(box.host in stickWatch.told))) continue;
+        showStickOnStr(box, back.before, agent.version || box.version, agent.stickRead);
+        stickOnStr = true;
+      }
+      holders = stickHolders(stickWatch, list);
     }
     if (stickOnStr) { ready = true; break; }
     deadline = strRestartDeadline(strTrack, deadline, wantedHost);
@@ -221,6 +322,7 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
     // Wrong/multiple speakers: a target was pinned but is not online while other
     // speakers are. Never lock onto a different unit.
     if (wantedHost && !cand && list.some(b => b && b.host && b.host !== wantedHost && (b.kind === 'stock' || b.kind === 'str'))) {
+      if (showStickInStr(passAt)) { await rest(); continue; }
       liveSearchKey = null; lastSeenState = 'wrong';
       setStatus('setup-warn', t('setup.awaitWrongSpeaker'),
         `<div><a href="#" id="setupChooseDifferent">${escapeHtml(t('setup.awaitChooseDifferent'))}</a></div>`);
@@ -236,7 +338,11 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
     // poll (field report + log, 2026-08-30). Hand over to the speaker view,
     // where the update offer actually lives.
     if (cand && cand.kind === 'str') {
-      lastSeenState = 'str';
+      // Picked, and the stick is in it without a restart since: a stick's
+      // version may be what its owner is after, so the wait goes on.
+      holders = holders.filter((h) => h.box.host === cand.host);
+      if (showStickInStr(passAt)) { await rest(); continue; }
+      liveSearchKey = null; lastSeenState = 'str';
       setStatus('setup-ok', t('setup.awaitAlreadyStr'));
       arm(t('setup.awaitContinueBtn'), () => {
         aborted = true;
@@ -284,6 +390,10 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
         setStatus('muted small', t('setup.awaitStrRestarting', { name }));
         await sleep(3000); continue;
       }
+      // The stick is known to be in another speaker, one that runs STR: this
+      // one did not "start without the stick". Old firmware still comes first,
+      // nothing can be installed before that is done.
+      if (verdict !== 'firmware' && showStickInStr(passAt)) { await rest(); continue; }
       if (verdict === 'booting') {
         lastSeenState = 'booting';
         setStatus('muted small', t('setup.awaitStillBooting'));
@@ -323,16 +433,34 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
       await sleep(3000); continue;
     }
 
+    const stickSaid = showStickInStr(passAt);
+
     // Factory-fresh wireless-only speaker on its own setup network.
     if (!wantedHost) {
       let ap = null;
       try { ap = await ProbeSetupAP(); } catch {}
       if (ap && ap.found && ap.box && ap.box.host) {
-        lastSeenState = 'setup-ap';
+        liveSearchKey = null; lastSeenState = 'setup-ap';
         setStatus('setup-ok', t('setup.awaitSetupNetwork'));
         arm(t('setup.awaitSetupNetworkBtn'), handoff);
         ready = true; break;
       }
+    }
+
+    // A search that found nobody at all leaves a hint standing.
+    if (stickSaid || (hintShown && !list.length)) { await rest(); continue; }
+
+    // Only speakers that run STR, none of them with a stick it still has to
+    // read: known after one search, so it is said then, not after minutes.
+    if (onlyStr && !wantedHost) {
+      if (holders.length) showHolders(holders);
+      else {
+        showHint('only-str', [
+          say('setup.awaitOnlyStr') + (noStickAnywhere(stickWatch, list) ? ` ${say('setup.awaitOnlyStrNoStick')}` : ''),
+          say('setup.awaitOnlyStrNew'),
+        ]);
+      }
+      await rest(); continue;
     }
 
     // Nothing on the network yet.
@@ -345,7 +473,11 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
 
   // Timeout: context-aware recovery based on whether we ever saw it on the network.
   stopTicker();
-  setStatus('setup-warn', t(timeoutMessageKey({ lastSeenState, onlyStr: onlyStr && !wantedHost })));
+  if (lastSeenState === 'str-stick-in' && holders.length) showHolders(holders, false);
+  else {
+    const key = timeoutMessageKey({ lastSeenState, onlyStr: onlyStr && !wantedHost });
+    setStatus(key === 'setup.awaitTimeoutOnlyStr' ? '' : 'setup-warn', t(key));
+  }
   btn.textContent = t('setup.awaitSearchAgain');
   btn.disabled = false;
   btn.onclick = () => { showAwaitBoxReadyPanel({ ssid, pass, html }); };
