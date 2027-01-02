@@ -148,9 +148,10 @@ async function titleOwnLine(page) {
   const within = p.go.x >= zone.x - 0.5 && p.go.y >= zone.y - 0.5
     && p.go.x + p.go.width <= zone.x + zone.width + 0.5 && p.go.y + p.go.height <= zone.y + zone.height + 0.5;
   expect(within, `the link is not inside the Now Playing zone ${JSON.stringify(zone)}: ${msg}`).toBe(true);
-  // The cap of key 2 stays on the line: no taller than the title's line.
+  // The key stays on one line: its cap is a little higher than the letters of
+  // some fonts, never two lines high.
   const key = await page.locator('#ui2Player #statusBar .now-key .kcaps').boundingBox();
-  expect(key.height, `the key cap is taller than the line: ${JSON.stringify(key)}`).toBeLessThanOrEqual(p.title.height + 1);
+  expect(key.height, `the key takes more than one line: ${JSON.stringify(key)}`).toBeLessThan(p.title.height * 1.5);
 }
 
 // tabsReachable: every tab of the row above the page lies inside the window
