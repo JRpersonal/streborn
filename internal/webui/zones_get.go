@@ -48,7 +48,7 @@ func (s *Server) handleZoneGet(w http.ResponseWriter, r *http.Request) {
 	if full, ok := s.leaderZone(ctx, z); ok {
 		z.Members = full
 	}
-	out := zoneAnswer{Zone: z}
+	out := zoneAnswer{Zone: z, PermanentToggle: true}
 	if len(z.Members) == 0 {
 		out.Remembered = s.rememberedZoneMembers()
 	}
@@ -56,6 +56,7 @@ func (s *Server) handleZoneGet(w http.ResponseWriter, r *http.Request) {
 	// the user can tell a group that will come back by itself from one that
 	// ends with the next standby (Jens, 2026-09-06).
 	out.SetAside = s.setAsideGroup()
+	out.PermanentWithGuests = s.zones != nil && s.zones.PermanentWithGuests()
 	if s.zones != nil {
 		if sz, ok := s.zones.Get(); ok && sz.Permanent && !sz.Stereo {
 			out.Permanent = true
@@ -73,18 +74,7 @@ func (s *Server) handleZoneGet(w http.ResponseWriter, r *http.Request) {
 	// optimistic data alone (the two-screens-disagree family). After a
 	// few consecutive hangs the read is paused for a while — the answer cannot
 	// change while the firmware refuses to give one.
-	if s.mayHoldStereoPair() && s.groupReadAllowed() {
-		gctx, gcancel := context.WithTimeout(r.Context(), 1500*time.Millisecond)
-		g, gerr := c.GetGroup(gctx)
-		gcancel()
-		s.noteGroupReadResult(gerr)
-		if gerr == nil && (g.ID != "" || len(g.Members) > 0) {
-			out.Stereo = &g
-		}
-		if gerr == nil {
-			s.noteStereoSeen(out.Stereo)
-		}
-	}
+	out.Stereo = s.readStereoPair(r.Context())
 	// A pair whose other half is gone is the one state that makes a healthy,
 	// reachable speaker refuse to play anything at all. Re-asked in the
 	// background so the app's warning clears on the next poll once a partner
@@ -93,6 +83,28 @@ func (s *Server) handleZoneGet(w http.ResponseWriter, r *http.Request) {
 		out.PairPartnerGone, out.PairPartnerGoneID = ip, id
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// readStereoPair asks the firmware for the stereo pair this speaker is in, on
+// the short budget explained in handleZoneGet. nil when there is none, when the
+// model cannot have one, and when the speaker does not say.
+func (s *Server) readStereoPair(ctx context.Context) *boxapi.Group {
+	if !s.mayHoldStereoPair() || !s.groupReadAllowed() {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	g, err := boxapi.New(s.boxHost).GetGroup(ctx)
+	s.noteGroupReadResult(err)
+	if err != nil {
+		return nil
+	}
+	var pair *boxapi.Group
+	if g.ID != "" || len(g.Members) > 0 {
+		pair = &g
+	}
+	s.noteStereoSeen(pair)
+	return pair
 }
 
 // zoneAnswer is what GET /api/box/zone returns. Named rather than anonymous so
@@ -112,6 +124,15 @@ type zoneAnswer struct {
 	// frame when it is not live, so the user can see it exists and remove it;
 	// without the flag the group was invisible between plays (2026-09-06).
 	Permanent bool `json:"permanent,omitempty"`
+	// PermanentWithGuests says the permanent group plays complete, with speakers
+	// on top that were added for now: a lock is drawn closed for it. Permanent
+	// stays false, because the record that plays is not the permanent one, and
+	// clients that save or re-send a group by that flag (the settings backup,
+	// the group kept over an update, docs/CONTROL-API.md) would otherwise make
+	// the guests permanent.
+	PermanentWithGuests bool `json:"permanentWithGuests,omitempty"`
+	// PermanentToggle says this agent has POST /api/box/zone/permanent.
+	PermanentToggle bool `json:"permanentToggle"`
 	// NotJoined lists the stored members of a live permanent group that are
 	// not in it right now (asleep and not woken, unreachable, or grouped under
 	// another speaker). Without it the app drew only the live zone, and a

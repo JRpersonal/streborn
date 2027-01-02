@@ -23,7 +23,7 @@ var userCommandPaths = []string{
 	"/api/box/volume", "/api/box/mute", "/api/box/bass", "/api/box/source",
 	"/api/box/power", "/api/box/wake", "/api/box/sleep",
 	"/api/presets/", "/api/box/save-playing", "/api/box/presets/recall", "/api/box/zone", "/api/box/zone/volume",
-	"/api/box/zone/mute", "/api/box/zone/member",
+	"/api/box/zone/mute", "/api/box/zone/member", "/api/box/zone/permanent",
 }
 
 // isUserCommand reports whether r is one of them. A GET only reads. What

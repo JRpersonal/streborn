@@ -256,10 +256,16 @@ func (s *Server) zoneVolumeGet(w http.ResponseWriter, r *http.Request) {
 			resp["stereoName"] = nm
 		}
 	}
-	// The phone page titles the card "Permanent group" and pins it from this.
+	// The phone page titles the card "Fixed group" and pins it from this.
 	// Until this field existed the page asked for it and never got it.
-	if !stereo && s.leadsPermanentGroup(members) {
-		resp["permanent"] = true
+	if !stereo && leadsGroup(members) {
+		// The page draws the lock as a button only with this (zones_permanent.go).
+		resp["permanentToggle"] = true
+		if s.leadsPermanentGroup(members) {
+			resp["permanent"] = true
+		} else if s.zones != nil && s.zones.PermanentWithGuests() {
+			resp["permanentWithGuests"] = true
+		}
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -276,12 +282,12 @@ func (s *Server) leadsPermanentGroup(live []zoneMemberVolume) bool {
 	if !ok || !doc.Permanent || doc.Stereo {
 		return false
 	}
-	for _, m := range live {
-		if m.IsSelf && m.IsMaster {
-			return true
-		}
-	}
-	return false
+	return leadsGroup(live)
+}
+
+// leadsGroup reports whether this speaker is the main speaker of the live group.
+func leadsGroup(live []zoneMemberVolume) bool {
+	return slices.ContainsFunc(live, func(m zoneMemberVolume) bool { return m.IsSelf && m.IsMaster })
 }
 
 // groupView is the ONE answer to "which speakers is this one grouped with".

@@ -98,12 +98,12 @@ test('a permanent group that plays has one card, and the other comes back when i
   handler.options.permanent = true;
   await page.locator('#tabSpeakers').click();
   await page.evaluate(() => window.loadRemembered());
-  await expect(idle.locator('#lblRemember')).toHaveText(/Permanent group/);
+  await expect(idle.locator('#lblRemember')).toHaveText(/Fixed group/);
   await expect(live).toBeHidden();
 
   handler.options.grouped = true;
   await poll();
-  await expect(live.locator('#lblGroup')).toHaveText(/Permanent group/);
+  await expect(live.locator('#lblGroup')).toHaveText(/Fixed group/);
   await expect(live.locator('#lblGroup svg')).toHaveCount(1);
   await expect(idle).toBeHidden();
   handler.options.grouped = false; // an answer from before the group formed, arriving late
