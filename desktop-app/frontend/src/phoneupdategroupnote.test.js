@@ -85,6 +85,7 @@ function load({ panels = {} } = {}) {
      function loadRemembered() { env.remembered++; return Promise.resolve(); }
      function renderGroupAdd() {}
      function paintConsoleNote() {}
+      function alarmHints() {}
      function renderGrpEach() {}
      function api() { return env.answers.shift(); }
      ${src}

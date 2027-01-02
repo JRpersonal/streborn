@@ -24,7 +24,7 @@
   padding: 6px 8px;
   border-radius: 6px;
   border: 1px solid #d8a24a;
-  color: #f0c27a;
+  color: var(--c-amber-text);
   font-size: 13px;
 }
 .alarms-editor {
@@ -45,6 +45,7 @@
 .alarms-check input { width: 18px; height: 18px; margin: 0; cursor: pointer; }
 .alarms-check.is-off { opacity: .55; cursor: default; }
 .alarms-check.is-off input { cursor: default; }
+.alarms-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; line-height: 1.4; color: var(--c-amber-text); }
 .alarms-days { display: flex; flex-wrap: wrap; gap: 4px; }
 .alarms-days .btn-mini { min-width: 40px; }
 .alarms-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -88,7 +89,7 @@
 .alarms-skip .alarms-skip-add { flex-wrap: wrap; align-items: flex-end; }
 .alarms-skip-field { display: inline-flex; flex-direction: column; gap: 2px; }
 #alarmsSection > small.muted { display: block; padding: 0; margin: 4px 0; line-height: 1.45; }
-.alarms-msg { margin: 0 0 8px; font-size: 13px; color: #f0c27a; }
+.alarms-msg { margin: 0 0 8px; font-size: 13px; color: var(--c-amber-text); }
 /* .setting-row and the message are display:flex/block; hidden must still hide. */
 #alarmsSection [hidden] { display: none !important; }
 /* .muted carries a left padding meant for inline use; labels and notes here

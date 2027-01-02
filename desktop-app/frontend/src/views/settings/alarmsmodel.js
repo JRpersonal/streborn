@@ -392,6 +392,43 @@ export function saveAlarm(draft, isNew) {
   };
 }
 
+// volumeOverMax says whether an alarm's volume is above the speaker's max volume
+// (0: none set, or a speaker that does not report one), which the speaker then
+// stops at.
+export function volumeOverMax(volume, max) {
+  return Number(max) > 0 && Number(volume) > Number(max);
+}
+
+// slotOnOther is the key of another speaker that holds what this alarm plays,
+// or 0 when none does. step is PreviewPresetKeyCopy's answer for the alarm's key,
+// the same comparison a copy of keys makes. It says "copy" for an empty key and
+// for the same station under another name alike, so that speaker's keys decide.
+export function slotOnOther(step, otherPresets) {
+  if (!step) return 0;
+  if (step.action === 'same') return Number(step.slot) || 0;
+  if (step.action === 'onOtherKey') return Number(step.onSlot) || 0;
+  if (step.action === 'copy' && presetName(otherPresets, step.slot)) return Number(step.slot);
+  return 0;
+}
+
+// copyAlarm is the change that puts an alarm onto ANOTHER speaker ("Also on
+// ..."), on its key slot. before is the alarm as it was before this edit, null
+// for a new one. An alarm that speaker already has at the same time on the same
+// days is brought in line instead of doubled, and so is the copy made from
+// before the edit: same old time, same days, same key.
+export function copyAlarm(draft, slot, before) {
+  const days = (a) => [...((a && a.days) || [])].sort().join();
+  const sameTime = (a, b) => !!b && a.hour === b.hour && a.minute === b.minute && days(a) === days(b);
+  return (doc) => {
+    const copy = { ...JSON.parse(JSON.stringify(draft)), id: '', slot };
+    let i = doc.alarms.findIndex((a) => sameTime(a, draft));
+    if (i < 0) i = doc.alarms.findIndex((a) => sameTime(a, before) && Number(a.slot) === Number(slot));
+    if (i >= 0) doc.alarms[i] = { ...copy, id: doc.alarms[i].id };
+    else doc.alarms.push(copy);
+    return true;
+  };
+}
+
 export function deleteAlarm(id) {
   return (doc) => {
     const i = indexById(doc, id);

@@ -678,6 +678,36 @@ export function inLiveGroup(box, zoneLive) {
       ((idUp && String(m.deviceID || '').toUpperCase() === idUp) || (box.host && m.ip === box.host))));
 }
 
+// groupPeersOf lists the speakers box plays together with: the others of its
+// live group, or of the fixed group it belongs to while that one is not formed.
+// A stereo pair counts as one speaker, its main half. Only speakers the app
+// knows are listed, so `grouped` says on its own whether there is a group.
+// Returns { grouped, peers: [box] }.
+export function groupPeersOf(box, zoneLive, boxes) {
+  const none = { grouped: false, peers: [] };
+  if (!box || boxIsPi(box)) return none;
+  const unit = (b) => (b && pairUnitBox(b, zoneLive, boxes)) || b;
+  const self = unit(box);
+  const isSelf = (b) => !!b && unit(b).host === self.host;
+  let members = null;
+  const master = masterOf(self.deviceID, zoneLive);
+  if (master) {
+    const lead = masterBoxForKey(master, zoneLive, boxes);
+    members = lead ? [lead, ...groupMemberBoxes(lead, zoneLive, boxes)] : [];
+  } else {
+    const stored = storedPermanentGroupsOf(zoneLive, boxes)
+      .find((g) => isSelf(g.masterBox) || g.members.some((m) => isSelf(m.box)));
+    if (stored) members = [stored.masterBox, ...stored.members.map((m) => m.box)];
+  }
+  if (!members) return none;
+  const peers = [];
+  for (const m of members) {
+    const b = m && unit(m);
+    if (b && b.host && b.host !== self.host && !peers.some((p) => p.host === b.host)) peers.push(b);
+  }
+  return { grouped: true, peers };
+}
+
 // anyInLiveGroup is inLiveGroup for a whole update run: true when any of the
 // speakers the run is about to restart sits in a live group that is not a
 // stereo pair. Updating all speakers breaks such a group just as the
