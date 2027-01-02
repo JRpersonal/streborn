@@ -379,3 +379,23 @@ func TestHeldRadioStoreBeforeTheVerdictShowsOnlyTheOutcome(t *testing.T) {
 		}
 	}
 }
+
+// Swapped back, the key answers for its own number again: a second hold of it
+// re-states the key and is confirmed on the display.
+func TestHeldRadioSecondHoldThatRestatesTheKeyIsAnswered(t *testing.T) {
+	r := newSwapRig(t)
+	own := heldRadio(4, webui.OrionStationLocation(boxurl.StreamSlot(4), "1LIVE", ""), "1LIVE")
+	hold := func(item marge.HeldItem) {
+		r.press("PRESET_4", boxlog.ProducerConsole, boxlog.OriginTrace, 0)
+		r.gesture(true, 1600)
+		_ = r.keep(item)
+	}
+	hold(key1Radio(4))
+	_ = r.keep(own) // the speaker's echo of STR's write
+	r.notices.only(t, oled.NoticeSwapped, 4)
+	r.now = r.at(3000)
+	hold(own)
+	if got := r.notices.get(); len(got) != 2 || got[1] != oled.SavedByKey(4, "1LIVE") {
+		t.Fatalf("notices %+v", got)
+	}
+}

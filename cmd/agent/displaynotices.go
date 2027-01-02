@@ -126,7 +126,7 @@ func noticeHeldStore(item marge.HeldItem, name string, err error) {
 	}
 	var dup *alreadyOnKeyError
 	switch {
-	case err == nil && hs.swapAnnounced(item.Slot, name):
+	case err == nil && hs.swapPressIsNewest(item.Slot) && hs.swapAnnounced(item.Slot, name):
 		// the speaker sends STR's own write of the swapped key back
 	case err == nil:
 		// a re-hold of what the key already holds is confirmed too
