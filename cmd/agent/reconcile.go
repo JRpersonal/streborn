@@ -55,15 +55,15 @@ type keyPlaceholder struct {
 }
 
 // name is what the box shows for the key. One with nothing on its single press
-// but a station on its double press (#1910) carries that station's name, 11 to
-// 66, for the moment before the station's own name takes over. Nothing reads
-// the name back: a placeholder is known by its location and the store
-// (placeholderKeys, stampLostBoxPresets). So the "2x" that earlier agents
-// wrote stays valid on a speaker, and goes with the next forced full re-sync;
-// it is never a reason to write.
+// but a station on its double press (#1910) says so, "Key 1, twice", for the
+// moment before the station's own name takes over. Nothing reads the name back:
+// a placeholder is known by its location and the store (placeholderKeys,
+// stampLostBoxPresets). So the "2x" and the "11" that earlier agents wrote stay
+// valid on a speaker, and go with the next forced full re-sync; they are never
+// a reason to write.
 func (k keyPlaceholder) name() string {
 	if k.playsRow2 {
-		return presets.KeyName(presets.Row2Slot(k.slot))
+		return "Key " + presets.KeyName(presets.Row2Slot(k.slot))
 	}
 	return webhookPlaceholderName
 }

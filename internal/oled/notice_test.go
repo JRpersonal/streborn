@@ -260,7 +260,7 @@ func assertNoticeLinesFit(t *testing.T, n Notice) {
 		if sanitizeSmooth(l.s, trackTextMax) != l.s {
 			t.Errorf("%s line %d %q is not drawable as is", n.Kind, i+1, l.s)
 		}
-		if strings.HasSuffix(l.s, "…") && !strings.HasSuffix(l.s, "Saving…") {
+		if strings.HasSuffix(l.s, "…") && !strings.EqualFold(l.s, "Saving…") {
 			t.Errorf("%s line %d %q had to be cut: shorten the text", n.Kind, i+1, l.s)
 		}
 		if w := l.f.width(l.s); w > noticeTextW {
@@ -273,7 +273,7 @@ func assertNoticeLinesFit(t *testing.T, n Notice) {
 func TestFixedNoticeTextsFit(t *testing.T) {
 	for _, n := range []Notice{
 		SavedFromApp(6), AlreadyOnKey(2), AlreadyOnKey(12), Swapped(5, 6, "x"), Swapped(2, 3, ""),
-		NotSaved(5), NotSavedNow(5), EmptyKey(1), KeysRestored(6), KeysRestored(1), KeyHeld(6), KeyHeldRowTwo(6),
+		NotSaved(5), NotSavedNow(5), NotSavedRowTwo(5), NotSavedNowRowTwo(5), EmptyKey(1), KeysRestored(6), KeysRestored(1), KeyHeld(6), KeyHeldRowTwo(6),
 		PresetFailed(4, "x"), FolderMoved(1), SleepSet(60), SleepOff(), Snooze("06:39"),
 		Bass(-10, -10, 10), Bass(10, -10, 10), SavedOnRowTwo(6, "x"), SavedByKey(6, "x"), Identify("x"),
 	} {
@@ -416,7 +416,7 @@ func TestPresetKeyNumberIsSmooth(t *testing.T) {
 	// rounded corners
 	const x0, y0, w, h = iconX + 7, iconY + 4, 18, 24
 	for key := 1; key <= 6; key++ {
-		for _, n := range []Notice{PresetPlaying(key, "WDR 2"), SavedByKey(key, "WDR 2"), EmptyKey(key), KeyHeldRowTwo(key)} {
+		for _, n := range []Notice{PresetPlaying(key, "WDR 2"), SavedByKey(key, "WDR 2"), EmptyKey(key), KeyHeld(key)} {
 			buf := make([]byte, FrameSize)
 			newNoticeRenderer(n).frame(1, buf)
 			lvl := byte(15)

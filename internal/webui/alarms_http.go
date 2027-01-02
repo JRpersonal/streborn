@@ -198,7 +198,7 @@ func (s *Server) checkAlarmKeys(d, stored alarm.Document, fresh []bool) error {
 			continue
 		}
 		if _, ok := s.presets.Get(a.Slot); !ok {
-			return fmt.Errorf("key %s is empty, so this alarm would not ring: save a station on that key first or pick another one", presets.KeyName(a.Slot))
+			return fmt.Errorf("key %s is empty, so this alarm would not ring: save a station on that key first or pick another one", presets.KeyNameInside(a.Slot))
 		}
 	}
 	return nil

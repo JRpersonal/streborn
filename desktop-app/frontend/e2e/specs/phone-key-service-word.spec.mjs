@@ -22,7 +22,7 @@ const KEYS = [
   native(5, 'Blues Radio', 'PANDORA', 'Pandora'),
   { slot: 6, name: 'Manhattan Project', type: 'queue', stream_url: '', source: 'MinimServer[Eileen]' },
 ];
-// The second row of keys has the longest number, "#44", and a name of
+// The second row of keys has the two caps of the key, and a name of
 // three lines lifts the number to the height of the dots.
 const ROW2 = KEYS.map((k) => ({ ...k, slot: k.slot + 6, name: 'Rock Classics from the Seventies' }));
 const WORDS = ['Radio', 'Spotify', 'Deezer', 'iHeartRadio', 'Pandora', 'Library'];
@@ -75,7 +75,7 @@ test.describe('the switch', () => {
     await sw.click();
     await expect(page.locator('#keyActsMenu')).toBeHidden();
     for (const w of await word.all()) await expect(w).toBeHidden();
-    await expect(page.locator('#presets .preset .num').first()).toHaveText(/^#1/);
+    await expect(page.locator('#presets .preset .num').first()).toHaveText(/^1/);
     await page.reload();
     await expect(page.locator('#presets .preset')).toHaveCount(6);
     await expect(word.first()).toBeHidden();

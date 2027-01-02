@@ -151,8 +151,8 @@ func TestPlaceholderKeysDecision(t *testing.T) {
 }
 
 func TestPlaceholderNames(t *testing.T) {
-	if got := (keyPlaceholder{slot: 5, playsRow2: true}).name(); got != "55" {
-		t.Fatalf("row-2 key name = %q, want the key's name 55", got)
+	if got := (keyPlaceholder{slot: 5, playsRow2: true}).name(); got != "Key 5, twice" {
+		t.Fatalf("row-2 key name = %q, want Key 5, twice", got)
 	}
 	if got := (keyPlaceholder{slot: 1}).name(); got != webhookPlaceholderName {
 		t.Fatalf("webhook key name = %q, want %q", got, webhookPlaceholderName)
@@ -169,13 +169,13 @@ func TestPlaceholderWrites(t *testing.T) {
 		2: "http://127.0.0.1:8888/stream/2",
 		3: "https://api.deezer.com/user/me/flow",
 		4: ownNativeEntry(4, "Old station").Location,
-		// Written by an agent that named it "2x": told by the location alone,
-		// so the new name (66) is no reason to write (#3042).
+		// Written by an agent that named it "2x" or "66": told by the location
+		// alone, so the new name is no reason to write (#3042).
 		6: "http://127.0.0.1:8888/stream/6",
 	}
 	got := placeholderWrites(keys, boxLocs, false, nil)
 	want := []boxcli.PresetSpec{
-		{Slot: 1, Name: "11", StreamURL: boxurl.StreamSlot(1)},
+		{Slot: 1, Name: "Key 1, twice", StreamURL: boxurl.StreamSlot(1)},
 		{Slot: 4, Name: webhookPlaceholderName, StreamURL: boxurl.StreamSlot(4)},
 	}
 	if !reflect.DeepEqual(got, want) {

@@ -238,8 +238,7 @@ func (s *Server) radioStepPlay(ctx context.Context, slot int) error {
 
 // showRadioStepNotice shows the key and the station on the panel while STR's
 // track or clock screen holds it, as a preset key press does: the firmware's
-// own preset screen is hidden under it. On row 2 the line leads with the name
-// of the slot, "11: ...".
+// own preset screen is hidden under it. On row 2 the key is drawn twice.
 func (s *Server) showRadioStepNotice(slot int, name string) {
 	if !oled.TrackShowing() {
 		return

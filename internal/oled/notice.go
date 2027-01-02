@@ -93,6 +93,10 @@ type Notice struct {
 	// Key is the preset key the notice is about (the count of keys for
 	// NoticeRestored).
 	Key int
+	// Twice: the notice is about Key pressed twice, its second row. The
+	// symbol is the key drawn twice and says it alone: the text carries no
+	// number for it.
+	Twice bool
 	// Line1 is the big line (the track screen's large face), Line2 and Line3
 	// the small ones (its small face); all already sanitised to what the
 	// face can draw and cut to the panel's width. The preset notice is the
@@ -117,7 +121,7 @@ type Notice struct {
 }
 
 func (n Notice) same(o Notice) bool {
-	return n.Kind == o.Kind && n.Key == o.Key && n.Line1 == o.Line1 && n.Line2 == o.Line2 && n.Line3 == o.Line3
+	return n.Kind == o.Kind && n.Key == o.Key && n.Twice == o.Twice && n.Line1 == o.Line1 && n.Line2 == o.Line2 && n.Line3 == o.Line3
 }
 
 func keyNotice(kind NoticeKind, icon noticeIcon, key int, l1, l2 string, hold time.Duration, prio int) Notice {
@@ -126,6 +130,12 @@ func keyNotice(kind NoticeKind, icon noticeIcon, key int, l1, l2 string, hold ti
 		Line1: fitLine(l1, smoothLarge),
 		Line2: fitLine(l2, smoothSmall),
 	}
+}
+
+// twice marks n as being about its key pressed twice.
+func twice(n Notice) Notice {
+	n.Twice = true
+	return n
 }
 
 // fitLine makes s one line of face f: sanitised for the smooth font (case and
@@ -146,44 +156,49 @@ func SavedByKey(key int, name string) Notice {
 
 // SavedFromApp: the app or the phone page stored something on slot, 1..12.
 func SavedFromApp(slot int) Notice {
-	return keyNotice(NoticeSavedFromApp, iconKeyCheck, presets.KeyOf(slot), "SAVED "+presets.KeyName(slot), "From STR app", 2*time.Second, 2)
+	if presets.IsRow2(slot) {
+		return twice(keyNotice(NoticeSavedFromApp, iconKeyCheck, presets.KeyOf(slot), "SAVED", "From STR app", 2*time.Second, 2))
+	}
+	return keyNotice(NoticeSavedFromApp, iconKeyCheck, slot, "SAVED "+strconv.Itoa(slot), "From STR app", 2*time.Second, 2)
 }
 
 // SavedOnRowTwo: a tap followed by a hold of key stored name on the key's
-// second row, named 11 to 66 (RowTwoLabel).
+// second row.
 func SavedOnRowTwo(key int, name string) Notice {
-	return keyNotice(NoticeSavedByKey, iconKeyCheck, key, "SAVED "+RowTwoLabel(key), name, 2500*time.Millisecond, 2)
+	return twice(keyNotice(NoticeSavedByKey, iconKeyCheck, key, "SAVED", name, 2500*time.Millisecond, 2))
 }
 
 // MovedToRowTwo: a tap followed by a hold of key brought over the item that
 // sat on other, and other got what the second row had (otherName), or became
 // empty.
 func MovedToRowTwo(key, other int, otherName string) Notice {
-	l2 := "Old one on " + presets.KeyName(other)
-	if otherName == "" {
-		l2 = nowEmpty(other)
-	}
-	return keyNotice(NoticeSwapped, iconKeyCheck, key, "SAVED "+RowTwoLabel(key), l2, 3*time.Second, 2)
+	return twice(keyNotice(NoticeSwapped, iconKeyCheck, key, "SAVED", oldOne(other, otherName), 3*time.Second, 2))
 }
 
-// nowEmpty says that slot lost what it held: "Key 2 now empty", "22 now empty".
-// Without the word key on the second row, which has no key with that number.
-func nowEmpty(slot int) string {
-	if presets.IsRow2(slot) {
-		return presets.KeyName(slot) + " now empty"
+// oldOne says where the item a save replaced went: otherName came onto slot,
+// or slot became empty when there was none. A second-row key is
+// named in words beside the symbol of another key: small key caps inside a
+// 9 px line were too cramped to read, and the first row's sentences with
+// ", twice" in them are wider than the panel.
+func oldOne(slot int, otherName string) string {
+	row2 := presets.IsRow2(slot)
+	switch {
+	case row2 && otherName == "":
+		return "Key " + presets.KeyName(slot) + ": empty"
+	case row2:
+		return "Old one: key " + presets.KeyName(slot)
+	case otherName == "":
+		return "Key " + presets.KeyName(slot) + " now empty"
 	}
-	return "Key " + presets.KeyName(slot) + " now empty"
+	return "Old one now on " + presets.KeyName(slot)
 }
 
-// RowTwoLabel names key's second-row slot the way the display and the app say
-// it: 11 for key 1 pressed twice, 66 for key 6 (presets.KeyName).
-func RowTwoLabel(key int) string { return presets.KeyName(presets.Row2Slot(key)) }
-
-// AlreadyOnKey: a save was refused because the item already sits on other. A
-// second-row slot (7..12) is named 11 to 66, with its key on the icon.
+// AlreadyOnKey: a save was refused because the item already sits on other. For
+// a second-row slot (7..12) the symbol is not the key that was held, so the
+// small line names it too.
 func AlreadyOnKey(other int) Notice {
 	if presets.IsRow2(other) {
-		return keyNotice(NoticeAlreadyOnKey, iconKeyEqual, presets.KeyOf(other), "ON "+presets.KeyName(other), "Already saved", 3*time.Second, 2)
+		return twice(keyNotice(NoticeAlreadyOnKey, iconKeyEqual, presets.KeyOf(other), "ALREADY ON", "Key "+presets.KeyName(other), 3*time.Second, 2))
 	}
 	return keyNotice(NoticeAlreadyOnKey, iconKeyEqual, other, "ON KEY "+strconv.Itoa(other), "Already saved", 3*time.Second, 2)
 }
@@ -191,11 +206,7 @@ func AlreadyOnKey(other int) Notice {
 // Swapped: a held key took over the item that sat on other, and other got
 // what the held key had (otherName), or became empty.
 func Swapped(key, other int, otherName string) Notice {
-	l2 := "Old one now on " + presets.KeyName(other)
-	if otherName == "" {
-		l2 = nowEmpty(other)
-	}
-	return keyNotice(NoticeSwapped, iconKeyCheck, key, "SAVED "+strconv.Itoa(key), l2, 3*time.Second, 2)
+	return keyNotice(NoticeSwapped, iconKeyCheck, key, "SAVED "+strconv.Itoa(key), oldOne(other, otherName), 3*time.Second, 2)
 }
 
 // NotSaved: what plays cannot be kept on key.
@@ -207,6 +218,11 @@ func NotSaved(key int) Notice {
 func NotSavedNow(key int) Notice {
 	return keyNotice(NoticeNotSaved, iconKeyX, key, "NOT SAVED", "Please try again", 3*time.Second, 2)
 }
+
+// NotSavedRowTwo and NotSavedNowRowTwo are the two for key held after a tap,
+// so what stays as it was is the key pressed twice, drawn as while it was held.
+func NotSavedRowTwo(key int) Notice    { return twice(NotSaved(key)) }
+func NotSavedNowRowTwo(key int) Notice { return twice(NotSavedNow(key)) }
 
 // EmptyKey: a hardware press on a key that holds nothing.
 func EmptyKey(key int) Notice {
@@ -255,14 +271,9 @@ func PresetPlaying(key int, name string) Notice {
 	return n
 }
 
-// PresetPlayingRowTwo is PresetPlaying for key pressed twice: the icon shows the
-// key, the line leads with the name of its second station, "11: Radio One".
-func PresetPlayingRowTwo(key int, name string) Notice {
-	if name == "" {
-		return PresetPlaying(key, RowTwoLabel(key))
-	}
-	return PresetPlaying(key, RowTwoLabel(key)+": "+name)
-}
+// PresetPlayingRowTwo is PresetPlaying for key pressed twice: the symbol is
+// the key drawn twice over the name of its second station.
+func PresetPlayingRowTwo(key int, name string) Notice { return twice(PresetPlaying(key, name)) }
 
 // PresetFailed: the station a preset key switched to did not start playing,
 // whatever the reason. Without it the track screen just came back with the new
@@ -278,7 +289,10 @@ func PresetFailed(key int, name string) Notice {
 // answers, every old path is gone). Saving the folder on the key again is the
 // only cure, so the notice says that instead of a bare "failed".
 func FolderMoved(slot int) Notice {
-	n := keyNotice(NoticeFolderMoved, iconKeyX, presets.KeyOf(slot), "KEY "+presets.KeyName(slot), "Music not found", 5*time.Second, 2)
+	n := keyNotice(NoticeFolderMoved, iconKeyX, presets.KeyOf(slot), "KEY "+strconv.Itoa(slot), "Music not found", 5*time.Second, 2)
+	if presets.IsRow2(slot) {
+		n.Line1, n.Twice = "FAILED", true
+	}
 	n.Line3 = fitLine("Save folder again", smoothSmall)
 	return n
 }
@@ -682,10 +696,15 @@ const (
 	line2Y = 74
 	line3Y = 86
 	barY   = 89
+	// keySize is the edge of a preset key, keyGap the dark columns between
+	// the two of a key pressed twice. The app and the phone page draw the
+	// same shape as small key caps.
+	keySize = 26
+	keyGap  = 1
 	// keyCX and keyNumY place the number inside the preset key: centred on
 	// the key's middle column, its 14 px digits on the rows the dot-matrix
 	// number used (13..26).
-	keyCX   = iconX + 3 + 13
+	keyCX   = iconX + 3 + keySize/2
 	keyNumY = iconY + 9 + 14
 	// presetLineY and presetTextW place the station name of a preset
 	// notice: up to three lines of the track screen's large face
@@ -748,16 +767,22 @@ func (r *noticeRenderer) draw(t float64, buf []byte) {
 	clear(buf)
 	c := canvas(buf)
 	n := r.n
+	// The badge sits at the symbol's bottom right corner: a pair reaches
+	// half a key and its gap further right than one key.
+	bx := badgeCX
+	if n.Twice {
+		bx += (keySize + keyGap) / 2
+	}
 	switch n.icon {
 	case iconKeyCheck, iconKeyEqual, iconKeyX:
-		c.presetKey(n.Key, false)
-		c.badge(n.icon)
+		c.presetKey(n.Key, n.Twice, false)
+		c.badge(n.icon, bx)
 	case iconKeyHold:
-		c.presetKey(n.Key, false)
-		c.badge(n.icon)
-		c.busyDots(int(t * 3))
+		c.presetKey(n.Key, n.Twice, false)
+		c.badge(n.icon, bx)
+		c.busyDots(int(t*3), bx)
 	case iconKeyEmpty:
-		c.presetKey(n.Key, true)
+		c.presetKey(n.Key, n.Twice, true)
 	case iconMoon:
 		c.bigMoon()
 	case iconBass:
@@ -773,7 +798,7 @@ func (r *noticeRenderer) draw(t float64, buf []byte) {
 	case iconHeartOff:
 		c.heartOffIcon()
 	case iconKey:
-		c.presetKey(n.Key, false)
+		c.presetKey(n.Key, n.Twice, false)
 		for i, l := range []string{n.Line1, n.Line2, n.Line3} {
 			c.smoothText(l, n.face, presetLineY+i*presetLineStep(n.face), lvlLine1)
 		}
@@ -784,7 +809,7 @@ func (r *noticeRenderer) draw(t float64, buf []byte) {
 				c.roundRect(iconX+2+col*10, iconY+4+row*10, 8, 8, 2, 10, false)
 			}
 		}
-		c.badge(iconRestored)
+		c.badge(iconRestored, bx)
 	case iconIdentify:
 		const cx, cy = iconX + 16, iconY + 16
 		c.disc(cx, cy, 3, 15)
@@ -945,22 +970,30 @@ func (c canvas) smoothText(s string, f *smoothFont, y, lvl int) {
 // The number used to be the 5x7 dot matrix doubled, the one pixelated thing
 // left on the preset notice once its station name was smooth: a hardware
 // press showed the speaker's own smooth key number first and STR's blocky
-// one right after it (discussion #1305).
-func (c canvas) presetKey(key int, dotted bool) {
+// one right after it (discussion #1305). twice draws the key two times side by
+// side, centred on the same column: the key pressed twice.
+func (c canvas) presetKey(key int, twice, dotted bool) {
 	lvl := 15
 	if dotted {
 		lvl = 11
 	}
-	c.roundRect(iconX+3, iconY+3, 26, 26, 4, lvl, dotted)
-	if key >= 0 && key <= 99 {
-		c.keyNumber(strconv.Itoa(key), lvl)
+	xs := []int{iconX + 3}
+	if twice {
+		left := (Width - 2*keySize - keyGap) / 2
+		xs = []int{left, left + keySize + keyGap}
+	}
+	for _, x := range xs {
+		c.roundRect(x, iconY+3, keySize, keySize, 4, lvl, dotted)
+		if key >= 0 && key <= 99 {
+			c.keyNumber(strconv.Itoa(key), x+keySize/2, lvl)
+		}
 	}
 }
 
-// keyNumber paints s in the key face with its ink centred on the key's
+// keyNumber paints s in the key face with its ink centred on cx, the key's
 // middle column (a "1" is narrower than its advance) and its baseline at
 // keyNumY.
-func (c canvas) keyNumber(s string, lvl int) {
+func (c canvas) keyNumber(s string, cx, lvl int) {
 	lo, hi, pen := 0, 0, 0
 	for i, r := range s {
 		g, _ := smoothKey.glyph(r)
@@ -970,14 +1003,15 @@ func (c canvas) keyNumber(s string, lvl int) {
 		hi = pen + int(g.x) + int(g.w)
 		pen += int(g.adv)
 	}
-	x := (2*keyCX-(hi-lo)+1)/2 - lo
+	x := (2*cx-(hi-lo)+1)/2 - lo
 	smoothKey.draw(c, Width, s, x, keyNumY, lvl, 0, Width, 0, Height)
 }
 
 // badge is the round mark at the key's bottom right corner: a filled disc
-// with the symbol cut out of it, set apart from the key by a dark ring.
-func (c canvas) badge(icon noticeIcon) {
-	const bx, by = badgeCX, badgeCY
+// with the symbol cut out of it, set apart from the key by a dark ring. bx is
+// its middle column.
+func (c canvas) badge(icon noticeIcon, bx int) {
+	const by = badgeCY
 	c.disc(bx, by, 8, 0)
 	c.disc(bx, by, 7, 15)
 	switch icon {
@@ -1007,12 +1041,12 @@ func (c canvas) badge(icon noticeIcon) {
 
 // busyDots are the held-key badge's three dots in a row, cut dark out of the
 // disc; the one at step%3 is cut deepest, so the dots run left to right.
-func (c canvas) busyDots(step int) {
+func (c canvas) busyDots(step, bx int) {
 	for i := 0; i < 3; i++ {
 		lvl := 6
 		if i == step%3 {
 			lvl = 0
 		}
-		c.fill(badgeCX-5+i*4, badgeCY-1, 3, 3, lvl)
+		c.fill(bx-5+i*4, badgeCY-1, 3, 3, lvl)
 	}
 }

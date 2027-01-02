@@ -46,8 +46,8 @@ for (const locale of LOCALES) {
       const seg = page.locator('#presetRowSw button[data-row="2"] .seg');
       await expect(seg).toHaveText(/2×|2回|两次|兩下|مرتين/);
       await expect(seg).not.toHaveText(/11|66/);
-      // A screen reader hears the press first, then the keys by name.
-      await expect(page.locator('#presetRowSw button[data-row="2"]')).toHaveAccessibleName(/(2×|2回|两次|兩下|مرتين).*: 11, 22 … 66/);
+      // A screen reader hears the press first, then the same in full words.
+      await expect(page.locator('#presetRowSw button[data-row="2"]')).toHaveAccessibleName(/^(?!.*(11|66)).*(2×|2回|两次|兩下|مرتين).* \S+/);
       for (const width of [320, 360, 375, 390, 412]) {
         await page.setViewportSize({ width, height: 844 });
         for (const scale of [1, 2, 3]) {

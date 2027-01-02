@@ -493,7 +493,7 @@ release.
   speaker self-update from the phone (docs/SELF-UPDATE.md).
 - **Spotify with keys** (27 December 2026): the Spotify view says in two or
   three steps how a playlist gets onto a key: start it in the Spotify app on
-  the entry ending in (STR), hold a key, and for keys 11, 22 … 66 tap and hold.
+  the entry ending in (STR), hold a key, and for its second station tap and hold.
   While Spotify plays, one line names it, links its page and leads to the keys
   on Radio. The card used to have a key picker of its own, a second way to do
   what the keys do (`views/spotifyui2.js`).

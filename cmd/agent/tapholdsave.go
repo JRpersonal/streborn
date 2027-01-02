@@ -465,10 +465,10 @@ func (h *holdSaver) saveRowTwo(p holdPress, holdAt time.Time, t tapMark) {
 		h.logger.Info(prefix+" -> nothing to save, nothing that can be kept played before the tap",
 			append(attrs, "before", t.snap.Source, "code", t.snap.Code)...)
 		if t.snap.Code == tapSnapStartedSince {
-			h.notify(oled.NotSavedNow(key))
+			h.notify(oled.NotSavedNowRowTwo(key))
 			return
 		}
-		h.notify(oled.NotSaved(key))
+		h.notify(oled.NotSavedRowTwo(key))
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), tapHoldPlayBudget)
@@ -488,7 +488,7 @@ func (h *holdSaver) saveRowTwo(p holdPress, holdAt time.Time, t tapMark) {
 	case errors.As(err, &refusal):
 		h.logger.Info(prefix+" -> not saved, the preset rules refused it",
 			append(attrs, "kind", t.snap.Kind, "code", refusal.Code, "reason", refusal.Error())...)
-		h.notify(oled.NotSaved(key))
+		h.notify(oled.NotSavedRowTwo(key))
 	case err != nil:
 		h.logger.Warn(prefix+" -> the save failed", append(attrs, "err", err)...)
 		h.endHeldScreen(key, "save failed")
