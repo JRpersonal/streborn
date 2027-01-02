@@ -198,6 +198,79 @@ test.describe('UI 2.0 donate buttons, more speakers than fit', () => {
   });
 });
 
+// The PayPal QR code (src/donateqr.js): whole on screen and at its full size
+// wherever it shows; the sidebar and the classic rail leave it out before it
+// would cost a speaker or a button its room.
+async function expectScannable(page, code) {
+  await expect(code).toBeVisible();
+  await expect(code).toBeInViewport({ ratio: 1 });
+  await expect(code).toHaveAccessibleName(`PayPal: ${en('donate.scanWithPhone')}`);
+  const box = await code.boundingBox();
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(88);
+  expect(Math.abs(box.width - box.height)).toBeLessThan(1);
+  expect(await code.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  })).toBe(true);
+}
+
+test.describe('PayPal QR code, UI 2.0', () => {
+  test.use({ ui2: true, viewport: { width: 1240, height: 900 }, scenario: { boxes: SPEAKERS3.boxes.slice(0, 2), playing: SPEAKERS3.playing } });
+
+  test('stands under the sidebar buttons with room, and goes without it', async ({ app }) => {
+    const { page } = app;
+    await page.addStyleTag({ content: KILL_ANIM });
+    const code = page.locator('#ui2Support .donate-qr-code');
+    await expectScannable(page, code);
+    await expectReachable(page, 'with the code', 'dark');
+    const below = await page.locator('#ui2Support').evaluate((card) => {
+      const y = (sel) => card.querySelector(sel).getBoundingClientRect();
+      return y('.donate-qr').top - y('[data-donate="kofi"]').bottom;
+    });
+    expect(below).toBeGreaterThanOrEqual(4);
+    await page.setViewportSize({ width: 1000, height: 536 });
+    await expect(code).toBeHidden();
+    await expectReachable(page, 'small window', 'dark');
+    await page.setViewportSize({ width: 1240, height: 900 });
+    await expect(code).toBeVisible();
+  });
+
+  test('always shows on Help and info', async ({ app }) => {
+    const { page } = app;
+    await page.addStyleTag({ content: KILL_ANIM });
+    await page.setViewportSize({ width: 1000, height: 536 });
+    await page.locator('#ui2Tabs .ui2-nav-item[data-view="help"]').click();
+    const code = page.locator('#view-help .donate-qr-code');
+    await code.scrollIntoViewIfNeeded();
+    await expectScannable(page, code);
+  });
+});
+
+test.describe('PayPal QR code, more speakers than fit', () => {
+  test.use({ ui2: true, viewport: { width: 1240, height: 740 }, scenario: NET });
+
+  test('leaves the sidebar to the speakers', async ({ app }) => {
+    const { page } = app;
+    await expect(page.locator('#ui2Support.is-compact')).toBeVisible();
+    await expect(page.locator('#ui2Support .donate-qr')).toBeHidden();
+  });
+});
+
+test.describe('PayPal QR code, classic layout', () => {
+  test.use({ ui2: false, viewport: { width: 1240, height: 900 } });
+
+  test('shows in the full rail and always in the footer dialog', async ({ app }) => {
+    const { page } = app;
+    await page.addStyleTag({ content: KILL_ANIM });
+    const rail = page.locator('#donateSide .donate-qr-code');
+    await expectScannable(page, rail);
+    await page.setViewportSize({ width: 900, height: 600 });
+    await expect(rail).toBeHidden();
+    await page.locator('#footerDonate').click();
+    await expectScannable(page, page.locator('#donateModal .donate-qr-code'));
+  });
+});
+
 test.describe('classic layout donate rail', () => {
   test.use({ ui2: false, fakeClock: true });
 

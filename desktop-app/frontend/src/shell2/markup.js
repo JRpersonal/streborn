@@ -18,6 +18,7 @@
 import { t } from '../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
 import { donateButtonsHTML } from '../donate.js';
+import { paypalQrHTML } from '../donateqr.js';
 import { cupAttrs } from '../donatecup.js';
 import { NAV } from './nav.js';
 import { SUBNAV, subnavIds } from './speakers/routes.js';
@@ -124,6 +125,7 @@ export function shellMarkup() {
     <section class="ui2-support" id="ui2Support" aria-label="${escapeAttr(t('ui2.help.support'))}">
       <p class="ui2-support-head"><span class="ui2-support-cup dc-cup" ${cupAttrs()}>&#9749;</span> <span class="ui2-support-text">${escapeHtml(t('footer.donateSlogan'))}</span></p>
       <div class="ui2-donate">${donateButtonsHTML()}</div>
+      ${paypalQrHTML({ hidden: true })}
     </section>
     <div class="ui2-side-bottom">
       <div class="ui2-side-update" id="ui2Version" hidden><button type="button" class="ui2-side-ver" id="ui2AppVer" title="${escapeAttr(t('banner.whatsNew'))}"></button><button type="button" class="ui2-side-ver ui2-side-logs" id="ui2SaveLogs" title="${escapeAttr(t('footer.saveLogsHint'))}">${escapeHtml(t('footer.saveLogs'))}</button><button type="button" class="ui2-update-line" id="ui2UpdateLine" hidden></button></div>

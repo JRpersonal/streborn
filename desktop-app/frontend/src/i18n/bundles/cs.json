@@ -996,6 +996,7 @@
   "footer.saveLogsHint": "Sbalí protokol aplikace a stav jednotlivých reproduktorů do souboru zip, který můžete přiložit k issue na GitHubu. IP adresy a ID zařízení jsou anonymizované.",
   "footer.saveLogsDone": "Uloženo {{size}} KB do {{path}}",
   "footer.donateSlogan": "Líbí se vám aplikace? Kávou mi uděláte radost.",
+  "donate.scanWithPhone": "Naskenujte telefonem",
   "donateCup.cup": "Šálek kávy",
   "footer.fine": "Nezávislý open source projekt, vyrobený s láskou v Německu. Financovaný z dobrovolné podpory, Apache-2.0.",
   "footer.shareLead": "A pokud se vám STR opravdu líbí: sdílejte ho na sociálních sítích!",

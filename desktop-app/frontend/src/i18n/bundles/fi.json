@@ -996,6 +996,7 @@
   "footer.saveLogsHint": "Kokoaa sovelluksen lokin ja jokaisen kaiuttimen tilan zip-tiedostoon, jonka voit liittää GitHub-ilmoitukseen. IP-osoitteet ja laitetunnukset anonymisoidaan.",
   "footer.saveLogsDone": "Tallennettu {{size}} kt: {{path}}",
   "footer.donateSlogan": "Pidätkö sovelluksesta? Ilahtuisin kahvista.",
+  "donate.scanWithPhone": "Skannaa puhelimella",
   "donateCup.cup": "Kahvikuppi",
   "footer.fine": "Itsenäinen avoimen lähdekoodin projekti, tehty rakkaudella Saksassa. Rahoitetaan vapaaehtoisella tuella, Apache-2.0.",
   "footer.shareLead": "Ja jos todella pidät STR:stä: jaa se sosiaalisessa mediassa!",
