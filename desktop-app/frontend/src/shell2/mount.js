@@ -1618,21 +1618,14 @@ function fitRows(lists) {
 // other (Jens, 2026-12-27, on his notebook). Always measured against the tall
 // card, so the answer does not depend on the look it has now. While a search
 // narrows the list the card keeps its look, or it would jump with every key.
-// The PayPal QR code under the buttons is the first to go: it shows only while
-// the tall card with it leaves every speaker on screen.
 function fitSupport(lists) {
   const card = byId('ui2Support');
   if (!card || spkQuery) return;
   const scrollers = [...lists.querySelectorAll(SPK_LISTS), lists.closest('.ui2-spk'), byId('ui2SideBody')].filter(Boolean);
   const tops = scrollers.map((el) => el.scrollTop);
   const overflows = () => scrollers.some((el) => el.scrollHeight > el.clientHeight + 1);
-  const qr = card.querySelector('.donate-qr');
   card.classList.remove('is-compact');
   lists.querySelectorAll(SPK_LISTS).forEach((el) => { el.style.maxHeight = ''; });
-  if (qr) {
-    qr.hidden = false;
-    qr.hidden = overflows();
-  }
   card.classList.toggle('is-compact', overflows());
   scrollers.forEach((el, i) => { if (el.scrollTop !== tops[i]) el.scrollTop = tops[i]; });
 }

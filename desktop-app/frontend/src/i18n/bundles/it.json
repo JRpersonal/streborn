@@ -996,7 +996,6 @@
   "footer.saveLogsHint": "Raccoglie il log dell'app e lo stato di ogni altoparlante in uno zip da allegare a una issue su GitHub. IP e ID dei dispositivi vengono resi anonimi.",
   "footer.saveLogsDone": "Salvati {{size}} KB in {{path}}",
   "footer.donateSlogan": "Ti piace l'app? Gradirei un caffè.",
-  "donate.scanWithPhone": "Scansiona con il telefono",
   "donateCup.cup": "Tazza di caffè",
   "footer.fine": "Progetto open source indipendente, fatto con amore in Germania. Finanziato da contributi volontari, Apache-2.0.",
   "footer.shareLead": "E se STR ti piace davvero: condividilo sui social!",

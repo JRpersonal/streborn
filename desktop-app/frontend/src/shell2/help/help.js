@@ -25,7 +25,6 @@ import { t as tr, getLocale } from '../../i18n/index.js';
 import { escapeHtml, escapeAttr } from '../../utils.js';
 import { BrowserOpenURL, SaveDiagnosticBundle } from '../../api.js';
 import { donateButtonsHTML, wireDonateButtons } from '../../donate.js';
-import { paypalQrHTML } from '../../donateqr.js';
 import { openShareModal } from '../../share.js';
 import { worldMapURL } from '../../worldmapinvite.js';
 import { VOTE_URL, SUGGEST_URL } from '../../views/wishes.js';
@@ -197,7 +196,7 @@ function communityHTML(m, t) {
 // foot of the sidebar (markup.js, #ui2Support).
 function supportHTML(m, t) {
   return section('support', t, `<p class="hlp-lead">${escapeHtml(t('ui2.help.supportLead'))}</p>`
-    + `<div class="hlp-donate">${donateButtonsHTML()}</div>${paypalQrHTML()}`);
+    + `<div class="hlp-donate">${donateButtonsHTML()}</div>`);
 }
 
 function aboutHTML(m, t) {

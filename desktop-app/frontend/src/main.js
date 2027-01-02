@@ -283,7 +283,6 @@ import { shareModalHTML, openShareModal } from './share.js';
 import { stickerModalHTML } from './stickers/dialog.js';
 import { keyShareModalHTML } from './keyshare/dialog.js';
 import { donateButtonsHTML, wireDonateButtons, donateFooterLinkHTML } from './donate.js';
-import { paypalQrHTML } from './donateqr.js';
 import { applyDonateLook, cupAttrs, syncDonateLook } from './donatecup.js';
 import { renderMultiroom, initMultiroomView, stopMultiroomLive, resetMultiroomNotes } from './views/multiroom.js';
 import { renderSpotifyAlpha, initSpotifyView } from './views/spotify.js';
@@ -1474,7 +1473,6 @@ function renderDonateSidebar() {
     <div class="donate-icon dc-cup" ${cupAttrs()}>&#9749;</div>
     <div class="donate-slogan">${escapeHtml(slogan)}</div>
     ${donateButtonsHTML()}
-    ${paypalQrHTML()}
   `;
 
   wireDonateButtons(side);
@@ -1498,7 +1496,7 @@ function showDonate() {
   const i = state.appInfo || {};
   const slogan = $('donateModalSlogan');
   if (slogan) slogan.textContent = i.donateSlogan || t('footer.donateSlogan');
-  btns.innerHTML = donateButtonsHTML() + paypalQrHTML();
+  btns.innerHTML = donateButtonsHTML();
   wireDonateButtons(btns);
   const close = () => modal.classList.add('hidden');
   const closeBtn = $('donateClose');

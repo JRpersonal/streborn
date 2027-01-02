@@ -82,13 +82,10 @@ describe('the collapsed rail', () => {
 
 // That it encodes DONATE_URLS.paypal is proven in Go (donateqr_test.go).
 describe('the PayPal QR code', () => {
-  it('is a named picture with a caption, no button, and hidden where asked', async () => {
-    const { paypalQrHTML } = await import('./donateqr.js');
-    const html = paypalQrHTML();
-    expect(html).toContain('role="img" aria-label="PayPal: donate.scanWithPhone"');
-    expect(html).toContain('fill="#fff"');
-    expect(html).not.toContain('data-donate');
-    expect(html).not.toContain(' hidden');
-    expect(paypalQrHTML({ hidden: true })).toContain('<div class="donate-qr" hidden>');
+  it('sits inside the PayPal button and nowhere else', async () => {
+    const { donateButtonsHTML } = await import('./donate.js');
+    const buttons = donateButtonsHTML().split('</button>');
+    expect(buttons.map((b) => b.includes('class="donate-qr"'))).toEqual([false, true, false, false]);
+    expect(buttons[1]).toContain('data-donate="paypal"');
   });
 });
