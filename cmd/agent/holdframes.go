@@ -23,8 +23,8 @@ const (
 	holdFramesPoll = 100 * time.Millisecond
 )
 
-// errHoldFramesWaiting refuses a store STR cannot judge yet. The firmware keeps
-// its key as it was.
+// errHoldFramesWaiting refuses a store STR cannot judge yet. STR's store keeps
+// the key as it was.
 var errHoldFramesWaiting = errors.New("the speaker is too busy to tell whether the key was tapped before it was held, so the key keeps its preset")
 
 // framesHandled waits until every frame that arrived up to until is handled, at

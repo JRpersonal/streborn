@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/JRpersonal/streborn/internal/boxlog"
 	"github.com/JRpersonal/streborn/internal/marge"
 	"github.com/JRpersonal/streborn/internal/webui"
 )
@@ -35,7 +36,10 @@ func (h *holdSaver) restoreRefusedKey(item marge.HeldItem) {
 	h.spawn(func() {
 		h.sleep(heldKeyRestoreAfter)
 		h.mu.Lock()
-		newer := h.press.at.After(at)
+		p := h.press
+		// On sm2 the line of the hold itself follows its store.
+		late := p.slot == item.Slot && p.origin == boxlog.OriginStats && p.at.Sub(at) < holdPairWindow
+		newer := p.at.After(at) && !late
 		h.mu.Unlock()
 		if newer || (h.userPlayedSince != nil && h.userPlayedSince(at)) {
 			return
@@ -43,7 +47,7 @@ func (h *holdSaver) restoreRefusedKey(item marge.HeldItem) {
 		h.mu.Lock()
 		h.restoredSlot, h.restoredAt = item.Slot, h.now()
 		h.mu.Unlock()
-		if h.restoreKey(item.Slot) {
+		if h.restoreKey(item) {
 			h.logger.Info("hold-to-store: the speaker had put the refused station on the key, the key's own preset is back on it",
 				"slot", item.Slot, "refused", item.ItemName)
 		}

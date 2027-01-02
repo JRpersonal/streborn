@@ -38,9 +38,8 @@ import (
 type masterKeyNearFunc func(at time.Time, window time.Duration) (delta time.Duration, key, from string, ok bool)
 
 // errMainSpeakerOverrides refuses the firmware's own store of a key whose hold
-// was the main speaker's remote press. It wraps marge.ErrHeldStoreHandled: the
-// firmware keeps the key as it was, and it is no refused long press of the
-// owner's (no "could not be kept" banner).
+// was the main speaker's remote press. It wraps marge.ErrHeldStoreHandled: STR's
+// store keeps the key as it was, and it is no refused long press of the owner's (no "could not be kept" banner).
 var errMainSpeakerOverrides = fmt.Errorf("the press was the group's main speaker's remote press: %w", marge.ErrHeldStoreHandled)
 
 // mainSpeakerOverrides reports whether a remote press at `at` on this speaker

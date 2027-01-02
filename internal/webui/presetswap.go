@@ -2,6 +2,8 @@ package webui
 
 import (
 	"net/http"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -55,6 +57,9 @@ func (s *Server) handlePresetSwap(w http.ResponseWriter, r *http.Request) {
 type keyMoves struct {
 	mu   sync.Mutex
 	list []keyMove
+	// all is list without the forgetting, for a station the speaker asks for
+	// again (stationKeyAfterMoves): resuming it from the app is a play too.
+	all []keyMove
 }
 
 // keyMove is one change: from went to to, and with swap to went to from.
@@ -80,7 +85,39 @@ func (s *Server) noteKeyMoved(from, to int, swap bool) {
 	if len(kept) >= maxKeyMoves {
 		kept = kept[1:]
 	}
-	s.keyMoves.list = append(kept, keyMove{from: from, to: to, swap: swap, at: time.Now()})
+	m := keyMove{from: from, to: to, swap: swap, at: time.Now()}
+	s.keyMoves.list = append(kept, m)
+	if len(s.keyMoves.all) >= maxKeyMoves {
+		s.keyMoves.all = s.keyMoves.all[1:]
+	}
+	s.keyMoves.all = append(s.keyMoves.all, m)
+}
+
+// stationKeyAfterMoves names the key that the station called name went to after
+// it was started from key slot, 0 when no move says so. When it was started is
+// not known, so the moves are followed from each of them on, newest first.
+func (s *Server) stationKeyAfterMoves(slot int, name string) int {
+	s.keyMoves.mu.Lock()
+	moves := slices.Clone(s.keyMoves.all)
+	s.keyMoves.mu.Unlock()
+	for i := len(moves) - 1; i >= 0; i-- {
+		n := slot
+		for _, m := range moves[i:] {
+			switch {
+			case n == m.from:
+				n = m.to
+			case n == m.to && m.swap:
+				n = m.from
+			case n == m.to:
+				n = 0
+			}
+		}
+		if p, ok := s.presets.Get(n); ok && n != slot && strings.TrimSpace(p.Name) == name &&
+			!p.IsNative() && p.Type != "spotify" {
+			return n
+		}
+	}
+	return 0
 }
 
 // swappedPlayingKey follows what plays through the moves since it was started

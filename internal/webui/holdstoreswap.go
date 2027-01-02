@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/JRpersonal/streborn/internal/boxcli"
 	"github.com/JRpersonal/streborn/internal/presets"
 )
 
@@ -60,23 +61,37 @@ func (s *Server) SwapHeldKeys(ctx context.Context, slot int, held presets.Preset
 	return saved, err
 }
 
-// RewriteSpeakerKey writes what STR's store has on key slot onto the speaker
-// again and reports whether it did. Not into a standby: the write would wake
-// the speaker.
-func (s *Server) RewriteSpeakerKey(slot int) bool {
-	if s.presets == nil || s.boxHost == "" {
-		return false
-	}
-	p, ok := s.presets.Get(slot)
-	if !ok {
+// RewriteSpeakerKey writes the station STR's store has on key slot onto the
+// speaker again, after the speaker put the refused item (source, location) on
+// it, and reports whether it did. Only while the speaker still plays that item:
+// into a standby the write would wake it, and another source could be
+// interrupted. For the same reason only in the native radio form. Any other key
+// is left to the reconcile.
+func (s *Server) RewriteSpeakerKey(slot int, source, location string) bool {
+	if s.presets == nil {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if src, _, ok := s.boxNowPlaying(ctx); !ok || src == "STANDBY" {
+	np, err := s.readBoxNow(ctx)
+	if err != nil || np.Source != nativeRadioSource || np.PlayStatus == "BUFFERING_STATE" ||
+		!samePlayingItem(np.Source, np.Location(), source, location) {
 		return false
 	}
-	if err := s.writeStorePresetToBox(ctx, p); err != nil {
+	// Read after the question to the speaker: a save may have come meanwhile.
+	p, ok := s.presets.Get(slot)
+	if !ok || p.IsNative() || p.Type == "spotify" {
+		return false
+	}
+	loc := s.nativePresetLocation(p.Name, boxPresetURL(slot, false), p.Art)
+	if loc == "" {
+		return false
+	}
+	write := s.addPresetNativeFn
+	if write == nil {
+		write = boxcli.AddPresetNative
+	}
+	if err := write(ctx, s.boxHost, slot, p.Name, loc); err != nil {
 		s.logger.Warn("box preset sync failed", "slot", slot, "err", err)
 		return false
 	}

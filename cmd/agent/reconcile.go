@@ -2007,8 +2007,11 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 		// got the station from marge at that moment (holdstore.go); the slot
 		// is rewritten once onto its own form, and the condition stops holding
 		// as soon as that lands, so this too is one write per slot.
+		//
+		// The same goes for a slot under its own number with another station's
+		// name: the write after a swap did not reach the speaker.
 		reown := boxHasNative && native != "" &&
-			!webui.NativeLocationIsOwnSlotProxy(loc, p.Slot)
+			(!webui.NativeLocationIsOwnSlotProxy(loc, p.Slot) || !webui.NativeLocationsNameSameStation(loc, native))
 		switch {
 		case upgradable:
 			migrated++
@@ -2054,7 +2057,7 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 			"slots", reverted)
 	}
 	if reowned > 0 {
-		logger.Info("preset reconcile: rewriting slots the speaker stored itself (hold gesture) onto their own stream proxy",
+		logger.Info("preset reconcile: rewriting slots that hold another station than STR's store (a hold on the speaker, or a write it missed)",
 			"slots", reowned)
 	}
 	// Native service keys (Pandora, iHeartRadio): written back as their own

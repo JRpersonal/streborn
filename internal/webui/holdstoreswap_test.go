@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/JRpersonal/streborn/internal/boxapi"
 	"github.com/JRpersonal/streborn/internal/boxurl"
 	"github.com/JRpersonal/streborn/internal/presets"
 )
@@ -88,5 +89,77 @@ func TestSwapHeldKeysRefusesWhatNoLongerFits(t *testing.T) {
 				t.Fatal("a refused swap changed a key")
 			}
 		})
+	}
+}
+
+// The key goes back only while the refused station still plays, in the native
+// form, and with what the store holds at that moment.
+func TestRewriteSpeakerKey(t *testing.T) {
+	item := OrionStationLocation(boxurl.StreamSlot(1), "Jazz", "")
+	rock := presets.Preset{Slot: 3, Name: "Rock", Type: "radio", StreamURL: "http://radio.example/rock"}
+	for _, tc := range []struct {
+		name, source, status, location string
+		key                            presets.Preset
+		noNative                       bool
+		want                           string
+	}{
+		{"still playing", swapRadio, "PLAY_STATE", item, rock, false, "Rock"},
+		{"paused", swapRadio, "STOP_STATE", item, rock, false, "Rock"},
+		{"standby", "STANDBY", "", "", rock, false, ""},
+		{"AUX", "AUX", "PLAY_STATE", "", rock, false, ""},
+		{"Bluetooth", "BLUETOOTH", "PLAY_STATE", "", rock, false, ""},
+		{"invalid source", "INVALID_SOURCE", "", item, rock, false, ""},
+		{"starting", swapRadio, "BUFFERING_STATE", item, rock, false, ""},
+		{"another station", swapRadio, "PLAY_STATE", OrionStationLocation(boxurl.StreamSlot(5), "News", ""), rock, false, ""},
+		{"a Spotify key", swapRadio, "PLAY_STATE", item,
+			presets.Preset{Slot: 3, Name: "Mix", Type: "spotify", URI: "spotify:playlist:x"}, false, ""},
+		{"no native form", swapRadio, "PLAY_STATE", item, rock, true, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newHoldTestServer(t, "", "")
+			if err := s.presets.SetSlot(tc.key); err != nil {
+				t.Fatal(err)
+			}
+			s.boxNowReadFn = scriptNowPlaying(tc.source, tc.status, tc.location)
+			s.nativePresetLocator = func(name, _, _ string) string {
+				if tc.noNative {
+					return ""
+				}
+				return "native " + name
+			}
+			wrote := ""
+			s.addPresetNativeFn = func(_ context.Context, _ string, slot int, name, loc string) error {
+				if slot != 3 || loc != "native "+name {
+					t.Errorf("wrote key %d, %q", slot, loc)
+				}
+				wrote = name
+				return nil
+			}
+			if did := s.RewriteSpeakerKey(3, swapRadio, item); wrote != tc.want || did != (tc.want != "") {
+				t.Fatalf("wrote %q (%v), want %q", wrote, did, tc.want)
+			}
+		})
+	}
+}
+
+func TestRewriteSpeakerKeyWritesTheNewestSave(t *testing.T) {
+	item := OrionStationLocation(boxurl.StreamSlot(1), "Jazz", "")
+	s := newHoldTestServer(t, "", "")
+	set := func(name string) {
+		if err := s.presets.SetSlot(presets.Preset{Slot: 3, Name: name, Type: "radio", StreamURL: "http://radio.example/" + name}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("Rock")
+	now := scriptNowPlaying(swapRadio, "PLAY_STATE", item)
+	s.boxNowReadFn = func(ctx context.Context) (*boxapi.NowPlaying, error) {
+		set("News") // saved in the app while the speaker answers
+		return now(ctx)
+	}
+	s.nativePresetLocator = func(name, _, _ string) string { return name }
+	wrote := ""
+	s.addPresetNativeFn = func(_ context.Context, _ string, _ int, name, _ string) error { wrote = name; return nil }
+	if !s.RewriteSpeakerKey(3, swapRadio, item) || wrote != "News" {
+		t.Fatalf("wrote %q, want the newer save", wrote)
 	}
 }

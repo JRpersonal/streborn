@@ -1,11 +1,14 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxlog"
 	"github.com/JRpersonal/streborn/internal/boxurl"
+	"github.com/JRpersonal/streborn/internal/marge"
 	"github.com/JRpersonal/streborn/internal/oled"
 	"github.com/JRpersonal/streborn/internal/webui"
 )
@@ -26,6 +29,12 @@ func TestRefusedStorePutsTheSpeakersKeyBack(t *testing.T) {
 				r.press("PRESET_2", boxlog.ProducerConsole, boxlog.OriginTrace, 1000)
 			}
 		}, 0},
+		{"the hold's own line after its store", func(r *swapRig) {
+			r.during = func() {
+				r.during = nil
+				r.press("PRESET_4", boxlog.ProducerConsole, boxlog.OriginStats, 700)
+			}
+		}, 1},
 		{"something else started", func(r *swapRig) {
 			r.hs.userPlayedSince = func(time.Time) bool { return true }
 		}, 0},
@@ -33,7 +42,7 @@ func TestRefusedStorePutsTheSpeakersKeyBack(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newSwapRig(t)
 			var restored []int
-			r.hs.restoreKey = func(slot int) bool { restored = append(restored, slot); return true }
+			r.hs.restoreKey = func(item marge.HeldItem) bool { restored = append(restored, item.Slot); return true }
 			r.press("PRESET_4", boxlog.ProducerConsole, boxlog.OriginTrace, -1500)
 			tc.prep(r)
 			r.wantRefused(key1Radio(4))
@@ -57,6 +66,39 @@ func TestRefusedStorePutsTheSpeakersKeyBack(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The other two refusals leave the item on the speaker's key as well.
+func TestEveryRefusalPutsTheSpeakersKeyBack(t *testing.T) {
+	r := newSwapRig(t)
+	n := 0
+	r.hs.restoreKey = func(marge.HeldItem) bool { n++; return true }
+	r.hs.masterNear = func(time.Time, time.Duration) (time.Duration, string, string, bool) {
+		return 0, "PRESET_4", "main", true
+	}
+	r.press("PRESET_4", boxlog.ProducerIRRemote, boxlog.OriginTrace, -1500)
+	if err := r.keep(key1Radio(4)); !errors.Is(err, errMainSpeakerOverrides) || n != 1 {
+		t.Fatalf("err %v, %d repairs", err, n)
+	}
+}
+
+// A key under its own number that still names another station missed a write.
+func TestReconcileRewritesAKeyWithAnotherStationsName(t *testing.T) {
+	d := newDropRig(t)
+	d.box.set(func() {
+		d.box.source, d.box.status = "INVALID_SOURCE", ""
+		for slot := 1; slot <= 6; slot++ {
+			name := fmt.Sprint("Key ", slot)
+			if slot == 2 {
+				name = "Key 5"
+			}
+			d.box.keys[slot] = webui.OrionStationLocation(boxurl.StreamSlot(slot), name, "")
+		}
+	})
+	d.r.reconcileOnce(false)
+	d.expect(t, 1, 0)
+	d.r.reconcileOnce(false)
+	d.expect(t, 1, 0)
 }
 
 func TestSpeakerKeyIsForeign(t *testing.T) {

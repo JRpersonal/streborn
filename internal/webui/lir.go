@@ -142,31 +142,58 @@ func (s *Server) handleOrionStation(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(d)
 }
 
+// stationPressRecent is how long after a key's press the station document the
+// speaker asks for is the press's.
+const stationPressRecent = 5 * time.Second
+
 // stationStreamAfterSwap names the stream of a station document the speaker asks
 // for again, after a pause or a standby. The document carries the number of the
-// key the station was started from, and after a swap that key holds another one.
-// Its name then says which station is meant: when the key has another name and
-// exactly one key has this one, the stream is that key's.
+// key the station was started from, and after a swap that key holds another one:
+// the station is fetched from the key it went to.
+//
+// A press of that key asks for the same document while the speaker's own list
+// still has the old station on it (its write failed). The press means what the
+// key holds now, so nothing is redirected then.
 func (s *Server) stationStreamAfterSwap(name, stream string) string {
 	slot, own := selfProxySlot(stream)
 	name = strings.TrimSpace(name)
 	if !own || name == "" || s.presets == nil {
 		return stream
 	}
-	found := 0
-	for _, p := range s.presets.All() {
-		if strings.TrimSpace(p.Name) != name {
-			continue
-		}
-		if p.Slot == slot || found > 0 || p.IsNative() || p.Type == "spotify" {
-			return stream
-		}
-		found = p.Slot
-	}
-	if found == 0 {
+	if p, ok := s.presets.Get(slot); ok && strings.TrimSpace(p.Name) == name {
 		return stream
 	}
-	return boxurl.StreamSlot(found)
+	to := s.stationKeyAfterMoves(slot, name)
+	if to == 0 || s.keyPressedWithin(slot, stationPressRecent) || !s.speakerKeyIsNot(slot, name) {
+		return stream
+	}
+	return boxurl.StreamSlot(to)
+}
+
+// keyPressedWithin reports whether the newest preset key the speaker selected
+// is slot, less than d ago.
+func (s *Server) keyPressedWithin(slot int, d time.Duration) bool {
+	g := &s.nativeGuard
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.slot == slot && !g.keyAt.IsZero() && time.Since(g.keyAt) < d
+}
+
+// speakerKeyIsNot reports whether the speaker's own list is known and does not
+// have a station called name on key slot.
+func (s *Server) speakerKeyIsNot(slot int, name string) bool {
+	s.boxPresetsMu.Lock()
+	defer s.boxPresetsMu.Unlock()
+	for _, p := range s.boxPresets {
+		if p.Slot != slot {
+			continue
+		}
+		if st, ok := DecodeNativeStation(p.Location); ok {
+			return st.Name != name
+		}
+		return strings.TrimSpace(p.Name) != name
+	}
+	return s.boxPresetsSeen
 }
 
 // LastStationResolve reports when the box last resolved a native station

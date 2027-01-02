@@ -168,7 +168,7 @@ func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logge
 		return candidate.Name, nil
 	}
 	// The display tells the user how the hold went (displaynotices.go).
-	return func(item marge.HeldItem) error {
+	answer := func(item marge.HeldItem) error {
 		at, judged := time.Now(), true
 		// Any store of the firmware's own on a key says the press on it was
 		// a hold, so it is no press on a dead key (deadkey.go). STR's own
@@ -184,11 +184,10 @@ func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logge
 		// A hold that follows a tap of the same key saves onto the key's
 		// second row (tapholdsave.go). The firmware's own store would put
 		// the key's own station (the tap started it) back on the key: it is
-		// refused, which leaves the firmware's key as it was, and the
-		// display shows the row-2 outcome instead.
+		// refused, and the display shows the row-2 outcome instead.
 		// A hold of the group main speaker's remote press reached this
 		// speaker too (groupoverride.go): the firmware's store on it is
-		// refused, which leaves the key as it was.
+		// refused.
 		if hs := heldGestureSaver.Load(); hs != nil && hs.masterOverridesStore(item.Slot) {
 			return errMainSpeakerOverrides
 		}
@@ -198,13 +197,18 @@ func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logge
 			return errTapHoldRowTwo
 		}
 		name, err := keep(item, at, judged)
-		if hs := heldGestureSaver.Load(); hs != nil && err != nil && !ownKeyStore(item.Slot) {
-			hs.restoreRefusedKey(item)
-		}
 		if hs := heldGestureSaver.Load(); hs != nil && !ownKeyStore(item.Slot) && hs.noteDuplicate(item, err) {
 			return err
 		}
 		noticeHeldStore(item, name, err)
+		return err
+	}
+	return func(item marge.HeldItem) error {
+		err := answer(item)
+		// Whatever refused it, the speaker has the item on the key now.
+		if hs := heldGestureSaver.Load(); hs != nil && err != nil && !ownKeyStore(item.Slot) {
+			hs.restoreRefusedKey(item)
+		}
 		return err
 	}
 }
@@ -220,8 +224,8 @@ func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logge
 //
 // A station already on ANOTHER key is refused here (#836): STR's store keeps
 // the key as it was, and the speaker's own list gets it back shortly after
-// (heldkeyrestore.go). When the store turns out to be a
-// person's hold, the two keys swap right after (holdswap.go).
+// (heldkeyrestore.go). When the store turns out to be a person's hold, the two
+// keys swap right after (holdswap.go).
 //
 // A media-server folder STR plays as a queue is a UPnP push to the speaker,
 // so the item names one track. The folder is what the user hears, so the

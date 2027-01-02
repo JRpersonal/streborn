@@ -414,8 +414,8 @@ func (s *Server) respondPresetStore(w http.ResponseWriter, r *http.Request) bool
 
 // ErrHeldStoreHandled is what a preset keeper wraps when it declines the
 // firmware's store on purpose because the same gesture was saved elsewhere
-// (a tap+hold saves onto the key's second row). The firmware keeps its key as
-// it was, which is the intent, so it is not recorded as a refused long press.
+// (a tap+hold saves onto the key's second row). STR's store keeps the key as it
+// was, which is the intent, so it is not recorded as a refused long press.
 var ErrHeldStoreHandled = errors.New("the gesture was saved elsewhere")
 
 // HeldRefusal is the last hold-to-store gesture STR could not keep.
