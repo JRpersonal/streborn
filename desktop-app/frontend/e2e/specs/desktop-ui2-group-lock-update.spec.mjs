@@ -90,6 +90,22 @@ for (const fixed of [true, false]) {
   });
 }
 
+// The lock could first be pressed in v1.28.1: the release before it is too old.
+for (const fixed of [true, false]) {
+  test.describe(`v1.28.0, ${fixed ? 'a fixed group' : 'a group for now'}`, () => {
+    test.use({ ui2: true, fakeClock: true, scenario: scenarioOf(fixed, { version: 'v1.28.0', build: '2026-12-28' }) });
+    test('1b. gets the same note', async ({ app, mock }) => {
+      const { page } = app;
+      await settle(page, 10_000);
+      await expect(lock(page)).toHaveAccessibleName(en(fixed ? 'ui2.side.lock.oldFixed' : 'ui2.side.lock.oldGroup', { name: LR.friendlyName }));
+      await lock(page).click();
+      await expect(note(page)).toContainText(en('ui2.side.lock.failOld', { name: LR.friendlyName }));
+      await expect(go(page)).toBeVisible();
+      await untouched(mock);
+    });
+  });
+}
+
 for (const [name, patch] of [
   ['current', NOW],
   ['of an unknown version', { version: '', build: '' }],

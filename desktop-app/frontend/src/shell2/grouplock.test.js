@@ -98,7 +98,7 @@ describe('the lock of a main speaker on older STR software', () => {
   it('is the plain mark whenever the software is not known to be too old', () => {
     const plain = [
       old({ permanent: true }, { version: '' }),
-      old({ permanent: true }, { version: 'v1.28.0' }),
+      old({ permanent: true }, { version: 'v1.28.1' }),
       old({ permanent: true }, { version: 'v1.27.0-40-gabc1234' }),
       old({ permanent: true }, { version: 'v1.0.0' }),
       // Current, updated elsewhere, or still finishing its update.
@@ -118,8 +118,8 @@ describe('the lock of a main speaker on older STR software', () => {
   });
 
   it('reads versions as releases only', () => {
-    for (const v of ['v1.27.0', '1.9.12', 'v0.9.88']) expect(beforeToggle(v), v).toBe(true);
-    for (const v of ['v1.28.0', 'v1.28.1', 'v2.0.0', 'dev', '', undefined, '1.0.0']) expect(beforeToggle(v), String(v)).toBe(false);
+    for (const v of ['v1.28.0', 'v1.27.0', '1.9.12', 'v0.9.88']) expect(beforeToggle(v), v).toBe(true);
+    for (const v of ['v1.28.1', 'v1.29.0', 'v2.0.0', 'dev', '', undefined, '1.0.0']) expect(beforeToggle(v), String(v)).toBe(false);
   });
 
   it('keeps its note only while the speaker still needs the update', () => {

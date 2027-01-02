@@ -29,7 +29,7 @@ export const LOCK_NOTE_MS = 12000;
 export const LOCK_REPRESS_MS = 600;
 
 // The first STR release whose speakers can change a group this way.
-const TOGGLE_SINCE = 'v1.28.0';
+const TOGGLE_SINCE = 'v1.28.1';
 
 // beforeToggle reports whether a version is a release from before the toggle.
 // A development build ("v1.27.0-40-gabc") may have it, and 1.0.0 is an
