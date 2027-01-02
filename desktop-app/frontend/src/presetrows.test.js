@@ -97,10 +97,22 @@ describe('labels', () => {
     expect(nowKeyTag(2, translator('de'))).toBe('Taste 2');
   });
 
-  it('names the two banks by their keys, with the press in words behind it', () => {
+  it('names the first bank by its keys and the second by the press, with both in words behind it', () => {
     expect(translator('de')('preset.row2.tabOnce')).toBe('1-6');
-    expect(translator('de')('preset.row2.tabTwice')).toBe('11-66');
-    expect(translator('de')('preset.row2.tabTwiceName', { speaker: 'Küche' })).toBe('Tasten 11 bis 66 auf Küche: Tasten 1 bis 6, zweimal gedrückt');
+    expect(translator('de')('preset.row2.tabTwice')).toBe('2× drücken');
+    expect(translator('de')('preset.row2.tabTwiceName', { speaker: 'Küche' })).toBe('Tasten 11, 22 … 66 auf Küche: Tasten 1 bis 6, zweimal gedrückt');
+  });
+
+  // "11-66" on the tab was read as 66 stations: the tab says how to press, and
+  // no text on these keys gives them as a range from 11 to 66.
+  it('labels no tab with a range of keys, in any bundle', () => {
+    for (const l of langs) {
+      const b = bundle(l);
+      expect(b['preset.row2.tabTwice'], l).not.toMatch(/11|66/);
+      expect(b['preset.row2.tabTwice'], l).toMatch(/2×|2回|两次|兩下|مرتين/);
+      for (const k of ['preset.row2.tabTwiceName', 'ui2.spotify.howTwice']) expect(b[k], `${l} ${k}`).toContain('11, 22 … 66');
+      for (const [k, v] of Object.entries(b)) expect(String(v), `${l} ${k}`).not.toMatch(/(?<![\d.:])11\s?[-–—~〜～]\s?66(?!\d)/);
+    }
   });
 
   // #3042: no text calls a key 7 to 12, "1 ×2" or "2×" any more, in any
@@ -110,7 +122,8 @@ describe('labels', () => {
     for (const l of langs) {
       const b = bundle(l);
       for (const [k, v] of Object.entries(b)) {
-        expect(String(v), `${l} ${k}`).not.toMatch(/[12]\s?×|×\s?2|(?<![\dA-Za-z])2x(?![\dA-Za-z])/i);
+        // The tab names the press, not a key.
+        if (k !== 'preset.row2.tabTwice') expect(String(v), `${l} ${k}`).not.toMatch(/[12]\s?×|×\s?2|(?<![\dA-Za-z])2x(?![\dA-Za-z])/i);
         if (/^preset\.|^presets\.|spotify|sticker|key/i.test(k)) {
           expect(num(7).test(v) && num(12).test(v), `${l} ${k} names keys 7 to 12: ${v}`).toBe(false);
         }
@@ -135,7 +148,7 @@ describe('labels', () => {
         expect(b[k], `${l} ${k}`).toBeTruthy();
         expect(ph(b[k]), `${l} ${k}`).toBe(ph(en[k]));
         expect(b[k], `${l} ${k}`).not.toMatch(/[–—]| - /);
-        if (l !== 'en' && !['preset.row2.tabOnce', 'preset.row2.tabTwice'].includes(k)) {
+        if (l !== 'en' && k !== 'preset.row2.tabOnce') {
           expect(b[k], `${l} ${k} is still English`).not.toBe(en[k]);
         }
       }

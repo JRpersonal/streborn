@@ -41,7 +41,7 @@ for (const [row, keys] of [[1, KEYS], [2, [...KEYS, ...ROW2]]]) test.describe(`p
     test(`every key names its source at ${width}px`, async ({ phone }) => {
       const { page } = phone;
       await page.setViewportSize({ width, height: 844 });
-      if (row === 2) await page.getByRole('button', { name: /11-66/ }).first().click();
+      if (row === 2) await page.getByRole('button', { name: /Press 2×/ }).first().click();
       await expect(page.locator(`#presets .preset[data-slot="${row === 2 ? 12 : 6}"]`)).toBeVisible();
       await expect(page.locator('#presets .preset .svc')).toHaveCount(6);
       expect(await words(page, '.svc')).toEqual(WORDS);

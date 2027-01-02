@@ -2231,7 +2231,7 @@ html.pi-no-keys :is(.pick, .ui2-st-key, .ui2-keys-head, .lib2-key, .lib2-key-fol
    same class. The alarms group holds only the two hidden key sections. */
 #settingsBody.pi-no-keys :is([data-ui2-sec="alarms"], [data-ui2-sec="sleepTimer"], [data-ui2-sec="hwKeys"], [data-ui2-sec="folderKeysFromTop"], [data-ui2-sec="syncKeys"], [data-ui2-sec="keyMap"], [data-ui2-sec="urlPreset"], [data-ui2-sec="voice"]),
 #settingsBody.pi-no-keys > details.settings-group[data-group="alarms"] { display: none; }
-/* The second row of keys (#1110): 1-6 | 11-66 above the grid and in the "Put
+/* The second row of keys (#1110): 1-6 | Press 2× above the grid and in the "Put
    on key" window, the same compact bank labels as the phone remote (#1587).
    A chosen tab is told apart by weight, a 3px underline and aria-selected,
    never by its fill alone. Each tab is at least 40px high and 64px wide. */

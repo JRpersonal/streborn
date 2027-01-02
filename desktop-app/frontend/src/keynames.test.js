@@ -21,7 +21,8 @@ describe('names of the keys pressed twice', () => {
 
   it('have no old form in any text of the phone page', () => {
     expect(texts.length).toBeGreaterThan(1000);
-    for (const [, key, text] of texts) expect(text, key).not.toMatch(/[12]\s?×|×\s?2/);
+    // rowTwiceTab is the switch itself: it says how to press, and names no key.
+    for (const [, key, text] of texts.filter((m) => m[1] !== 'rowTwiceTab')) expect(text, key).not.toMatch(/[12]\s?×|×\s?2/);
   });
 
   it('are explained on the row itself, in every language', () => {
