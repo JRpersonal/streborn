@@ -4560,7 +4560,7 @@ async function loadMusicLib() {
       name.className = 'mlib-open';
       name.innerHTML = '<span>' + escapeHtml(label) + '</span><span class="go" aria-hidden="true">\u203a</span>';
       name.setAttribute('aria-label', T.brHead + ': ' + label);
-      name.addEventListener('click', function(){ openLibServer(s.id); });
+      name.addEventListener('click', function(){ openLibServer(s.id, label); });
     } else {
       name.className = 'cut1';
       name.textContent = label;
@@ -4588,25 +4588,44 @@ function libServerBtn(id) {
 // openLibServer goes from a server's name on the Speakers tab to its folders on
 // the Find tab (#3064). A server the Find tab does not list still ends at the
 // library card, which says what there is.
-async function openLibServer(id) {
+async function openLibServer(id, name) {
   var panel = document.getElementById('panelBrowse'), card = document.getElementById('browseCard');
   var b = libServerBtn(id);
+  // The header stays on top of the page, so the card stops below it.
+  var show = function(){
+    card.style.scrollMarginTop = (document.querySelector('header').offsetHeight + 8) + 'px';
+    card.scrollIntoView({ block: 'start' });
+  };
   showTab('Browse');
   settle(panel);
-  card.scrollIntoView({ block: 'start' });
+  show();
   card.focus({ preventScroll: true });
-  var y = window.scrollY;
   if (!b) {
+    browseClose();
+    var token = brToken;
     await loadBrowseServers().catch(function(){});
+    // Another folder was opened or closed meanwhile, or the tab was left.
+    if (token !== brToken || panel.hidden) return;
+    // A card that was hidden until now could not take the focus above.
+    if (document.activeElement === document.body) card.focus({ preventScroll: true });
     b = libServerBtn(id);
+    if (!b) {
+      // Removed elsewhere since this page read it: the Speakers card is old.
+      if (document.getElementById('browseSrv').children.length) browseMsgSet(fmt(T.brSrvOff, { name: name }));
+      loadMusicLib();
+      show();
+      return;
+    }
   }
-  if (b && !panel.hidden) {
-    brStack = [{ udn: b.udn, id: '0', title: b.textContent }];
-    await browseOpen(0);
-  }
-  // The folders made the page longer: bring the card up, unless the user has
-  // scrolled or left meanwhile.
-  if (!panel.hidden && window.scrollY === y) card.scrollIntoView({ block: 'start' });
+  brStack = [{ udn: b.udn, id: '0', title: b.textContent }];
+  var opened = browseOpen(0);
+  // The list is empty now and the page shorter: y is where it stands until the
+  // folders are in. They make it longer, so the card comes up then, unless the
+  // user has scrolled or left meanwhile.
+  show();
+  var y = window.scrollY;
+  await opened;
+  if (!panel.hidden && window.scrollY === y) show();
 }
 
 async function toggleMusicLib(s, btn) {
@@ -15833,17 +15852,22 @@ async function playBrowseTrack(it, btn) {
   if (res.ok) { forgetStationPlay(); showListen(); setNow(T.starting + ' ' + (it.title || ''), T.pleaseWait); setTimeout(refreshStatus, 1500); setTimeout(refreshStatus, 3500); setTimeout(loadRecent, 4000); }
   else if (!res.handled) { browseMsgSet(libPlayRefusal(res) || T.cantStart); }
 }
+// browseClose leaves the open server; an answer still on its way is dropped.
+function browseClose() {
+  brToken++;
+  brStack = [];
+  document.getElementById('browseNav').hidden = true;
+  document.getElementById('browseSortRow').hidden = true;
+  document.getElementById('browseList').innerHTML = '';
+  document.getElementById('btnBrowseMore').hidden = true;
+  browseMsgSet('');
+}
 (function wireBrowseBack(){
   var b = document.getElementById('btnBrowseBack');
   if (!b) return;
   b.addEventListener('click', function(){
     if (brStack.length <= 1) {
-      brStack = [];
-      document.getElementById('browseNav').hidden = true;
-      document.getElementById('browseSortRow').hidden = true;
-      document.getElementById('browseList').innerHTML = '';
-      document.getElementById('btnBrowseMore').hidden = true;
-      browseMsgSet('');
+      browseClose();
       return;
     }
     brStack.pop();

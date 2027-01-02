@@ -33,6 +33,14 @@ async function openSpeakers(page, reply = FOLDERS) {
   return asked;
 }
 
+// gap: how far the library card's top stands below the sticky header.
+const gap = (page) => page.evaluate(() => Math.round(document.getElementById('browseCard').getBoundingClientRect().top
+  - document.querySelector('header').getBoundingClientRect().bottom));
+async function belowHeader(page) {
+  await expect.poll(async () => { const g = await gap(page); return g >= 0 && g < 40; }).toBe(true);
+}
+const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+
 async function onBrowseCard(page) {
   await expect(page.locator('#panelBrowse')).toBeVisible();
   await expect(page.locator('#tabBrowse')).toHaveAttribute('aria-selected', 'true');
@@ -52,8 +60,8 @@ for (const layout of ['classic', 'unset']) {
       await expect(page.locator('#browseList .station')).toHaveCount(30);
       await expect(page.locator('#browsePath')).toHaveText(LONG);
       expect(asked.map((q) => [q.get('udn'), q.get('id')])).toEqual([[LISTED.udn, '0']]);
-      // The card's top is on screen, its folders below it.
-      await expect.poll(() => page.evaluate(() => Math.round(document.getElementById('browseCard').getBoundingClientRect().top))).toBeLessThan(200);
+      // The card's top stands right below the header, its folders under it.
+      await belowHeader(page);
       await expect(page.locator('#browseList .station').first()).toBeInViewport();
 
       // Back: out of the server, then to Listen, as before.
@@ -62,6 +70,24 @@ for (const layout of ['classic', 'unset']) {
       await expect(page.locator('#panelBrowse')).toBeVisible();
       expect(await page.evaluate(() => window.strBack())).toBe(true);
       await expect(page.locator('#panelPlay')).toBeVisible();
+    });
+
+    test('a second open brings the card up again', async ({ phone }) => {
+      const { page } = phone;
+      // Without scroll anchoring, like WebKit.
+      await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' });
+      await openSpeakers(page);
+      await page.route('**/api/library/browse*', async (route) => {
+        await new Promise((done) => setTimeout(done, 400));
+        return json(route, FOLDERS);
+      });
+      for (let i = 0; i < 2; i++) {
+        await page.locator('#tabSpeakers').click();
+        await opener(page).click();
+        await expect(page.locator('#browseList .station')).toHaveCount(0);
+        await expect(page.locator('#browseList .station')).toHaveCount(30);
+        await belowHeader(page);
+      }
     });
 
     for (const width of [360, 430, 820]) {
@@ -123,5 +149,59 @@ test.describe('a server the Find tab does not list', () => {
     phone.handler.options.overrides['/api/library/servers'] = { body: [LISTED] };
     await opener(page).click();
     await expect(page.locator('#browseList .station')).toHaveCount(30);
+  });
+
+  test('a late server list does not override a newer tap', async ({ phone }) => {
+    const { page } = phone;
+    let release; const held = new Promise((done) => { release = done; });
+    const asked = await openSpeakers(page);
+    // The tab's own read answers at once, the tap's second one late.
+    let reads = 0;
+    await page.route('**/api/library/servers', async (route) => {
+      reads++;
+      if (reads === 2) await held;
+      return json(route, [LISTED, OTHER]);
+    });
+    await opener(page).click();
+    await page.locator('#browseSrv button', { hasText: OTHER.name }).click();
+    await expect(page.locator('#browseList .station')).toHaveCount(30);
+    const late = page.waitForResponse('**/api/library/servers');
+    release();
+    await late;
+    await page.waitForTimeout(300);
+    expect(reads).toBe(2);
+    await expect(page.locator('#browsePath')).toHaveText(OTHER.name);
+    expect(asked.map((q) => q.get('udn'))).toEqual([OTHER.udn]);
+  });
+
+  test('closes another server\'s open folder and names the one that was tapped', async ({ phone }) => {
+    const { page } = phone;
+    const asked = await openSpeakers(page);
+    phone.handler.options.overrides['/api/library/servers'] = { body: [OTHER] };
+    await page.locator('#tabBrowse').click();
+    await page.locator('#browseSrv button', { hasText: OTHER.name }).click();
+    await expect(page.locator('#browseList .station')).toHaveCount(30);
+    await page.locator('#tabSpeakers').click();
+    await opener(page).click();
+    await onBrowseCard(page);
+    await expect(page.locator('#browseMsg')).toContainText(`The media server ${LONG} is unavailable`);
+    await expect(page.locator('#browseList .station')).toHaveCount(0);
+    await expect(page.locator('#browseNav')).toBeHidden();
+    expect(asked).toHaveLength(1);
+  });
+});
+
+test.describe('a server list that failed when the page opened', () => {
+  test.use({ phoneOverrides: { ...overrides([]), '/api/library/servers': { status: 500, body: {} } } });
+
+  test('the card takes the focus once the list is in', async ({ phone }) => {
+    const { page } = phone;
+    await openSpeakers(page);
+    await expect(page.locator('#browseCard')).toHaveAttribute('hidden', '');
+    phone.handler.options.overrides['/api/library/servers'] = { body: [LISTED] };
+    await opener(page).click();
+    await expect(page.locator('#browseList .station')).toHaveCount(30);
+    await onBrowseCard(page);
+    await belowHeader(page);
   });
 });
