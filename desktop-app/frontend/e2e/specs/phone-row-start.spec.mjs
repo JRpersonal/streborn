@@ -473,7 +473,8 @@ test.describe('a double tap that removes takes one away', () => {
     await freeze(page);
     await page.evaluate(() => {
       window.taps = 0;
-      document.getElementById('panelPlay').addEventListener('click', () => { window.taps += 1; }, true);
+      // A tap on a label's words clicks its checkbox as well: still one tap.
+      document.getElementById('panelPlay').addEventListener('click', (e) => { if (!e.target.matches('label input')) window.taps += 1; }, true);
     });
     const taps = () => page.evaluate(() => window.taps);
     const b = await loc.boundingBox();

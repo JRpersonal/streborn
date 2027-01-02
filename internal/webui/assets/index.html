@@ -187,11 +187,18 @@ header #devName { min-width:0; hyphens:auto; -webkit-hyphens:auto; }
   html.a11y-scale-l header .devwrap, html.a11y-scale-xl header .devwrap { order:9; flex:1 0 100%; margin-left:0; display:flex; justify-content:center; }
 }
 header .dev .chev, header .dev .spk, header .dev .cnt { flex:none; display:none; }
-/* The one arrow for "opens and closes", on the speaker card, the share button
-   and a run of alarm days. Drawn: the text arrow came out as a dot of a few
+/* The one arrow for "opens and closes", on the speaker card, the share button,
+   a run of alarm days and every fold (<details>). Drawn: the text arrow came out as a dot of a few
    pixels on an iPhone and was taken for dirt (discussion #2796). */
 .chev-ic { flex:none; width:20px; height:20px; vertical-align:middle; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
 .chev-ic.up { transform:rotate(180deg); }
+/* The head of every fold: the whole row takes the tap, its text at the start
+   and the arrow at the end, pointing down while closed and up while open. */
+summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; cursor:pointer; list-style:none; }
+summary::-webkit-details-marker { display:none; }
+summary > span { min-width:0; overflow-wrap:break-word; }
+summary > .chev-ic { transition:transform .15s; }
+details[open] > summary > .chev-ic { transform:rotate(180deg); }
 /* The speaker with sound waves means "plays right now", as in the desktop
    app's speaker list: green while it plays, gone otherwise. In the accent
    colour on a speaker in standby it read as an error (#2796). It stands before
@@ -267,7 +274,7 @@ button.mlib-open { flex:1; min-width:0; min-height:44px; display:flex; align-ite
 .sp-refused { margin:8px 0 0; padding:6px 10px; border-left:3px solid #d97706; font-size:13px; line-height:1.4; }
 /* The why and the decisive test, folded under the notice until asked for. */
 .sp-refused details { margin-top:4px; }
-.sp-refused summary, .key-note summary { cursor:pointer; color:var(--muted); padding:6px 0; }
+.sp-refused summary, .key-note summary { color:var(--muted); }
 .key-note summary { font-size:13px; }
 .key-note details p { margin:4px 0 0; font-size:13px; line-height:1.4; }
 .sp-refused details p { margin:4px 0 0; }
@@ -882,7 +889,7 @@ button.btn.glockbtn[aria-pressed="true"] { border-color:var(--ctl-edge); color:v
 .member .mslide .mval { flex:none; }
 /* The folded per-speaker list under the group volume on the Play tab. */
 .grpeach { margin-top:10px; border-top:1px solid var(--line); }
-.grpeach > summary { cursor:pointer; padding:12px 2px; font-size:14px; color:var(--muted); }
+.grpeach > summary { padding:0 2px; font-size:14px; color:var(--muted); }
 .grpeach[open] > summary { color:var(--fg); }
 .grpeach .member:first-child { border-top:0; padding-top:2px; }
 /* The stream source folds (docs/STREAM-SOURCE.md): a SiriusXM server in the
@@ -890,11 +897,10 @@ button.btn.glockbtn[aria-pressed="true"] { border-color:var(--ctl-edge); color:v
    the station list once an address is saved; the server address is set in a
    collapsed fold on the More tab, because the phone page has no Music
    services view. */
-.ssfold > summary { cursor:pointer; padding:2px 0; font-weight:600; font-size:15px; color:var(--fg); list-style:none; display:flex; align-items:center; gap:8px; }
-.ssfold > summary::-webkit-details-marker { display:none; }
-.ssfold > summary::before { content:"\25B8"; color:var(--muted); font-size:12px; flex:none; }
-.ssfold[open] > summary::before { content:"\25BE"; }
-.ssfold .sx-form { margin:12px 0 0; }
+/* A card that is one fold: its head reaches to the card's edges. */
+.ssfold > summary { margin:-12px; padding:8px 12px; min-height:48px; font-weight:600; font-size:16px; line-height:1.2; color:var(--fg); }
+.ssfold[open] > summary { margin-bottom:0; }
+.ssfold > summary:focus-visible { outline-offset:-2px; border-radius:10px; }
 .ssfold .sx-form label { display:block; margin:0 0 6px; }
 .ssfold .sx-form input[type=text] { width:100%; min-height:44px; padding:10px 12px; background:var(--card); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-family:inherit; font-size:15px; }
 .ssfold .sx-form input[type=text]::placeholder { color:var(--ph); opacity:1; }
@@ -1285,7 +1291,9 @@ html.ss-off #recentList .ss-thumb, html.ss-off #recentList .rec-spsearch { displ
 #ssNowNote:empty { display:none; }
 .ss-note { color:var(--muted); font-size:13px; margin:6px 0 0; }
 .ss-howto { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin:8px 0; }
-.ss-howto summary { cursor:pointer; font-weight:600; }
+details.ss-howto { padding-top:0; }
+details.ss-howto:not([open]) { padding-bottom:0; }
+.ss-howto summary { font-weight:600; }
 .ss-howto-body { display:flex; gap:12px; align-items:center; margin-top:6px; }
 .ss-howto--empty .ss-howto-body { margin-top:0; }
 .ss-howto-body p { margin:0 0 6px; font-size:14px; line-height:1.45; }
@@ -1748,7 +1756,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
      renderGrpEach and hidden unless this speaker is in a group that is not a
      stereo pair (a pair's two halves are one speaker to its owner). -->
 <details class="grpeach" id="grpEach" hidden>
-<summary id="grpEachHead">Volume per speaker</summary>
+<summary><span id="grpEachHead">Volume per speaker</span><svg class="chev-ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg></summary>
 <div id="grpEachList"></div>
 </details>
 </div>
@@ -1906,7 +1914,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
      server's stations while open. -->
 <div class="card" id="streamSourceCard" hidden>
 <details class="ssfold" id="streamSourceDetails">
-<summary id="streamSourceSummary">SiriusXM (server in your network)</summary>
+<summary><span id="streamSourceSummary">SiriusXM (server in your network)</span><svg class="chev-ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg></summary>
 <div id="streamSourceList"></div>
 </details>
 </div>
@@ -2125,9 +2133,11 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
      (hands a kept login back) and Disconnect. Below that, the Deezer logins of
      the home's speakers (/api/deezer/household), with Copy and "Use the older
      login" only where they apply. Hidden until the speaker answers
-     /api/deezer/account. -->
+     /api/deezer/account. Folded like the SiriusXM card below; dzFoldPaint opens
+     it where a Deezer account is linked or needs attention. -->
 <div class="card" id="dzCard" hidden>
-<div class="label">Deezer <span class="phone-beta-pill" id="lblDzBeta"></span></div>
+<details class="ssfold" id="dzDetails">
+<summary><span>Deezer <span class="phone-beta-pill" id="lblDzBeta"></span></span><svg class="chev-ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg></summary>
 <div class="sum" id="lblDzSum"></div>
 <div class="msg" id="dzState" role="status" aria-live="polite"></div>
 <div class="msg bad" id="dzStuckLine" hidden></div>
@@ -2138,6 +2148,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div id="dzHome"></div>
 <div class="sum" id="lblDzLinkHint" style="margin-top:8px"></div>
 <div class="sum" id="lblDzDiag" style="margin-top:8px"></div>
+</details>
 </div>
 
 <!-- The LAN stream source setup (docs/STREAM-SOURCE.md): the server address
@@ -2146,7 +2157,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
      removing the address hides the fold again. -->
 <div class="card" id="streamSourceSetupCard">
 <details class="ssfold" id="streamSourceSetupDetails">
-<summary id="streamSourceSetupSummary">SiriusXM (server in your network)</summary>
+<summary><span id="streamSourceSetupSummary">SiriusXM (server in your network)</span><svg class="chev-ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg></summary>
 <div class="sx-form">
 <label class="sum" for="streamSourceURL" id="lblStreamSourceURL">Stream server address</label>
 <input type="text" id="streamSourceURL" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" inputmode="url" placeholder="http://192.0.2.10:8765">
@@ -2164,6 +2175,10 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div class="card" id="suCard">
 <div class="label" id="lblSu">Software update</div>
 <div class="sum" id="suStatus"></div>
+<!-- A missing Spotify engine and the button that brings it back, above the
+     speaker list: below it they were off a phone's screen (#2796). -->
+<div class="msg bad" id="suEngineNote" style="margin-bottom:8px;white-space:pre-line" hidden></div>
+<button class="btn" id="btnSuEngine" style="width:100%;margin-bottom:8px;display:none"><span id="lblSuEngineBtn">Install the Spotify engine</span></button>
 <a class="sunotes" id="suNotes" target="_blank" rel="noopener" hidden></a>
 <div id="suFleet" style="display:none">
 <ul class="sufleet" id="suFleetList"></ul>
@@ -2171,7 +2186,6 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 </div>
 <button class="btn" id="btnSu" style="width:100%"><span id="lblSuBtn">Check for updates</span></button>
 <button type="button" class="share-reset suonly" id="btnSuOnly" style="display:none">Only this speaker</button>
-<button class="btn" id="btnSuEngine" style="width:100%;margin-top:8px;display:none"><span id="lblSuEngineBtn">Install the Spotify engine</span></button>
 <div class="msg" id="suMsg"></div>
 </div>
 
@@ -4585,17 +4599,19 @@ function libServerBtn(id) {
     return b.udn && key(b.udn) === key(id);
   })[0];
 }
+// showCardTop scrolls to a card's top. The header stays on top of the page, so
+// the card stops below it.
+function showCardTop(card) {
+  card.style.scrollMarginTop = (document.querySelector('header').offsetHeight + 8) + 'px';
+  card.scrollIntoView({ block: 'start' });
+}
 // openLibServer goes from a server's name on the Speakers tab to its folders on
 // the Find tab (#3064). A server the Find tab does not list still ends at the
 // library card, which says what there is.
 async function openLibServer(id, name) {
   var panel = document.getElementById('panelBrowse'), card = document.getElementById('browseCard');
   var b = libServerBtn(id);
-  // The header stays on top of the page, so the card stops below it.
-  var show = function(){
-    card.style.scrollMarginTop = (document.querySelector('header').offsetHeight + 8) + 'px';
-    card.scrollIntoView({ block: 'start' });
-  };
+  var show = function(){ showCardTop(card); };
   showTab('Browse');
   settle(panel);
   show();
@@ -12792,7 +12808,7 @@ function spkNamePaint() {
   window.noEngineIs = function(v) { gone = v; paint(); };
   go.addEventListener('click', function(){
     document.getElementById('tabMore').click();
-    document.getElementById('suCard').scrollIntoView({ block: 'center' });
+    showCardTop(document.getElementById('suCard'));
   });
 })();
 (function wireSpkName(){
@@ -13119,6 +13135,21 @@ function dzPaint(v) {
   var d = document.getElementById('btnDzDisconnect'); if (d) d.hidden = !canDisc;
   var sk = document.getElementById('dzStuckLine'); if (sk) sk.hidden = !dzIsStuck(v);
   var rj = document.getElementById('dzRejectedLine'); if (rj) rj.hidden = !(v.rejected === true && v.state !== 'connected');
+  dzFoldPaint();
+}
+/* Most homes have no Deezer, so the card starts folded. It opens by itself for
+   a linked account, and for something to act on: an account that does not work,
+   or a login STR keeps for a speaker that lost it. It never folds by itself,
+   and what the owner folded stays folded until something new needs them. */
+var dzSelf = null, dzFoldTouched = false, dzNeeded = false;
+function dzFoldPaint() {
+  var d = document.getElementById('dzDetails'), v = dzLast;
+  if (!d || !v) return;
+  var needs = dzIsStuck(v) || v.state === 'failed' || v.state === 'unavailable' || (v.rejected === true && v.state !== 'connected') ||
+    !!(dzSelf && (dzSelf.canUseOlder === true || (dzSelf.kept === true && v.state === 'not-connected')));
+  var linked = v.state === 'connected' || v.state === 'connecting';
+  if ((needs && !dzNeeded) || (linked && !dzFoldTouched)) d.open = true;
+  dzNeeded = needs;
 }
 async function loadDeezerCard(recheck) {
   var card = document.getElementById('dzCard');
@@ -13196,6 +13227,8 @@ async function dzLoadHome() {
   if (mine !== dzHomeGen) return;
   var rows = r.ok && r.data && Array.isArray(r.data.speakers) ? r.data.speakers : [];
   var self = rows.filter(function(x){ return x && x.self === true; })[0];
+  // A failed answer says nothing about the login: what was known stays.
+  if (r.ok && r.data && Array.isArray(r.data.speakers)) { dzSelf = self || null; dzFoldPaint(); }
   if (!(rows.length > 1 || (self && (self.kept === true || self.canUseOlder === true || self.previous > 0)))) { el.innerHTML = ''; return; }
   var copyable = rows.filter(function(x){ return x && x.self !== true && x.canCopy === true && x.id; });
   // A speaker without any Deezer login says nothing; with none anywhere the
@@ -13266,6 +13299,7 @@ function dzLabels() {
 }
 (function wireDeezerCard(){
   dzLabels();
+  document.querySelector('#dzDetails > summary').addEventListener('click', function(){ dzFoldTouched = true; });
   var d = document.getElementById('btnDzDisconnect');
   if (d) d.addEventListener('click', async function(){
     if (!window.confirm(T.dzDiscConfirm)) return;
@@ -13355,6 +13389,9 @@ function renderDeezerLink(q, link) {
   var st = null, checked = false, target = '', polling = false, lostSince = 0, lastHeard = 0;
   /* "Update all speakers" is the default whenever other STR speakers are
      known; onlyThis is the owner's choice to update just this one. */
+  /* engOwn: the owner pressed "Install the Spotify engine"; an update or a
+     run started after it takes the word back. */
+  var engOwn = false;
   var onlyThis = false, fleetPolling = false, planning = false, probing = false;
   /* planFresh: the plan on the card was made after the last run; a run
      makes it stale until the More tab plans again. */
@@ -13628,7 +13665,7 @@ function renderDeezerLink(q, link) {
     go.addEventListener('click', function(){
       document.getElementById('tabMore').click();
       var card = document.getElementById('suCard');
-      card.scrollIntoView({ block: 'center' });
+      showCardTop(card);
       /* The button just went out of sight with its tab; a screen reader and
          the keyboard go on at the card. */
       card.tabIndex = -1; card.focus({ preventScroll: true });
@@ -13805,6 +13842,8 @@ function renderDeezerLink(q, link) {
     // A Raspberry Pi speaker takes no Spotify engine and no app update: the
     // whole card is hidden by CSS; also stand the engine button and note down.
     if (isPiSpeakerPage()) { engNote = ''; if (be) be.style.display = 'none'; }
+    var en = document.getElementById('suEngineNote');
+    if (en) { en.className = 'msg bad'; en.hidden = busy || !engNote; en.textContent = engNote; }
     if (stBusy && lostSince) {
       /* The last answer is old: say that, not its percentage. A restart
          only when the speaker said so or the download was through. */
@@ -13844,20 +13883,30 @@ function renderDeezerLink(q, link) {
       show(fill(T.suDl, String(pct)), false, true);
     } else if (st.state === 'rebooting') show(T.suReboot, false, true);
     else if (st.state === 'engine') show(T.suEngine, false, true);
-    else if (st.state === 'failed') show(fill(T.suFail, humanErr(st.error)) + (engNote ? ' ' + engNote : ''), true);
+    else if (st.state === 'failed') show(fill(T.suFail, humanErr(st.error)), true);
     else if (target && st.current && st.current.indexOf(target) === 0) show(fill(T.suDone, target));
     /* The page was reloaded, or the phone threw the tab away, while the
        speaker restarted: target lived in this page only, so a finished run
        said nothing and read as a failed one. The speaker keeps its last
        result; a recent one for the version it runs now is that same news. */
     else if (suRecentDone(st)) show(fill(T.suDone, st.last.version));
-    else if (engNote) show(engNote, true);
     else if (otherPhone()) show(T.sfOther, true);
     else if (planning || probing) show(T.sfLoading);
     else if (onlyThis && fleet() && st.available) show(T.sfOneNote + (suGroupNoteDue() ? ' ' + T.suGrpNote : ''));
     else if (upd && !fleet() && suGroupNoteDue()) show(T.suGrpNote);
     else if (!onlyThis && planFresh && fleet() && st.fleet.mode === 'plan' && suGroupNoteDue(planRows())) show(T.suGrpAllNote);
     else show('');
+    /* Fetching the engine on its own, and its failure, are told at the top of
+       the card, where the button was: the line under the speaker list can be
+       off the screen (#2796). As the last step of an update it stays with
+       that update's other lines. */
+    if (en && (engOwn || (!target && !runShown() && !fleetRunning() && !otherPhone())) &&
+        (st.state === 'engine' || (st.state === 'failed' && engNote && !upd))) {
+      var said = document.getElementById('suMsg');
+      en.className = said.className; en.hidden = false;
+      en.textContent = said.textContent + (st.state === 'failed' ? '\n' + engNote : '');
+      show('');
+    }
     renderFleet();
     if (st.engine && window.noEngineIs) window.noEngineIs(st.engine === 'missing' && !busy);
   }
@@ -14315,7 +14364,7 @@ function renderDeezerLink(q, link) {
     run = { v: 1, token: token, mode: 'running', startedAt: Date.now(), idx: 0,
             rows: rows.map(function(r){ return { name: r.name, ip: r.ip, port: r.port, self: r.self, version: r.version,
                   state: r.state, reason: r.reason, target: r.target, via: r.via, phase: '', pct: 0, step: '' }; }) };
-    saveRun(); planFresh = false;
+    saveRun(); planFresh = false; engOwn = false;
     drive();
   });
   /* "Only this speaker" is the moment the owner decides, so the group note
@@ -14326,7 +14375,7 @@ function renderDeezerLink(q, link) {
     if (isPiSpeakerPage()) return;
     if (!st || !st.available) { dropFinishedRun(); await check(); return; }
     if (!window.confirm(fill(T.suConfirm, st.latest))) return;
-    target = st.latest;
+    target = st.latest; engOwn = false;
     dropFinishedRun();
     show(fill(T.suDl, '0'), false, true);
     var r = await api(SU, 'POST', { action: 'install' });
@@ -14336,6 +14385,7 @@ function renderDeezerLink(q, link) {
   });
   if (be) be.addEventListener('click', async function(){
     press(be);
+    engOwn = true;
     if (isPiSpeakerPage()) return;
     var r = await api(SU, 'POST', { action: 'engine' });
     if (r && typeof r === 'object') heardFrom(r);
@@ -14697,13 +14747,16 @@ function renderSpRefused(onStrSpotify, slot) {
   }
   el.appendChild(spRefusedMore(ref));
 }
+// foldHead fills a fold's head: its text and the one arrow for opens and closes.
+var CHEV_ICON = '<svg class="chev-ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+function foldHead(text) { return '<span>' + escapeHtml(text) + '</span>' + CHEV_ICON; }
 // spRefusedMore is the fold under the notice, and under a free account's key:
 // why, what to try, and the Spotify support step. idPrefix as in
 // spSupportBlock.
 function spRefusedMore(ref, idPrefix) {
   var more = document.createElement('details');
   var sum = document.createElement('summary');
-  sum.textContent = T.spRefusedMore;
+  sum.innerHTML = foldHead(T.spRefusedMore);
   more.appendChild(sum);
   spRefusedHelp(ref).forEach(function (line) {
     var hp = document.createElement('p');
@@ -14811,7 +14864,7 @@ function ssRemoteArt(label) {
 function ssHowtoHTML(open) {
   var body = '<div class="ss-howto-body">' + ssRemoteArt(T.ssRemoteAlt) + '<div><p>' + ssArtText(T.ssHowto) + '</p><p class="ss-howto-old">' + ssArtText(T.ssHowtoOld) + '</p></div></div>';
   return open ? '<div class="ss-howto ss-howto--empty">' + body + '</div>'
-    : '<details class="ss-howto" id="ssHowto"><summary>' + escapeHtml(T.ssHowtoTitle) + '</summary>' + body + '</details>';
+    : '<details class="ss-howto" id="ssHowto"><summary>' + foldHead(T.ssHowtoTitle) + '</summary>' + body + '</details>';
 }
 async function loadSavedSongs() {
   var r = await api('/api/saved-songs');
