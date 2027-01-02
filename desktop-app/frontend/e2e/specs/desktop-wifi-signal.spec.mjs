@@ -92,7 +92,7 @@ test.describe('UI 2.0 sidebar', () => {
     await listShown(page);
     for (const [b, data, filled, words, title] of EXPECT) {
       const p = pick(page, b);
-      const sym = p.locator('.ui2-spk-name .ui2-spk-wifi');
+      const sym = p.locator('.ui2-spk-wifi');
       await expect(sym, b.friendlyName).toHaveAttribute('data-wifi', data);
       await expect(sym).toHaveAttribute('aria-hidden', 'true');
       await expect(sym).toHaveAttribute('title', title);

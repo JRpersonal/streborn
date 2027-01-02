@@ -704,21 +704,32 @@ never an outlined pill (`.u-pill--plain`): it says what the group is and is no
 button (#2796).
 
 In the sidebar it is one where the main speaker can change it
-(`permanentToggle` in its zone answer): a quiet outlined button with a lock on
-a line of its own inside the frame (`shell2/grouplock.js`), open with "Group" for a group put together for
-now, closed with "Fixed group". A press turns one into the other, shows it at
+(`permanentToggle` in its zone answer), without looking like one: the lock and
+its words on the frame's line can be pressed (`shell2/grouplock.js`), open with
+"Group" for a group put together for now, closed with "Fixed group". Only the
+pointer, an underline on hover and the focus ring tell it from the plain words;
+the links in its note are plain text too. A press turns one into the other, shows it at
 once and everywhere, and a note under the group says what that means and offers
 Undo for 12 seconds; a failure takes the lock back and says why. A fixed group
 that plays with guests on top (`permanentWithGuests`) is closed too. A main
 speaker on a release from before v1.28.1, which this app can update, has the
 same lock: a press changes nothing, and the note says that the speaker needs an
-update first, with a button that opens its update (it starts none). An
+update first, with a link that opens its update (it starts none). An
 unreachable main speaker, one that has not answered, or one whose version says
 nothing gets the quiet words on the frame's line instead, never a button that
 does nothing. The other speakers take all the height the
 sidebar has left and are its one scroll box.
 An offline speaker is greyed with `--u-muted`, never with opacity, so its
 name keeps 4.5:1.
+
+A speaker's name never breaks inside a word, wherever it is shown: the shared
+`.name-fit` (`style.css`, `nameFitHTML` in `utils.js` inside a line of text)
+wraps between words and ends a word wider than its place in "…", with the whole
+name as tooltip. In the sidebar the crown stays beside the name and the Wi-Fi
+symbols form one column; only for a single word that does not fit beside it the
+symbol gives way (`placeWifi` in `shell2/mount.js`): to the end of the state
+line, to the free room where a main speaker has no "-", or below the name. A
+name cut there stays on one line and keeps its short last word ("Hall… 2").
 
 Targets at least 40 px high (`--u-target`), the system UI font (`--u-font`).
 Contrast, keyboard focus, screen reader names and enlarged text are

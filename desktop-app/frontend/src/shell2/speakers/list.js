@@ -436,7 +436,7 @@ function cardHTML(row) {
     + `<button type="button" class="spl-open u-row${row.current ? ' is-selected' : ''}"`
     + ` data-host="${escapeAttr(row.host)}" data-route="${route}"${row.current ? ' aria-current="true"' : ''}${aria}>`
     + '<span class="spl-text">'
-    + `<span class="spl-name">${escapeHtml(row.name)}</span>`
+    + `<span class="spl-name name-fit" title="${escapeAttr(row.name)}">${escapeHtml(row.name)}</span>`
     + (row.meta ? `<span class="spl-meta">${escapeHtml(row.meta)}</span>` : '')
     + (row.group ? `<span class="spl-meta spl-group">${escapeHtml(row.group)}</span>` : '')
     + (row.now ? `<span class="spl-now clamp-2" title="${escapeAttr(row.now)}">${escapeHtml(t('ui2.speakers.list.nowPlaying', { title: row.now }))}</span>` : '')

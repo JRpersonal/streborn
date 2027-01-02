@@ -97,7 +97,6 @@ html.ui2 #view-multiroom[data-ui2-route="groups"] .ui2-grp-card-title {
   color: var(--u-text);
   font-size: var(--u-fs-lg);
   font-weight: var(--u-fw-bold);
-  overflow-wrap: anywhere;
 }
 html.ui2 #view-multiroom[data-ui2-route="groups"] .ui2-grp-pills {
   display: inline-flex;

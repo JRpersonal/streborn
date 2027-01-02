@@ -745,39 +745,53 @@ html.ui2 .ui2-spk-fixed {
   line-height: 1;
   transform: translateY(50%);
 }
-/* Where a press can change it, the line is a button with a lock (grouplock.js)
-   and stands inside the frame, in the same place for a fixed group and for one
-   for now, so nothing moves when the lock closes. Its outline says that it can
-   be pressed, also on a speaker that needs an update first (the press says
-   so); the plain words of an unreachable one have none. */
-html.ui2 .ui2-spk-pinned.has-lock { padding-bottom: 2px; }
-html.ui2 .ui2-spk-lockrow { display: flex; justify-content: flex-end; }
+/* Where a press can change it (grouplock.js), the same words in the same place
+   are the button, for a group put together for now as well: no box, only the
+   pointer and a line under the words (Jens, 2027-01-02). The area that takes
+   the press reaches down into the card's foot, not up onto the last row. */
+html.ui2 .ui2-spk-pinned.has-lock { padding-bottom: 10px; }
+html.ui2 .ui2-spk-pinned.has-lock .ui2-spk-list { position: relative; padding-bottom: 9px; }
 html.ui2 .ui2-spk-lock {
-  gap: 6px;
-  max-width: 100%;
-  padding: 0 var(--u-space-3);
-  border-color: var(--u-border);
-  background: transparent;
-  color: var(--u-text);
-  font-size: var(--u-fs-xs);
-  text-align: start;
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
 }
-html.ui2 .ui2-spk-lock:hover { background: var(--u-raised); }
-html.ui2 .ui2-spk-lock svg { flex: none; width: 1.4em; height: 1.4em; }
-html.ui2 .is-fixed .ui2-spk-lock svg { color: var(--u-accent); }
-/* On its way to the speaker: it keeps its look, since the answer comes within
-   a moment and the dashed "not now" would only flash. */
-html.ui2 .ui2-spk-lock[aria-busy="true"] { border-style: solid; background: transparent; color: var(--u-text); cursor: progress; }
+html.ui2 .ui2-spk-lock::after { content: ''; position: absolute; inset: 0 -4px -14px; }
+html.ui2 .ui2-spk-lock:hover { color: var(--u-text); }
+html.ui2 .ui2-spk-lock:hover span { text-decoration: underline; text-underline-offset: 2px; }
+html.ui2 .ui2-spk-lock[aria-busy="true"] { cursor: progress; }
 html.ui2 .ui2-spk-locknote {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--u-space-1) var(--u-space-2);
-  padding: var(--u-space-1) var(--u-space-2);
+  gap: 2px var(--u-space-2);
+  padding: var(--u-space-3) var(--u-space-2) var(--u-space-1);
   color: var(--u-text);
   font-size: var(--u-fs-xs);
 }
+/* The note's way on ("Undo", "Go to the update") is a text link, like "What's
+   new" in the update notice. */
+html.ui2 .ui2-spk-locklink {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--u-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+html.ui2 .ui2-spk-locklink::after { content: ''; position: absolute; inset: -5px -6px; }
+html.ui2 .ui2-spk-locklink:hover { color: var(--u-text); }
 html.ui2 .ui2-spk-locknote p { flex: 1 1 100%; margin: 0; overflow-wrap: anywhere; }
 html.ui2 .ui2-spk-locknote[data-tone="ok"] { color: var(--u-ok); }
 html.ui2 .ui2-spk-locknote[data-tone="error"] { color: var(--u-danger); }
@@ -849,14 +863,13 @@ html.ui2 .ui2-spk-pick {
   flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px var(--u-space-2);
+  align-content: center;
+  gap: 0 var(--u-space-2);
   min-width: 0;
   min-height: var(--u-target);
-  /* The name gets every pixel the row can spare (Jens, 2026-12-06:
-     "Wohnzimmer" broke before its last letter, short of 2 px): 12 px before
-     the drawing still clears the selected row's 4 px accent bar, and 4 px
-     after the Wi-Fi symbol is enough, since the symbol brings its own space
-     before it. */
+  /* The name gets every pixel the row can spare: 12 px before the drawing
+     still clears the selected row's 4 px accent bar, and 4 px after the Wi-Fi
+     symbol is enough, since the symbol brings its own space before it. */
   padding: 2px var(--u-space-1) 2px var(--u-space-3);
   border: 0;
   border-radius: var(--u-radius);
@@ -867,10 +880,12 @@ html.ui2 .ui2-spk-pick {
   text-align: start;
   cursor: pointer;
 }
-/* The main speaker of a group has no + or -: the room of that button stays
-   free, so the Wi-Fi symbols of the group stand under each other. */
-html.ui2 .ui2-spk-pinned.is-group .ui2-spk-row:not(:has(> .ui2-spk-act)) > .ui2-spk-pick {
-  padding-inline-end: calc(var(--u-target) + var(--u-space-2));
+/* The main speaker of a group has no + or -. This empty item keeps that room
+   free, so the Wi-Fi symbols of the group stand under each other; a name that
+   needs it gets it (.wifi-edge). */
+html.ui2 .ui2-spk-pinned.is-group .ui2-spk-row:not(:has(> .ui2-spk-act)) > .ui2-spk-pick::after {
+  content: '';
+  flex: 0 0 calc(var(--u-target) - var(--u-space-1));
 }
 html.ui2 .ui2-spk-pick:hover { background: var(--u-raised); }
 /* In the sidebar a speaker's state is words and a dot beside its name, without
@@ -943,20 +958,20 @@ html.ui2 .ui2-spk-main {
   color: var(--u-accent);
   cursor: help;
 }
-/* The Wi-Fi symbol (wifisignal.js, speakers.js wifiMarkHTML) stands at the
-   right end of the name's first line, so the symbols of a list form one
-   column at the edge and the name keeps its own width left of it (a long
-   name wraps before it, #2280). Filled arcs are the signal, outlined ones
-   the rest; the colour repeats the level on top of the shape.
-   Quiet otherwise: the muted colour, like the "+" beside it. */
+/* The Wi-Fi symbol (wifisignal.js, speakers.js wifiMarkHTML) stands at the end
+   of the name's first line, so the symbols of a list form one column. Where a
+   single word of the name does not fit beside it, mount.js placeWifi moves the
+   symbol out of the way (.wifi-edge, .wifi-down below). Filled arcs are the
+   signal, outlined ones the rest; the colour repeats the level on top of the
+   shape. */
 html.ui2 .ui2-spk-wifi {
   display: inline-flex;
   flex: none;
   align-items: center;
   height: 1.3em;
   height: 1lh;
+  align-self: flex-start;
   margin-inline-start: auto;
-  padding-inline-start: 6px;
   position: relative;
   color: var(--u-muted);
 }
@@ -981,26 +996,33 @@ html.ui2 .ui2-spk-wifi svg { display: block; }
    tell apart). The drawn shape stays beside the first line. */
 html.ui2 .ui2-spk-name {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   align-items: flex-start;
   min-width: 0;
   font-weight: var(--u-fw-semibold);
 }
 html.ui2 .ui2-spk-text {
-  display: -webkit-box;
   min-width: 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow-wrap: anywhere;
 }
 /* The state and the chips ("Update", "No internet") always stand on their own
    line under the name, starting where the name's words start (the drawing's
    slot, style.css .spk-icons: 28 px plus 6 px). They used to share the name's
    line when it fitted and drop below when it did not, so a list of short and
    long names put "Update" in two different places (Jens, 2026-12-06). */
-html.ui2 .ui2-spk-pick .ui2-room-badges { flex: 1 0 100%; padding-inline-start: 34px; }
+html.ui2 .ui2-spk-pick .ui2-room-badges { flex: 1 0 100%; order: 1; margin-top: 2px; padding-inline-start: 34px; }
+/* A name that needs the symbol's room: to the row's edge, or to the end of the
+   next line, which is the state line where the row has one. */
+html.ui2 .ui2-spk-row.wifi-edge > .ui2-spk-pick::after { content: none !important; }
+html.ui2 .ui2-spk-row.wifi-down .ui2-spk-name { flex-basis: 100%; }
+html.ui2 .ui2-spk-row.wifi-down .ui2-room-badges { flex: 1 1 0; min-width: 0; }
+html.ui2 .ui2-spk-row.wifi-down .ui2-spk-wifi { order: 2; }
+html.ui2 .ui2-spk-row.wifi-down > .ui2-spk-pick::after { order: 3; }
+/* A name with a word that fits nowhere stays on one line, and its short last
+   word ("2", "EG") stays readable behind the ellipsis. */
+html.ui2 .ui2-spk-text.is-short { display: flex; white-space: pre; }
+html.ui2 .ui2-spk-text.is-short:not(:has(.name-tail)) { display: block; }
+html.ui2 .ui2-spk-text.is-short .name-head { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html.ui2 .ui2-spk-text.is-short .name-tail { flex: none; }
 html.ui2 .ui2-spk-pick .u-chip { height: 20px; }
 /* "Update" updates its speaker (discussion #1587: it looked like the update
    card's "Update all 3 now" and only chose the speaker). The chip keeps its

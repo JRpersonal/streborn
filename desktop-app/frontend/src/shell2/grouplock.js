@@ -79,13 +79,13 @@ export function lockHTML(lock, { main = '', open = false } = {}) {
     ? t(lock.fixed ? 'ui2.side.lock.oldFixed' : 'ui2.side.lock.oldGroup', { name: main })
     : t(lock.fixed ? 'ui2.side.lock.release' : 'ui2.side.lock.makeFixed');
   const words = t(lock.fixed ? 'ui2.speakers.groups.pillFixed' : 'ui2.side.lock.group');
-  return '<li class="ui2-spk-lockrow">'
-    + `<button type="button" class="u-btn ui2-spk-lock" ${old
+  return '<li class="ui2-spk-fixed">'
+    + `<button type="button" class="ui2-spk-lock" ${old
       ? `data-needs-update aria-expanded="${open ? 'true' : 'false'}"`
       : `aria-pressed="${lock.fixed ? 'true' : 'false'}"`}`
     + ` data-host="${escapeAttr(lock.host)}" data-port="${escapeAttr(lock.port)}"`
     + ` aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}"${lock.busy ? ' aria-busy="true" aria-disabled="true"' : ''}>`
-    + `${lock.fixed ? LOCK_ICON : LOCK_OPEN_ICON}<span>${escapeHtml(words)}</span></button></li>`;
+    + `${lock.fixed ? LOCK_ICON : LOCK_OPEN_ICON} <span>${escapeHtml(words)}</span></button></li>`;
 }
 
 // A success or an explanation is said through the sidebar's live region (mount.js), so only the
@@ -94,10 +94,10 @@ export function lockNoteHTML(note) {
   if (!note) return '';
   let act = '';
   if (note.tone === 'update') {
-    act = `<button type="button" class="u-btn u-btn--secondary ui2-spk-lockupd" data-host="${escapeAttr(note.host)}"`
+    act = `<button type="button" class="ui2-spk-locklink ui2-spk-lockupd" data-host="${escapeAttr(note.host)}"`
       + ` data-port="${escapeAttr(note.port)}">${escapeHtml(t('ui2.side.lock.toUpdate'))}</button>`;
   } else if (note.tone !== 'error') {
-    act = `<button type="button" class="u-btn u-btn--secondary ui2-spk-lockundo" data-host="${escapeAttr(note.host)}"`
+    act = `<button type="button" class="ui2-spk-locklink ui2-spk-lockundo" data-host="${escapeAttr(note.host)}"`
       + ` data-port="${escapeAttr(note.port)}" data-want="${note.fixed ? 'loose' : 'fixed'}">${escapeHtml(t('savedSongs.undo'))}</button>`;
   }
   return `<div class="ui2-spk-locknote" data-tone="${escapeAttr(note.tone)}"${note.tone === 'error' ? ' role="alert"' : ''}>`

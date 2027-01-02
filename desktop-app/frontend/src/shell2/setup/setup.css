@@ -126,7 +126,7 @@ html.ui2 .w2-radio {
   accent-color: var(--u-action);
 }
 html.ui2 .w2-choice-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
-html.ui2 .w2-name { color: var(--u-text); font-size: var(--u-fs-md-plus); font-weight: var(--u-fw-semibold); overflow-wrap: anywhere; }
+html.ui2 .w2-name { color: var(--u-text); font-size: var(--u-fs-md-plus); font-weight: var(--u-fw-semibold); }
 html.ui2 .w2-row.is-offline .w2-name { color: var(--u-muted); }
 html.ui2 .w2-meta { color: var(--u-muted); font-size: var(--u-fs-sm); overflow-wrap: anywhere; }
 html.ui2 .w2-row-note { margin: 0; padding: 0 var(--u-space-3) 10px 44px; color: var(--u-muted); font-size: var(--u-fs-sm); line-height: 1.4; }

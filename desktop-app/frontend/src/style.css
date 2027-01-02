@@ -2958,7 +2958,8 @@ img.logo-fit {
 .ua-list { max-height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin: 4px 0 14px 0; }
 .ua-row { background: var(--c-surface); border-radius: 6px; padding: 8px 10px; }
 .ua-row-head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
-.ua-name { font-weight: 600; }
+/* A long status wraps before it takes the name's letters. */
+.ua-name { flex: none; max-width: 50%; font-weight: 600; }
 .ua-model { color: var(--c-muted); font-size: 11px; }
 .ua-status { margin-inline-start: auto; color: var(--c-muted); font-size: 12px; text-align: end; }
 .ua-bar { height: 6px; background: var(--c-surface-3); border-radius: 3px; margin-top: 6px; overflow: hidden; }
@@ -3698,7 +3699,7 @@ html.a11y-light .setup-ap-push-warn span { color: #3b3317; }
 .zone-frames { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; }
 .zone-frames .box-group { align-items: center; }
 .zone-frame-chip {
-  display: inline-block; padding: 4px 9px; border-radius: 6px;
+  display: inline-block; box-sizing: border-box; min-width: 0; max-width: 100%; padding: 4px 9px; border-radius: 6px;
   background: var(--c-surface-2); color: var(--c-text); font-size: 12px; font-weight: 500;
 }
 
@@ -4758,3 +4759,30 @@ html.a11y-contrast *:focus-visible { outline-color: #fff !important; }
 .deezer-vote-steps { margin: 0 0 10px; padding-left: 20px; }
 .deezer-vote-steps li { margin: 2px 0; }
 .deezer-support-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0; }
+
+/* A speaker's name, wherever it is shown: it wraps between its words, and a
+   single word wider than its place ends in an ellipsis instead of losing its
+   last letters to the next line. Every element with this class carries the full
+   name as its title. No automatic hyphens: they need the name's language, which
+   nobody knows, and a dictionary not every system has. */
+.name-fit {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+/* In a line of text, after a mark (utils.js nameFitHTML). */
+.name-fit--in {
+  display: inline-block;
+  vertical-align: bottom;
+}
+/* At most two lines. */
+.name-fit--2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}

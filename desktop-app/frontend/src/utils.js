@@ -37,6 +37,13 @@ export const GROUP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 // The rule itself is boxes.js labelOf; this name is the one the views import.
 export { getBoxLabel };
 
+// nameFitHTML is a speaker's name inside a line of other things: it wraps only
+// between its words, a word too wide for its place ends in "…", and the title
+// holds the full name (style.css .name-fit).
+export function nameFitHTML(name) {
+  return `<span class="name-fit name-fit--in" title="${escapeAttr(name)}">${escapeHtml(name)}</span>`;
+}
+
 // compareVerBuild compares two (version, build) pairs and returns -1 if A<B,
 // 1 if A>B, 0 if equal. version is "vMAJOR.MINOR.PATCH" (a leading "v" and any
 // "-N-gHASH" dev suffix are ignored); build is a sortable "YYYY-MM-DD-HHMM"

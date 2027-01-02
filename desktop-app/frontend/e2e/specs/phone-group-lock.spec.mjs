@@ -36,6 +36,14 @@ async function speaker(page, state = {}, lang = 'en') {
   return s;
 }
 const lock = (page) => page.locator('#lblGroup .glockbtn');
+// reach is how high the area is that a finger hits.
+const reach = (locator) => locator.evaluate((el) => {
+  el.scrollIntoView({ block: 'center' });
+  const r = el.getBoundingClientRect();
+  let n = 0;
+  for (let y = Math.floor(r.top) - 30; y < r.bottom + 30; y++) if (el.contains(document.elementFromPoint(r.left + r.width / 2, y))) n += 1;
+  return n;
+});
 const word = (page, key) => page.evaluate((k) => window.T[k], key);
 
 test('a tap closes the lock, the next one opens it, and nothing moves', async ({ phone }) => {
@@ -50,7 +58,7 @@ test('a tap closes the lock, the next one opens it, and nothing moves', async ({
     return [Math.round(r.top + window.scrollY), Math.round(r.height)];
   }));
   const before = await place();
-  expect(before[0][1]).toBeGreaterThanOrEqual(44);
+  expect(await reach(lock(page))).toBeGreaterThanOrEqual(44);
 
   await lock(page).tap();
   await expect(lock(page)).toHaveText('Fixed group');
@@ -285,7 +293,7 @@ for (const lang of ['ar', 'de', 'fi']) {
         const box = (q) => page.locator(q).boundingBox();
         const [note, bar, undo] = [await box('#lockNote'), await box('.tabbar'), await box('#lockNote button')];
         expect(note.y + note.height).toBeLessThanOrEqual(bar.y);
-        expect(undo.height).toBeGreaterThanOrEqual(44);
+        expect(await reach(page.locator('#lockNote button'))).toBeGreaterThanOrEqual(44);
         expect(undo.x).toBeGreaterThanOrEqual(note.x);
         expect(undo.x + undo.width).toBeLessThanOrEqual(note.x + note.width);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

@@ -102,7 +102,7 @@ function candidateHTML(c) {
     + '<label class="w2-choice">'
     + `<input type="radio" name="w2Target" class="w2-radio" value="${escapeAttr(c.host)}"${c.selected ? ' checked' : ''}${c.offline ? ' disabled' : ''} />`
     + '<span class="w2-choice-text">'
-    + `<span class="w2-name">${escapeHtml(c.name)}</span>`
+    + `<span class="w2-name name-fit" title="${escapeAttr(c.name)}">${escapeHtml(c.name)}</span>`
     + (meta ? `<span class="w2-meta">${escapeHtml(meta)}</span>` : '')
     + '</span>'
     + pill
@@ -127,7 +127,7 @@ function strRowHTML(r) {
   const meta = [r.model, r.host].filter(Boolean).join(' · ');
   return `<li class="w2-row w2-row--str" data-host="${escapeAttr(r.host)}">`
     + '<span class="w2-choice-text">'
-    + `<span class="w2-name">${escapeHtml(r.name)}</span>`
+    + `<span class="w2-name name-fit" title="${escapeAttr(r.name)}">${escapeHtml(r.name)}</span>`
     + (meta ? `<span class="w2-meta">${escapeHtml(meta)}</span>` : '')
     + '</span>'
     + `<span class="u-pill u-pill--ok"><span class="u-pill-dot" aria-hidden="true"></span>${escapeHtml(t('ui2.setup.wizard.find.onStr'))}</span>`

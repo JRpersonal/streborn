@@ -447,6 +447,13 @@ export function rowNameShown(row) {
   return row.shownName || row.name || '';
 }
 
+// nameTextHTML is a name's text. A short last word ("Hall 2") is marked, so that
+// it stays readable when the words before it are cut (shell2.css .is-short).
+function nameTextHTML(name) {
+  const m = /^(.*\S)(\s+\S{1,3})$/u.exec(name);
+  return m ? `<span class="name-head">${escapeHtml(m[1])}</span><span class="name-tail">${escapeHtml(m[2])}</span>` : escapeHtml(name);
+}
+
 // rowNameTitle is the tooltip of a row's name: the full name, which the list
 // cuts after two lines (a stereo pair's with "(stereo)"). The name's own title
 // covers the pick button's tooltip ("Offline, last seen ...") wherever the
@@ -653,11 +660,13 @@ function rowHTML(row, tabHost) {
     // The name wraps onto a second line before it is cut (discussion #2280);
     // data-name keeps the full name for what names the row in words.
     + `<span class="ui2-spk-name" data-name="${escapeAttr(row.name)}">${speakerIconHTML(row.models || [row.model])}`
-    + `<span class="ui2-spk-text" title="${escapeAttr(rowNameTitle(row))}">${escapeHtml(rowNameShown(row))}</span>`
+    + `<span class="ui2-spk-text name-fit name-fit--2" title="${escapeAttr(rowNameTitle(row))}">${nameTextHTML(rowNameShown(row))}</span>`
     + groupMainMarkHTML(row)
     + (plays && !row.playsInGroup ? playingMarkHTML() : '')
-    + wifi.mark
     + '</span>'
+    // A sibling of the name, not part of it: it gives way to the name
+    // (shell2.css .ui2-spk-wifi).
+    + wifi.mark
     + wifi.words
     + (pill || chips ? `<span class="ui2-room-badges">${pill}${chips}</span>` : '')
     + '</button>';
@@ -767,9 +776,8 @@ export function sidebarHTML(model, opts = {}) {
     // inside the frame as a quiet last line, not as a pill over it (Jens,
     // 2026-11-29).
     const count = m.grouped && m.groupSize > 1 ? ` (${m.groupSize})` : '';
-    // Where the main speaker can change it, or could after an update, the line
-    // is a button with a lock and stands there for every group, inside the
-    // frame (grouplock.js).
+    // Where the main speaker can change it, or could after an update, the same
+    // words in the same place can be pressed, for every group (grouplock.js).
     const mark = m.grouped && m.groupFixed && !m.lock
       ? `<li class="ui2-spk-fixed">${LOCK_ICON} ${escapeHtml(t('ui2.speakers.groups.pillFixed'))}</li>`
       : '';

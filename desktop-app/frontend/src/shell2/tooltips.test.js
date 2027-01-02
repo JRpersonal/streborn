@@ -82,8 +82,8 @@ describe('UI 2.0 sidebar', () => {
   const html = sidebarHTML(sidebarModel(BOXES, ctx()));
 
   it('gives every name its full text as tooltip, the pair with "(stereo)"', () => {
-    expect(attr(pickOf(html, LONG), 'class="ui2-spk-text"', 'title')).toBe(LONG.friendlyName);
-    expect(attr(pickOf(html, TL), 'class="ui2-spk-text"', 'title')).toBe('Terrace (stereo)');
+    expect(attr(pickOf(html, LONG), 'class="ui2-spk-text name-fit name-fit--2"', 'title')).toBe(LONG.friendlyName);
+    expect(attr(pickOf(html, TL), 'class="ui2-spk-text name-fit name-fit--2"', 'title')).toBe('Terrace (stereo)');
   });
 
   it('keeps the row\'s own tooltip on the name, on a line of its own', () => {
@@ -92,7 +92,7 @@ describe('UI 2.0 sidebar', () => {
     expect(rowNameTitle(null)).toBe('');
     const off = pickOf(html, OFF);
     expect(attr(off, 'class="ui2-spk-pick"', 'title')).toBe(OFFLINE_TITLE);
-    expect(off).toContain(`class="ui2-spk-text" title="Office\n${OFFLINE_TITLE}"`);
+    expect(off).toContain(`class="ui2-spk-text name-fit name-fit--2" title="Office\n${OFFLINE_TITLE}"`);
   });
 
   it('names the two versions on the "Update" chip', () => {

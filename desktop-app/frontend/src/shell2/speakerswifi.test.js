@@ -49,10 +49,10 @@ describe('sidebar Wi-Fi symbol', () => {
     expect(byHost(I1).wifi).toBeUndefined();
   });
 
-  it('draws the symbol inside the name, hidden, with its words as the pick\'s description', () => {
+  it('draws the symbol after the name, hidden, with its words as the pick\'s description', () => {
     const row = li(M);
     expect(row).toContain('aria-describedby="ui2SpkWifi-192-0-2-20"');
-    expect(row).toMatch(/<span class="ui2-spk-name"[^>]*>.*<span class="wifi-sym ui2-spk-wifi" data-wifi="3"[^>]*aria-hidden="true"><svg.*<\/svg><\/span><\/span><span class="u-sr-only" id="ui2SpkWifi-192-0-2-20">Wi-Fi signal: excellent<\/span>/);
+    expect(row).toMatch(/<span class="ui2-spk-name"[^>]*>.*<\/span><span class="wifi-sym ui2-spk-wifi" data-wifi="3"[^>]*aria-hidden="true"><svg.*<\/svg><\/span><span class="u-sr-only" id="ui2SpkWifi-192-0-2-20">Wi-Fi signal: excellent<\/span>/);
     // The row's name stays its name and state, without the signal.
     expect(speakerRowLabel(byHost(M))).not.toContain('Wi-Fi');
     expect(li(F)).toContain('data-wifi="wired"');

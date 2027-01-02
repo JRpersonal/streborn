@@ -103,14 +103,12 @@ const nameGeo = (texts) => texts.evaluateAll((els) => els.map((el) => {
   const line = parseFloat(getComputedStyle(el).lineHeight) || 20;
   const name = el.closest('.ui2-spk-name');
   const playing = name.querySelector('.ui2-spk-playing');
-  const sym = name.querySelector('.ui2-spk-wifi');
   const probe = el.cloneNode(true);
   probe.style.cssText = 'position:absolute;display:inline;white-space:nowrap;visibility:hidden';
   name.appendChild(probe);
   const natural = probe.getBoundingClientRect().width;
   probe.remove();
   const room = name.getBoundingClientRect().right - el.getBoundingClientRect().left
-    - (sym ? sym.getBoundingClientRect().width : 0)
     - (playing ? playing.getBoundingClientRect().width + parseFloat(getComputedStyle(playing).marginInlineStart) : 0);
   return { name: el.textContent, lines: Math.round(el.getBoundingClientRect().height / line), natural, room };
 }));
