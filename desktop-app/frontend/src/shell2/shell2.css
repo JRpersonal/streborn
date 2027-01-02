@@ -998,14 +998,16 @@ html.ui2 .ui2-spk-pick .u-chip { height: 20px; }
 /* "Update" updates its speaker (discussion #1587: it looked like the update
    card's "Update all 3 now" and only chose the speaker). The chip keeps its
    place and look on the state line; the button is the pick's sibling, laid
-   over the chip (speakers.js updateButtonHTML, mount.js alignRowUpdate
+   over the chip (speakers.js updateButtonHTML, mount.js alignRowChips
    measures where), so a press there updates and a press anywhere else on
    the row still chooses the speaker. Taken out of the flow, it moves
    nothing. It draws no chip of its own: the chip under it is underlined and
    outlined while the pointer is on it, and the focus ring frames it. Until it is measured it
    stands where a lone chip does, on the row's last line after the drawing's
    slot. It reaches 2px past the chip on every side, so the 20px chip is a
-   24px target (WCAG 2.5.8). */
+   24px target (WCAG 2.5.8). "Needs attention" has the same button over it
+   (.ui2-spk-why): a press opens the speaker's card, which says why. */
+html.ui2 .ui2-spk-why,
 html.ui2 .ui2-spk-upd {
   position: absolute;
   inset-block-end: 2px;
@@ -1019,9 +1021,11 @@ html.ui2 .ui2-spk-upd {
   background: transparent;
   cursor: pointer;
 }
+html.ui2 .ui2-spk-why::after,
 html.ui2 .ui2-spk-upd::after { content: ''; position: absolute; inset: -2px; }
 html.ui2 .ui2-spk-upd[aria-disabled="true"] { cursor: progress; }
-html.ui2 .ui2-spk-row:has(> .ui2-spk-upd:not([aria-disabled="true"]):hover) .ui2-spk-pick [data-chip="update"] {
+html.ui2 .ui2-spk-row:has(> .ui2-spk-upd:not([aria-disabled="true"]):hover) .ui2-spk-pick [data-chip="update"],
+html.ui2 .ui2-spk-row:has(> .ui2-spk-why:hover) .ui2-spk-pick [data-chip="attention"] {
   text-decoration: underline;
   text-underline-offset: 2px;
   box-shadow: 0 0 0 1px var(--u-text);

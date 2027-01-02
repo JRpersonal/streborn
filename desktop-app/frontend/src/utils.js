@@ -735,6 +735,13 @@ export function holdRefusedBannerKey(source) {
     : 'speaker.holdRefusedBannerGeneric';
 }
 
+// holdDismissType names one refused long press for its dismissal
+// (banners/dismiss.js): the same key refused for the same source again is the
+// message already read, another key or source is a new one.
+export function holdDismissType(slot, source) {
+  return `hold-${slot || '?'}-${String(source || '').toUpperCase()}`;
+}
+
 // opts.title replaces the dialog's "Error" heading for this one message (a
 // copy that partly worked is not an error); every other call gets the default
 // heading back, since the modal is shared.
