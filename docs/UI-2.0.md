@@ -709,9 +709,13 @@ a line of its own inside the frame (`shell2/grouplock.js`), open with "Group" fo
 now, closed with "Fixed group". A press turns one into the other, shows it at
 once and everywhere, and a note under the group says what that means and offers
 Undo for 12 seconds; a failure takes the lock back and says why. A fixed group
-that plays with guests on top (`permanentWithGuests`) is closed too. An older or
-unreachable main speaker gets the quiet words on the frame's line instead, never
-a button that does nothing. The other speakers take all the height the
+that plays with guests on top (`permanentWithGuests`) is closed too. A main
+speaker on a release from before v1.28.1, which this app can update, has the
+same lock: a press changes nothing, and the note says that the speaker needs an
+update first, with a button that opens its update (it starts none). An
+unreachable main speaker, one that has not answered, or one whose version says
+nothing gets the quiet words on the frame's line instead, never a button that
+does nothing. The other speakers take all the height the
 sidebar has left and are its one scroll box.
 An offline speaker is greyed with `--u-muted`, never with opacity, so its
 name keeps 4.5:1.

@@ -210,8 +210,9 @@ export function openSpeakers(route = 'list', opts = {}) {
     if (box) {
       const prev = state.settingsBox;
       // Lock-step, as the classic Settings dropdown: the page's speaker is the
-      // one you control (speakerPickedInTab).
-      if (typeof deps.speakerPicked === 'function') deps.speakerPicked(box);
+      // one you control (speakerPickedInTab), unless the caller only shows
+      // another one's page (keepCurrent: the sidebar's way to an update).
+      if (!opts.keepCurrent && typeof deps.speakerPicked === 'function') deps.speakerPicked(box);
       else state.settingsBox = box;
       // The same reset the Settings picker's own change does: the previous
       // speaker's reconnect loop must not run on against the new one, from
