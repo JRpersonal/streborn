@@ -9,7 +9,8 @@ import { t } from '../../i18n/index.js';
 import { nowKeyTag, nowKeyTitle } from '../../presetrows.js';
 import { localIsAuxSocket } from '../../sourceinputs.js';
 import { spotifySongText } from '../../spotifynowplaying.js';
-import { boxSongText } from '../../boxsong.js';
+import { boxSongParts } from '../../boxsong.js';
+import { nativeServiceLabel } from '../../nativeservice.js';
 import { refusalFor, refusalHTML } from '../../spotifyrefused.js';
 import { installRefusalSupport } from '../../spotifyrefusedsupport.js';
 import { state } from '../../state.js';
@@ -433,14 +434,16 @@ export function renderNowPlayingBar() {
     }
     coverLink = spotifyCoverLink(about);
   } else if (state.nowBoxSong && !optimistic) {
-    // The speaker's own Pandora client names the song in its own answer,
-    // under the station ("Shuffle"), the way the phone remote shows it
-    // (discussion #2374, boxsong.js). Not during the app's own play the
-    // speaker has not confirmed yet: the song is the one it replaces.
-    // Pandora's Shuffle is a play mode, not a station, so it gets the song
-    // alone, never "Station: Shuffle" (#2374).
-    const boxSong = boxSongText(state.nowBoxSong);
-    displayName = (name && !state.nowBoxSong.shuffle) ? `${t('status.stationLabel')}: "${name}" · ${boxSong}` : boxSong;
+    // The speaker's own Pandora client names the song in its own answer
+    // (discussion #2374, boxsong.js). It leads, with artist and album; the
+    // station and the service stand muted behind it, as on the phone page
+    // (#3067). Not during the app's own play the speaker has not confirmed
+    // yet: the song is the one it replaces.
+    const parts = boxSongParts(state.nowBoxSong, name);
+    const lead = [parts.track, parts.by].filter(Boolean).join(' · ');
+    const from = [parts.station, t('status.viaService', { service: nativeServiceLabel(src) })].filter(Boolean).join(' · ');
+    displayName = `${lead} · ${from}`;
+    songLineHTML = `${escapeHtml(lead)} · <span class="now-from">${escapeHtml(from)}</span>`;
   } else if (proxiedRadioPlaying(loc) && state.nowTitle) {
     // The same predicate as the title poller above, and it has to be the same
     // one: fixing only the poll would fetch a title that this line then refused

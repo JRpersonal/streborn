@@ -528,6 +528,7 @@
   "status.openSong": "Abrir a música no Spotify",
   "status.openPodcast": "Abrir o podcast no Spotify",
   "status.stationLabel": "Estação",
+  "status.viaService": "via {{service}}",
   "status.titleSwap": "Artista e título estão trocados nesta estação",
   "queue.trackOf": "Faixa {{n}} de {{total}}",
   "battery.label": "Bateria",

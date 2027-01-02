@@ -738,6 +738,11 @@ export async function playStation(s, options = {}) {
     // one from an earlier preset play happened to be alive (#1190). The loop is
     // self-guarded, so the retry passes calling it again are no-ops.
     state.nowTitle = '';
+    // What the speaker's own service named belongs to the source before this
+    // station, and the next status answer is a second away.
+    state.nowBoxSong = null;
+    state.nowBoxSpotify = null;
+    state.nowServiceArt = [];
     scheduleLiveBitrate();
     scheduleLiveTitle();
     state.nowUUID = cur.stationuuid || '';

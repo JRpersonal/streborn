@@ -500,6 +500,7 @@
   "status.openSong": "Şarkıyı Spotify'da aç",
   "status.openPodcast": "Podcast'i Spotify'da aç",
   "status.stationLabel": "İstasyon",
+  "status.viaService": "{{service}} üzerinden",
   "status.titleSwap": "Bu istasyonda sanatçı ve şarkı adı yer değiştirmiş",
   "queue.trackOf": "{{total}} parçadan {{n}}. parça",
   "battery.label": "Pil",

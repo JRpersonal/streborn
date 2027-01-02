@@ -44,11 +44,16 @@ export function isPandoraShuffle(xml) {
   return tag(xml, 'itemName').toLowerCase() === 'shuffle';
 }
 
-// boxSongText is the song as the now-playing line prints it: "Artist - Title",
-// the way a station's song and a Spotify song read there, and the album after
-// it where the speaker names one, as the Bose app shows it (#2374).
-export function boxSongText(song) {
-  if (!song || !song.track) return '';
-  const text = song.artist ? `${song.artist} - ${song.track}` : song.track;
-  return song.album ? `${text} · ${song.album}` : text;
+// boxSongParts are the pieces the now-playing line prints for such a song, the
+// track first (#3067): { track, by, station }. by is "Artist · Album", either
+// one alone, or ''. station is the station it comes from, '' for Shuffle,
+// which is none (#2374). null without a song. The phone page has the same rule
+// (pandoraSong in internal/webui/assets/index.html).
+export function boxSongParts(song, station) {
+  if (!song || !song.track) return null;
+  return {
+    track: song.track,
+    by: [song.artist, song.album].filter(Boolean).join(' · '),
+    station: song.shuffle ? '' : String(station || '').trim(),
+  };
 }

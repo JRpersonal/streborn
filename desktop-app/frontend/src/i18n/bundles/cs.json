@@ -528,6 +528,7 @@
   "status.openSong": "Otevřít skladbu ve Spotify",
   "status.openPodcast": "Otevřít podcast ve Spotify",
   "status.stationLabel": "Stanice",
+  "status.viaService": "přes {{service}}",
   "status.titleSwap": "Interpret a název jsou u této stanice prohozené",
   "queue.trackOf": "Skladba {{n}} z {{total}}",
   "battery.label": "Baterie",

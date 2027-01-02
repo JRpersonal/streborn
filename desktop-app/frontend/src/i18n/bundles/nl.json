@@ -500,6 +500,7 @@
   "status.openSong": "Nummer openen in Spotify",
   "status.openPodcast": "Podcast openen in Spotify",
   "status.stationLabel": "Zender",
+  "status.viaService": "via {{service}}",
   "status.titleSwap": "Artiest en titel staan bij deze zender verkeerd om",
   "queue.trackOf": "Nummer {{n}} van {{total}}",
   "battery.label": "Batterij",

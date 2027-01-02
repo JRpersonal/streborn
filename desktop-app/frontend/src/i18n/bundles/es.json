@@ -500,6 +500,7 @@
   "status.openSong": "Abrir la canción en Spotify",
   "status.openPodcast": "Abrir el pódcast en Spotify",
   "status.stationLabel": "Emisora",
+  "status.viaService": "a través de {{service}}",
   "status.titleSwap": "En esta emisora, el artista y el título aparecen al revés",
   "queue.trackOf": "Pista {{n}} de {{total}}",
   "battery.label": "Batería",

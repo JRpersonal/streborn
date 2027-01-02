@@ -528,6 +528,7 @@
   "status.openSong": "Åpne låten i Spotify",
   "status.openPodcast": "Åpne podkasten i Spotify",
   "status.stationLabel": "Stasjon",
+  "status.viaService": "via {{service}}",
   "status.titleSwap": "Artist og tittel er byttet om for denne stasjonen",
   "queue.trackOf": "Spor {{n}} av {{total}}",
   "battery.label": "Batteri",

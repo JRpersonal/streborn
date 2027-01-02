@@ -148,14 +148,13 @@ func TestTheSpeakersOwnPandoraClientNamesTheSong(t *testing.T) {
 // And the page reads it for Pandora, with the same guard.
 func TestThePhonePageReadsTheSongFromTheSpeakersOwnPandoraClient(t *testing.T) {
 	page := readIndexHTML(t)
-	if !strings.Contains(page, "upSrc === 'SPOTIFY' || upSrc === 'PANDORA'") {
+	if !strings.Contains(page, "const pan = upSrc === 'PANDORA' ? pandoraSong(t, name) : null;") {
 		t.Fatal("the page no longer reads the song for the speaker's own Pandora client (#2374)")
 	}
-	if !strings.Contains(page, "const repeatsStation = upSrc === 'PANDORA'") {
-		t.Error("the Pandora branch lost its guard against a <track> that repeats the station")
-	}
-	if !strings.Contains(page, "const bal = upSrc === 'PANDORA' ? decodeEntities((t.match(/<album>") {
-		t.Error("the Pandora branch no longer adds the album the Bose app shows (#2374)")
+	// What pandoraSong reads is tested in boxsong.test.js, and how the card
+	// shows it in phone-now-playing.spec.mjs (#3067).
+	if !strings.Contains(page, "track: pan.track, by: pan.by, from: { list: pan.station, service: NATIVE_SERVICES.PANDORA }") {
+		t.Error("the Pandora song is no longer the title with its station under it (#3067)")
 	}
 }
 
