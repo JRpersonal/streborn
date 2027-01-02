@@ -763,7 +763,10 @@ the phone page): a double press of key n plays slot
 6+n (`cmd/agent/doublepress.go`), and tap-then-hold saves what played onto it
 (`cmd/agent/tapholdsave.go`). Holding a key is read from the firmware's key
 trace and saved by the agent (`cmd/agent/holdsave.go`). An item that already
-sits on another key comes over and the two keys swap; nothing is deleted.
+sits on another key comes over and the two keys swap; nothing is deleted. A
+station the speaker plays by itself is stored by the firmware, which asks the
+agent first: a station on another key is refused there, and the confirmed hold
+then swaps the keys (`cmd/agent/holdswap.go`).
 
 ### 3b. Spotify Connect preset recall
 

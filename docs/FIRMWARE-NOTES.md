@@ -994,6 +994,7 @@ the panel goes back to BoseApp.
 | Key + busy dots | a physical preset key is still down 1.8 s after the press (before the firmware's own hold reaction at 2.0 s on the Portable); replaced in place by the outcome below | `KEY N`, `Saving…` | until the outcome, at most 6 s |
 | Key + check | a held key stored what plays (`cmd/agent/holdsave.go` for STR's own stream, `holdstore.go` for the speaker's own store gesture) | `SAVED N`, the item's name | 2.5 s |
 | Key + check | the app or the phone page put something new on a key (per-slot PUT, queue save, native save, preset move) | `SAVED N`, `From STR app` | 2 s |
+| Key + check | a held key took over what sat on another key, which got what the held key had | `SAVED N`, `Old one now on M` or `Key M now empty` | 3 s |
 | Key + equals | a save was refused because the item is on another key (#836) | `ON KEY M`, `Already saved` | 3 s |
 | Key n, any of the above | the same about a second-row slot, key n pressed twice: named 11, 22 … 66, the symbol shows the key to press | `KEY 11`, `SAVED 11`, `ON 22`, `22 now empty`; while it starts `11: station name` | as above |
 | Key + X | a held key could not be saved (STR has no preset form for what plays) | `NOT SAVED`, `Source not supported` | 3 s |
@@ -1289,6 +1290,14 @@ key, any slot without the native radio form): one `invalid SourceID` plus one
 listed. It is the account copy failing, not the key. The reconcile matches a
 sweep's refusals to its UPnP-form writes by count and only treats the rest as
 a real refusal (`cmd/agent/presetwriteverify.go`, field bundles 2026-10-26).
+
+The same holds for a radio store STR refuses: the speaker's list has the playing
+item on the held key all the same, with the address of the key it was started
+from, and keeps it (Portable: still there 40 s later; SoundTouch 10 alike,
+2027-01-02). It keeps an item on one key only: when the station was started from
+its own key, that key is gone from the list. STR writes both keys back 5 s after
+the refusal while the station still plays (`cmd/agent/heldkeyrestore.go`),
+otherwise the reconcile does it.
 
 The answer goes through the firmware's preset parser (`GetPresetsCB`), so
 it must be ONE `<preset id="N">` element in the dialect of the preset list.

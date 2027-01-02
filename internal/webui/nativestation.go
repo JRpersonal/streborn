@@ -195,6 +195,14 @@ func unwrapRawStreamProxy(raw string) string {
 	return raw
 }
 
+// NativeLocationsNameSameStation reports whether two native radio locations
+// carry the same station name. An unreadable one counts as the same.
+func NativeLocationsNameSameStation(a, b string) bool {
+	x, okX := DecodeNativeStation(a)
+	y, okY := DecodeNativeStation(b)
+	return !okX || !okY || x.Name == y.Name
+}
+
 // NativeLocationIsOwnSlotProxy reports whether a native radio location the
 // speaker holds in slot describes THAT slot's own stream proxy, the form STR
 // writes. A slot the speaker stored itself (its hold-to-store gesture keeps

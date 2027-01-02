@@ -1839,6 +1839,10 @@ func (a *agent) buildBoxLink() error {
 	// snapshot reads memory only; the save and the play go through the app's
 	// paths.
 	wsHandler.snapshotFn = webuiSrv.SnapshotPlaying
+	// A held key whose station, played by the speaker itself, sits on another
+	// key swaps with that one (holdswap.go).
+	holdSave.swapHeld = webuiSrv.SwapHeldKeys
+	holdSave.restoreKeys = speakerKeyRestorer(a.flags.boxHost, store, webuiSrv.RewriteSpeakerKey)
 	holdSave.tapHold = tapHoldWiring{
 		save:    webuiSrv.SaveSnapshot,
 		play:    wsHandler.playTapHoldSlot,

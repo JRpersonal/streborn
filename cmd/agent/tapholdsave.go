@@ -39,8 +39,8 @@
 //
 // Row 1 stays as it was: STR's hold-to-save never runs for this hold, and the
 // firmware's own hold-to-store (it would store key n's own station on key n)
-// is refused at marge for that key (tapHoldClaims, holdstore.go): refusing is
-// loss-free, the firmware keeps its key as it was.
+// is refused at marge for that key (tapHoldClaims, holdstore.go). The
+// speaker's own list takes the item all the same (heldkeyrestore.go).
 //
 // A key combination (1 and volume down, holdsave.go comboKey) is never this
 // gesture. Inside a zone or stereo pair one press can arrive as two frames,

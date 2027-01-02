@@ -51,6 +51,9 @@ type heldLive struct {
 	// queueSaved tells the server a playing folder was kept on slot, so the
 	// key lights up as playing (webui.Server.NoteQueueSavedSlot, #1217).
 	queueSaved func(slot int)
+	// movedTo names the key that now holds what was started from the key a
+	// location names, 0 when it has not moved (webui.Server.PlayingKeyAfterMoves).
+	movedTo func(location string) int
 }
 
 // heldWebui is the running web server, stored once main has created it.
@@ -83,6 +86,12 @@ func heldLiveFrom(srv *atomic.Pointer[webui.Server]) heldLive {
 				s.NoteQueueSavedSlot(slot)
 			}
 		},
+		movedTo: func(location string) int {
+			if s := srv.Load(); s != nil {
+				return s.PlayingKeyAfterMoves(location)
+			}
+			return 0
+		},
 	}
 }
 
@@ -110,6 +119,9 @@ func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logge
 				logger.Info("hold-to-store: the speaker's own store on a key tapped just before is refused, the key keeps its preset",
 					"slot", item.Slot, "source", item.Source, "name", item.ItemName, "why", refused.Error())
 				return "", refused
+			}
+			if hs.swapHandled(item, at) {
+				return "", errHeldAlreadyHere
 			}
 		}
 		if err != nil {
@@ -156,7 +168,7 @@ func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logge
 		return candidate.Name, nil
 	}
 	// The display tells the user how the hold went (displaynotices.go).
-	return func(item marge.HeldItem) error {
+	answer := func(item marge.HeldItem) error {
 		at, judged := time.Now(), true
 		// Any store of the firmware's own on a key says the press on it was
 		// a hold, so it is no press on a dead key (deadkey.go). STR's own
@@ -172,11 +184,10 @@ func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logge
 		// A hold that follows a tap of the same key saves onto the key's
 		// second row (tapholdsave.go). The firmware's own store would put
 		// the key's own station (the tap started it) back on the key: it is
-		// refused, which leaves the firmware's key as it was, and the
-		// display shows the row-2 outcome instead.
+		// refused, and the display shows the row-2 outcome instead.
 		// A hold of the group main speaker's remote press reached this
 		// speaker too (groupoverride.go): the firmware's store on it is
-		// refused, which leaves the key as it was.
+		// refused.
 		if hs := heldGestureSaver.Load(); hs != nil && hs.masterOverridesStore(item.Slot) {
 			return errMainSpeakerOverrides
 		}
@@ -186,7 +197,18 @@ func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logge
 			return errTapHoldRowTwo
 		}
 		name, err := keep(item, at, judged)
+		if hs := heldGestureSaver.Load(); hs != nil && !ownKeyStore(item.Slot) && hs.noteDuplicate(item, err) {
+			return err
+		}
 		noticeHeldStore(item, name, err)
+		return err
+	}
+	return func(item marge.HeldItem) error {
+		err := answer(item)
+		// Whatever refused it, the speaker has the item on the key now.
+		if hs := heldGestureSaver.Load(); hs != nil && err != nil && !ownKeyStore(item.Slot) {
+			hs.restoreRefusedKey(item)
+		}
 		return err
 	}
 }
@@ -200,11 +222,10 @@ func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logge
 // store), the ad-hoc raw proxy an app play routes through (the origin is
 // inside it), or a plain origin URL. The artwork is unwound the same way.
 //
-// A station already on ANOTHER key is refused, the rule the app's save path
-// enforces (#836): the desktop app's own hold-to-save fires on the same key
-// press and answers "already on key N", and the speaker must not quietly do
-// what the app just declined. Refusing is loss-free; the firmware keeps the
-// key as it was.
+// A station already on ANOTHER key is refused here (#836): STR's store keeps
+// the key as it was, and the speaker's own list gets it back shortly after
+// (heldkeyrestore.go). When the store turns out to be a person's hold, the two
+// keys swap right after (holdswap.go).
 //
 // A media-server folder STR plays as a queue is a UPnP push to the speaker,
 // so the item names one track. The folder is what the user hears, so the
@@ -234,6 +255,8 @@ func heldPresetCandidate(store *presets.Store, live heldLive, item marge.HeldIte
 	if !ok {
 		return presets.Preset{}, false, fmt.Errorf("%w: unreadable station descriptor", errNotKeepable)
 	}
+	// certain: what plays is known to be the candidate. A hold swaps only then.
+	certain := true
 	name := st.Name
 	if name == "" {
 		name = item.ItemName
@@ -241,6 +264,19 @@ func heldPresetCandidate(store *presets.Store, live heldLive, item marge.HeldIte
 	switch {
 	case st.ProxySlot > 0:
 		src, have := store.Get(st.ProxySlot)
+		named := have && (st.Name == "" || st.Name == strings.TrimSpace(src.Name))
+		if moved := movedKey(live, item.Location, st.ProxySlot); moved > 0 {
+			// What plays is named by the key it was started from, and that key
+			// may hold another station since a swap or a move. A descriptor with
+			// that key's own name is the key itself (a sync, STR's write).
+			if p, ok := store.Get(moved); ok && !named && st.Name == strings.TrimSpace(p.Name) {
+				if moved == item.Slot {
+					return presets.Preset{}, false, errHeldAlreadyHere
+				}
+				return presets.Preset{}, false, duplicateOf(store, p, item.Slot)
+			}
+			named = false
+		}
 		if !have || src.StreamURL == "" && src.URI == "" && len(src.Items) == 0 {
 			return presets.Preset{}, false, fmt.Errorf("%w: the descriptor points at key %d's proxy, and the store has no station on that key",
 				errNotKeepable, st.ProxySlot)
@@ -252,6 +288,7 @@ func heldPresetCandidate(store *presets.Store, live heldLive, item marge.HeldIte
 		// homepage, queue items ride along), only the slot changes.
 		candidate = src
 		candidate.Slot = item.Slot
+		certain = named
 	case st.OriginStreamURL != "":
 		// The descriptor carries the ONE picture the display was given; the
 		// app saves the station's whole candidate chain. Use the chain STR
@@ -291,7 +328,9 @@ func heldPresetCandidate(store *presets.Store, live heldLive, item marge.HeldIte
 			continue
 		}
 		if sameKeyItem(candidate, other) {
-			return presets.Preset{}, false, alreadyOnKey(store, other)
+			dup := duplicateOf(store, other, item.Slot)
+			dup.swap = dup.swap && certain
+			return presets.Preset{}, false, dup
 		}
 	}
 	if cur, have := store.Get(item.Slot); have && samePresetContent(cur, candidate) {
@@ -308,7 +347,7 @@ func heldPresetCandidate(store *presets.Store, live heldLive, item marge.HeldIte
 // The rules are the station rules: a re-statement of what the key already
 // holds is no write (the boot-time sync PUTs every slot, and the speaker's own
 // name must not undo a rename made in the app), and a station already on
-// another key is refused (#836).
+// another key is refused (#836) and swapped over by a hold (holdswap.go).
 func heldNativeCandidate(store *presets.Store, item marge.HeldItem) (presets.Preset, bool, error) {
 	native := presets.NativeItem{
 		Source:        item.Source,
@@ -324,7 +363,7 @@ func heldNativeCandidate(store *presets.Store, item marge.HeldItem) (presets.Pre
 	}
 	for _, other := range store.All() {
 		if other.Slot != item.Slot && other.IsNative() && presets.SameNativeItem(other.Native, candidate.Native) {
-			return presets.Preset{}, false, alreadyOnKey(store, other)
+			return presets.Preset{}, false, duplicateOf(store, other, item.Slot)
 		}
 	}
 	if cur, have := store.Get(item.Slot); have && cur.IsNative() && presets.SameNativeItem(cur.Native, candidate.Native) {
@@ -351,6 +390,27 @@ func folderOnOtherKey(store *presets.Store, q presets.Preset, slot int) (presets
 		}
 	}
 	return hit, found
+}
+
+// movedKey is live.movedTo for a location started from key from, 0 when what
+// plays is still there.
+func movedKey(live heldLive, location string, from int) int {
+	if live.movedTo == nil {
+		return 0
+	}
+	if n := live.movedTo(location); n != from {
+		return n
+	}
+	return 0
+}
+
+// duplicateOf is alreadyOnKey for an item a hold of key slot may bring over. A
+// key that holds the item as well has nothing to gain from a swap.
+func duplicateOf(store *presets.Store, held presets.Preset, slot int) *alreadyOnKeyError {
+	e := alreadyOnKey(store, held)
+	cur, have := store.Get(slot)
+	e.held, e.swap = held, !have || !sameKeyItem(cur, held)
+	return e
 }
 
 // alreadyOnKey is the refusal of an item that sits on the key held.

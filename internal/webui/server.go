@@ -703,6 +703,8 @@ type Server struct {
 	// UPnP stream that the box refuses to activate on its own. nil until wired
 	// by cmd/agent, and nil on the desktop side, where "" keeps the UPnP form.
 	nativePresetLocator func(name, streamURL, art string) string
+	// addPresetNativeFn replaces boxcli.AddPresetNative in tests.
+	addPresetNativeFn func(ctx context.Context, host string, slot int, name, location string) error
 
 	// now_playing micro-cache. The Bose firmware app (:8090) on BCO
 	// speakers cannot sustain a high request rate, so /api/status caches

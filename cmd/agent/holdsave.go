@@ -62,6 +62,7 @@ import (
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxlog"
+	"github.com/JRpersonal/streborn/internal/marge"
 	"github.com/JRpersonal/streborn/internal/oled"
 	"github.com/JRpersonal/streborn/internal/webui"
 )
@@ -168,6 +169,10 @@ type holdPress struct {
 	// line and was refused as the hold of the tap at downByTap (keyDownBy).
 	downBy    time.Time
 	downByTap time.Time
+	// decided: confirmAndSave is through with the press; native: the hold was
+	// good and the speaker plays a source of its own; dupTaken: its refused
+	// duplicate store was taken up (holdswap.go).
+	decided, native, dupTaken bool
 	// stamp is the ring's own time on the press line (boxlog.KeyEvent.Stamp).
 	stamp string
 }
@@ -222,8 +227,18 @@ type holdSaver struct {
 	// overtakenBy names the stop or switch-off that came after t
 	// (presetWsHandler.overtakenBy), "" for none. nil: never.
 	overtakenBy func(t time.Time) string
+	// swapHeld swaps a held key with the one its station sits on
+	// (webui.Server.SwapHeldKeys, holdswap.go). nil: such a hold stays refused.
+	swapHeld swapHeldFunc
+	// restoreKeys writes back the speaker's keys that the refused store of
+	// item left wrong and names them (heldkeyrestore.go). nil: left to the
+	// reconcile.
+	restoreKeys func(item marge.HeldItem) []int
 
 	mu sync.Mutex
+	// restoredSlot and restoredAt are the newest such look.
+	restoredSlot int
+	restoredAt   time.Time
 	// tap is the newest selection frame a person caused (tapholdsave.go).
 	tap   tapMark
 	press holdPress
@@ -256,6 +271,9 @@ type holdSaver struct {
 	// hold gesture that reached the marge keeper (NoteFirmwareStore).
 	fwStoreSlot int
 	fwStoreAt   time.Time
+	// dup is the newest refused store no hold has claimed yet, swapped the
+	// newest one that became a swap (holdswap.go).
+	dup, swapped heldSwap
 }
 
 func newHoldSaver(logger *slog.Logger, save holdSaveFunc) *holdSaver {
@@ -576,6 +594,7 @@ func (h *holdSaver) checkUnpaired(p holdPress) {
 	if cur.seq == p.seq && cur.screen {
 		h.screen.Cancel(p.slot, "no hold verdict")
 	}
+	h.unansweredDuplicate(p)
 	verdict, afterPressMs, ageMs := "none", int64(0), int64(-1)
 	if !verdictAt.IsZero() {
 		verdict = "tap"
@@ -783,6 +802,9 @@ func (h *holdSaver) confirmAndSave(p holdPress, holdAt time.Time) {
 	if !veto.IsZero() && !veto.Before(from) {
 		h.logger.Info("hold-to-save: not saving, the speaker activated a key or read the press as a tap",
 			"slot", p.slot, "vetoAfterPressMs", veto.Sub(p.at).Milliseconds())
+		if h.duplicateStays(p) {
+			return
+		}
 		h.endHeldScreen(p.slot, "not saving")
 		return
 	}
@@ -799,12 +821,33 @@ func (h *holdSaver) confirmAndSave(p holdPress, holdAt time.Time) {
 	ctx, cancel := context.WithTimeout(context.Background(), holdSaveBudget)
 	defer cancel()
 	saved, err := h.save(ctx, p.slot)
+	switch {
+	case errors.Is(err, webui.ErrHoldNotUPnP):
+		// The speaker stores it itself, unless it sits on another key.
+		if d, ok := h.takeDuplicate(p, true); ok {
+			saved, err = h.swapDuplicate(ctx, p, d)
+		}
+	case err != nil:
+		if h.duplicateStays(p) {
+			h.logger.Warn("hold-to-save: the save failed", "slot", p.slot, "err", err)
+			return
+		}
+	}
+	h.reportSave(p, holdAt, saved, err)
+}
+
+// reportSave puts the outcome of a confirmed hold into the log and on the
+// display.
+func (h *holdSaver) reportSave(p holdPress, holdAt time.Time, saved webui.HoldSaved, err error) {
 	var refusal *webui.HoldSaveError
 	switch {
 	case errors.Is(err, webui.ErrHoldNotUPnP):
 		// The speaker's own hold-to-store covers it (holdstore.go).
 		h.logger.Info("hold-to-save: nothing to do, the speaker plays a source of its own and stores it itself",
 			"slot", p.slot, "detail", err.Error())
+		if name, again := h.heldAgain(p); again {
+			h.notify(oled.SavedByKey(p.slot, name))
+		}
 	case errors.Is(err, webui.ErrHoldUnknownStream):
 		h.logger.Info("hold-to-save: not saved, the speaker plays a stream STR did not start or no longer knows",
 			"slot", p.slot)

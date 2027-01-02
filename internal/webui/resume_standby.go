@@ -864,10 +864,13 @@ func (s *Server) zoneJustChanged() (bool, time.Duration) {
 }
 
 // GroupFollower exposes the zone half of zonePushWouldFightGroup to the
-// preset reconcile (cmd/agent): true when the speaker's own zone says it
+// preset writes (the reconcile in cmd/agent, RewriteSpeakerKey): true when the speaker's own zone says it
 // follows a group, or is in one and cannot tell which role it has. An
 // unreadable zone answers false, so the standalone majority keeps writing.
 func (s *Server) GroupFollower() (bool, string) {
+	if s.groupFollowerFn != nil {
+		return s.groupFollowerFn()
+	}
 	return s.zonePushWouldFightGroup()
 }
 

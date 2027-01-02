@@ -43,3 +43,31 @@ func TestMovedFrom(t *testing.T) {
 		t.Error("key 6 holds a station of its own")
 	}
 }
+
+// A swap with an empty key is a move; one between two full keys is not.
+func TestMovedFromAfterASwap(t *testing.T) {
+	s, err := Load(filepath.Join(t.TempDir(), "presets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSlot(Preset{Slot: 1, Type: "radio", Name: "Rock", StreamURL: "http://radio.example/rock"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SwapSlots(3, 1); err != nil {
+		t.Fatal(err)
+	}
+	if p, ok := s.MovedFrom(1); !ok || p.Slot != 3 {
+		t.Fatalf("MovedFrom(1) = %+v, %v; want key 3", p, ok)
+	}
+	if err := s.SetSlot(Preset{Slot: 1, Type: "radio", Name: "Jazz", StreamURL: "http://radio.example/jazz"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SwapSlots(3, 1); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []int{1, 3} {
+		if p, ok := s.MovedFrom(key); ok {
+			t.Fatalf("MovedFrom(%d) = %+v, want nothing", key, p)
+		}
+	}
+}
