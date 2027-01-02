@@ -722,6 +722,15 @@ sidebar has left and are its one scroll box.
 An offline speaker is greyed with `--u-muted`, never with opacity, so its
 name keeps 4.5:1.
 
+A speaker's name never breaks inside a word, wherever it is shown: the shared
+`.name-fit` (`style.css`, `nameFitHTML` in `utils.js` inside a line of text)
+wraps between words and ends a word wider than its place in "…", with the whole
+name as tooltip. In the sidebar the crown stays beside the name and the Wi-Fi
+symbols form one column; only for a single word that does not fit beside it the
+symbol gives way (`placeWifi` in `shell2/mount.js`): to the end of the state
+line, to the free room where a main speaker has no "-", or below the name. A
+name cut there stays on one line and keeps its short last word ("Hall… 2").
+
 Targets at least 40 px high (`--u-target`), the system UI font (`--u-font`).
 Contrast, keyboard focus, screen reader names and enlarged text are
 acceptance criteria for every phase.

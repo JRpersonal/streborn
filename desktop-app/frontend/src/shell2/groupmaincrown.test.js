@@ -122,7 +122,7 @@ describe('main speaker star in the sidebar (#2357)', () => {
     const html = sidebarHTML(m);
     expect(html.match(/data-kind="groupMain"/g)).toHaveLength(1);
     const li = html.split('<li ').find((x) => x.includes(`data-host="${W.host}"`));
-    expect(li).toMatch(/<span class="ui2-spk-text"[^>]*>Wave<\/span><span class="ui2-spk-main" data-kind="groupMain" role="img" aria-label="Main speaker of a fixed group with Kitchen, Garage" title="Main speaker of a fixed group with Kitchen, Garage" data-tap-tip><svg class="glyph"/);
+    expect(li).toMatch(/<span class="ui2-spk-text name-fit name-fit--2"[^>]*>Wave<\/span><span class="ui2-spk-main" data-kind="groupMain" role="img" aria-label="Main speaker of a fixed group with Kitchen, Garage" title="Main speaker of a fixed group with Kitchen, Garage" data-tap-tip><svg class="glyph"/);
     expect(li).toContain(CROWN_ICON);
     expect(li).not.toMatch(/&#9733;|★/);
     expect(speakerRowLabel(rowOf(m, W))).toContain('Main speaker of a fixed group with Kitchen, Garage');

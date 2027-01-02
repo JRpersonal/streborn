@@ -418,6 +418,9 @@ describe('sidebar speaker markup', () => {
     expect(sidebarSignature(fixed)).not.toBe(sidebarSignature(temp));
     expect(sidebarHTML(fixed)).toContain(`<li class="ui2-spk-fixed">${LOCK_ICON} ${en['ui2.speakers.groups.pillFixed']}</li>`);
     expect(sidebarHTML(temp)).not.toContain('ui2-spk-fixed');
+    // A short last word is marked: it stays readable when the rest is cut.
+    const two = sidebarHTML(sidebarModel([{ ...M, friendlyName: 'Hall <b> 2' }], { currentBox: M }));
+    expect(two).toContain('<span class="name-head">Hall &lt;b&gt;</span><span class="name-tail"> 2</span>');
     // Every model field sidebarHTML reads is in the signature.
     const base = sidebarSignature(temp);
     for (const [k, v] of [['grouped', false], ['groupSize', 9], ['pairAlone', true], ['connectOpen', true], ['emptyPhase', 'none'], ['allOffline', true]]) {
@@ -499,7 +502,7 @@ describe('playing rows and the group as one (discussion #2296)', () => {
     expect(row).toContain(`aria-label="${PLAYING_WORD}" title="${PLAYING_WORD}"`);
     expect(row).toContain('<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5">');
     // The mark sits in the name, after the words; no pill, no word on screen.
-    expect(row).toMatch(/<span class="ui2-spk-text" title="Hall">Hall<\/span><span class="ui2-spk-playing"/);
+    expect(row).toMatch(/<span class="ui2-spk-text name-fit name-fit--2" title="Hall">Hall<\/span><span class="ui2-spk-playing"/);
     expect(row).not.toContain('u-pill');
     expect(row).not.toContain('ui2-room-badges');
     expect(row).toContain(`aria-label="Hall, ${PLAYING_WORD}"`);

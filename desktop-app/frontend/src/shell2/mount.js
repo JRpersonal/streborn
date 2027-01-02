@@ -1733,9 +1733,38 @@ function fitSpeakerLists(lists) {
 }
 
 function fitRows(lists) {
+  placeWifi(lists);
   lists.querySelectorAll(SPK_LISTS).forEach(endOnRow);
   alignRowTransport(lists);
   alignRowChips(lists);
+}
+
+// placeWifi: a name wraps between its words, never inside one. Where a word does
+// not fit beside the Wi-Fi symbol, the symbol gives way: to the state line of
+// the row, to the free room of a main speaker's missing "-", or below the name,
+// as long as the name then shows whole and takes one line. A word that fits
+// nowhere leaves the symbol where it is and the name on one line with "…".
+const WIFI_PLACES = ['wifi-edge', 'wifi-down'];
+function placeWifi(lists) {
+  const names = [...lists.querySelectorAll('.ui2-spk-row .ui2-spk-text')];
+  const cut = (text) => text.scrollWidth > text.clientWidth;
+  for (const text of names) {
+    text.classList.remove('is-short');
+    text.closest('.ui2-spk-row').classList.remove(...WIFI_PLACES);
+  }
+  for (const text of names.filter(cut)) {
+    const li = text.closest('.ui2-spk-row');
+    const height = li.offsetHeight;
+    const places = li.classList.contains('has-state') ? ['wifi-down', 'wifi-edge'] : WIFI_PLACES;
+    const fits = !!li.querySelector('.ui2-spk-wifi') && places.some((place) => {
+      li.classList.add(place);
+      const lines = text.offsetHeight / (parseFloat(getComputedStyle(text).lineHeight) || 20);
+      if (!cut(text) && (li.offsetHeight <= height || lines < 1.5)) return true;
+      li.classList.remove(place);
+      return false;
+    });
+    if (!fits) text.classList.add('is-short');
+  }
 }
 
 // fitSupport puts the three Support STR buttons side by side (.is-compact)

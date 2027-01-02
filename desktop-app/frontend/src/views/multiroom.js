@@ -10,7 +10,7 @@ import { CROWN_ICON, LOCK_ICON } from '../glyphs.js';
 import { mainMarkHTML, permanentBadgeHTML } from '../groupmarks.js';
 import { speakerIconHTML } from '../speakericon.js';
 import { up } from '../boxes.js';
-import { $, escapeHtml, escapeAttr, getBoxLabel, balanceLabel, groupFollowerNames, STEREO_ICON, GROUP_ICON } from '../utils.js';
+import { $, nameFitHTML, escapeHtml, escapeAttr, getBoxLabel, balanceLabel, groupFollowerNames, STEREO_ICON, GROUP_ICON } from '../utils.js';
 import { t, getLocale } from '../i18n/index.js';
 import { clearConsoleHint, consoleHintDue, isConsoleBox, noteConsoleForm, noteConsoleGroup } from '../consolehint.js';
 import { FormZone, RunSavedGroup, SetSavedGroupAutostart, DissolveZone, ForgetPermanentGroup, RemoveGroupMember, DissolveStereoPair, PushStereoPairNameToBox, WakeBox, BrowserOpenURL, readBoxBalance, GetGroupKeys, SaveGroupKeys, GetWebhooks, GetKeyActions } from '../api.js';
@@ -377,11 +377,11 @@ export function renderMultiroom(fetchLive) {
         ` title="${escapeAttr(t('multiroom.removeMemberTip', { name }))}"` +
         ` aria-label="${escapeAttr(t('multiroom.removeMemberTip', { name }))}">&times;</button>`
       : '';
-    const chips = (g.masterBox ? `<span class="zone-frame-chip">${masterMark}${escapeHtml(label)}</span>` : '') +
+    const chips = (g.masterBox ? `<span class="zone-frame-chip">${masterMark}${nameFitHTML(label)}</span>` : '') +
       g.members.filter(m => m.box).map(m =>
-        `<span class="zone-frame-chip">${escapeHtml(unitLabel(m.box))}${memberX(m.box.host || m.ip, unitLabel(m.box))}</span>`).join('') +
+        `<span class="zone-frame-chip">${nameFitHTML(unitLabel(m.box))}${memberX(m.box.host || m.ip, unitLabel(m.box))}</span>`).join('') +
       g.members.filter(m => !m.box).map(m =>
-        `<span class="zone-frame-chip">${escapeHtml(m.name || m.ip)}${memberX(m.ip, m.name || m.ip)}</span>`).join('');
+        `<span class="zone-frame-chip">${nameFitHTML(m.name || m.ip)}${memberX(m.ip, m.name || m.ip)}</span>`).join('');
     return `<div class="box-group box-group-stored">` + xBtn +
       `<span class="box-group-label" title="${escapeAttr(t('speaker.groupLabelTitle', { name: label }))}">${GROUP_ICON} ${escapeHtml(label)}</span>` +
       chips + `<span class="zone-frame-note">${escapeHtml(t('multiroom.storedPermanentNote', { master: label }))}</span></div>`;
@@ -431,9 +431,9 @@ export function renderMultiroom(fetchLive) {
             const k = stereoPairKey(memberPair) || memberPair.id || b.host;
             if (pairChipsDone.has(k)) return '';
             pairChipsDone.add(k);
-            return `<span class="zone-frame-chip zone-frame-chip-pair" title="${escapeAttr(t('speaker.stereoPairTitle'))}">${STEREO_ICON} ${escapeHtml(unitLabel(b))}</span>`;
+            return `<span class="zone-frame-chip zone-frame-chip-pair" title="${escapeAttr(t('speaker.stereoPairTitle'))}">${STEREO_ICON} ${nameFitHTML(unitLabel(b))}</span>`;
           }
-          return `<span class="zone-frame-chip">${mark}${escapeHtml(zoneLabel(b))}</span>`;
+          return `<span class="zone-frame-chip">${mark}${nameFitHTML(zoneLabel(b))}</span>`;
         }).join('') + (permanent ? notJoinedChips(((state.zoneLive || {})[masterBox.deviceID] || {}).notJoined, strBoxes) : '');
         // A dismiss control per frame: the honest place to take THIS group apart,
         // where the user is looking at it, instead of the one shared Ungroup
@@ -542,7 +542,7 @@ export function renderMultiroom(fetchLive) {
         const offAttrs = offline ? ` aria-disabled="true" title="${escapeAttr(offlineWhy)}"` : '';
         return `<div class="zone-card${isMaster ? ' master' : ''}${selected ? ' selected' : ''}${outdated ? ' outdated' : ''}${offline ? ' offline' : ''}${pairCard ? ' pair' : ''}" data-id="${escapeAttr(b.deviceID)}"${pairCard ? ` data-unit-name="${escapeAttr(unitLabel(b))}"` : ''} role="button" tabindex="0"${offAttrs}>
             <span class="zone-card-tick">${selected ? '&#10003;' : (isMaster ? CROWN_ICON : '')}</span>
-            <div class="zone-card-name">${speakerIconHTML(pairCard ? pairModels(b) : b.model)}${escapeHtml(pairCard ? unitLabel(b) : zoneLabel(b))} ${model}</div>
+            <div class="zone-card-name">${speakerIconHTML(pairCard ? pairModels(b) : b.model)}${nameFitHTML(pairCard ? unitLabel(b) : zoneLabel(b))} ${model}</div>
             <small class="zone-card-host">${escapeHtml(b.host)}</small>
             ${liveLine(b)}
             <div class="zone-card-foot">${foot}${upd}</div>
@@ -1646,7 +1646,7 @@ function notJoinedChips(list, boxes) {
     const name = box ? unitLabel(box) : (m.name || m.ip || '');
     if (!name) return '';
     const tip = t('multiroom.notJoinedTip', { name });
-    return `<span class="zone-frame-chip zone-chip-out" title="${escapeAttr(tip)}">${escapeHtml(name)}` +
+    return `<span class="zone-frame-chip zone-chip-out" title="${escapeAttr(tip)}">${nameFitHTML(name)}` +
       ` <span class="zone-chip-out-note">${escapeHtml(t('multiroom.notJoined'))}</span></span>`;
   }).join('');
 }

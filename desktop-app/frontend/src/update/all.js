@@ -20,6 +20,7 @@ import { clearUpdateRunning, setUpdateRunning } from '../updaterunning.js';
 import {
   $,
   confirmWarn,
+  escapeAttr,
   escapeHtml,
   formatRemaining,
   getBoxLabel,
@@ -266,7 +267,7 @@ async function runUpdateAllBoxes(onStart, opts) {
     row.dataset.host = b.host;
     row.innerHTML = `
       <div class="ua-row-head">
-        <span class="ua-name">${escapeHtml(getBoxLabel(b))}</span>
+        <span class="ua-name name-fit" title="${escapeAttr(getBoxLabel(b))}">${escapeHtml(getBoxLabel(b))}</span>
         <span class="ua-model">${escapeHtml(b.model || '')}</span>
         <span class="ua-status" data-role="phase">${escapeHtml(t('updateAll.phase.queued'))}</span>
       </div>

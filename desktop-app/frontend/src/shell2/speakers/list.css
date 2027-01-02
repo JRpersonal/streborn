@@ -50,7 +50,7 @@ html.ui2 #view-speakers .spl-text {
   gap: 2px;
   min-width: 0;
 }
-html.ui2 #view-speakers .spl-name { font-size: var(--u-fs-md-plus); font-weight: var(--u-fw-semibold); overflow-wrap: anywhere; }
+html.ui2 #view-speakers .spl-name { font-size: var(--u-fs-md-plus); font-weight: var(--u-fw-semibold); }
 html.ui2 #view-speakers .spl-meta,
 html.ui2 #view-speakers .spl-now {
   color: var(--u-muted);

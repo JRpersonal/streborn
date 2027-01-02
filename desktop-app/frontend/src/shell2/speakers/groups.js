@@ -199,7 +199,7 @@ function cardHTML({ kind, key, pairKey, title, pills, members, note }) {
   const id = `ui2GrpCard-${kind}-${key}`;
   return `<article class="u-card ui2-grp-card" data-kind="${kind}" data-key="${escapeAttr(key)}"`
     + `${pairKey ? ` data-pair-key="${escapeAttr(pairKey)}"` : ''} aria-labelledby="${escapeAttr(id)}">`
-    + `<div class="ui2-grp-card-head"><h4 class="ui2-grp-card-title" id="${escapeAttr(id)}">${escapeHtml(title)}</h4>`
+    + `<div class="ui2-grp-card-head"><h4 class="ui2-grp-card-title name-fit" id="${escapeAttr(id)}" title="${escapeAttr(title)}">${escapeHtml(title)}</h4>`
     + `<span class="ui2-grp-pills">${pills}</span></div>`
     + `<ul class="ui2-grp-members">${members}</ul>`
     + (note ? `<p class="ui2-grp-note">${escapeHtml(note)}</p>` : '')

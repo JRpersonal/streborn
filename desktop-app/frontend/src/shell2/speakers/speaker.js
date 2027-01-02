@@ -286,7 +286,7 @@ export function speakerFrameHTML(tab = SPEAKER_TABS[0], offered = SPEAKER_TABS) 
     + ` aria-labelledby="${tabId(k)}" tabindex="0"${k === on ? '' : ' hidden'}>${lead(k)}</div>`).join('');
   return '<div class="sps-head">'
     + '<div class="sps-head-text">'
-    + '<h3 class="sps-name" id="ui2SpkPageName"></h3>'
+    + '<h3 class="sps-name name-fit" id="ui2SpkPageName"></h3>'
     + '<p class="sps-meta" id="ui2SpkPageMeta"></p>'
     + '<p class="sps-state" id="ui2SpkPageState" hidden></p>'
     + '<p class="sps-half" id="ui2SpkPageHalf" hidden></p>'
@@ -674,7 +674,7 @@ export function renderSpeakerPage(root, ctx = {}) {
   const stateLine = root.querySelector('#ui2SpkPageState');
   const none = root.querySelector('#ui2SpkPageNone');
   const tabs = root.querySelector('#ui2SpkTabs');
-  if (name) { name.textContent = head ? head.name : ''; name.hidden = !head; }
+  if (name) { name.textContent = head ? head.name : ''; name.title = name.textContent; name.hidden = !head; }
   if (meta) { meta.textContent = head ? head.meta : ''; meta.hidden = !head || !head.meta; }
   if (stateLine) {
     const box = ctx.box;
