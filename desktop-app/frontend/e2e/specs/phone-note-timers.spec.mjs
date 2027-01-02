@@ -50,12 +50,14 @@ const place = (page) => page.evaluate(() => {
 // The name field of the editor has the focus; 250 ms after it lost it, the page
 // goes back to where it was before the keyboard. pause picks the key after that.
 async function moveKey(page, to, pause = 0) {
+  await page.clock.install();
   await page.route('**/api/box/preset-*', (r) => r.fulfill({ json: { ...KEYS[0], slot: to } }));
   await page.locator('#presets .preset[data-slot="1"] .ren').click();
   await page.locator('#presets .renmove').click();
-  if (pause) await page.waitForTimeout(pause);
+  if (pause) await page.clock.runFor(pause);
   await page.locator(`#presets .mvgrid button[data-to="${to}"]`).click();
   await expect(page.locator('#holdNote')).toBeVisible();
+  await page.clock.runFor(500); // past the moment the page goes back
 }
 
 for (const phoneRow2 of [false, true]) {
@@ -71,11 +73,9 @@ for (const phoneRow2 of [false, true]) {
       test(`the result of a ${what} is on the screen`, async ({ phone: { page } }) => {
         if (size) await page.evaluate((c) => { document.documentElement.classList.add(c); window.dispatchEvent(new Event('resize')); }, size);
         await moveKey(page, to, pause);
-        await page.waitForTimeout(500); // the keys are read again after it
         const at = await place(page);
         expect(at.top).toBeGreaterThanOrEqual(0);
         expect(at.bottom).toBeGreaterThanOrEqual(0);
-        if (process.env.NOTE_SHOT) await page.screenshot({ path: `${process.env.NOTE_SHOT}/note-${phoneRow2}-${to}-${pause}${size}.png` });
       });
     }
   });
@@ -86,7 +86,6 @@ test.describe('a tall window', () => {
   test('a result that is on the screen already does not move the page', async ({ phone: { page } }) => {
     await page.evaluate(() => window.scrollTo(0, 40));
     await moveKey(page, 2);
-    await page.waitForTimeout(400);
     const at = await place(page);
     expect(at.bottom).toBeGreaterThanOrEqual(0);
     expect(at.y).toBe(40);
