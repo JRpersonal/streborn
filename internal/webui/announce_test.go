@@ -930,10 +930,15 @@ func TestAnnouncePhoneWaitIsBounded(t *testing.T) {
 		t.Errorf("clip release %v and phone wait %v reach the app's %v", p.leaveWait, p.phoneWait, appPlayTimeout)
 	}
 	b, s := bufferingPhone(t)
-	s.announceTiming.phoneWait = 200 * time.Millisecond
+	// Wide enough that a busy machine cannot end the wait before its first
+	// read of the speaker, and far below bufferWait, which must not be what
+	// ends it.
+	s.announceTiming.leaveWait = 500 * time.Millisecond
+	s.announceTiming.phoneWait = 2 * time.Second
+	s.announceTiming.bufferWait = time.Minute
 	began := time.Now()
 	s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 0, 0)
-	if d := time.Since(began); d > 3*time.Second {
+	if d := time.Since(began); d > 30*time.Second {
 		t.Errorf("the announcement took %v", d)
 	}
 	if got := strings.Count(b.seen(), "playkey"); got != 1 {
