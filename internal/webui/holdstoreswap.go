@@ -63,12 +63,16 @@ func (s *Server) SwapHeldKeys(ctx context.Context, slot int, held presets.Preset
 
 // RewriteSpeakerKey writes the station STR's store has on key slot onto the
 // speaker again, after the speaker put the refused item (source, location) on
-// it, and reports whether it did. Only while the speaker still plays that item:
-// into a standby the write would wake it, and another source could be
-// interrupted. For the same reason only in the native radio form. Any other key
-// is left to the reconcile.
+// it, and reports whether it sent the write; the speaker's list is not read
+// back. Not on a group follower: its firmware refuses the write while the CLI
+// answers OK. Only while the speaker still plays that item: into a standby the
+// write would wake it, and another source could be interrupted. For the same
+// reason only in the native radio form. Any other key is left to the reconcile.
 func (s *Server) RewriteSpeakerKey(slot int, source, location string) bool {
 	if s.presets == nil {
+		return false
+	}
+	if follower, _ := s.GroupFollower(); follower {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

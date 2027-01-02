@@ -142,6 +142,25 @@ func TestRewriteSpeakerKey(t *testing.T) {
 	}
 }
 
+// A follower's firmware refuses the write and the CLI still says OK.
+func TestRewriteSpeakerKeyLeavesAGroupFollowerAlone(t *testing.T) {
+	item := OrionStationLocation(boxurl.StreamSlot(1), "Jazz", "")
+	for _, follower := range []bool{true, false} {
+		s := newHoldTestServer(t, "", "")
+		s.groupFollowerFn = func() (bool, string) { return follower, "" }
+		if err := s.presets.SetSlot(presets.Preset{Slot: 3, Name: "Rock", Type: "radio", StreamURL: "http://radio.example/rock"}); err != nil {
+			t.Fatal(err)
+		}
+		s.boxNowReadFn = scriptNowPlaying(swapRadio, "PLAY_STATE", item)
+		s.nativePresetLocator = func(name, _, _ string) string { return name }
+		wrote := false
+		s.addPresetNativeFn = func(context.Context, string, int, string, string) error { wrote = true; return nil }
+		if did := s.RewriteSpeakerKey(3, swapRadio, item); did == follower || wrote == follower {
+			t.Errorf("follower %v: reported %v, wrote %v", follower, did, wrote)
+		}
+	}
+}
+
 func TestRewriteSpeakerKeyWritesTheNewestSave(t *testing.T) {
 	item := OrionStationLocation(boxurl.StreamSlot(1), "Jazz", "")
 	s := newHoldTestServer(t, "", "")
