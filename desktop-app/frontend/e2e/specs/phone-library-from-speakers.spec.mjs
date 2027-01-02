@@ -77,14 +77,18 @@ for (const layout of ['classic', 'unset']) {
       // Without scroll anchoring, like WebKit.
       await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' });
       await openSpeakers(page);
+      let answer;
       await page.route('**/api/library/browse*', async (route) => {
-        await new Promise((done) => setTimeout(done, 400));
+        await new Promise((done) => { answer = done; });
         return json(route, FOLDERS);
       });
       for (let i = 0; i < 2; i++) {
+        answer = null;
         await page.locator('#tabSpeakers').click();
         await opener(page).click();
+        await expect.poll(() => !!answer).toBe(true);
         await expect(page.locator('#browseList .station')).toHaveCount(0);
+        answer();
         await expect(page.locator('#browseList .station')).toHaveCount(30);
         await belowHeader(page);
       }
@@ -159,16 +163,15 @@ test.describe('a server the Find tab does not list', () => {
     let reads = 0;
     await page.route('**/api/library/servers', async (route) => {
       reads++;
-      if (reads === 2) await held;
-      return json(route, [LISTED, OTHER]);
+      if (reads !== 2) return json(route, [LISTED, OTHER]);
+      await held;
+      return json(route, [LISTED, OTHER, { udn: 'uuid:demo-nas-4', name: 'Third server' }]);
     });
     await opener(page).click();
     await page.locator('#browseSrv button', { hasText: OTHER.name }).click();
     await expect(page.locator('#browseList .station')).toHaveCount(30);
-    const late = page.waitForResponse('**/api/library/servers');
     release();
-    await late;
-    await page.waitForTimeout(300);
+    await expect(page.locator('#browseSrv button')).toHaveCount(3);
     expect(reads).toBe(2);
     await expect(page.locator('#browsePath')).toHaveText(OTHER.name);
     expect(asked.map((q) => q.get('udn'))).toEqual([OTHER.udn]);
