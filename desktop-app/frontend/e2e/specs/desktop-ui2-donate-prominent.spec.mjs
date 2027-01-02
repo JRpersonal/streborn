@@ -219,8 +219,8 @@ async function expectOnButton(page, root) {
       grown: btn.height - without,
     };
   });
-  expect(m.size).toBeGreaterThanOrEqual(31.5);
-  expect(m.inset).toBeGreaterThanOrEqual(0.5);
+  expect(m.size).toBeGreaterThanOrEqual(29.5);
+  expect(m.inset).toBeGreaterThanOrEqual(1.5);
   expect(m.gap).toBeGreaterThanOrEqual(3);
   expect(m.grown).toBeLessThan(0.5);
 }

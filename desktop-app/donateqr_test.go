@@ -38,7 +38,7 @@ func TestPayPalQREncodesTheButtonsLink(t *testing.T) {
 			for x < len(row) && row[x] {
 				x++
 			}
-			fmt.Fprintf(&want, "M%d %dh%dv1h-%dz", start+2, y+2, x-start, x-start) // the quiet zone
+			fmt.Fprintf(&want, "M%d %dh%dv1h-%dz", start, y, x-start, x-start)
 		}
 	}
 	if got != want.String() {

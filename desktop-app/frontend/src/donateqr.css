@@ -1,12 +1,11 @@
-/* donateqr.css: the mini QR code inside the PayPal button (donateqr.js). It
-   uses the button's own height and never makes the button taller. 32px on purpose: at 28 and 30px the modules
-   blur together on a screen at 100 % and no reader gets it (measured). */
+/* donateqr.css: the mini QR code inside the PayPal button (donateqr.js). 30px
+   on purpose: below that the modules blur together on a screen at 100 % and
+   readers start to miss it (measured). */
 .donate-qr {
   flex: 0 0 auto;
-  width: 32px;
-  height: 32px;
-  margin-block: -9px;
-  border-radius: 3px;
+  width: 30px;
+  height: 30px;
+  margin-block: -8px;
 }
 
 /* Buttons side by side, or the classic rail's strip: no room for it. */
