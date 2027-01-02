@@ -21,11 +21,11 @@ import (
 func TestPhoneFindStreamSourceFold(t *testing.T) {
 	pb := strings.Index(indexHTML, `id="panelBrowse"`)
 	fold := strings.Index(indexHTML, `<details class="ssfold" id="streamSourceDetails">`)
-	summary := strings.Index(indexHTML, `<summary id="streamSourceSummary">SiriusXM (server in your network)</summary>`)
+	summary := strings.Index(indexHTML, `<summary><span id="streamSourceSummary">SiriusXM (server in your network)</span>`)
 	fav := strings.Index(indexHTML, `id="favCard"`)
 	more := strings.Index(indexHTML, `id="panelMore"`)
 	setup := strings.Index(indexHTML, `<details class="ssfold" id="streamSourceSetupDetails">`)
-	setupSummary := strings.Index(indexHTML, `<summary id="streamSourceSetupSummary">SiriusXM (server in your network)</summary>`)
+	setupSummary := strings.Index(indexHTML, `<summary><span id="streamSourceSetupSummary">SiriusXM (server in your network)</span>`)
 	if pb < 0 || fold < 0 || summary < 0 || fav < 0 || more < 0 || setup < 0 || setupSummary < 0 {
 		t.Fatal("cannot find the Find tab, its stream source fold, or the setup fold on More")
 	}

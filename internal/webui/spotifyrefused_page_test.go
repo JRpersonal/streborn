@@ -82,7 +82,7 @@ func TestPhoneSpotifyRefusedSaysWhyAndTheTest(t *testing.T) {
 	for _, want := range []string{
 		"function spFreePlan(info)",
 		"free: spFreePlan(info)",
-		"sum.textContent = T.spRefusedMore;",
+		"sum.innerHTML = foldHead(T.spRefusedMore);",
 		"el.getAttribute('data-sig') === sig",
 		`<div class="sp-refused" id="spRefused" role="status" hidden></div>`,
 	} {

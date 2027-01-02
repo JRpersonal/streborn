@@ -187,11 +187,18 @@ header #devName { min-width:0; hyphens:auto; -webkit-hyphens:auto; }
   html.a11y-scale-l header .devwrap, html.a11y-scale-xl header .devwrap { order:9; flex:1 0 100%; margin-left:0; display:flex; justify-content:center; }
 }
 header .dev .chev, header .dev .spk, header .dev .cnt { flex:none; display:none; }
-/* The one arrow for "opens and closes", on the speaker card, the share button
-   and a run of alarm days. Drawn: the text arrow came out as a dot of a few
+/* The one arrow for "opens and closes", on the speaker card, the share button,
+   a run of alarm days and every fold (<details>). Drawn: the text arrow came out as a dot of a few
    pixels on an iPhone and was taken for dirt (discussion #2796). */
 .chev-ic { flex:none; width:20px; height:20px; vertical-align:middle; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
 .chev-ic.up { transform:rotate(180deg); }
+/* The head of every fold: the whole row takes the tap, its text at the start
+   and the arrow at the end, pointing down while closed and up while open. */
+summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; cursor:pointer; list-style:none; }
+summary::-webkit-details-marker { display:none; }
+summary > span { min-width:0; overflow-wrap:break-word; }
+summary > .chev-ic { transition:transform .15s; }
+details[open] > summary > .chev-ic { transform:rotate(180deg); }
 /* The speaker with sound waves means "plays right now", as in the desktop
    app's speaker list: green while it plays, gone otherwise. In the accent
    colour on a speaker in standby it read as an error (#2796). It stands before
@@ -267,7 +274,7 @@ button.mlib-open { flex:1; min-width:0; min-height:44px; display:flex; align-ite
 .sp-refused { margin:8px 0 0; padding:6px 10px; border-left:3px solid #d97706; font-size:13px; line-height:1.4; }
 /* The why and the decisive test, folded under the notice until asked for. */
 .sp-refused details { margin-top:4px; }
-.sp-refused summary, .key-note summary { cursor:pointer; color:var(--muted); padding:6px 0; }
+.sp-refused summary, .key-note summary { color:var(--muted); }
 .key-note summary { font-size:13px; }
 .key-note details p { margin:4px 0 0; font-size:13px; line-height:1.4; }
 .sp-refused details p { margin:4px 0 0; }
@@ -882,7 +889,7 @@ button.btn.glockbtn[aria-pressed="true"] { border-color:var(--ctl-edge); color:v
 .member .mslide .mval { flex:none; }
 /* The folded per-speaker list under the group volume on the Play tab. */
 .grpeach { margin-top:10px; border-top:1px solid var(--line); }
-.grpeach > summary { cursor:pointer; padding:12px 2px; font-size:14px; color:var(--muted); }
+.grpeach > summary { padding:0 2px; font-size:14px; color:var(--muted); }
 .grpeach[open] > summary { color:var(--fg); }
 .grpeach .member:first-child { border-top:0; padding-top:2px; }
 /* The stream source folds (docs/STREAM-SOURCE.md): a SiriusXM server in the
@@ -890,11 +897,10 @@ button.btn.glockbtn[aria-pressed="true"] { border-color:var(--ctl-edge); color:v
    the station list once an address is saved; the server address is set in a
    collapsed fold on the More tab, because the phone page has no Music
    services view. */
-.ssfold > summary { cursor:pointer; padding:2px 0; font-weight:600; font-size:15px; color:var(--fg); list-style:none; display:flex; align-items:center; gap:8px; }
-.ssfold > summary::-webkit-details-marker { display:none; }
-.ssfold > summary::before { content:"\25B8"; color:var(--muted); font-size:12px; flex:none; }
-.ssfold[open] > summary::before { content:"\25BE"; }
-.ssfold .sx-form { margin:12px 0 0; }
+/* A card that is one fold: its head reaches to the card's edges. */
+.ssfold > summary { margin:-12px; padding:8px 12px; min-height:48px; font-weight:600; font-size:16px; line-height:1.2; color:var(--fg); }
+.ssfold[open] > summary { margin-bottom:0; }
+.ssfold > summary:focus-visible { outline-offset:-2px; border-radius:10px; }
 .ssfold .sx-form label { display:block; margin:0 0 6px; }
 .ssfold .sx-form input[type=text] { width:100%; min-height:44px; padding:10px 12px; background:var(--card); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-family:inherit; font-size:15px; }
 .ssfold .sx-form input[type=text]::placeholder { color:var(--ph); opacity:1; }
@@ -1285,7 +1291,9 @@ html.ss-off #recentList .ss-thumb, html.ss-off #recentList .rec-spsearch { displ
 #ssNowNote:empty { display:none; }
 .ss-note { color:var(--muted); font-size:13px; margin:6px 0 0; }
 .ss-howto { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin:8px 0; }
-.ss-howto summary { cursor:pointer; font-weight:600; }
+details.ss-howto { padding-top:0; }
+details.ss-howto:not([open]) { padding-bottom:0; }
+.ss-howto summary { font-weight:600; }
 .ss-howto-body { display:flex; gap:12px; align-items:center; margin-top:6px; }
 .ss-howto--empty .ss-howto-body { margin-top:0; }
 .ss-howto-body p { margin:0 0 6px; font-size:14px; line-height:1.45; }
@@ -1748,7 +1756,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
      renderGrpEach and hidden unless this speaker is in a group that is not a
      stereo pair (a pair's two halves are one speaker to its owner). -->
 <details class="grpeach" id="grpEach" hidden>
-<summary id="grpEachHead">Volume per speaker</summary>
+<summary><span id="grpEachHead">Volume per speaker</span><svg class="chev-ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg></summary>
 <div id="grpEachList"></div>
 </details>
 </div>
@@ -1906,7 +1914,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
      server's stations while open. -->
 <div class="card" id="streamSourceCard" hidden>
 <details class="ssfold" id="streamSourceDetails">
-<summary id="streamSourceSummary">SiriusXM (server in your network)</summary>
+<summary><span id="streamSourceSummary">SiriusXM (server in your network)</span><svg class="chev-ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg></summary>
 <div id="streamSourceList"></div>
 </details>
 </div>
@@ -2146,7 +2154,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
      removing the address hides the fold again. -->
 <div class="card" id="streamSourceSetupCard">
 <details class="ssfold" id="streamSourceSetupDetails">
-<summary id="streamSourceSetupSummary">SiriusXM (server in your network)</summary>
+<summary><span id="streamSourceSetupSummary">SiriusXM (server in your network)</span><svg class="chev-ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg></summary>
 <div class="sx-form">
 <label class="sum" for="streamSourceURL" id="lblStreamSourceURL">Stream server address</label>
 <input type="text" id="streamSourceURL" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" inputmode="url" placeholder="http://192.0.2.10:8765">
@@ -14697,13 +14705,16 @@ function renderSpRefused(onStrSpotify, slot) {
   }
   el.appendChild(spRefusedMore(ref));
 }
+// foldHead fills a fold's head: its text and the one arrow for opens and closes.
+var CHEV_ICON = '<svg class="chev-ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+function foldHead(text) { return '<span>' + escapeHtml(text) + '</span>' + CHEV_ICON; }
 // spRefusedMore is the fold under the notice, and under a free account's key:
 // why, what to try, and the Spotify support step. idPrefix as in
 // spSupportBlock.
 function spRefusedMore(ref, idPrefix) {
   var more = document.createElement('details');
   var sum = document.createElement('summary');
-  sum.textContent = T.spRefusedMore;
+  sum.innerHTML = foldHead(T.spRefusedMore);
   more.appendChild(sum);
   spRefusedHelp(ref).forEach(function (line) {
     var hp = document.createElement('p');
@@ -14811,7 +14822,7 @@ function ssRemoteArt(label) {
 function ssHowtoHTML(open) {
   var body = '<div class="ss-howto-body">' + ssRemoteArt(T.ssRemoteAlt) + '<div><p>' + ssArtText(T.ssHowto) + '</p><p class="ss-howto-old">' + ssArtText(T.ssHowtoOld) + '</p></div></div>';
   return open ? '<div class="ss-howto ss-howto--empty">' + body + '</div>'
-    : '<details class="ss-howto" id="ssHowto"><summary>' + escapeHtml(T.ssHowtoTitle) + '</summary>' + body + '</details>';
+    : '<details class="ss-howto" id="ssHowto"><summary>' + foldHead(T.ssHowtoTitle) + '</summary>' + body + '</details>';
 }
 async function loadSavedSongs() {
   var r = await api('/api/saved-songs');
