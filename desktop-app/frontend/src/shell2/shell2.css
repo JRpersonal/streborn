@@ -329,6 +329,11 @@ html.ui2 .u-card--empty { border-style: dashed; color: var(--u-muted); }
 html.ui2 .u-card--offline { border-color: var(--u-muted); }
 html.ui2 .u-card--error { border-color: var(--u-danger); }
 
+/* A confirmation (saved, added, done) in the classic markup: the shell's green,
+   the size of the text around it, the same as on the phone page (.msg.ok,
+   #1587). Failures keep --signal-red, work in progress stays muted. */
+html.ui2 :is(.setup-ok, .share-status, .keyshare-line.is-ok, .sticker-status.is-ok, .ua-row.ua-done .ua-status) { color: var(--u-ok); }
+
 /* Popover: a dialog next to its trigger, scrolling when it is taller than the
    room it has. */
 html.ui2 .u-pop-anchor { position: relative; }
@@ -773,6 +778,7 @@ html.ui2 .ui2-spk-locknote {
   font-size: var(--u-fs-xs);
 }
 html.ui2 .ui2-spk-locknote p { flex: 1 1 100%; margin: 0; overflow-wrap: anywhere; }
+html.ui2 .ui2-spk-locknote[data-tone="ok"] { color: var(--u-ok); }
 html.ui2 .ui2-spk-locknote[data-tone="error"] { color: var(--u-danger); }
 html.ui2 .ui2-spk-list {
   display: flex;
@@ -2383,6 +2389,7 @@ html.ui2 #view-spotify .ms-service > .sp2 { margin: 0; }
 html.ui2 #view-spotify .ms-server .btn,
 html.ui2 #view-spotify .ms-server input { min-height: var(--u-target); }
 html.ui2 #view-spotify .ms-server .ms-server-msg { color: var(--u-text); font-size: var(--u-fs-md); }
+html.ui2 #view-spotify .ms-server .ms-server-msg[data-kind="ok"] { color: var(--u-ok); }
 html.ui2 #view-spotify .ms-server .ms-server-msg[data-kind="error"] { color: var(--u-danger); }
 html.ui2 #view-spotify .ms-server :focus-visible { outline: var(--u-focus-ring); outline-offset: var(--u-focus-offset); }
 html.ui2 #view-spotify .ms-fold > summary::before { border-left-color: var(--u-muted); }

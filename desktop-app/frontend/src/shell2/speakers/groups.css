@@ -67,7 +67,7 @@ html.ui2 #view-multiroom[data-ui2-route="groups"] .ui2-grp-status {
   font-size: var(--u-fs-md);
 }
 html.ui2 #view-multiroom[data-ui2-route="groups"] .ui2-grp-status[hidden] { display: none; }
-html.ui2 #view-multiroom[data-ui2-route="groups"] .ui2-grp-status.is-ok { border-inline-start-color: var(--u-ok); }
+html.ui2 #view-multiroom[data-ui2-route="groups"] .ui2-grp-status.is-ok { border-inline-start-color: var(--u-ok); color: var(--u-ok); }
 html.ui2 #view-multiroom[data-ui2-route="groups"] .ui2-grp-status.is-warn { border-inline-start-color: var(--u-warn); }
 
 /* Cards: one per pair or group, and the two editors. */

@@ -91,7 +91,7 @@ func TestPhoneFindScopeStringsInEveryLocale(t *testing.T) {
 // search. The library hits now come right after the station hits, before
 // the favourites.
 func TestPhoneFindLibraryHitsSitAboveTheFavourites(t *testing.T) {
-	msg := strings.Index(indexHTML, `<div class="msg" id="searchMsg"></div>`)
+	msg := strings.Index(indexHTML, `<div class="msg" id="searchMsg" role="status"></div>`)
 	lib := strings.Index(indexHTML, `<div class="label sec" id="lblLibSec"`)
 	libMsg := strings.Index(indexHTML, `<div class="msg" id="libMsg" hidden></div>`)
 	fav := strings.Index(indexHTML, `<div class="fav-head" id="favHead"`)

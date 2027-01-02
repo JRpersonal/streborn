@@ -164,7 +164,7 @@ html.ui2 #ui2KeyEditor .kae-result {
   font-size: var(--u-fs-md);
   line-height: 1.45;
 }
-html.ui2 #ui2KeyEditor .kae-result--ok { border-inline-start-color: var(--u-ok); }
+html.ui2 #ui2KeyEditor .kae-result--ok { border-inline-start-color: var(--u-ok); color: var(--u-ok); }
 html.ui2 #ui2KeyEditor .kae-result--warn { border-inline-start-color: var(--u-warn); }
 html.ui2 #ui2KeyEditor .kae-result--error { border-inline-start-color: var(--u-danger); color: var(--u-danger); }
 html.ui2 #ui2KeyEditor .kae-result-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
