@@ -146,7 +146,7 @@ header.has-upd, html.ui2 header.has-upd { flex-wrap:wrap; }
 /* The speaker name is the page's identity (one saved app per speaker), so it
    reads as a headline: bright, semi-bold, and it WRAPS instead of getting cut
    off - multi-word room names were ellipsized before. */
-header .devwrap { margin-left:auto; position:relative; min-width:0; }
+header .devwrap { margin-inline-start:auto; position:relative; min-width:0; }
 header .batt { display:inline-flex; align-items:center; gap:4px; font-size:13px; font-weight:600; color:var(--accent); white-space:nowrap; }
 header .batt[hidden] { display:none; }
 /* A Portable about to run out. The battery stands on a line of its own, in the
@@ -169,7 +169,7 @@ header .batt[hidden] { display:none; }
   header .batt { order:1; flex:none; -webkit-margin-start:10px; margin-inline-start:10px; }
 }
 .battline { margin-top:8px; }
-header .dev { min-width:0; min-height:44px; font-size:15px; font-weight:600; color:var(--fg); text-align:right; overflow-wrap:break-word; line-height:1.25; background:none; border:0; padding:4px 2px; font-family:inherit; cursor:default; display:flex; align-items:center; gap:5px; }
+header .dev { min-width:0; min-height:44px; font-size:15px; font-weight:600; color:var(--fg); text-align:end; overflow-wrap:break-word; line-height:1.25; background:none; border:0; padding:4px 2px; font-family:inherit; cursor:default; display:flex; align-items:center; gap:5px; }
 /* break-word, not anywhere: "anywhere" lets the name shrink to one letter per
    line once the header runs out of room, and on an iPhone at a larger text size
    "Wohnzimmer - ST10 - Stereo" stood as a column of single letters (#1336). The
@@ -183,8 +183,8 @@ header #devName { min-width:0; hyphens:auto; -webkit-hyphens:auto; }
 @media (max-width:599px) {
   html.a11y-scale-l header, html.a11y-scale-xl header { flex-wrap:wrap; row-gap:4px; }
   html.a11y-scale-l header .brand, html.a11y-scale-xl header .brand { display:block; }
-  html.a11y-scale-l header .pwr, html.a11y-scale-xl header .pwr { margin-left:auto; }
-  html.a11y-scale-l header .devwrap, html.a11y-scale-xl header .devwrap { order:9; flex:1 0 100%; margin-left:0; display:flex; justify-content:center; }
+  html.a11y-scale-l header .pwr, html.a11y-scale-xl header .pwr { margin-inline-start:auto; }
+  html.a11y-scale-l header .devwrap, html.a11y-scale-xl header .devwrap { order:9; flex:1 0 100%; margin-inline-start:0; display:flex; justify-content:center; }
 }
 header .dev .chev, header .dev .spk, header .dev .cnt { flex:none; display:none; }
 /* The one arrow for "opens and closes", on the speaker card, the share button,
@@ -228,7 +228,7 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
 /* Beta pill: a feature that works but is not yet confirmed everywhere (the
    Deezer card, #2039). Amber like the desktop app's .beta-pill; --beta has a
    value per theme so it stays readable on white and in high contrast. */
-.phone-beta-pill { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:6px; border:1px solid var(--beta); color:var(--beta); font-size:9px; font-weight:700; letter-spacing:.4px; vertical-align:middle; white-space:nowrap; cursor:help; }
+.phone-beta-pill { display:inline-block; margin-inline-start:6px; padding:1px 6px; border-radius:6px; border:1px solid var(--beta); color:var(--beta); font-size:9px; font-weight:700; letter-spacing:.4px; vertical-align:middle; white-space:nowrap; cursor:help; }
 .phone-beta-pill:empty { display:none; }
 .nowcard { padding:10px 16px; background:linear-gradient(180deg,var(--nowgrad1),var(--nowgrad2)); }
 /* The station or stream name in Now Playing is in the normal text colour, bold:
@@ -268,10 +268,10 @@ button.mlib-open { flex:1; min-width:0; min-height:44px; display:flex; align-ite
 .trackprog .tt { font-size:12px; color:var(--muted); min-width:34px; }
 .trackprog #trackTot { text-align:right; }
 /* The measured bitrate of a Spotify stream, at the end of the row (#2158). */
-.trackprog .tq { min-width:0; margin-left:auto; white-space:nowrap; }
+.trackprog .tq { min-width:0; margin-inline-start:auto; white-space:nowrap; }
 /* Spotify refuses this speaker's account on (STR) (#1671): short, under the
    now-playing line, while the speaker says so. */
-.sp-refused { margin:8px 0 0; padding:6px 10px; border-left:3px solid #d97706; font-size:13px; line-height:1.4; }
+.sp-refused { margin:8px 0 0; padding:6px 10px; border-inline-start:3px solid #d97706; font-size:13px; line-height:1.4; }
 /* The why and the decisive test, folded under the notice until asked for. */
 .sp-refused details { margin-top:4px; }
 .sp-refused summary, .key-note summary { color:var(--muted); }
@@ -338,7 +338,7 @@ button.mlib-open { flex:1; min-width:0; min-height:44px; display:flex; align-ite
 /* One switch per line on the display card; a label is inline by default. */
 label.dsopt { display:flex; align-items:center; gap:10px; margin:12px 0 0; }
 label.dsopt[hidden] { display:none; }
-#dsModeRow, #dsBriefRow { margin:10px 0 0 32px; }
+#dsModeRow, #dsBriefRow { margin:10px 0 0; margin-inline-start:32px; }
 button.btn, a.btn { display:flex; align-items:center; justify-content:center; min-height:44px; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:10px; font-size:14px; cursor:pointer; text-decoration:none; transition:background .15s,border-color .15s,color .15s; }
 button.btn[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:600; }
 button.btn.active, a.btn.active { border-color:var(--accent); color:var(--accent); }
@@ -353,7 +353,7 @@ button.btn.armed { border-color:var(--accent); color:var(--accent); font-weight:
 .peerrow .peer { flex:1; min-width:0; }
 .joinbtn, .leavebtn { flex:0 0 auto; width:46px; padding:0; font-size:22px; line-height:1; }
 .joinbtn { border-color:var(--accent); color:var(--accent); }
-.leavebtn { width:38px; color:var(--muted); margin-left:auto; }
+.leavebtn { width:38px; color:var(--muted); margin-inline-start:auto; }
 .btn.leavebtn { font-size:20px; }
 .joinbtn[disabled], .leavebtn[disabled] { opacity:.55; }
 /* The speaker is gone: its name goes to --muted, never the whole card to an
@@ -467,7 +467,7 @@ button.btn:active { background:var(--press); }
    tighter on every common phone width and leaves the heading its whole word. */
 @media (max-width:430px) {
   html:is(.a11y-scale-l, .a11y-scale-xl) .phead #lblPresets { margin-inline:2px !important; }
-  html:is(.a11y-scale-l, .a11y-scale-xl) .phtools { right:0; gap:0; }
+  html:is(.a11y-scale-l, .a11y-scale-xl) .phtools { inset-inline-end:0; gap:0; }
   html:is(.a11y-scale-l, .a11y-scale-xl) :is(.rowsw button, .kabtn) { min-width:36px; }
   html:is(.a11y-scale-l, .a11y-scale-xl) .rowsw button .seg { padding:0 3px; }
 }
@@ -512,7 +512,7 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
    paintPresetTools). One word that does not fit ends in dots, it never breaks
    in the middle and pushes the keys down. */
 .phead { position:relative; }
-.phead.tools #lblPresets { padding-right:var(--phtools, 120px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.phead.tools #lblPresets { padding-inline-end:var(--phtools, 120px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* The Raspberry Pi speaker (piSpeaker "true" on /api/agent/version) has no
    hardware keys and keeps no saved songs, so the phone remote shows no keys
    and no saved-songs controls: the heading, the grid, the row-2 hint, the
@@ -542,7 +542,7 @@ html.pi-no-keys #scopeGroup,
 html.pi-no-keys #scopePair,
 html.pi-no-keys #rememberCard,
 html.pi-no-keys #savedGroupsCard { display:none !important; }
-.phtools { position:absolute; right:12px; top:50%; transform:translateY(-50%); display:flex; align-items:center; gap:4px; }
+.phtools { position:absolute; inset-inline-end:12px; top:50%; transform:translateY(-50%); display:flex; align-items:center; gap:4px; }
 /* Only while the menu is open does the line lie over what follows (its list
    over the keys); closed, the Find link under it keeps its taps. */
 .phtools.ka-open { z-index:20; }
@@ -555,7 +555,7 @@ html.pi-no-keys #savedGroupsCard { display:none !important; }
 .kabtn[aria-expanded="true"] .seg, .kamenu.on .kabtn .seg { background:color-mix(in srgb, var(--accent) 18%, var(--card2)); border-color:var(--accent); }
 .kabtn:focus-visible { outline:none; }
 .kabtn:focus-visible .seg { outline:2px solid var(--accent); outline-offset:1px; }
-.kalist { position:absolute; right:0; top:100%; min-width:180px; max-width:calc(100vw - 24px); box-sizing:border-box; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,.35); }
+.kalist { position:absolute; inset-inline-end:0; top:100%; min-width:180px; max-width:calc(100vw - 24px); box-sizing:border-box; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,.35); }
 .kalist[hidden] { display:none; }
 .kaitem { display:flex; align-items:center; gap:10px; width:100%; min-height:44px; box-sizing:border-box; padding:8px 12px; margin:0; background:none; border:0; border-radius:8px; color:var(--fg); font:inherit; font-size:15px; text-align:start; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .kaitem[hidden] { display:none; }
@@ -567,30 +567,30 @@ html.pi-no-keys #savedGroupsCard { display:none !important; }
 .xfercard { margin-top:0; }
 /* Also the two pickers of the alarm editor. */
 .xfsel { display:block; width:100%; box-sizing:border-box; min-height:44px; margin:4px 0 10px; padding:8px 10px; font:inherit; font-size:15px; border-radius:8px; border:1px solid var(--ctl-edge); background:var(--card2); color:var(--fg); }
-.xfercard .xfwarn { margin:0 0 10px; padding:6px 10px; border-left:3px solid #d97706; font-size:13px; line-height:1.4; }
+.xfercard .xfwarn { margin:0 0 10px; padding:6px 10px; border-inline-start:3px solid #d97706; font-size:13px; line-height:1.4; }
 .xfercard .xfnote { margin:0 0 10px; font-size:13px; line-height:1.4; color:var(--muted); }
 .xfercard .xfto { display:block; font-size:13px; color:var(--muted); }
 .xfercard button.btn.xfgo { border-color:#d97706; font-weight:600; }
 .xfercard .xfmsg:empty { display:none; }
 .xfercard .xfmsg p { margin:0 0 8px; font-size:14px; line-height:1.4; overflow-wrap:anywhere; }
 .xfercard .xfmsg.ok p:first-child { color:var(--accent); font-weight:600; }
-.xfercard .xfmsg.warn, .xfercard .xfmsg.error { border-left:3px solid #d97706; padding-left:10px; }
+.xfercard .xfmsg.warn, .xfercard .xfmsg.error { border-inline-start:3px solid #d97706; padding-inline-start:10px; }
 .pickhead { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .pickhead { flex-wrap:wrap; margin-bottom:4px; }
 .pickhead > :first-child { flex:1 1 auto; min-width:0; margin:0; }
-.rowsw { display:inline-flex; flex:none; margin-left:auto; }
+.rowsw { display:inline-flex; flex:none; margin-inline-start:auto; }
 .rowsw button { position:relative; min-width:44px; height:44px; padding:0; margin:0; background:none; border:0; color:var(--muted); font:inherit; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; -webkit-tap-highlight-color:transparent; }
 .rowsw button .seg { display:block; flex:1; min-height:26px; line-height:24px; box-sizing:border-box; padding:0 10px; text-align:center; white-space:nowrap; border:1px solid var(--ctl-edge); background:var(--card2); }
 .rowsw button:first-child .seg { border-radius:8px 0 0 8px; }
-.rowsw button:last-child .seg { border-radius:0 8px 8px 0; border-left:0; }
+.rowsw button:last-child .seg { border-radius:0 8px 8px 0; border-inline-start:0; }
 .rowsw button[aria-pressed="true"] { color:var(--fg); }
 .rowsw button[aria-pressed="true"] .seg { background:color-mix(in srgb, var(--accent) 18%, var(--card2)); border-color:var(--accent); }
-.rowsw button:last-child[aria-pressed="true"] .seg { border-left:1px solid var(--accent); margin-left:-1px; }
+.rowsw button:last-child[aria-pressed="true"] .seg { border-inline-start:1px solid var(--accent); margin-inline-start:-1px; }
 .rowsw button:focus-visible { outline:none; }
 .rowsw button:focus-visible .seg { outline:2px solid var(--accent); outline-offset:1px; }
 /* A dot on a segment: the key that plays sits in the row not shown (filled),
    or the second row is new and still empty (a ring, until opened once). */
-.rowsw .rdot { position:absolute; top:3px; right:3px; width:8px; height:8px; border-radius:50%; background:var(--accent); border:2px solid var(--bg, var(--card)); box-sizing:content-box; }
+.rowsw .rdot { position:absolute; top:3px; inset-inline-end:3px; width:8px; height:8px; border-radius:50%; background:var(--accent); border:2px solid var(--bg, var(--card)); box-sizing:content-box; }
 .rowsw .rdot.new { background:var(--card2); box-shadow:inset 0 0 0 2px var(--accent); }
 /* The second row: the line above its keys says which press on the speaker
    plays them (plus a link to the Find tab while the row is empty), the line
@@ -615,7 +615,7 @@ html.pi-no-keys #savedGroupsCard { display:none !important; }
 .sgtop .btn, .sgfoot .btn { flex:none; }
 .sgfoot { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin-top:8px; }
 .sgfoot > :first-child { flex:1 1 12em; min-width:0; margin:0; }
-.sgask { display:flex; gap:10px; margin-left:auto; }
+.sgask { display:flex; gap:10px; margin-inline-start:auto; }
 /* The stereo pair card (#2796): two choices side by side, a name, and what the
    button is about to do. */
 .stpf { margin-top:12px; font-size:13px; color:var(--muted); }
@@ -672,7 +672,7 @@ html.ui2 header .dev.has-wifi .chev { grid-column:3; }
 .share-gh { font-size:13px; font-weight:600; color:var(--muted); margin:0 0 6px; }
 .share-list { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px; }
 .share-item { display:flex; flex-direction:column; align-items:flex-start; gap:4px; max-width:100%; }
-.share-btn { display:flex; min-height:44px; gap:8px; padding:6px 12px 6px 6px; font-size:13px; text-decoration:none; }
+.share-btn { display:flex; min-height:44px; gap:8px; padding:6px; padding-inline-end:12px; font-size:13px; text-decoration:none; }
 .share-ic { width:28px; height:28px; border-radius:7px; display:grid; place-items:center; color:#fff; background:var(--sb, var(--accent)); flex:none; }
 .share-ic svg { width:16px; height:16px; }
 .share-note { margin:0; font-size:12px; line-height:1.4; color:var(--muted); }
@@ -706,7 +706,7 @@ footer .hint { display:block; margin-top:6px; color:var(--muted); }
    header controls used to be 36px tall, below what a thumb reliably hits, and
    this one switches the speaker off, so both are now a 44px square. The header
    row was already that tall once the name button grew, so nothing moves. */
-.pwr { display:inline-flex; align-items:center; justify-content:center; flex:none; min-height:44px; min-width:44px; padding:6px 10px; margin-right:8px; background:var(--card2); color:var(--muted); border:1px solid var(--ctl-edge); border-radius:8px; cursor:pointer; transition:background .15s,border-color .15s,color .15s; }
+.pwr { display:inline-flex; align-items:center; justify-content:center; flex:none; min-height:44px; min-width:44px; padding:6px 10px; margin-inline-end:8px; background:var(--card2); color:var(--muted); border:1px solid var(--ctl-edge); border-radius:8px; cursor:pointer; transition:background .15s,border-color .15s,color .15s; }
 .pwr svg { display:block; }
 .pwr.active { background:var(--press); }
 .pwr:active { background:var(--press); }
@@ -722,7 +722,7 @@ footer .hint { display:block; margin-top:6px; color:var(--muted); }
 .a11y { position:relative; flex:none; }
 .a11y-trigger { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; padding:6px 11px; background:var(--card2); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-size:15px; font-weight:700; letter-spacing:-.5px; cursor:pointer; }
 .a11y-trigger:active { background:var(--press); }
-.a11y-menu { position:absolute; top:calc(100% + 6px); right:0; z-index:50; padding:12px; min-width:228px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.5); }
+.a11y-menu { position:absolute; top:calc(100% + 6px); inset-inline-end:0; z-index:50; padding:12px; min-width:228px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.5); }
 .a11y-menu[hidden] { display:none; }
 .a11y-group + .a11y-group { margin-top:12px; }
 .a11y-glabel { font-size:13px; font-weight:600; color:var(--muted); margin-bottom:6px; }
@@ -788,7 +788,7 @@ html.kb-room body::after { content:""; display:block; height:var(--kb-room, 0px)
 .tabbar button:active { background:var(--press); }
 @media (hover:hover) { .tabbar button:hover { background:var(--hover); } }
 /* A dot that means something: the speaker is in a group right now. */
-.tabdot { position:absolute; top:6px; right:calc(50% - 18px); width:8px; height:8px; border-radius:50%; background:var(--accent); }
+.tabdot { position:absolute; top:6px; inset-inline-end:calc(50% - 18px); width:8px; height:8px; border-radius:50%; background:var(--accent); }
 html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(--accent); outline-offset:-3px; }
 
 /* Volume scope: which speakers the slider is about to move. An explicit row
@@ -809,7 +809,7 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
    Firefox otherwise paints behind a range input in the dark theme. */
 .volslide input[type=range]::-moz-range-track { height:4px; border-radius:2px; background:var(--muted); }
 .volslide input[type=range]::-moz-range-progress { height:4px; border-radius:2px; background:var(--accent); }
-.volslide .val { width:40px; text-align:right; font-variant-numeric:tabular-nums; }
+.volslide .val { width:40px; text-align:end; font-variant-numeric:tabular-nums; }
 /* A setting's value beside its title, on a line of its own where both do not
    fit. The word for "off" is longer than the slider's 40px number in many
    languages and pushed the page wider than the phone there. */
@@ -818,7 +818,7 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 /* The value is always as wide as the word for "off" (data-off, drawn with no
    height), so the line breaks the same with a number in it and the buttons
    below stay where the finger is. */
-.labval .val { display:grid; justify-items:end; min-width:3ch; margin-left:auto; font-weight:400; font-variant-numeric:tabular-nums; }
+.labval .val { display:grid; justify-items:end; min-width:3ch; margin-inline-start:auto; font-weight:400; font-variant-numeric:tabular-nums; }
 .labval .val::after { content:attr(data-off); height:0; visibility:hidden; }
 /* Three in a row while their words fit, else the last one below. Margins, not
    gap: old web views have no gap in a flex row. */
@@ -862,7 +862,7 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 .glock { color:var(--muted); }
 /* The lock of the playing group is a button: open for a group that plays for
    now, closed for a fixed one. Its words change, its height and place do not. */
-button.btn.glockbtn { display:inline-flex; gap:8px; max-width:100%; padding:6px 14px 6px 11px; margin-bottom:4px; font-family:inherit; font-size:16px; font-weight:600; line-height:1.2; text-align:start; }
+button.btn.glockbtn { display:inline-flex; gap:8px; max-width:100%; padding:6px 14px; padding-inline-start:11px; margin-bottom:4px; font-family:inherit; font-size:16px; font-weight:600; line-height:1.2; text-align:start; }
 button.btn.glockbtn[aria-pressed="true"] { border-color:var(--ctl-edge); color:var(--fg); }
 .glockbtn .gmark { display:block; width:1.25em; height:1.25em; }
 /* Both sentences lie in one cell, so the card keeps its height when the lock
@@ -876,7 +876,7 @@ button.btn.glockbtn[aria-pressed="true"] { border-color:var(--ctl-edge); color:v
 .locknote span { flex:1 1 150px; min-width:0; overflow-wrap:anywhere; unicode-bidi:plaintext; }
 .locknote button.btn { flex:0 0 auto; margin-inline-start:auto; color:var(--accent); font-weight:600; padding:8px 12px; }
 .gmain .gmark { width:calc(1em + 3px); height:calc(1em + 3px); }
-.member .mval { font-variant-numeric:tabular-nums; color:var(--muted); font-size:13px; min-width:32px; text-align:right; }
+.member .mval { font-variant-numeric:tabular-nums; color:var(--muted); font-size:13px; min-width:32px; text-align:end; }
 .member input[type=range] { width:100%; accent-color:var(--accent); height:36px; }
 .member.off { opacity:.5; }
 /* A member's level line: minus, slider, plus (and on the Play tab its number).
@@ -944,7 +944,7 @@ a.btn:not(.active), select, .xfsel, .slotpick button { border-color:var(--ctl-ed
 .station { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 0; border-top:1px solid var(--line); }
 .station:first-child { border-top:0; }
 .station .sname { flex:1 1 5em; min-width:0; overflow-wrap:break-word; }
-.station .sbtns { flex:0 1 auto; min-width:0; margin-left:auto; display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:8px; }
+.station .sbtns { flex:0 1 auto; min-width:0; margin-inline-start:auto; display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:8px; }
 .station .sname small { display:block; color:var(--muted); font-size:12px; margin-top:2px; }
 .station .btn { flex:none; min-height:44px; padding:8px 12px; font-size:13px; text-align:center; }
 .station .btn.fill { flex:1 1 0; }
@@ -959,7 +959,7 @@ a.btn:not(.active), select, .xfsel, .slotpick button { border-color:var(--ctl-ed
    rule further down stops them. */
 .station.now .sname { color:var(--fg); font-weight:600; }
 .station.now .sname small { font-weight:400; }
-.station.now .sname::before { content:""; display:inline-block; width:14px; height:12px; margin-right:7px; background:linear-gradient(currentColor,currentColor) 0 100% / 3px 45% no-repeat, linear-gradient(currentColor,currentColor) 50% 100% / 3px 100% no-repeat, linear-gradient(currentColor,currentColor) 100% 100% / 3px 70% no-repeat; animation:nowbars .7s ease-in-out 12 alternate; }
+.station.now .sname::before { content:""; display:inline-block; width:14px; height:12px; margin-inline-end:7px; background:linear-gradient(currentColor,currentColor) 0 100% / 3px 45% no-repeat, linear-gradient(currentColor,currentColor) 50% 100% / 3px 100% no-repeat, linear-gradient(currentColor,currentColor) 100% 100% / 3px 70% no-repeat; animation:nowbars .7s ease-in-out 12 alternate; }
 @keyframes nowbars { to { background-size:3px 100%, 3px 40%, 3px 95%; } }
 .station .btn.rec-del { min-width:44px; padding:8px; line-height:1; color:var(--muted); }
 .trash-ic { display:block; margin:0 auto; }
@@ -967,7 +967,7 @@ a.btn:not(.active), select, .xfsel, .slotpick button { border-color:var(--ctl-ed
    name (discussions #1587 and #2796), like a favourite: the name is a button
    without a button's frame, as tall as a finger needs, its focus ring visible. */
 button.rec-play { font:inherit; color:inherit; }
-.station .sname.rec-play { display:block; min-height:44px; margin:0; padding:4px 0; border:0; background:none; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+.station .sname.rec-play { display:block; min-height:44px; margin:0; padding:4px 0; border:0; background:none; text-align:start; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
 .station .sname.rec-play:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:6px; }
 .station .sname.rec-play.active { opacity:.6; }
 /* Inside the button a tap plays, so the name cannot open there (the title
@@ -998,7 +998,7 @@ button.rec-play { font:inherit; color:inherit; }
 @media (hover:hover) { .row.fav-row .fav-name { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; } }
 @media (any-pointer:coarse) { .row.fav-row .fav-name { overflow:visible; white-space:normal; text-overflow:clip; } }
 /* The name reads as a list entry, from the left like the desktop app's. */
-.row.fav-row > .fav-play { justify-content:flex-start; text-align:left; padding:10px 12px; }
+.row.fav-row > .fav-play { justify-content:flex-start; text-align:start; padding:10px 12px; }
 /* Rows 8px apart, so each one stands on its own and none touches the next. */
 #favResults > * + * { margin-top:8px; }
 /* Edit mode (discussion #2476): Edit beside the heading; while it is on, the
@@ -1071,7 +1071,7 @@ img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:borde
 /* The slot picker shows what each key currently holds, so "save" never silently
    overwrites a station someone still wants. */
 .slotpick { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-.slotpick button { min-height:56px; text-align:left; padding:8px 10px; background:var(--card2); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-family:inherit; font-size:13px; line-height:1.25; cursor:pointer; overflow-wrap:anywhere; }
+.slotpick button { min-height:56px; text-align:start; padding:8px 10px; background:var(--card2); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-family:inherit; font-size:13px; line-height:1.25; cursor:pointer; overflow-wrap:anywhere; }
 .slotpick button.saving { background:color-mix(in srgb, var(--accent) 25%, var(--card2)); }
 .slotpick button .sn { display:block; color:var(--muted); font-size:11px; }
 .msg { font-size:13px; line-height:1.4; color:var(--muted); margin-top:8px; }
@@ -1086,7 +1086,7 @@ img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:borde
 .sufleet .s.ok { color:var(--fg); }
 /* Something is going on: a small turning ring in front of a waiting row and
    of the card's status line, so a long wait never looks like nothing. */
-.msg.busy::before, .sufleet .s.busy::before { content:''; display:inline-block; width:.8em; height:.8em; margin-right:6px; vertical-align:-1px; border-radius:50%; border:2px solid var(--line); border-top-color:var(--accent); animation:ptr-rot .8s linear infinite; }
+.msg.busy::before, .sufleet .s.busy::before { content:''; display:inline-block; width:.8em; height:.8em; margin-inline-end:6px; vertical-align:-1px; border-radius:50%; border:2px solid var(--line); border-top-color:var(--accent); animation:ptr-rot .8s linear infinite; }
 .sunotes { display:inline-flex; align-items:center; min-height:44px; font-size:13px; color:var(--accent); }
 .sunotes[hidden] { display:none; }
 .suonly { display:block; margin:8px auto 0; min-height:44px; }
@@ -1153,14 +1153,14 @@ html.inapp #lblTip, html.inapp #donateCard { display:none !important; }
 #updNoteGo::after { content:""; position:absolute; top:0; right:0; bottom:0; left:0; border-radius:10px; }
 #updNoteGo:focus-visible { outline:none; }
 #updNoteGo:focus-visible::after { outline:2px solid var(--accent); outline-offset:-2px; }
-#updNote[dir="rtl"] #updNoteGo svg { transform:scaleX(-1); }
+[dir="rtl"] #updNoteGo svg { transform:scaleX(-1); }
 #lookNote .ab-text { font-size:14px; line-height:1.4; font-weight:600; }
 #lookNote .sum { margin:4px 0 10px; }
 #lookNote .look-btns { display:flex; flex-wrap:wrap; gap:8px; }
 #lookNote .look-btns .btn { flex:1 1 150px; }
 #appBetaNote .ab-row { display:flex; gap:8px; align-items:flex-start; }
 #appBetaNote .ab-text { flex:1 1 auto; font-size:14px; line-height:1.4; font-weight:600; }
-#appBetaNote .ab-close, #updNote .ab-close { flex:none; min-width:44px; min-height:44px; margin:-10px -8px -10px 0; background:none; border:none; color:var(--muted); font-size:22px; cursor:pointer; }
+#appBetaNote .ab-close, #updNote .ab-close { flex:none; min-width:44px; min-height:44px; margin:-10px 0; margin-inline-end:-8px; background:none; border:none; color:var(--muted); font-size:22px; cursor:pointer; }
 #updNote .ab-close { position:relative; z-index:1; margin:0; }
 .ab-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--accent); margin-inline-start:6px; vertical-align:middle; }
 #tabMore .ab-dot { position:absolute; top:6px; inset-inline-end:calc(50% - 18px); margin:0; }
@@ -1170,7 +1170,7 @@ html.inapp #lblTip, html.inapp #donateCard { display:none !important; }
 #appBetaCard .ab-way p { font-size:13px; line-height:1.4; margin:0 0 6px; }
 #appBetaCard .ab-way .btn { width:100%; margin-top:6px; }
 #appBetaCard .ab-fine { font-size:13px; color:var(--muted); margin:10px 0 0; line-height:1.35; }
-html.ui2 header .devwrap { margin-left:0; flex:1 1 auto; }
+html.ui2 header .devwrap { margin-inline-start:0; flex:1 1 auto; }
 /* The speaker card stays first and Power and Aa stay at the right edge at every
    text size. The classic layout's larger-size rules (max-width:599px above)
    move the name pill to a row of its own with order:9 and flex-basis 100%; the
@@ -1197,12 +1197,12 @@ html.ui2 header .dev .cnt { display:none !important; }
 @media (max-width:400px) { html.ui2.a11y-scale-xl header .dev, html.ui2.a11y-scale-xl header .dev.haspeers { column-gap:4px; padding-inline:7px; } html.ui2.a11y-scale-xl header .dev .spk { display:none; } }
 /* The same for large text: "Playing" stood there one letter group a line. */
 @media (max-width:375px) { html.ui2.a11y-scale-l:not(.old-css) header .dev, html.ui2.a11y-scale-l:not(.old-css) header .dev.haspeers { column-gap:4px; padding-inline:7px; } html.ui2.a11y-scale-l header .dev .spk { display:none; } html.ui2.a11y-scale-l header .batt { padding:0 8px; } }
-@media (max-width:340px) { html.ui2.a11y-scale-l header .pwr { margin-right:0; } }
+@media (max-width:340px) { html.ui2.a11y-scale-l header .pwr { margin-inline-end:0; } }
 /* Extra large text on a 320px phone: the two icons give their room to the
    name, which stood there four letters a line, the status one. */
 @media (max-width:360px) {
   html.ui2.a11y-scale-xl header > img, html.ui2.a11y-scale-xl header .dev .spk { display:none; }
-  html.ui2.a11y-scale-xl header .pwr { margin-right:0; }
+  html.ui2.a11y-scale-xl header .pwr { margin-inline-end:0; }
 }
 #u2List #peersCard { margin-top:0; margin-bottom:0; border-color:var(--accent); }
 html.ui2 header .dev.u2-open { border-color:var(--accent); }
@@ -1313,6 +1313,27 @@ details.ss-howto:not([open]) { padding-bottom:0; }
 .ss-tools { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
 .ss-status:empty { display:none; }
 .ss-status { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0; font-size:14px; }
+/* Right to left (Arabic). The sheet names its sides by the line (start, end),
+   so the page turns around with <html dir>; here is what has no such name or
+   has to stay as it is. The player's buttons and the track's time line run with
+   the tape, as on the speaker's remote, and the keys 1 to 6 lie as on the
+   speaker; what is written on a key reads from the right. The left and the
+   right speaker of a stereo pair stand on their own sides. Volume and the other
+   sliders fill from the right, as the browser draws them. */
+[dir="rtl"] .transport, [dir="rtl"] .trackprog, [dir="rtl"] #presets, [dir="rtl"] .slotpick, [dir="rtl"] #alarmSlots, [dir="rtl"] .mvgrid, [dir="rtl"] .stpgrid[aria-labelledby="stpSide"] { direction:ltr; }
+[dir="rtl"] #presets > *, [dir="rtl"] .slotpick > *, [dir="rtl"] #alarmSlots > * { direction:rtl; }
+[dir="rtl"] .rowsw button:first-child .seg { border-radius:0 8px 8px 0; }
+[dir="rtl"] .rowsw button:last-child .seg { border-radius:8px 0 0 8px; }
+[dir="rtl"] .preset .num:has(.svc)::before { float:left; }
+html.old-css[dir="rtl"] .preset .num::before { float:left; }
+/* Names of speakers, stations, songs and keys come in any language: each keeps
+   its own direction, so "Who?" does not become "?Who", and starts at the right
+   like the rest. Numbers with a sign, clock times and addresses run from the
+   left. */
+[dir="rtl"] #devName, [dir="rtl"] .now, [dir="rtl"] .now-sub, [dir="rtl"] .clamp2, [dir="rtl"] .cut1, [dir="rtl"] .preset .name, [dir="rtl"] .station .sname, [dir="rtl"] .station .sname small, [dir="rtl"] .fav-name, [dir="rtl"] .rec-title, [dir="rtl"] .ss-lead, [dir="rtl"] .ss-sub, [dir="rtl"] .ss-meta, [dir="rtl"] .pname, [dir="rtl"] .u2-pn, [dir="rtl"] .mname, [dir="rtl"] #u2SpkHead, [dir="rtl"] .pickhead .sum, [dir="rtl"] .slotpick span, [dir="rtl"] .sgtxt b, [dir="rtl"] .mlib-open span:not(.go), [dir="rtl"] .sufleet .n, [dir="rtl"] input[type="text"], [dir="rtl"] input[type="search"] { unicode-bidi:plaintext; text-align:right; }
+[dir="rtl"] .joinbtn, [dir="rtl"] #dzHome b, [dir="rtl"] .mvgrid span { unicode-bidi:plaintext; }
+[dir="rtl"] #bassval, [dir="rtl"] [data-alarm-edit] strong { direction:ltr; unicode-bidi:isolate; }
+[dir="rtl"] input[inputmode="url"] { direction:ltr; text-align:right; }
 /* Old browser engines (#2848): an Android phone whose web view stopped at a
    Chromium of 2018 to 2020, an iPhone before iOS 14.5. The script under this
    sheet sets these classes and writes the rules that can be derived from the
@@ -1322,16 +1343,16 @@ details.ss-howto:not([open]) { padding-bottom:0; }
    containers (before 84). old-forms: no accent-color (before 93). */
 /* A <button> could not be a grid container (Chromium before 83), so the parts
    of the speaker card stood one below the other. */
-html.old-css.ui2 header .dev, html.old-css.ui2 header .dev.haspeers { display:block; position:relative; padding:6px 36px 6px 10px; }
+html.old-css.ui2 header .dev, html.old-css.ui2 header .dev.haspeers { display:block; position:relative; padding:6px 10px; padding-inline-end:36px; }
 html.old-css.ui2 header .dev #devName, html.old-css.ui2 header .dev .u2-status:not(:empty) { display:block; }
 html.old-css.ui2 header .dev .chev, html.old-css.ui2 header .dev #devWifi { position:absolute; top:50%; }
-html.old-css.ui2 header .dev.has-wifi .dev-line { padding-right:28px; min-height:20px; }
-html.old-css.ui2 header .dev .chev { right:10px; margin-top:-10px; }
-html.old-css.ui2 header .dev #devWifi { right:36px; top:auto; bottom:6px; }
-@media (max-width:340px) { html.old-css.ui2 header .dev #devWifi { right:30px; } }
+html.old-css.ui2 header .dev.has-wifi .dev-line { padding-inline-end:28px; min-height:20px; }
+html.old-css.ui2 header .dev .chev { inset-inline-end:10px; margin-top:-10px; }
+html.old-css.ui2 header .dev #devWifi { inset-inline-end:36px; top:auto; bottom:6px; }
+@media (max-width:340px) { html.old-css.ui2 header .dev #devWifi { inset-inline-end:30px; } }
 @media (min-width:600px) {
-  html.old-css.ui2 header .dev.has-wifi { padding-right:64px; }
-  html.old-css.ui2 header .dev.has-wifi .dev-line { padding-right:0; }
+  html.old-css.ui2 header .dev.has-wifi { padding-inline-end:64px; }
+  html.old-css.ui2 header .dev.has-wifi .dev-line { padding-inline-end:0; }
   html.old-css.ui2 header .dev #devWifi { top:50%; bottom:auto; transform:translateY(-50%); }
 }
 /* The margins of the card and, at the larger text sizes, of Power outrank the
@@ -1343,9 +1364,9 @@ html.no-flex-gap.ui2 header .dev .dev-line { -webkit-margin-start:0; }
    speaker card has no icon. */
 @media (max-width:400px) {
   html.no-flex-gap.a11y-scale-xl .preset.has-art > .txt { -webkit-margin-start:0; margin-top:10px; }
-  html.old-css.ui2.a11y-scale-xl header .dev, html.old-css.ui2.a11y-scale-xl header .dev.haspeers { padding-left:8px; padding-right:36px; }
+  html.old-css.ui2.a11y-scale-xl header .dev, html.old-css.ui2.a11y-scale-xl header .dev.haspeers { padding-inline-start:8px; padding-inline-end:36px; }
 }
-@media (max-width:340px) { html.old-css.ui2.a11y-scale-xl header .dev, html.old-css.ui2.a11y-scale-xl header .dev.haspeers { padding-right:30px; } html.old-css.ui2.a11y-scale-xl header .dev.has-wifi .dev-line { padding-right:22px; } }
+@media (max-width:340px) { html.old-css.ui2.a11y-scale-xl header .dev, html.old-css.ui2.a11y-scale-xl header .dev.haspeers { padding-inline-end:30px; } html.old-css.ui2.a11y-scale-xl header .dev.has-wifi .dev-line { padding-inline-end:22px; } }
 /* Without :has() the other keys grew to the height of an open key editor. */
 html.old-css #presets { grid-auto-rows:auto; }
 html.old-css .preset:not(.renaming) { min-height:88px; }
@@ -1415,7 +1436,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
     return last.map(function(k){ return (bySel[k] || {})[p]; }).filter(Boolean)[0] || '';
   }
   // Two sheets: "before" loses against the page's own rule of the same weight,
-  // so a margin-left:auto keeps pushing its item to the end; "after" wins.
+  // so a margin-inline-start:auto keeps pushing its item to the end; "after" wins.
   var before='*{--in-e:0px;--in-b:0px;--out-e:0px;--out-b:0px}', after='';
   function put(late, at, s, css) {
     css=s + '{' + css + '}';
@@ -1434,7 +1455,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
   // own (a row of a list) keeps its width: there only the last item gives its
   // space back.
   function wrap(at, s, css, row, col) {
-    var m4=words(get(css, 'margin')), end=words(get(css, 'margin-right'))[0] || m4[1] || m4[0] || '0px', bot=words(get(css, 'margin-bottom'))[0] || m4[2] || m4[0] || '0px';
+    var m4=words(get(css, 'margin')), end=words(get(css, 'margin-inline-end') || get(css, 'margin-right'))[0] || m4[1] || m4[0] || '0px', bot=words(get(css, 'margin-bottom'))[0] || m4[2] || m4[0] || '0px';
     // A rule that only sets the row-gap leaves the space along the line alone.
     function sum(e, b) {
       return (col ? ';-webkit-margin-end:' + (e === 'auto' ? e : 'calc(' + e + ' + var(--in-e) - var(--out-e))') + ' !important' : '') +
@@ -1445,7 +1466,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
     if (lined) put(0, at, s + '>:last-child', '--in-e:0px');
     put(1, at, s, '--out-e:' + (lined || !col ? '0px' : col) + ';--out-b:' + (row || '0px') + sum(end, bot));
   }
-  var anywhere=can('overflow-wrap', 'anywhere'), gridGap=can('gap', '1px');
+  var anywhere=can('overflow-wrap', 'anywhere'), gridGap=can('gap', '1px'), sides=can('margin-inline-start', '0px');
   rules.forEach(function(r){
     r.sel.forEach(function(s){
       // A grid that a wider window turns into a flex row keeps its gap.
@@ -1468,6 +1489,12 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
       });
       ['margin', 'padding'].forEach(function(p){
         if ((v=get(r.css, p + '-inline'))) put(1, r.at, s, '-webkit-' + p + '-start:' + v + ';-webkit-' + p + '-end:' + v);
+      });
+      // Chromium before 69 knows the sides of a line only by their old names.
+      if (!sides) ['margin', 'padding', 'border'].forEach(function(p){
+        ['start', 'end'].forEach(function(e){
+          if ((v=get(r.css, p + '-inline-' + e))) put(1, r.at, s, '-webkit-' + p + '-' + e + ':' + v);
+        });
       });
       if (!anywhere && get(r.css, 'overflow-wrap') === 'anywhere') put(1, r.at, s, 'word-break:break-word');
     });
@@ -2330,6 +2357,8 @@ function phoneDictCode(tag){
 // HTML_LANG is the full tag the page announces for a dictionary whose code is
 // only the language: it picks the Simplified CJK font and Brazilian dates.
 var HTML_LANG = { zh: 'zh-Hans', pt: 'pt-BR' };
+// RTL_DICTS are the dictionaries read from right to left.
+var RTL_DICTS = ['ar'];
 // dictCode is the language pickDict chose, for the parts with words of their own.
 var dictCode = 'en';
 function pickDict(){
@@ -2370,7 +2399,9 @@ function pickDict(){
     if (I18N[pri]) { code = pri; break; }
   }
   dictCode = code;
-  try { document.documentElement.lang = HTML_LANG[code] || code; } catch (e) {}
+  // Arabic turns the whole page around, as the desktop app does (i18n/index.js);
+  // the sheet only says what does not follow by itself.
+  try { document.documentElement.lang = HTML_LANG[code] || code; document.documentElement.dir = RTL_DICTS.indexOf(code) < 0 ? 'ltr' : 'rtl'; } catch (e) {}
   var base = I18N.en, sel = I18N[code] || base, out = {};
   for (var k in base) out[k] = (sel[k] != null ? sel[k] : base[k]);
   // Same per-key English fall-through for the second dictionary, so a locale
@@ -8637,7 +8668,6 @@ var a11yRelabel = null;
     var code = A11Y_I18N[dictCode] ? dictCode : 'en';
     var L = A11Y_I18N[code];
     menu.setAttribute('lang', HTML_LANG[code] || code);
-    if (code === 'ar') menu.setAttribute('dir', 'rtl'); else menu.removeAttribute('dir');
     trigger.setAttribute('aria-label', L.t); trigger.title = L.t; menu.setAttribute('aria-label', L.t);
     document.getElementById('a11ySizeLabel').textContent = L.sz;
     document.getElementById('a11yThemeLabel').textContent = L.th;
@@ -12148,7 +12178,7 @@ function renderAlarms() {
     // button's title holds all of it.
     var what = alarmDaysLabel(a) + ' · ' + alarmPresetName(a.slot);
     return '<div class="row" style="grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;margin-top:8px">' +
-      '<button class="btn" type="button" data-alarm-edit="' + i + '" title="' + escapeHtml(what) + '" style="flex:1;min-width:0;text-align:left;justify-content:flex-start;gap:.5em">' +
+      '<button class="btn" type="button" data-alarm-edit="' + i + '" title="' + escapeHtml(what) + '" style="flex:1;min-width:0;text-align:start;justify-content:flex-start;gap:.5em">' +
         '<strong style="flex:none;white-space:nowrap">' + escapeHtml(alarmTimeLabel(a)) + '</strong> ' +
         '<span class="clamp2" style="min-width:0">' + escapeHtml(what) + '</span>' +
       '</button>' +
@@ -12284,7 +12314,7 @@ function alarmSkipChip(label, from, to, inner, extra) {
   // Only a date wider than the card breaks, inside the chip.
   return '<span style="display:inline-flex;align-items:center;gap:2px;' +
       'border:1px ' + (extra === 'day' ? 'dashed' : 'solid') + ' var(--line);border-radius:999px;' +
-      'background:' + (extra === 'day' ? 'none' : 'var(--card2)') + ';padding:2px 2px 2px 12px;font-size:14px' +
+      'background:' + (extra === 'day' ? 'none' : 'var(--card2)') + ';padding:2px;-webkit-padding-start:12px;padding-inline-start:12px;font-size:14px' +
       (from !== to ? ';font-weight:600' : '') + '"' + (extra === 'day' ? ' data-skip-day="1"' : '') + '>' +
     (inner || escapeHtml(label)) +
     '<button type="button" data-skip-del="' + escapeHtml(from) + '" data-skip-del-to="' + escapeHtml(to) + '" aria-label="' +
@@ -12405,7 +12435,7 @@ function alarmEditorHtml(a) {
     slots += '<button class="btn' + (Number(a.slot) === i ? ' armed' : '') + '" type="button" data-alarm-slot="' + i + '"' +
       (empty ? ' style="color:var(--muted);border-style:dashed"' : '') + '>' +
       escapeHtml(keyName(i)) + (i > 6 ? '<span class="vh">' + escapeHtml(keyTwiceSR(i)) + '</span>' : '') +
-      (empty ? '<span style="font-size:.75em;margin-left:.35em">' + escapeHtml(T.empty) + '</span>' : '') + '</button>';
+      (empty ? '<span style="font-size:.75em;-webkit-margin-start:.35em;margin-inline-start:.35em">' + escapeHtml(T.empty) + '</span>' : '') + '</button>';
   });
   var offs = '<option value="0">' + escapeHtml(T.alarmOffNever) + '</option>';
   // Up to 12 hours, the backend's MaxAutoOffMinutes (discussion #1364). A
@@ -13616,7 +13646,6 @@ function renderDeezerLink(q, link) {
       });
       var x = document.getElementById('updNoteClose');
       x.setAttribute('aria-label', T.abClose); x.title = T.abClose;
-      el.dir = document.documentElement.lang === 'ar' ? 'rtl' : 'ltr';
     }
     if (el.hidden === !on) return;
     /* What is below moves by a line: not under a finger (the next status

@@ -24,7 +24,7 @@ async function words(page) {
     theme: document.getElementById('a11yThemeLabel').textContent,
     dark: document.querySelector('#a11yMenu button[data-theme="dark"]').textContent,
     menuLang: document.getElementById('a11yMenu').getAttribute('lang'),
-    menuDir: document.getElementById('a11yMenu').getAttribute('dir'),
+    pageDir: document.documentElement.dir,
     dzSum: document.getElementById('lblDzSum').textContent === window.T.dzSum,
     dzState: document.getElementById('dzState').textContent === window.T.dzStNotConnected,
     startVol: document.getElementById('startVolVal').textContent === window.T.svOff,
@@ -36,10 +36,10 @@ const all = { dzSum: true, dzState: true, startVol: true, maxVol: true };
 
 test('every part follows the speaker\'s language and the picker', async ({ phone }) => {
   const { page } = phone;
-  await expect.poll(() => words(page)).toEqual({ ...all, theme: 'Darstellung', dark: 'Dunkel', menuLang: 'de', menuDir: null, off: 'aus' });
+  await expect.poll(() => words(page)).toEqual({ ...all, theme: 'Darstellung', dark: 'Dunkel', menuLang: 'de', pageDir: 'ltr', off: 'aus' });
   await page.locator('#tabMore').click();
   await page.locator('#langPick').selectOption('ar');
-  await expect.poll(() => words(page)).toMatchObject({ ...all, menuLang: 'ar', menuDir: 'rtl' });
+  await expect.poll(() => words(page)).toMatchObject({ ...all, menuLang: 'ar', pageDir: 'rtl' });
   await page.locator('#langPick').selectOption('en');
-  await expect.poll(() => words(page)).toEqual({ ...all, theme: 'Theme', dark: 'Dark', menuLang: 'en', menuDir: null, off: 'off' });
+  await expect.poll(() => words(page)).toEqual({ ...all, theme: 'Theme', dark: 'Dark', menuLang: 'en', pageDir: 'ltr', off: 'off' });
 });

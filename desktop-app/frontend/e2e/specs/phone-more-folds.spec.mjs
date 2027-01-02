@@ -33,8 +33,7 @@ for (const dir of ['ltr', 'rtl']) test.describe(`fold heads, ${dir}`, () => {
 
   test('the whole row takes the tap and the arrow stands at its end', async ({ phone }) => {
     const { page } = phone;
-    // The page does not turn itself around for Arabic yet; the folds are ready.
-    await page.evaluate((d) => { document.documentElement.dir = d; }, dir);
+    await expect(page.locator('html')).toHaveAttribute('dir', dir);
     // Every fold of the page, drawn or not: one arrow each.
     expect(await page.evaluate(() => [...document.querySelectorAll('summary')].filter((s) => s.querySelectorAll('svg.chev-ic').length !== 1).length)).toBe(0);
     await expect(page.locator('#grpEach')).toBeVisible();
