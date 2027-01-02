@@ -7,7 +7,7 @@
 import { test, expect } from '../fixtures.mjs';
 
 const SHOTS = process.env.E2E_SHOTS;
-const WORD = { en: 'Main speaker', ar: 'مكبر الصوت الرئيسي', fi: 'Pääkaiutin' };
+const WORD = { en: 'Main speaker', ar: 'السمّاعة الرئيسية', fi: 'Pääkaiutin' };
 
 for (const scheme of ['dark', 'light']) {
   for (const lang of Object.keys(WORD)) {

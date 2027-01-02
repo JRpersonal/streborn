@@ -145,7 +145,7 @@ var spSupportText = map[string]string{
 	"tr":      "Bunu yalnızca Spotify kaldırabilir. Spotify desteğine bildir; ne kadar çok kişi bildirirse Spotify'ın harekete geçme olasılığı o kadar artar.",
 	"ar":      "لا يستطيع رفع هذا الحظر إلا Spotify. أبلغ دعم Spotify، فكلما زاد عدد من يبلغون عنه، زاد احتمال أن يتصرف Spotify.",
 	"ja":      "これを解除できるのは Spotify だけです。Spotify サポートに伝えてください。報告する人が多いほど、Spotify が対応する可能性が高まります。",
-	"lt":      "Tai panaikinti gali tik Spotify. Pranešk Spotify pagalbos tarnybai: kuo daugiau žmonių praneš, tuo didesnė tikimybė, kad Spotify imsis veiksmų.",
+	"lt":      "Tai panaikinti gali tik Spotify. Praneškite Spotify pagalbos tarnybai: kuo daugiau žmonių praneš, tuo didesnė tikimybė, kad Spotify imsis veiksmų.",
 	"lv":      "To var atcelt tikai Spotify. Pastāsti par to Spotify atbalstam: jo vairāk cilvēku ziņo, jo lielāka iespēja, ka Spotify rīkosies.",
 	"uk":      "Зняти це обмеження може лише Spotify. Повідомте службу підтримки Spotify: що більше людей повідомить, то більша ймовірність, що Spotify щось зробить.",
 	"zh":      "只有 Spotify 能解除这个限制。请告诉 Spotify 客服，反馈的人越多，他们就越可能采取行动。",
