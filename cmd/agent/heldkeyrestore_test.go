@@ -42,7 +42,7 @@ func TestRefusedStorePutsTheSpeakersKeyBack(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newSwapRig(t)
 			var restored []int
-			r.hs.restoreKey = func(item marge.HeldItem) bool { restored = append(restored, item.Slot); return true }
+			r.hs.restoreKeys = func(item marge.HeldItem) []int { restored = append(restored, item.Slot); return restored }
 			r.press("PRESET_4", boxlog.ProducerConsole, boxlog.OriginTrace, -1500)
 			tc.prep(r)
 			r.wantRefused(key1Radio(4))
@@ -72,7 +72,7 @@ func TestRefusedStorePutsTheSpeakersKeyBack(t *testing.T) {
 func TestEveryRefusalPutsTheSpeakersKeyBack(t *testing.T) {
 	r := newSwapRig(t)
 	n := 0
-	r.hs.restoreKey = func(marge.HeldItem) bool { n++; return true }
+	r.hs.restoreKeys = func(marge.HeldItem) []int { n++; return nil }
 	r.hs.masterNear = func(time.Time, time.Duration) (time.Duration, string, string, bool) {
 		return 0, "PRESET_4", "main", true
 	}
@@ -101,17 +101,28 @@ func TestReconcileRewritesAKeyWithAnotherStationsName(t *testing.T) {
 	d.expect(t, 1, 0)
 }
 
-func TestSpeakerKeyIsForeign(t *testing.T) {
+func TestSpeakerKeysToRestore(t *testing.T) {
 	orig := fetchBoxPresetsFullFn
 	t.Cleanup(func() { fetchBoxPresetsFullFn = orig })
 	loc := func(slot int) string { return webui.OrionStationLocation(boxurl.StreamSlot(slot), "1LIVE", "") }
-	fetchBoxPresetsFullFn = func(string) ([]boxPresetEntry, error) {
-		return []boxPresetEntry{{Slot: 1, Location: loc(1)}, {Slot: 2, Location: loc(1)},
-			{Slot: 4, Location: "http://127.0.0.1:8888/spotify/stream-4.ogg"}}, nil
-	}
-	for slot, want := range map[int]bool{1: false, 2: true, 3: false, 4: false} {
-		if got := speakerKeyIsForeign("box", slot); got != want {
-			t.Errorf("key %d: %v, want %v", slot, got, want)
+	all := []boxPresetEntry{{Slot: 1, Location: loc(1)}, {Slot: 2, Location: loc(1)}, {Slot: 3, Location: loc(3)},
+		{Slot: 4, Location: "http://127.0.0.1:8888/spotify/stream-4.ogg"}}
+	for _, tc := range []struct {
+		name string
+		list []boxPresetEntry
+		held int
+		want string
+	}{
+		{"the held key has the station", all, 2, "[2]"},
+		{"and its own key lost it", all[1:], 2, "[2 1]"},
+		{"only its own key is wrong", all[2:], 3, "[1]"},
+		{"nothing wrong", all, 3, "[]"},
+		{"a Spotify key kept", all, 4, "[]"},
+		{"an empty list", nil, 2, "[]"},
+	} {
+		fetchBoxPresetsFullFn = func(string) ([]boxPresetEntry, error) { return tc.list, nil }
+		if got := fmt.Sprint(speakerKeysToRestore("box", key1Radio(tc.held))); got != tc.want {
+			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
 		}
 	}
 }

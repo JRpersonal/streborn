@@ -1842,9 +1842,13 @@ func (a *agent) buildBoxLink() error {
 	// A held key whose station, played by the speaker itself, sits on another
 	// key swaps with that one (holdswap.go).
 	holdSave.swapHeld = webuiSrv.SwapHeldKeys
-	holdSave.restoreKey = func(item marge.HeldItem) bool {
-		return speakerKeyIsForeign(a.flags.boxHost, item.Slot) &&
-			webuiSrv.RewriteSpeakerKey(item.Slot, item.Source, item.Location)
+	holdSave.restoreKeys = func(item marge.HeldItem) (written []int) {
+		for _, slot := range speakerKeysToRestore(a.flags.boxHost, item) {
+			if webuiSrv.RewriteSpeakerKey(slot, item.Source, item.Location) {
+				written = append(written, slot)
+			}
+		}
+		return written
 	}
 	holdSave.tapHold = tapHoldWiring{
 		save:    webuiSrv.SaveSnapshot,
