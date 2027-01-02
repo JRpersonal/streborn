@@ -169,6 +169,7 @@ func strBoxFromVersion(ctx context.Context, ip string, port int, body []byte) Bo
 		GroupKeyErrorKind:  jsonStringField(s, "groupKeyErrorKind"),
 		HoldRefusedSource:  jsonStringField(s, "holdRefusedSource"),
 		HoldRefusedSlot:    jsonStringField(s, "holdRefusedSlot"),
+		HoldRefusedOnKey:   jsonStringField(s, "holdRefusedOnKey"),
 		StaleFolderKeySlot: jsonStringField(s, "staleFolderKeySlot"),
 		SpeakerNameUnsafe:  jsonStringField(s, "speakerNameUnsafe") == "true",
 		Storm1036:          jsonStringField(s, "preset1036Storm") == "active",

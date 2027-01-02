@@ -46,7 +46,7 @@ describe('speakerIssuesFrom', () => {
       expect(itemText(i).text).toContain('key 55');
       expect(itemText(i).text).not.toMatch(/\b11\b/);
     }
-    expect(itemText({ kind: 'holdErr', key: 'speaker.holdRefusedBannerGeneric', name: 'Kitchen', slot: '?' }).text).toContain('key ?');
+    expect(itemText({ kind: 'holdErr', source: 'UPNP', name: 'Kitchen', slot: '?' }).text).toContain('key ?');
   });
 
   // A refused long press is over and nothing is left to do: it can be put
@@ -57,6 +57,12 @@ describe('speakerIssuesFrom', () => {
     expect(acts).toEqual([{ act: 'dismiss', label: t('speaker.issueDismiss'), dismiss: 'hold-3-LOCAL_INTERNET_RADIO' }]);
     expect(itemActions(of('2', 'LOCAL_INTERNET_RADIO'))[0].dismiss).not.toBe(acts[0].dismiss);
     expect(itemActions(of('3', 'SPOTIFY'))[0].dismiss).not.toBe(acts[0].dismiss);
+  });
+
+  it('names the key that already holds the station, in the tooltip too', () => {
+    const b = { ...kitchen, holdRefusedSource: 'LOCAL_INTERNET_RADIO', holdRefusedSlot: '3', holdRefusedOnKey: '7' };
+    const issues = speakerIssuesFrom({ holdErr: [b] }, label);
+    expect(speakerAttention(kitchen.host, issues).why).toMatch(/key 3 .*This station is already on key 11\.$/);
   });
 
   it('hands the sidebar the reason in the words of the card', () => {

@@ -287,6 +287,10 @@ type BoxInfo struct {
 	// key looks as if it snapped back by itself.
 	HoldRefusedSource string `json:"holdRefusedSource,omitempty"`
 	HoldRefusedSlot   string `json:"holdRefusedSlot,omitempty"`
+	// HoldRefusedOnKey is the key that already holds the item, when that is why
+	// the press was refused. Empty for any other reason and from an agent that
+	// predates it.
+	HoldRefusedOnKey string `json:"holdRefusedOnKey,omitempty"`
 	// StaleFolderKeySlot is the folder key whose saved file addresses the
 	// media server no longer has (the server answers, every path is 404,
 	// typically after a USB stick swap on a router's media server), empty

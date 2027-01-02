@@ -24,7 +24,7 @@
 // parts. No DOM at import.
 
 import { t } from '../i18n/index.js';
-import { escapeAttr, escapeHtml, holdDismissType, holdRefusedBannerKey } from '../utils.js';
+import { escapeAttr, escapeHtml, holdDismissType, holdRefusedText } from '../utils.js';
 import { state } from '../state.js';
 import { labelOf } from '../boxes.js';
 import { groupKeyErrorBanners } from '../groupkeys.js';
@@ -72,7 +72,7 @@ export function speakerIssuesFrom(parts = {}, label = labelOf) {
   }
   for (const b of parts.holdErr || []) {
     add(b, {
-      kind: 'holdErr', key: holdRefusedBannerKey(b.holdRefusedSource), slot: b.holdRefusedSlot || '?',
+      kind: 'holdErr', source: b.holdRefusedSource, slot: b.holdRefusedSlot || '?', onKey: b.holdRefusedOnKey || '',
       dismiss: holdDismissType(b.holdRefusedSlot, b.holdRefusedSource),
     });
   }
@@ -114,7 +114,7 @@ export function itemText(item) {
       text: t(item.key, { name, reason: item.reason }),
       detail: item.key === 'speaker.groupKeyErrorBanner' ? '' : item.reason,
     };
-    case 'holdErr': return { text: t(item.key, { name, slot: keyNumText(item.slot, '?') }) };
+    case 'holdErr': return { text: holdRefusedText(item) };
     case 'staleKey': return { text: t('speaker.staleFolderKeyBanner', { name, slot: keyNumText(item.slot) }) };
     case 'weakWifi': return { text: t('speaker.weakWifiDropoutBanner', { name }) };
     case 'badName': return { title: t('speaker.badNameBanner', { name }), text: t('speaker.badNameHint') };

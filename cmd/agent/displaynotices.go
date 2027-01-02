@@ -97,6 +97,9 @@ func (e *alreadyOnKeyError) Error() string {
 
 func (e *alreadyOnKeyError) Unwrap() error { return errNotKeepable }
 
+// HeldOnKey names that key for the marge stub's refusal record.
+func (e *alreadyOnKeyError) HeldOnKey() int { return e.slot }
+
 // noticeHeldStore puts the outcome of the firmware's own store gesture on the
 // display. The boot-time sync and a retried PUT reach the keeper too, so
 // nothing is shown unless a person HELD that key moments ago: a tap within the

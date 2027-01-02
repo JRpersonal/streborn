@@ -9,6 +9,7 @@
 import { getLocale, t } from './i18n/index.js';
 import { formatClock } from './format.js';
 import { labelOf as getBoxLabel, needsPowerCycle } from './boxes.js';
+import { keyNumText } from './presetrows.js';
 import { libraryFileGoneName, libraryFileGoneNotice, libraryServerOffName, libraryServerOffNotice } from './libraryserveroff.js';
 
 export const $ = (id) => document.getElementById(id);
@@ -733,6 +734,16 @@ export function holdRefusedBannerKey(source) {
   return String(source || '').toUpperCase() === 'SPOTIFY'
     ? 'speaker.holdRefusedBanner'
     : 'speaker.holdRefusedBannerGeneric';
+}
+
+// holdRefusedText is the whole sentence for a long press STR could not keep.
+// Where the speaker says the station already sits on another key, that is the
+// reason and stands behind it (#1587); an older agent does not say. A folder
+// (UPNP) is refused the same way, but is no station.
+export function holdRefusedText({ name, source, slot, onKey }) {
+  const on = String(source || '').toUpperCase() === 'UPNP' ? '' : keyNumText(onKey);
+  const text = t(on ? 'speaker.holdRefusedBannerGeneric' : holdRefusedBannerKey(source), { name, slot: keyNumText(slot, '?') });
+  return on ? `${text} ${t('preset.alreadyOnKey', { n: on })}` : text;
 }
 
 // holdDismissType names one refused long press for its dismissal

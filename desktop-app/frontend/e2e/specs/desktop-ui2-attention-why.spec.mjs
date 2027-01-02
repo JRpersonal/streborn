@@ -18,6 +18,7 @@ const BR = ROSTER.bedroom;
 const OLD = ROSTER.oldAgent;
 const SHOTS = process.env.E2E_SHOTS || '';
 const WHY = en('speaker.holdRefusedBannerGeneric', { name: BR.friendlyName, slot: '3' });
+const ON_KEY = `${WHY} ${en('preset.alreadyOnKey', { n: '1' })}`;
 
 const pick = (page, host) => page.locator(`#ui2SpkLists .ui2-spk-pick[data-host="${host}"]`);
 const why = (page, host) => page.locator(`#ui2SpkLists .ui2-spk-why[data-host="${host}"]`);
@@ -38,7 +39,7 @@ for (const size of [{ width: 1000, height: 536 }, { width: 1240, height: 740 }])
       viewport: size,
       scenario: {
         boxes: ['livingRoom', 'bedroom', 'office', 'oldAgent', 'dining'],
-        boxPatches: { bedroom: refused, oldAgent: refused },
+        boxPatches: { bedroom: { ...refused, holdRefusedOnKey: '1' }, oldAgent: refused },
       },
     });
 
@@ -47,9 +48,11 @@ for (const size of [{ width: 1000, height: 536 }, { width: 1240, height: 740 }])
       await settle(page, 9_000);
       await page.addStyleTag({ content: KILL_ANIM });
       const btn = why(page, BR.host);
-      await expect(btn).toHaveAttribute('title', WHY);
+      await expect(btn).toHaveAttribute('title', ON_KEY);
+      // An older agent does not say why: the sentence stands alone.
+      await expect(why(page, OLD.host)).toHaveAttribute('title', WHY.replace(BR.friendlyName, OLD.friendlyName));
       await expect(btn).toHaveAccessibleName(`${BR.friendlyName}, Needs attention`);
-      await expect(btn).toHaveAccessibleDescription(WHY);
+      await expect(btn).toHaveAccessibleDescription(ON_KEY);
       await exactlyOver(btn, pick(page, BR.host).locator('[data-chip="attention"]'));
       // Beside "Update", each button lies over its own chip.
       await exactlyOver(why(page, OLD.host), pick(page, OLD.host).locator('[data-chip="attention"]'));
@@ -59,14 +62,14 @@ for (const size of [{ width: 1000, height: 536 }, { width: 1240, height: 740 }])
       await pick(page, BR.host).focus();
       for (let i = 0; i < 3 && !(await btn.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press('ArrowRight');
       await expect(btn).toBeFocused();
-      await expect(page.locator('#focusTip')).toHaveText(WHY);
+      await expect(page.locator('#focusTip')).toHaveText(ON_KEY);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/attention-tooltip-${size.width}.png` });
 
       // A press opens the card with the same words; the speaker you control stays.
       await page.keyboard.press('Enter');
       await runFor(page, 200);
       const note = card(page, BR.host).locator('.spl-attn');
-      await expect(note).toContainText(WHY);
+      await expect(note).toContainText(ON_KEY);
       await expect(note).toBeInViewport({ ratio: 1 });
       await expect(pick(page, LR.host)).toHaveAttribute('aria-current', 'true');
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/attention-card-${size.width}.png` });
@@ -81,6 +84,21 @@ for (const size of [{ width: 1000, height: 536 }, { width: 1240, height: 740 }])
     });
   });
 }
+
+test.describe('the classic banner', () => {
+  test.use({ fakeClock: true, scenario: { boxes: ['livingRoom', 'bedroom'], boxPatches: { bedroom: { ...refused, holdRefusedOnKey: '1' } } } });
+
+  test('says it too, and can be dismissed', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    const banner = page.locator('#boxIssueBanner');
+    await expect(banner).toContainText(ON_KEY);
+    await page.locator('#boxIssueDismissBtn').click();
+    await expect(banner).toBeHidden();
+    await runFor(page, 62_000);
+    await expect(banner).toBeHidden();
+  });
+});
 
 test.describe('the same key refused for another source', () => {
   test.use({ ui2: true, fakeClock: true, scenario: { boxes: ['livingRoom', 'bedroom'], boxPatches: { bedroom: refused } } });

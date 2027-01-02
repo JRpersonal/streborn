@@ -26,7 +26,7 @@ import {
   escapeHtml,
   getBoxLabel,
   holdDismissType,
-  holdRefusedBannerKey,
+  holdRefusedText,
   showError,
   showToast,
   stormBannerBoxes,
@@ -166,8 +166,9 @@ export function checkBoxIssueBanner() {
   }
   if (holdErr.length) {
     const names = holdErr.map(b => getBoxLabel(b)).join(', ');
-    msgs.push(escapeHtml(t(holdRefusedBannerKey(holdErr[0].holdRefusedSource), {
-      name: names, slot: keyNumText(holdErr[0].holdRefusedSlot, '?'),
+    const b = holdErr[0];
+    msgs.push(escapeHtml(holdRefusedText({
+      name: names, source: b.holdRefusedSource, slot: b.holdRefusedSlot, onKey: b.holdRefusedOnKey,
     })));
   }
   if (staleKey.length) {

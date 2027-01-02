@@ -394,3 +394,31 @@ func TestHeldStoreHandledElsewhereIsNotARefusal(t *testing.T) {
 		t.Fatalf("a store handled on row 2 was recorded as a refused long press: %+v", r)
 	}
 }
+
+type onKeyErr struct{ key int }
+
+func (e *onKeyErr) Error() string  { return "already on a key" }
+func (e *onKeyErr) HeldOnKey() int { return e.key }
+
+// A refusal records which key already holds the station (#1587), through the
+// keeper's wrapping. The firmware storing that key again unchanged keeps the
+// reason; a save or delete on it through the app takes the reason away, not
+// the refusal.
+func TestHeldRefusalNamesTheKeyThatHoldsTheItem(t *testing.T) {
+	noOwnWrites(t)
+	s := newKeeperServer(t, func(item HeldItem) error {
+		if item.Slot == 3 {
+			return fmt.Errorf("keeper: %w", &onKeyErr{key: 1})
+		}
+		return nil
+	})
+	putHeld(t, s, 3)
+	putHeld(t, s, 1)
+	if r, ok := s.LastHeldRefusal(); !ok || r.Slot != 3 || r.OnKey != 1 {
+		t.Fatalf("refusal = %+v ok=%v, want slot 3 already on key 1", r, ok)
+	}
+	s.ClearHeldRefusal(1)
+	if r, ok := s.LastHeldRefusal(); !ok || r.Slot != 3 || r.OnKey != 0 {
+		t.Fatalf("after key 1 changed: %+v ok=%v, want slot 3 without a key", r, ok)
+	}
+}
