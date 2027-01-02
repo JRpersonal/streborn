@@ -240,6 +240,9 @@ test.describe('PayPal QR code, UI 2.0', () => {
     await page.locator('#view-help .donate-qr').scrollIntoViewIfNeeded();
     await expectOnButton(page, '#view-help .hlp-donate');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/qr-help.png` });
+    // A Windows contrast theme: the code still has its yellow ground.
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+    await expect(page.locator('#view-help [data-donate="paypal"]')).toHaveCSS('background-color', 'rgb(255, 196, 57)');
   });
 });
 

@@ -18,3 +18,9 @@ html.ui2 #ui2Sidebar .ui2-support.is-compact .donate-qr { display: none; }
   .donate-side .donate-qr { display: block; }
   .donate-side .donate-paypal { min-height: 36px; }
 }
+
+/* A Windows contrast theme paints buttons black, and blue on black is no code:
+   the PayPal button keeps its yellow there. */
+@media (forced-colors: active) {
+  .donate-paypal { forced-color-adjust: none; }
+}
