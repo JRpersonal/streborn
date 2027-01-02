@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// The phone page's bass slider is fixed at -9..0: it can only take bass away,
-// so it is labelled "Bass reduction" and not "Bass", which read like a boost
+// The phone page's bass slider starts at -9..0 and stays there on every speaker
+// without tone controls: it can only take bass away, so it is labelled "Bass reduction" and not "Bass", which read like a boost
 // control (discussion #1339). The label and the slider's aria-label both come
 // from T.bass, so every locale must carry a bass label that is not the bare
 // word for bass.
