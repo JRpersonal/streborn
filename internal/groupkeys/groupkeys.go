@@ -584,6 +584,31 @@ func (s *Store) SetAutostart(ctx context.Context, name string, on bool) error {
 	return s.Set(doc)
 }
 
+// NoteFixedGroup brings the automatic start of the saved groups in line with
+// the group the main speaker now keeps as its permanent one: the one called
+// name has it, its other saved groups do not. An empty name means none of them.
+// Called when somebody opens or closes the lock on the playing group, so the
+// next key press does not undo that. Writes only when a group changes.
+func (s *Store) NoteFixedGroup(master Member, name string) error {
+	if s == nil {
+		return nil
+	}
+	name = strings.TrimSpace(name)
+	doc := s.Get()
+	changed := false
+	for i := range doc.Templates {
+		t := &doc.Templates[i]
+		on := name != "" && strings.EqualFold(strings.TrimSpace(t.Name), name)
+		if sameSpeaker(t.Master, master) && t.Permanent != on {
+			t.Permanent, changed = on, true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return s.Set(doc)
+}
+
 // Live lists the saved groups that play together right now. Every main speaker
 // is asked once, side by side; one that does not answer has no live group.
 func (s *Store) Live(ctx context.Context) []string {

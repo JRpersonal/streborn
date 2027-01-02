@@ -20,6 +20,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"reflect"
+	"slices"
 	"strings"
 	"sync"
 
@@ -300,11 +302,106 @@ func (s *Store) ForgetPermanent(name string) (bool, error) {
 	return true, s.Save()
 }
 
+// Equal reports whether two snapshots hold the same records.
+func (sn Snapshot) Equal(other Snapshot) bool {
+	return reflect.DeepEqual(sn.zone, other.zone) && reflect.DeepEqual(sn.standing, other.standing)
+}
+
+// MakePermanent turns the group that plays (live: main speaker and followers,
+// as the firmware reports them) into the permanent one and drops a permanent
+// group set aside under it. A current record of the same main speaker that
+// covers every live follower is kept as it is, so a member that is away stays
+// in it; otherwise the record is written from live, with the mode and the name
+// of a current record of the same main speaker. Reports whether anything
+// changed; nothing is written when not.
+func (s *Store) MakePermanent(live Zone) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cur := s.zone
+	if cur != nil && cur.Permanent && s.standing == nil && strings.EqualFold(cur.Master, live.Master) {
+		return false, nil
+	}
+	z := live
+	if cur != nil && !cur.Stereo && strings.EqualFold(cur.Master, live.Master) {
+		z.Mode, z.Name = cur.Mode, cur.Name
+		if covers(cur.Slaves, live.Slaves) {
+			z = *cur
+		}
+	}
+	z.Permanent = true
+	return true, s.replaceLocked(&z, nil)
+}
+
+// MakeTemporary turns the permanent group into an ordinary one and drops one
+// that is set aside. The current record stays, because it may be playing.
+// Reports whether anything changed; nothing is written when not.
+func (s *Store) MakeTemporary() (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.zone == nil || (!s.zone.Permanent && s.standing == nil) {
+		return false, nil
+	}
+	z := *s.zone
+	z.Permanent = false
+	return true, s.replaceLocked(&z, nil)
+}
+
+// RestoreIf puts the records of sn back, but only while the store still holds
+// what want holds: an undo must not overwrite a later change.
+func (s *Store) RestoreIf(want, sn Snapshot) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !(Snapshot{zone: s.zone, standing: s.standing}).Equal(want) {
+		return false, nil
+	}
+	return true, s.replaceLocked(sn.zone, sn.standing)
+}
+
+// PermanentWithGuests reports whether the current group is a temporary one
+// that holds every member of the permanent group set aside under it: the
+// permanent group plays, with guests.
+func (s *Store) PermanentWithGuests() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.zone != nil && s.standing != nil && !s.zone.Permanent && !s.zone.Stereo && !s.standing.Stereo &&
+		strings.EqualFold(s.zone.Master, s.standing.Master) && covers(s.zone.Slaves, s.standing.Slaves)
+}
+
+// covers reports whether every one of want is among have, by deviceID or by
+// address.
+func covers(have, want []Member) bool {
+	for _, w := range want {
+		if !slices.ContainsFunc(have, func(h Member) bool {
+			return (w.DeviceID != "" && strings.EqualFold(w.DeviceID, h.DeviceID)) || (w.IP != "" && w.IP == h.IP)
+		}) {
+			return false
+		}
+	}
+	return true
+}
+
+// replaceLocked swaps both records and writes them. When the write fails the
+// store keeps what it had, so it never reports a change that is not on NAND.
+func (s *Store) replaceLocked(zone, standing *Zone) error {
+	prevZone, prevStanding := s.zone, s.standing
+	s.zone, s.standing = zone, standing
+	if err := s.writeLocked(); err != nil {
+		s.zone, s.standing = prevZone, prevStanding
+		return err
+	}
+	return nil
+}
+
 // Save writes the current state atomically. Standalone is persisted as an
 // empty JSON object so the file's presence still signals "managed by STR".
 func (s *Store) Save() error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	return s.writeLocked()
+}
+
+// writeLocked is Save for a caller that holds the lock.
+func (s *Store) writeLocked() error {
 	if s.path == "" {
 		return fmt.Errorf("zones store has no path")
 	}
