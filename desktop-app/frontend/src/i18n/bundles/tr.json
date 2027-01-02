@@ -2444,6 +2444,7 @@
   "spotify.accountRefusedFree": "Spotify bu hesabı (STR) üzerinden çalmıyor, çünkü bu ücretsiz bir hesap.",
   "spotify.accountRefusedFreeNamed": "Spotify {{account}} hesabını (STR) üzerinden çalmıyor, çünkü bu ücretsiz bir hesap.",
   "spotify.accountIdPrefix": "Hesap {{id}}",
+  "spotify.accountNamed": "Hesap: {{name}}",
   "spotify.blocked.idKey": "Hesap {{id}} ({{key}} tuşu)",
   "spotify.blocked.idKeys": "Hesap {{id}} ({{keys}} tuşları)",
   "spotify.blocked.idNoKey": "Hesap {{id}} (bu hoparlördeki hiçbir tuş kullanmıyor)",

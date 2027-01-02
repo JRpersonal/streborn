@@ -2444,6 +2444,7 @@
   "spotify.accountRefusedFree": "Spotify vil ikke strømme denne kontoen på (STR) fordi det er en gratiskonto.",
   "spotify.accountRefusedFreeNamed": "Spotify vil ikke strømme kontoen {{account}} på (STR) fordi det er en gratiskonto.",
   "spotify.accountIdPrefix": "Konto {{id}}",
+  "spotify.accountNamed": "Konto: {{name}}",
   "spotify.blocked.idKey": "Konto {{id}} (knapp {{key}})",
   "spotify.blocked.idKeys": "Konto {{id}} (knappene {{keys}})",
   "spotify.blocked.idNoKey": "Konto {{id}} (ingen knapp på denne høyttaleren bruker den)",

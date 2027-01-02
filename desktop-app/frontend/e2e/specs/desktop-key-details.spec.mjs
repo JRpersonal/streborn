@@ -36,7 +36,7 @@ const KEYS = [
   { slot: 3, name: 'Adroit Jazz Underground', type: 'radio', stream_url: 'http://demobox.local:8888/stream/3', bitrate: 320 },
   { slot: 4, name: 'Ideas Only Spread Because People Like Them', type: 'spotify', stream_url: '', uri: 'spotify:playlist:demo4', account: ACCOUNT_B },
   { slot: 5, name: 'Shuffle', type: 'native', stream_url: '', source: 'Pandora', native: { source: 'PANDORA', location: 'shuffle', type: 'stationurl' } },
-  { slot: 6, name: 'Liked Songs (Grace playlist copy)', type: 'spotify', stream_url: '', uri: 'spotify:playlist:demo6', account: ACCOUNT_B },
+  { slot: 6, name: 'Liked Songs (Grace playlist copy)', type: 'spotify', stream_url: '', uri: 'spotify:playlist:demo6', account: 'alex.demo' },
 ];
 const DETAILS = {
   1: 'Account 316r7m…',
@@ -44,8 +44,10 @@ const DETAILS = {
   3: '320 kbit/s',
   4: 'Account 31usus…',
   5: 'Pandora',
-  6: 'Account 31usus…',
+  6: 'Account: alex.demo',
 };
+// The key map prints a name as it is, the hover title says that it is an account.
+const PRINTED = { ...DETAILS, 6: 'alex.demo' };
 
 const SERVICE = { 1: 'Spotify', 4: 'Spotify', 5: 'Pandora', 6: 'Spotify' };
 
@@ -119,9 +121,9 @@ for (const theme of ['dark', 'light', 'contrast']) {
       for (const p of KEYS) {
         const key = editor(page).locator(`.kae-key[data-slot="${p.slot}"]`);
         await expect(key.locator('.kae-key-name')).toHaveText(p.name);
-        await expect(key.locator('.kae-key-detail')).toHaveText([DETAILS[p.slot]]);
+        await expect(key.locator('.kae-key-detail')).toHaveText([PRINTED[p.slot]]);
         // Part of the key's name for a screen reader.
-        await expect(key).toHaveAccessibleName(new RegExp(DETAILS[p.slot].replace(/[[\]]/g, '\\$&')));
+        await expect(key).toHaveAccessibleName(new RegExp(PRINTED[p.slot].replace(/[[\]]/g, '\\$&')));
       }
       await expect(editor(page).locator('#kaeKeyArea')).not.toContainText('from ');
       // The account is the colour of every other detail and of an unchosen

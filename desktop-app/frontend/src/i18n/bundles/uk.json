@@ -2444,6 +2444,7 @@
   "spotify.accountRefusedFree": "Spotify не транслює цей обліковий запис на (STR), бо це безкоштовний обліковий запис.",
   "spotify.accountRefusedFreeNamed": "Spotify не транслює обліковий запис {{account}} на (STR), бо це безкоштовний обліковий запис.",
   "spotify.accountIdPrefix": "Обліковий запис {{id}}",
+  "spotify.accountNamed": "Обліковий запис: {{name}}",
   "spotify.blocked.idKey": "Обліковий запис {{id}} (клавіша {{key}})",
   "spotify.blocked.idKeys": "Обліковий запис {{id}} (клавіші {{keys}})",
   "spotify.blocked.idNoKey": "Обліковий запис {{id}} (його не використовує жодна клавіша цієї колонки)",

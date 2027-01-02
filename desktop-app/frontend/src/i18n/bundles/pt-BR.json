@@ -2444,6 +2444,7 @@
   "spotify.accountRefusedFree": "O Spotify não transmite esta conta em (STR) porque ela é uma conta gratuita.",
   "spotify.accountRefusedFreeNamed": "O Spotify não transmite a conta {{account}} em (STR) porque ela é uma conta gratuita.",
   "spotify.accountIdPrefix": "Conta {{id}}",
+  "spotify.accountNamed": "Conta: {{name}}",
   "spotify.blocked.idKey": "Conta {{id}} (botão {{key}})",
   "spotify.blocked.idKeys": "Conta {{id}} (botões {{keys}})",
   "spotify.blocked.idNoKey": "Conta {{id}} (nenhum botão desta caixa de som a usa)",

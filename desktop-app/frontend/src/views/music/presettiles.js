@@ -371,7 +371,7 @@ export function renderPresets() {
       // Spotify green most of all (discussion #1587). They are kept in the
       // name's hover title, with the station address (#2103), and in a line
       // only a screen reader reads; Speakers > Keys and alarms prints them.
-      const details = presetDetails(p, state.spotifyAccountNames);
+      const details = presetDetails(p, state.spotifyAccountNames, t, { named: true });
       const address = isNativeServicePreset(p) ? '' : presetAddress(p, decodeProxyUrl);
       const nameTitle = presetNameTitle(p.name || label, details, address);
       // A key shows what is SAVED on it: a short, static name, plus the markers

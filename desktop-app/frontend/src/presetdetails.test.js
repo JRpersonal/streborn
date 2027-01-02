@@ -37,6 +37,15 @@ describe('presetDetails', () => {
     expect(presetDetails({ type: 'spotify', account: ID }, {}, t).join(' ')).not.toContain(ID);
   });
 
+  it('says that the name is an account where nothing else does', () => {
+    const named = { named: true };
+    expect(presetDetails({ type: 'spotify', account: ID }, { [ID]: 'Alex' }, t, named)).toEqual(['Account: Alex']);
+    expect(presetDetails({ type: 'spotify', account: 'alex.demo' }, {}, t, named)).toEqual(['Account: alex.demo']);
+    // An account without a name says so already.
+    expect(presetDetails({ type: 'spotify', account: ID }, {}, t, named)).toEqual(['Account qm4xvp…']);
+    expect(presetDetails({ type: 'spotify', account: '' }, {}, t, named)).toEqual([]);
+  });
+
   it('is empty for no key', () => {
     expect(presetDetails(null, null, t)).toEqual([]);
     expect(presetDetailsText([])).toBe('');

@@ -2444,6 +2444,7 @@
   "spotify.accountRefusedFree": "Spotify non riproduce questo account su (STR) perché è un account gratuito.",
   "spotify.accountRefusedFreeNamed": "Spotify non riproduce l'account {{account}} su (STR) perché è un account gratuito.",
   "spotify.accountIdPrefix": "Account {{id}}",
+  "spotify.accountNamed": "Account: {{name}}",
   "spotify.blocked.idKey": "Account {{id}} (tasto {{key}})",
   "spotify.blocked.idKeys": "Account {{id}} (tasti {{keys}})",
   "spotify.blocked.idNoKey": "Account {{id}} (nessun tasto di questo altoparlante lo usa)",
