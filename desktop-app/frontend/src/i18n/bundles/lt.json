@@ -2492,7 +2492,7 @@
   "spotify.blocked.loginOld": "Senesnis prisijungimas, Spotify jį atmetė",
   "spotify.blocked.loginEnded": "Spotify užbaigė šį prisijungimą",
   "spotify.blocked.noLogin": "Šiame garsiakalbyje neprisijungta",
-  "spotify.blocked.loginFix": "Kad prisijungtum čia, atidaryk Spotify programėlę su šia paskyra ir vieną kartą bakstelėk šio garsiakalbio įrašą, kuris baigiasi (STR).",
+  "spotify.blocked.loginFix": "Kad prisijungtumėte čia, atidarykite Spotify programėlę su šia paskyra ir vieną kartą bakstelėkite šio garsiakalbio įrašą, kuris baigiasi (STR).",
   "spotify.blocked.premiumLapsed": "Pasibaigusi Premium prenumerata atrodo taip pat, ir tada paskyrai vėl reikia Premium.",
   "spotify.blocked.keysPlay": "Šia paskyra išsaugoti mygtukai vis tiek groja, su kita šio garsiakalbio Spotify paskyra.",
   "spotify.blocked.keysPlayKey": "Mygtukas {{key}} vis tiek groja, su kita šio garsiakalbio Spotify paskyra.",
