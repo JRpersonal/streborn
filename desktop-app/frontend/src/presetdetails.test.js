@@ -62,7 +62,7 @@ describe('the keys on the Radio screen', () => {
   });
 
   it('keep the details in the name\'s hover title and for a screen reader', () => {
-    expect(tiles).toContain('const nameTitle = presetNameTitle(p.name || label, details, address);');
+    expect(tiles).toContain('const nameTitle = presetNameTitle(p.name || keyIn(i, t), details, address);');
     // The service is already a visible word beside the number, so a screen
     // reader does not hear it twice.
     expect(tiles).toContain('$' + '{presetDetailsSrHTML(details.filter((d) => d !== service))}');

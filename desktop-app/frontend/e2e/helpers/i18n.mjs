@@ -26,6 +26,10 @@ export function en(key, vars = {}) {
   return s.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => (k in vars ? String(vars[k]) : `{{${k}}}`));
 }
 
+// twice is the number of key n pressed twice, as it goes into a sentence
+// ("1 (twice)"); on its own such a key is en('preset.row2.key', { n }).
+export const twice = (n) => en('preset.row2.num', { n });
+
 export const RTL = ['ar'];
 // The languages whose labels run longest, the ones that overflow first.
 export const LONG = ['de', 'lt', 'uk', 'ar'];

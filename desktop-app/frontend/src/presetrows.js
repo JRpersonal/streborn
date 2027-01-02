@@ -3,7 +3,9 @@
 // A speaker whose agent reports presetRows "2" in /api/agent/version keeps
 // twelve keys: slots 1 to 6 are the hardware keys pressed once, slots 7 to 12
 // are the same keys pressed twice quickly (slot 6+n is key n pressed twice).
-// A row-2 key is called by what to press, 11 to 66 (keyNum, discussion #3042).
+// On screen a key is a small key cap with its number, a row-2 key two of them
+// side by side: [3] and [3][3] (keyCapsHTML). In words it is "Key 3" and
+// "Key 3, twice" (keyLabel, keyNum, discussion #3042).
 // An older agent reports nothing and keeps exactly the one row it always had.
 //
 // Pure (no DOM, no api.js), so the mapping and the gate are unit-tested.
@@ -50,60 +52,92 @@ export function rowSlots(row) {
   return out;
 }
 
-// keyNum is what a key is called, the one place that says so (discussion
-// #3042): 3 for key 3, 33 for key 3 pressed twice, so slots 7..12 are 11, 22,
-// 33, 44, 55 and 66. The number says what to press. It goes into every sentence
-// that says "key {{n}}"; slot numbers stay 1..12 in the API and in files. The
-// agent's twin is presets.KeyName, the phone page's keyName.
-export function keyNum(slot) {
-  const n = Number(slot);
-  return n > ROW_SIZE ? (n - ROW_SIZE) * 11 : n;
+// keyNum is what stands for {{n}} in a sentence that says "key {{n}}": 3 for
+// key 3, "3 (twice)" for key 3 pressed twice. In brackets, because a sentence
+// goes on after it ("Saved to key 3, twice" reads as saved twice) and because
+// brackets need no case or agreement in any language. Where the name stands
+// alone it is keyLabel, and where there is room for markup keyCapsHTML. Slot
+// numbers stay 1..12 in the API and in files.
+export function keyNum(slot, t) {
+  return slotRow(slot) === 2 ? t('preset.row2.num', { n: slotKey(slot) }) : Number(slot);
 }
 
 // keyNumText is keyNum for a slot as an agent reports it, a string that may be
 // empty or missing; fallback is what stands there then.
-export function keyNumText(slot, fallback = '') {
+export function keyNumText(slot, t, fallback = '') {
   const n = Number(slot);
-  return Number.isInteger(n) && n > 0 ? String(keyNum(n)) : fallback;
+  return Number.isInteger(n) && n > 0 ? String(keyNum(n, t)) : fallback;
 }
 
-// keyLabel is the label of a key on its own: "Key 1" or "Key 11".
+// keyLabel is the name of a key on its own, in a drop-down, a list or before a
+// colon: "Key 1", or "Key 1, twice".
 export function keyLabel(slot, t) {
-  return t('preset.key', { n: keyNum(slot) });
+  return t(slotRow(slot) === 2 ? 'preset.row2.key' : 'preset.key', { n: slotKey(slot) });
 }
 
-// keyWords is that label with the press spelled out, for a tooltip and a screen
-// reader: "Key 11, key 1 twice". A row-1 key is just its label.
+// keyIn is that name inside a sentence: "Key 1", or "Key 1 (twice)".
+export function keyIn(slot, t) {
+  return t('preset.key', { n: keyNum(slot, t) });
+}
+
+// keyWords is the tooltip of a key's caps and what a screen reader says for
+// them: "Key 1", or "Key 1, press twice".
 export function keyWords(slot, t) {
-  return slotRow(slot) === 2 ? t('preset.row2.key', { num: keyNum(slot), n: slotKey(slot) }) : keyLabel(slot, t);
+  return slotRow(slot) === 2 ? t('preset.row2.keyPress', { n: slotKey(slot) }) : keyLabel(slot, t);
 }
 
-// keyNumHTML is the number line of a key tile or key button as markup: "Key 3"
-// on the first row, "Key 11" on the second, where the tooltip and assistive
-// technology get the press in words (keyWords). esc escapes text for HTML.
+// keyCapsHTML draws a key as the speaker's display does: one small flat key cap
+// with its number, two of them close together for a key pressed twice. The one
+// shape of a key everywhere in the app (.kcaps in style.css, no variants); the
+// phone page has the same. It is a picture: the words go beside it.
+export function keyCapsHTML(slot) {
+  const cap = `<span>${slotKey(slot)}</span>`;
+  return `<span class="kcaps" dir="ltr" aria-hidden="true">${slotRow(slot) === 2 ? cap + cap : cap}</span>`;
+}
+
+// keyNumHTML is the number of a key tile, key button or list row as markup: the
+// caps, with the press in words as their tooltip and for assistive technology
+// (keyWords). esc escapes text for HTML.
 export function keyNumHTML(slot, t, esc) {
-  if (slotRow(slot) !== 2) return esc(keyLabel(slot, t));
-  return `<span class="row2-key" aria-hidden="true" title="${esc(keyWords(slot, t))}">${esc(keyLabel(slot, t))}</span>`
-    + `<span class="visually-hidden">${esc(keyWords(slot, t))}</span>`;
+  const words = esc(keyWords(slot, t));
+  return `<span class="key-caps" title="${words}">${keyCapsHTML(slot)}</span><span class="visually-hidden">${words}</span>`;
 }
 
-// nowKeyTag is the key the now-playing line names: "Key 2" or "Key 11" for a
-// lit STR key, '' when no key of the store plays.
-export function nowKeyTag(activeSlot, t) {
+// keyInHTML is keyNum for a sentence written as markup: a key pressed twice
+// shows its caps, so "twice" is not repeated in every line about that key, and
+// a screen reader still hears it.
+export function keyInHTML(slot, t, esc) {
+  const num = esc(String(keyNum(slot, t)));
+  return slotRow(slot) === 2 ? `${keyCapsHTML(slot)}<span class="visually-hidden">${num}</span>` : num;
+}
+
+// keyTextHTML is a finished sentence about the key on slot as markup, with
+// keyInHTML where the sentence names that key.
+export function keyTextHTML(text, slot, t, esc) {
+  const html = esc(String(text || ''));
+  return slotRow(slot) === 2 ? html.split(esc(keyNum(slot, t))).join(keyInHTML(slot, t, esc)) : html;
+}
+
+// keyTextOnKey is that sentence for the status line inside the key's own tile,
+// whose caps already say which key it is: just the number there.
+export function keyTextOnKey(text, slot, t) {
+  const s = String(text || '');
+  return slotRow(slot) === 2 ? s.split(keyNum(slot, t)).join(String(slotKey(slot))) : s;
+}
+
+// nowKeySlot is the key the now-playing line names, 0 when no key of the store
+// plays.
+export function nowKeySlot(activeSlot) {
   const n = Number(activeSlot);
-  if (!Number.isInteger(n) || n < 1 || n > 2 * ROW_SIZE) return '';
-  return keyLabel(n, t);
+  return Number.isInteger(n) && n >= 1 && n <= 2 * ROW_SIZE ? n : 0;
 }
 
-// nowKeyTitle is that tag's tooltip in plain words: "Playing from key 2 on
-// the speaker", and for the second row "22: Playing from key 2 ..., pressed
-// twice". '' when no key of the store plays.
+// nowKeyTitle is the tooltip of those caps in plain words: "Playing from key 2
+// on the speaker", for the second row "..., pressed twice". '' when no key of
+// the store plays.
 export function nowKeyTitle(activeSlot, t) {
-  const n = Number(activeSlot);
-  if (!Number.isInteger(n) || n < 1 || n > 2 * ROW_SIZE) return '';
-  return n > ROW_SIZE
-    ? t('preset.row2.nowKeyTitle', { num: keyNum(n), n: slotKey(n) })
-    : t('preset.nowKeyTitle', { n });
+  const n = nowKeySlot(activeSlot);
+  return n ? t(slotRow(n) === 2 ? 'preset.row2.nowKeyTitle' : 'preset.nowKeyTitle', { n: slotKey(n) }) : '';
 }
 
 // rowCountTitle is the tooltip of the count on the "Press 2×" tab: how many keys
@@ -163,10 +197,11 @@ export function markRow2Seen(storage) {
   } catch { /* private window or blocked storage: the marker just stays */ }
 }
 
-// TIP_KEY remembers that the user closed the tip on how keys 11 to 66 work on
-// the speaker itself. Per app, for good. The name changed with the names of the
-// keys: who closed the tip about "1 ×2" has not read yet what 11 means.
-const TIP_KEY = 'str.presetRow2TipClosed.11';
+// TIP_KEY remembers that the user closed the tip on how the keys pressed twice
+// work on the speaker itself. Per app, for good. The name changes with the look
+// of the keys: who closed the tip about "11" has not read yet what two key caps
+// mean.
+const TIP_KEY = 'str.presetRow2TipClosed.caps';
 
 export function row2TipClosed(storage) {
   try {

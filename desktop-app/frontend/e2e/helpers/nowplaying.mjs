@@ -3,6 +3,7 @@
 // what leaves its box.
 
 import { statusXml, MEDIA_SERVERS, LIBRARY_TREE, ROSTER } from '../../testkit/demo-data.mjs';
+import { keyCapsHTML } from '../../src/presetrows.js';
 
 const LR = ROSTER.livingRoom;
 const SONG = { track: 'Gaslighting Myself into Liking Jazz', artist: 'A Quartet with a Long Name' };
@@ -63,17 +64,17 @@ export async function play(page, name) {
   }, { ...REST, ...NOW[name] });
 }
 
-// fromKey names the key the music was started from on the line, as the app
-// does for a key of the store.
-export async function fromKey(page, words) {
-  await page.evaluate((w) => {
+// fromKey shows the key the music was started from on the line, as the app
+// does for a key of the store (7 to 12: a key pressed twice).
+export async function fromKey(page, slot) {
+  await page.evaluate((caps) => {
     const main = document.querySelector('#statusMain');
     if (!main || !main.querySelector('.now') || main.querySelector('.now-key')) return;
     const el = document.createElement('small');
     el.className = 'now-key';
-    el.textContent = w;
+    el.innerHTML = caps;
     main.insertBefore(el, main.querySelector('.now-bitrate'));
-  }, words);
+  }, keyCapsHTML(slot));
 }
 
 // auditNow measures the now-playing area. Every verdict is a list of words,
@@ -86,14 +87,15 @@ export function auditNow(rootSel) {
     const r = el.getBoundingClientRect();
     return r.width > 1.5 && r.height > 1.5 && cs.visibility !== 'hidden' && !cs.clipPath.includes('inset(50%)');
   };
-  // The words' own width, in fractions of a pixel.
-  const words = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); return rg.getBoundingClientRect().width; };
+  // The words' own width, in fractions of a pixel (of a key its caps, not the
+  // words for a screen reader).
+  const words = (el) => { const rg = document.createRange(); rg.selectNodeContents(el.querySelector('.kcaps') || el); return rg.getBoundingClientRect().width; };
   // A link's 40px target reaches over its own words on purpose: the box without
-  // the padding is what is drawn.
+  // the padding is what is drawn. The key's padding only keeps its caps whole.
   const inner = (el) => {
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
-    if (!el.matches('.now')) return r;
+    if (!el.matches('.now, .now-key')) return r;
     const [t, b] = [cs.paddingTop, cs.paddingBottom].map((v) => parseFloat(v) * zoom);
     return { left: r.left, right: r.right, width: r.width, top: r.top + t, bottom: r.bottom - b };
   };

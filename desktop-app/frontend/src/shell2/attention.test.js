@@ -38,12 +38,12 @@ describe('speakerIssuesFrom', () => {
   });
 
   // The agent reports the slot; the sentence names the key (#3042).
-  it('names the key of a lost folder and of a refused hold, slot 11 as key 55', () => {
+  it('names the key of a lost folder and of a refused hold, slot 11 as key 5 pressed twice', () => {
     const b = { ...kitchen, staleFolderKeySlot: '11', holdRefusedSource: 'SPOTIFY', holdRefusedSlot: '11' };
     const items = speakerIssuesFrom({ staleKey: [b], holdErr: [b] }, label)[kitchen.host];
     expect(items.map((i) => i.slot)).toEqual(['11', '11']);
     for (const i of items) {
-      expect(itemText(i).text).toContain('key 55');
+      expect(itemText(i).text).toContain('key 5 (twice)');
       expect(itemText(i).text).not.toMatch(/\b11\b/);
     }
     expect(itemText({ kind: 'holdErr', source: 'UPNP', name: 'Kitchen', slot: '?' }).text).toContain('key ?');
@@ -62,7 +62,7 @@ describe('speakerIssuesFrom', () => {
   it('names the key that already holds the station, in the tooltip too', () => {
     const b = { ...kitchen, holdRefusedSource: 'LOCAL_INTERNET_RADIO', holdRefusedSlot: '3', holdRefusedOnKey: '7' };
     const issues = speakerIssuesFrom({ holdErr: [b] }, label);
-    expect(speakerAttention(kitchen.host, issues).why).toMatch(/key 3 .*This station is already on key 11\.$/);
+    expect(speakerAttention(kitchen.host, issues).why).toMatch(/key 3 .*This station is already on key 1 \(twice\)\.$/);
   });
 
   it('hands the sidebar the reason in the words of the card', () => {

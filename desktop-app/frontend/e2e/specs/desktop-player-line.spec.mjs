@@ -41,7 +41,7 @@ for (const width of [1000, 1240]) {
         await page.evaluate(() => {
           const main = document.querySelector('#ui2Player .status-main');
           if (main && !main.querySelector('.now-bitrate')) {
-            main.insertAdjacentHTML('beforeend', ' <small class="now-key">Key 4</small> <small class="now-bitrate">326 kbit/s</small>');
+            main.insertAdjacentHTML('beforeend', ' <small class="now-key"><span class="kcaps" dir="ltr"><span>4</span></span></small> <small class="now-bitrate">326 kbit/s</small>');
           }
         });
         const box = (sel) => page.locator(sel).boundingBox();

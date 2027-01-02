@@ -17,7 +17,7 @@ import {
 } from '../../api.js';
 import { presetCopyConflict } from '../../copyreport.js';
 import { chosenSlots, classicKeyCopyResult, summarizeKeyCopy } from '../../keycopyreport.js';
-import { boxMaxSlot, boxPresetRows, copyRowsNote, keyLabel, keyNum } from '../../presetrows.js';
+import { boxMaxSlot, boxPresetRows, copyRowsNote, keyNum, keyNumHTML } from '../../presetrows.js';
 import { t } from '../../i18n/index.js';
 import { keyTileError } from '../../shell2/feedback.js';
 import { extractHost, stationLogoChain } from '../../logos.js';
@@ -378,7 +378,7 @@ export function boxSourceLabel(source) {
 export async function recallBoxPreset(slot, report = null) {
   const box = state.currentBox;
   if (!box) return;
-  const n = keyNum(slot);
+  const n = keyNum(slot, t);
   // A key of a stereo pair is named with the pair (unitname.js).
   const speaker = speakerUnitName(box);
   if (report) report(t('ui2.feedback.keyStarting', { n, speaker }), 'busy');
@@ -763,13 +763,13 @@ export function transferScopeText(twoRows, allTicked) {
 }
 
 // transferKeysMarkup is the key choice in the transfer dialog: one ticked box
-// per key that holds something, named "Key 2" or "Key 11" plus the
+// per key that holds something, shown as its key caps plus the
 // station, and an All / None pair for the long list of two rows.
 function transferKeysMarkup(keys) {
   if (!keys.length) return '';
   const rows = keys.map((p) => `<label class="preset-xfer-key">`
     + `<input type="checkbox" value="${p.slot}" checked> `
-    + `<span class="pxk-num">${escapeHtml(keyLabel(p.slot, t))}</span> `
+    + `<span class="pxk-num">${keyNumHTML(p.slot, t, escapeHtml)}</span> `
     + `<span class="pxk-name">${escapeHtml(p.name)}</span></label>`).join('');
   return `<fieldset class="preset-xfer-keys" id="presetXferKeys">`
     + `<legend>${escapeHtml(t('presets.transferKeysLegend'))}</legend>`
@@ -891,7 +891,7 @@ export async function runPresetTransfer({ box, targets, val, twoRows, sourcePres
     // does not rewrite, so it refused the whole set and wrote nothing. That
     // used to surface as the agent's raw 409 JSON in an error dialog (#882).
     const conflict = presetCopyConflict(e);
-    const conflictText = conflict ? t('settingsView.copyPresetsConflict', { name: conflict.name, n: keyNum(conflict.slot) }) : '';
+    const conflictText = conflict ? t('settingsView.copyPresetsConflict', { name: conflict.name, n: keyNum(conflict.slot, t) }) : '';
     if (report) {
       const reason = conflictText || friendlyErrorText(String((e && e.message) || e));
       report(t('ui2.feedback.transferFailed', { source, target: targetName, reason }), 'error');

@@ -25,7 +25,7 @@ import { BrowserOpenURL, GetPresets } from '../../api.js';
 import { t } from '../../i18n/index.js';
 import { parsePresetConflict } from '../../presetmove.js';
 import { DETAIL_SEP } from '../../presetdetails.js';
-import { keyLabel, keyNum } from '../../presetrows.js';
+import { keyIn, keyNum, keyLabel, keyTextOnKey } from '../../presetrows.js';
 import { state } from '../../state.js';
 import { speakerUnitName } from '../../unitname.js';
 import { $, escapeHtml, friendlyErrorText, getBoxLabel, rowsHTML } from '../../utils.js';
@@ -282,8 +282,8 @@ export function syncUi2Keys() {
     tile.dataset.ui2Key = '1';
     const slot = parseInt(tile.dataset.slot, 10);
     keyStatusLine(tile, box, slot);
-    // "3" on the first row, "11" on the second (#1110, #3042).
-    const n = keyNum(slot);
+    // "3" on the first row, "3 (twice)" on the second (#1110, #3042).
+    const n = keyNum(slot, t);
     const body = tile.querySelector('.preset-body');
     if (fresh) wireKeyEdit(tile, slot);
     if (!body) {
@@ -346,7 +346,7 @@ export function syncUi2Keys() {
     // says the speaker too, as the key's own does.
     const more = tile.querySelector('.key-more');
     if (more) {
-      const name = t('keyMenu.actionsOn', { key: keyLabel(slot, t), speaker });
+      const name = t('keyMenu.actionsOn', { key: keyIn(slot, t), speaker });
       more.setAttribute('aria-label', name);
     }
   });
@@ -435,7 +435,9 @@ export function keyStatusLine(tile, box, slot) {
     }
   }
   line.className = `ui2-key-status${st && st.kind ? ` is-${st.kind}` : ''}`;
-  line.textContent = (st && st.text) || '';
+  // On the key itself its number says enough; the tooltip and a screen reader
+  // get the whole name.
+  line.textContent = keyTextOnKey((st && st.text) || '', slot, t);
   // The line stops after two lines (ui2radio.css, discussion #2434); the
   // whole of a longer one is its tooltip, and a screen reader reads all of
   // it. A note with a full text of its own (the steps behind a short note,

@@ -139,7 +139,7 @@ test.describe('UI 2.0 player and keys', () => {
     await expect(val).toHaveAttribute('title', en('controls.volumeValTitle', { n: next }));
     // The key that plays (the demo plays key 2).
     const key = page.locator('#ui2Player .now-key');
-    await expect(key).toHaveText(en('preset.key', { n: 2 }));
+    await expect(key).toHaveText(`2${en('preset.key', { n: 2 })}`);
     await expect(key).toHaveAttribute('title', en('preset.nowKeyTitle', { n: 2 }));
     const rate = page.locator('#ui2Player .now-bitrate');
     await expect(rate).toHaveCount(1);
@@ -148,7 +148,7 @@ test.describe('UI 2.0 player and keys', () => {
     const count = page.locator('#presetRowTab2 .prt-count');
     await expect(count).toHaveText('2');
     await expect(count).toHaveAttribute('title', en('preset.row2.countTitle.many', { n: 2 }));
-    await expect(page.locator('#presetRowTab2')).toHaveAccessibleName(/^Press 2×.*double press/);
+    await expect(page.locator('#presetRowTab2')).toHaveAccessibleName(/^Press 2×.*pressed twice/);
     await shot(page, page.locator('#ui2Player'), val, 'ui2-tooltip-volume');
     await shot(page, page.locator('#ui2Player'), key, 'ui2-tooltip-key');
     await shot(page, page.locator('.ui2-keys-head'), count, 'ui2-tooltip-twice-count');
@@ -163,7 +163,7 @@ test.describe('UI 2.0 player and keys', () => {
     }, LR.host);
     await runFor(page, 16_000);
     const key = page.locator('#ui2Player .now-key');
-    await expect(key).toHaveText(en('preset.key', { n: 11 }));
-    await expect(key).toHaveAttribute('title', en('preset.row2.nowKeyTitle', { num: 11, n: 1 }));
+    await expect(key).toHaveText(`11${en('preset.row2.keyPress', { n: 1 })}`);
+    await expect(key).toHaveAttribute('title', en('preset.row2.nowKeyTitle', { n: 1 }));
   });
 });

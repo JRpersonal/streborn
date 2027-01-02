@@ -50,8 +50,8 @@ for (const [label, ui2] of [['current layout', false], ['UI 2.0', true]]) {
       // Right under the key grid.
       expect(await page.evaluate(() => document.getElementById('presets').nextElementSibling.id)).toBe('keyOutcomeNote');
       await expect(note(page).locator('.key-note-item')).toHaveCount(4);
-      await expect(item(page, 2).locator('strong')).toHaveText('Key 2');
-      await expect(item(page, 12).locator('strong')).toHaveText('Key 66');
+      await expect(item(page, 2).locator('strong')).toHaveText('2Key 2');
+      await expect(item(page, 12).locator('strong')).toHaveText('66Key 6, press twice');
       for (const n of ALL_CODES.livingRoom) {
         await expect(item(page, n.slot).locator('.small')).toHaveText(TEXT[n.code]);
       }
@@ -61,7 +61,7 @@ for (const [label, ui2] of [['current layout', false], ['UI 2.0', true]]) {
     test('dismissed, it does not come back on the next polls', async ({ app }) => {
       const { page } = app;
       await settle(page, 9_000);
-      await item(page, 12).getByRole('button', { name: 'Dismiss the note on Key 66' }).click();
+      await item(page, 12).getByRole('button', { name: 'Dismiss the note on Key 6 (twice)' }).click();
       await expect(item(page, 12)).toHaveCount(0);
       await expect(note(page).locator('.key-note-item')).toHaveCount(3);
       await page.clock.runFor(20_000);

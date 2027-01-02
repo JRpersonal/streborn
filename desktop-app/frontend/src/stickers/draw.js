@@ -105,13 +105,14 @@ function outlinePath(ctx, pts) {
 // differently from the size it ends up with.
 function drawText(ctx, k, tx) {
   if (!tx || !tx.text) return;
-  // A text with a pill (the "11" marker) sits on a filled capsule first,
-  // centred on the line: x and w are its left edge and width, h its height.
-  if (tx.pill) {
-    const { x, w, h, fill } = tx.pill;
-    roundRect(ctx, x, tx.y - h / 2, w, h, Math.min(h, w) * 0.4);
-    ctx.fillStyle = fill;
-    ctx.fill();
+  // The number of a key stands in a key cap: a flat rounded outline, its line
+  // inside the square h x h at x, y.
+  if (tx.cap) {
+    const { x, y, h, r, line } = tx.cap;
+    roundRect(ctx, x + line / 2, y + line / 2, h - line, h - line, r - line / 2);
+    ctx.strokeStyle = tx.color;
+    ctx.lineWidth = line;
+    ctx.stroke();
   }
   ctx.save();
   ctx.translate(tx.x, tx.y);

@@ -48,7 +48,7 @@ for (const c of CASES) {
         await play(page, what);
         // The slowest status poll, plus the answer it asks for.
         await runFor(page, 33_000);
-        if (NAMED.test(what)) await fromKey(page, bundle(c.locale)['preset.key'].replace('{{n}}', '11'));
+        if (NAMED.test(what)) await fromKey(page, 7);
         for (const [width, height] of c.sizes) {
           await page.setViewportSize({ width, height });
           // The fit runs in the frame after the browser reported the new size,
@@ -131,7 +131,7 @@ for (const scale of ['1', '2', '3']) {
         };
         const shot = (name) => (SHOTS ? page.locator('#ui2Player').screenshot({ path: `${SHOTS}/now-cover-${locale}-${scale}-${name}.png` }) : null);
         for (const key of ['', '11']) {
-          if (key) await fromKey(page, bundle(locale)['preset.key'].replace('{{n}}', key));
+          if (key) await fromKey(page, Number(key));
           for (let width = 1000; width <= 1400; width += 25) {
             await page.setViewportSize({ width, height: 600 });
             await check(`${width}px${key ? ', with the key' : ''}`);
@@ -188,7 +188,7 @@ for (const [scale, scenario, places, font] of [
           // Second by second: a place it only passes through counts too.
           for (let i = 0; i < 33; i++) {
             await runFor(page, 1_000);
-            if (long) await fromKey(page, bundle(locale)['preset.key'].replace('{{n}}', '11'));
+            if (long) await fromKey(page, 7);
             at.push(await page.locator('#pauseBtn').evaluate((el) => Math.round(el.getBoundingClientRect().left)));
           }
           // The first line drawn is still the one before.
@@ -213,9 +213,8 @@ test.describe('the time passes ten minutes', () => {
     await page.addStyleTag({ content: KILL_ANIM });
     await play(page, 'spotify playing');
     const time = (positionSec) => page.evaluate((s) => window.__strMock.set('TrackPosition', { value: { positionSec: s, durationSec: 640, seekable: false, clock: 'spotify' } }), positionSec);
-    const words = bundle('en')['preset.key'].replace('{{n}}', '11');
     const at = async () => {
-      await fromKey(page, words);
+      await fromKey(page, 7);
       await runFor(page, 60);
       return page.evaluate(() => [document.querySelector('#trackElapsed').textContent.length, Math.round(document.querySelector('#pauseBtn').getBoundingClientRect().left)]);
     };
@@ -317,7 +316,7 @@ test.describe('now playing in a group, 760 x 620, Extra large text', () => {
     await page.addStyleTag({ content: KILL_ANIM });
     await play(page, 'spotify playing');
     await runFor(page, 33_000);
-    await fromKey(page, 'Key 11');
+    await fromKey(page, 7);
     await runFor(page, 100);
     const a = await page.evaluate(auditNow, '#ui2Player');
     expect(a.stacked).toBe(true);

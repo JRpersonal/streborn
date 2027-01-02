@@ -19,6 +19,7 @@ import {
 import { spotifyAccountIdPrefix, spotifyAccountName } from '../../spotifyaccountlabel.js';
 import { refusalMoreHTML } from '../../spotifyrefused.js';
 import { installRefusalSupport } from '../../spotifyrefusedsupport.js';
+import { keyNumHTML } from '../../presetrows.js';
 import { state } from '../../state.js';
 import { keyBlockOn } from './keyblocks.js';
 import { engineMissingFor, refreshEngineState } from '../../enginestate.js';
@@ -160,7 +161,7 @@ export function renderKeyNotes() {
       // With why Spotify refuses the other account, and how to tell its
       // support, folded under it.
       + (n.keyFree ? `${keyFreeHTML(words)}<div class="small">${refusalMoreHTML({ free: false }, t)}</div>`
-        : `<strong>${escapeHtml(words.key)}</strong><div class="small">${escapeHtml(words.text)}</div>`)
+        : `<strong class="key-note-key">${keyNumHTML(n.slot, t, escapeHtml)}</strong><div class="small">${escapeHtml(words.text)}</div>`)
       + '</div>'
       + `<button type="button" class="loss-notice-dismiss key-note-dismiss" data-id="${escapeAttr(n.id)}" data-slot="${n.slot}"`
       + ` aria-label="${escapeAttr(t('keyNote.dismiss', { key: words.key }))}">&times;</button>`

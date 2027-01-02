@@ -2277,14 +2277,31 @@ html.pi-no-keys :is(.pick, .ui2-st-key, .ui2-keys-head, .lib2-key, .lib2-key-fol
 .row2-tip-close:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .preset-row2-intro p { margin: 0; color: var(--brand-text); font-size: 14px; line-height: 1.4; flex: 1 1 260px; }
 .preset-row2-intro .btn { min-height: 40px; }
-/* "Key 11" never breaks between word and number. */
-.row2-key { white-space: nowrap; }
+/* A key as the speaker's display draws it: one small flat cap with its number,
+   two of them 1px apart for a key pressed twice, read as one mark. One shape
+   everywhere (presetrows.js keyCapsHTML), sized by the text it stands in; the
+   phone page has the same. The edge is the text colour toned down, over 3:1 in
+   every theme. The digits stand on the line's own baseline. The caps are higher
+   than a line of text, so they take their overhang back and no row grows. */
+.kcaps { display: inline-flex; gap: 1px; margin-block: -0.18em; vertical-align: baseline; line-height: 1; white-space: nowrap; }
+.kcaps > span {
+  box-sizing: border-box; flex: none; width: 1.36em; height: 1.36em;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 72%, transparent); border-radius: 0.27em;
+  font-size: 1em; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+html.a11y-contrast .kcaps > span { border-color: currentColor; }
+.key-caps { white-space: nowrap; }
 /* The streaming service of a key that is not radio, after its number:
    "Key 4  Spotify". Muted like the number, no colour and no dot, which read
    like a status. */
 .key-service { margin-inline-start: 0.6em; font-weight: 600; white-space: nowrap; color: var(--c-muted); }
 .status-bar .now-key { color: var(--c-text-2); font-weight: 600; }
-/* "Key" over "11" reads as two things. */
+/* These two cut words that are too long, and would cut the caps' edge above and
+   below the line with them: room for it, taken back outside. */
+.status-bar .now-key, .preset .num:has(.kcaps) { padding-block: 0.25em; margin-block: -0.25em; }
+/* On an empty key the word "empty" follows right under the number. */
+.preset.empty .kcaps { position: relative; top: -0.2em; }
 .status-bar :is(.now-key, .now-bitrate) { white-space: nowrap; }
 .preset {
   background: var(--c-surface-2);
@@ -2944,7 +2961,7 @@ img.logo-fit {
 .modal-content { background: var(--c-surface-2); border-radius: 8px; padding: 20px; width: 90%; max-width: 480px; }
 .modal-content h3 { margin: 0 0 4px 0; color: var(--brand); }
 .modal-sub { margin: 0 0 16px 0; color: var(--c-muted); font-size: 13px; }
-/* The picker's second line says what the keys 11 to 66 are. */
+/* The picker's second line says what two key caps mean. */
 #pickSub { white-space: pre-line; }
 
 /* "Update all speakers" multi-progress overlay (logical props so RTL mirrors) */

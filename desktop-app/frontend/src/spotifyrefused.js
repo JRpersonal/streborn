@@ -317,9 +317,9 @@ export function accountKeys(presets, id, current) {
   return out.sort((a, b) => a - b);
 }
 
-// keyNames lists slots as the user knows the keys: "2, 22, 44".
-function keyNames(slots) {
-  return slots.map((s) => keyNum(s)).join(', ');
+// keyNames lists slots as the user knows the keys: "2, 3 (twice), 4".
+function keyNames(slots, t) {
+  return slots.map((s) => keyNum(s, t)).join(', ');
 }
 
 // blockedName is what an entry of the list is called on screen: the
@@ -339,8 +339,8 @@ export function blockedName(b, t) {
   // account that plays (Jens, 2026-12-09).
   if (!keys.length && blockedReason(b) === 'login') return t('spotify.blocked.otherAccount');
   if (!keys.length) return t('spotify.blocked.namelessNoKey');
-  if (keys.length === 1) return t('spotify.blocked.namelessKey', { key: keyNum(keys[0]) });
-  return t('spotify.blocked.namelessKeys', { keys: keyNames(keys) });
+  if (keys.length === 1) return t('spotify.blocked.namelessKey', { key: keyNum(keys[0], t) });
+  return t('spotify.blocked.namelessKeys', { keys: keyNames(keys, t) });
 }
 
 // blockedShortName is blockedName for an account known only by the start of
@@ -351,8 +351,8 @@ function blockedShortName(b, keys, t) {
   const id = b.short;
   if (!keys || (!keys.length && blockedReason(b) === 'login')) return t('spotify.accountIdPrefix', { id });
   if (!keys.length) return t('spotify.blocked.idNoKey', { id });
-  if (keys.length === 1) return t('spotify.blocked.idKey', { id, key: keyNum(keys[0]) });
-  return t('spotify.blocked.idKeys', { id, keys: keyNames(keys) });
+  if (keys.length === 1) return t('spotify.blocked.idKey', { id, key: keyNum(keys[0], t) });
+  return t('spotify.blocked.idKeys', { id, keys: keyNames(keys, t) });
 }
 
 // blockedReason is why one entry of a reply's blockedAccounts is blocked, in
@@ -424,8 +424,8 @@ function loginFixInline(b) {
 export function keysPlayText(b, t) {
   const silent = (b && b.silentKeys) || [];
   const keys = (b && Array.isArray(b.keys) ? b.keys : []).filter((k) => !silent.includes(k));
-  if (keys.length === 1) return t('spotify.blocked.keysPlayKey', { key: keyNum(keys[0]) });
-  if (keys.length > 1) return t('spotify.blocked.keysPlayKeys', { keys: keyNames(keys) });
+  if (keys.length === 1) return t('spotify.blocked.keysPlayKey', { key: keyNum(keys[0], t) });
+  if (keys.length > 1) return t('spotify.blocked.keysPlayKeys', { keys: keyNames(keys, t) });
   return t('spotify.blocked.keysPlay');
 }
 
@@ -434,7 +434,7 @@ export function keysPlayText(b, t) {
 export function keysSilentText(b, t) {
   const keys = (b && b.silentKeys) || [];
   if (!keys.length) return '';
-  return keys.length === 1 ? t('spotify.blocked.keysSilentKey', { key: keyNum(keys[0]) }) : t('spotify.blocked.keysSilentKeys', { keys: keyNames(keys) });
+  return keys.length === 1 ? t('spotify.blocked.keysSilentKey', { key: keyNum(keys[0], t) }) : t('spotify.blocked.keysSilentKeys', { keys: keyNames(keys, t) });
 }
 
 // blockedListHTML is one line per blocked account: its name and a badge

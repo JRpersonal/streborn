@@ -7,7 +7,7 @@
 //   SHOOT_DIR=<dir> also saves a picture of the switch in both layouts.
 
 import { test, expect } from '../fixtures.mjs';
-import { en } from '../helpers/i18n.mjs';
+import { en, twice } from '../helpers/i18n.mjs';
 import { ROSTER } from '../../testkit/demo-data.mjs';
 import { speakersScenario } from '../../testkit/scenario.mjs';
 
@@ -41,11 +41,11 @@ test.describe('classic layout: library keys from track 1', () => {
 });
 
 // A stream address the speaker already has on another key: the note every other
-// save shows, with the key's name (slot 11 is key 55, #3042).
+// save shows, with the key's name (slot 11 is key 5 pressed twice, #3042).
 test.describe('classic layout: a stream address on a key', () => {
   test.use({ ui2: false, scenario: { bindings: { SetPreset: { error: 'status 409: {"code":"already-on-slot","slot":11,"name":"Jazz24"}' } } } });
 
-  test('a refused save names key 55, not slot 11', async ({ app }) => {
+  test('a refused save names key 5 (twice), not slot 11', async ({ app }) => {
     const { page } = app;
     await page.locator('.tab-btn[data-view="settings"]').click();
     await page.evaluate(() => document.querySelectorAll('#settingsBody details').forEach((d) => { d.open = true; }));
@@ -53,7 +53,7 @@ test.describe('classic layout: a stream address on a key', () => {
     await page.locator('#urlPresetUrl').fill('http://example.com/stream');
     await page.locator('#urlPresetSaveBtn').click();
     await expect(page.locator('#errorText')).toBeVisible();
-    await expect(page.locator('#errorText')).toHaveValue(en('preset.alreadyOnKeyNamed', { name: 'Jazz24', n: 55 }));
+    await expect(page.locator('#errorText')).toHaveValue(en('preset.alreadyOnKeyNamed', { name: 'Jazz24', n: twice(5) }));
   });
 });
 

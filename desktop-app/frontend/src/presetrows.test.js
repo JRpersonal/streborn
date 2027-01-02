@@ -1,5 +1,5 @@
 // The second row of six keys (#1110): a hardware key pressed twice quickly
-// plays slot 6+n. The app calls that key 11 to 66 (discussion #3042), and only
+// plays slot 6+n. The app shows that key as two key caps (discussion #3042), and only
 // on a speaker whose agent reports presetRows "2"; every other speaker keeps the one row it
 // always had.
 import { describe, it, expect } from 'vitest';
@@ -11,12 +11,18 @@ import {
   boxPresetRows,
   clampRow,
   copyRowsNote,
+  keyCapsHTML,
+  keyIn,
   keyLabel,
-  keyNum, keyNumText,
+  keyNum,
+  keyNumText,
   keyNumHTML,
+  keyTextHTML,
+  keyTextOnKey,
   keyWords,
   markRow2Seen,
-  nowKeyTag,
+  nowKeySlot,
+  nowKeyTitle,
   presetsWithin,
   row2Seen,
   row2TipClosed,
@@ -60,77 +66,108 @@ describe('row mapping', () => {
 });
 
 describe('labels', () => {
-  it('names a slot an agent reports as a string, and keeps the fallback without one', () => {
-    expect(['1', '6', '7', '11', 12].map((s) => keyNumText(s))).toEqual(['1', '6', '11', '55', '66']);
-    expect([keyNumText(''), keyNumText(undefined), keyNumText('?', '?'), keyNumText('', '?')]).toEqual(['', '', '?', '?']);
-  });
-
   const t = translator('en');
-  it('calls the keys pressed twice 11 to 66', () => {
-    expect([1, 2, 3, 4, 5, 6].map((n) => keyLabel(n, t))).toEqual(['Key 1', 'Key 2', 'Key 3', 'Key 4', 'Key 5', 'Key 6']);
-    expect([7, 8, 9, 10, 11, 12].map((n) => keyLabel(n, t))).toEqual(['Key 11', 'Key 22', 'Key 33', 'Key 44', 'Key 55', 'Key 66']);
-    expect(keyLabel(7, translator('de'))).toBe('Taste 11');
-    expect(keyLabel('11', translator('zh-Hans'))).toBe('预设键 55');
+  const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  it('names a slot an agent reports as a string, and keeps the fallback without one', () => {
+    expect(['1', '6', '7', '11', 12].map((x) => keyNumText(x, t))).toEqual(['1', '6', '1 (twice)', '5 (twice)', '6 (twice)']);
+    expect([keyNumText('', t), keyNumText(undefined, t), keyNumText('?', t, '?'), keyNumText('', t, '?')]).toEqual(['', '', '?', '?']);
   });
 
-  it('fits a row-2 key into every "key {{n}}" sentence', () => {
-    expect(keyNum(3)).toBe(3);
-    expect(keyNum('8')).toBe(22);
-    expect(t('preset.savedToKey', { n: keyNum(8), name: 'WDR 5' })).toBe('Saved to key 22: WDR 5');
+  it('names a key on its own, and a key pressed twice by the press', () => {
+    expect([1, 6, 7, 12].map((n) => keyLabel(n, t))).toEqual(['Key 1', 'Key 6', 'Key 1, twice', 'Key 6, twice']);
+    expect(keyLabel(7, translator('de'))).toBe('Taste 1, zweimal');
+    expect(keyLabel('11', translator('zh-Hans'))).toBe('预设键 5，按两次');
+    expect(t('alarms.keyEmpty', { key: keyLabel(11, t) })).toBe('Key 5, twice (empty)');
   });
 
-  it('spells the press out in the tooltip of a tile number and for a screen reader', () => {
-    const esc = (s) => String(s);
-    expect(keyNumHTML(2, t, esc)).toBe('Key 2');
-    const html = keyNumHTML(9, t, esc);
-    expect(html).toContain('<span class="row2-key" aria-hidden="true" title="Key 33, key 3 twice">Key 33</span>');
-    expect(html).toContain('<span class="visually-hidden">Key 33, key 3 twice</span>');
-    expect(keyWords(9, translator('de'))).toBe('Taste 33, Taste 3 zweimal');
-    expect(keyWords(2, t)).toBe('Key 2');
+  it('puts the press in brackets inside a sentence', () => {
+    expect(keyNum(3, t)).toBe(3);
+    expect(keyNum('8', t)).toBe('2 (twice)');
+    expect(keyIn(2, t)).toBe('Key 2');
+    expect(keyIn(8, t)).toBe('Key 2 (twice)');
+    expect(t('preset.savedToKey', { n: keyNum(8, t), name: 'WDR 5' })).toBe('Saved to key 2 (twice): WDR 5');
+    const de = translator('de');
+    expect(de('preset.savedToKey', { n: keyNum(8, de), name: 'WDR 5' })).toBe('Auf Taste 2 (zweimal) gespeichert: WDR 5');
   });
 
-  it('names the playing key on the now-playing line, either row, only for an STR key', () => {
-    expect(nowKeyTag(2, t)).toBe('Key 2');
-    expect(nowKeyTag(7, t)).toBe('Key 11');
-    expect(nowKeyTag(null, t)).toBe('');
-    expect(nowKeyTag(13, t)).toBe('');
-    expect(nowKeyTag(2, translator('de'))).toBe('Taste 2');
+  it('draws one cap for a key and two for a key pressed twice, left to right in every language', () => {
+    expect(keyCapsHTML(3)).toBe('<span class="kcaps" dir="ltr" aria-hidden="true"><span>3</span></span>');
+    expect(keyCapsHTML(9)).toBe('<span class="kcaps" dir="ltr" aria-hidden="true"><span>3</span><span>3</span></span>');
   });
 
-  it('names the first bank by its keys and the second by the press, with both in words behind it', () => {
-    expect(translator('de')('preset.row2.tabOnce')).toBe('1-6');
-    expect(translator('de')('preset.row2.tabTwice')).toBe('2× drücken');
-    expect(translator('de')('preset.row2.tabTwiceName', { speaker: 'Küche' })).toBe('Tasten 11, 22 … 66 auf Küche: Tasten 1 bis 6, zweimal gedrückt');
+  it('spells the press out in the tooltip of the caps and for a screen reader', () => {
+    expect(keyNumHTML(2, t, esc)).toBe(`<span class="key-caps" title="Key 2">${keyCapsHTML(2)}</span><span class="visually-hidden">Key 2</span>`);
+    expect(keyNumHTML(9, t, esc)).toBe(`<span class="key-caps" title="Key 3, press twice">${keyCapsHTML(9)}</span><span class="visually-hidden">Key 3, press twice</span>`);
+    expect(keyWords(9, translator('de'))).toBe('Taste 3, zweimal drücken');
   });
 
-  // "11-66" on the tab was read as 66 stations: the tab says how to press, and
-  // no text on these keys gives them as a range from 11 to 66.
-  it('labels no tab with a range of keys, in any bundle', () => {
-    for (const l of langs) {
-      const b = bundle(l);
-      expect(b['preset.row2.tabTwice'], l).not.toMatch(/11|66/);
-      expect(b['preset.row2.tabTwice'], l).toMatch(/2×|2回|两次|兩下|مرتين/);
-      for (const k of ['preset.row2.tabTwiceName', 'ui2.spotify.howTwice']) expect(b[k], `${l} ${k}`).toContain('11, 22 … 66');
-      for (const [k, v] of Object.entries(b)) expect(String(v), `${l} ${k}`).not.toMatch(/(?<![\d.:])11\s?[-–—~〜～]\s?66(?!\d)/);
+  it('shows the caps in a sentence about a key pressed twice, and leaves the rest escaped text', () => {
+    const line = (slot, name) => keyTextHTML(t('ui2.speakers.keyEditor.hintReplace', { n: keyNum(slot, t), current: name }), slot, t, esc);
+    expect(line(3, 'A & B')).toBe('Key 3 holds A &amp; B. What you save to it replaces that.');
+    expect(line(9, '<b>')).toBe(`Key ${keyCapsHTML(9)}<span class="visually-hidden">3 (twice)</span> holds &lt;b&gt;. What you save to it replaces that.`);
+    // Another key in the sentence keeps its words.
+    expect(keyTextHTML('key 2 (twice), key 3 (twice)', 8, t, esc)).toContain(', key 3 (twice)');
+  });
+
+  it('does not repeat the press on the key itself', () => {
+    const on = (slot) => keyTextOnKey(t('ui2.radio.saved', { n: keyNum(slot, t), speaker: 'Kitchen' }), slot, t);
+    expect(on(3)).toBe('On key 3 of Kitchen.');
+    expect(on(9)).toBe('On key 3 of Kitchen.');
+    expect(keyTextOnKey('', 9, t)).toBe('');
+  });
+
+  it('leaves the message of an older speaker that still says 11 as it is', () => {
+    const old = 'This station is already on key 11.';
+    for (const slot of [1, 7, 11]) {
+      expect(keyTextOnKey(old, slot, t)).toBe(old);
+      expect(keyTextHTML(old, slot, t, esc)).toBe(old);
     }
   });
 
-  // #3042: no text calls a key 7 to 12, "1 ×2" or "2×" any more, in any
-  // language, and the hint on the second row says what 11 and 66 are.
+  it('names the playing key on the now-playing line, either row, only for an STR key', () => {
+    expect([2, 7, null, 13, 0].map(nowKeySlot)).toEqual([2, 7, 0, 0, 0]);
+    expect(nowKeyTitle(2, t)).toBe('Playing from key 2 on the speaker');
+    expect(nowKeyTitle(8, t)).toBe('Playing from key 2 on the speaker, pressed twice');
+    expect(nowKeyTitle(13, t)).toBe('');
+  });
+
+  it('names the first bank by its keys and the second by the press, with both in words behind it', () => {
+    const de = translator('de');
+    expect(de('preset.row2.tabOnce')).toBe('1-6');
+    expect(de('preset.row2.tabTwice')).toBe('2× drücken');
+    expect(de('preset.row2.tabTwiceName', { speaker: 'Küche' })).toBe('Tasten 1 bis 6 auf Küche, zweimal gedrückt');
+  });
+
+  // #3042: no text calls a key 7 to 12, 11 to 66, "1 ×2" or "2×" any more, in
+  // any language.
   it('has no old name of a key pressed twice in any bundle', () => {
     const num = (n) => new RegExp(`(?<![\\d.])${n}(?!\\d)`);
     for (const l of langs) {
       const b = bundle(l);
+      expect(b['preset.row2.tabTwice'], l).toMatch(/2×|2回|两次|兩下|مرتين/);
       for (const [k, v] of Object.entries(b)) {
         // The tab names the press, not a key.
         if (k !== 'preset.row2.tabTwice') expect(String(v), `${l} ${k}`).not.toMatch(/[12]\s?×|×\s?2|(?<![\dA-Za-z])2x(?![\dA-Za-z])/i);
         if (/^preset\.|^presets\.|spotify|sticker|key/i.test(k)) {
           expect(num(7).test(v) && num(12).test(v), `${l} ${k} names keys 7 to 12: ${v}`).toBe(false);
+          expect(num('(?:11|22|66)').test(v), `${l} ${k} names keys 11 to 66: ${v}`).toBe(false);
         }
       }
-      for (const k of ['preset.row2.introBody', 'preset.row2.tabTwiceName', 'ui2.spotify.howTwice', 'stickers.twiceNote']) {
-        expect(b[k], `${l} ${k}`).toMatch(num(11));
-        expect(b[k], `${l} ${k}`).toMatch(num(66));
+    }
+  });
+
+  // The number may come with brackets behind it, so nothing may be glued to it:
+  // no ordinal point ("2. tuş"), no ending, and no second pair of brackets.
+  it('leaves the key number of every sentence free of endings, in any bundle', () => {
+    const en = bundle('en');
+    const keyed = Object.keys(en).filter((k) => /\b[Kk]eys? \{\{(n|slot|key|keys|a|b|from)\}\}/.test(en[k]) && !/\.wh[A-Z]/.test(k));
+    expect(keyed.length).toBeGreaterThan(40);
+    for (const l of langs) {
+      const b = bundle(l);
+      for (const k of keyed) {
+        expect(b[k], `${l} ${k}`).not.toMatch(/\{\{(n|slot|key|keys|a|b|from)\}\}(\.\s?\p{Ll}|['’-]?[\p{Script=Latin}\p{Script=Cyrillic}])/u);
+        expect(b[k], `${l} ${k}`).not.toMatch(/[(（][^)）]*\{\{(n|slot|key|keys)\}\}[^(（]*[)）]/);
       }
     }
   });
@@ -140,7 +177,7 @@ describe('labels', () => {
     const keys = Object.keys(en).filter((k) => k.startsWith('preset.row2.')
       || /^settingsView\.copyPresets(HelpAll|Row1Only|Row1OnlyList)$/.test(k)
       || k === 'presets.transferReplacesBoth');
-    expect(keys.length).toBe(19);
+    expect(keys.length).toBe(21);
     const ph = (s) => (String(s).match(/\{\{\s*\w+\s*\}\}/g) || []).sort().join('|');
     for (const l of langs) {
       const b = bundle(l);
@@ -211,6 +248,8 @@ describe('counts and the New marker', () => {
     expect(row2TipClosed(storage)).toBe(false);
     closeRow2Tip(storage);
     expect(row2TipClosed(storage)).toBe(true);
+    // Who closed the tip about "11" sees the one about the two caps once.
+    expect(row2TipClosed({ getItem: (k) => (k === 'str.presetRow2TipClosed.11' ? '1' : null) })).toBe(false);
     const broken = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
     expect(row2TipClosed(broken)).toBe(false);
     expect(() => closeRow2Tip(broken)).not.toThrow();
@@ -234,7 +273,7 @@ describe('copying to other speakers', () => {
 describe('the move offer across rows', () => {
   const t = translator('en');
   it('names a row-2 key the way the grid does', () => {
-    expect(presetConflictNote({ slot: 9, name: 'WDR 5' }, t)).toBe('"WDR 5" is already on key 33. Start the one you want on the speaker first, then save it.');
+    expect(presetConflictNote({ slot: 9, name: 'WDR 5' }, t)).toBe('"WDR 5" is already on key 3 (twice). Start the one you want on the speaker first, then save it.');
   });
 
   it('moves a station from row 1 to row 2', async () => {
@@ -251,8 +290,8 @@ describe('the move offer across rows', () => {
     });
     expect(moved).toBe(true);
     expect(calls.moves).toEqual([[2, 8]]);
-    expect(calls.confirms[0]).toBe('Move it to key 22');
-    expect(calls.toasts[0]).toBe('Now on key 22. Key 2 is free again.');
+    expect(calls.confirms[0]).toBe('Move it to key 2 (twice)');
+    expect(calls.toasts[0]).toBe('Now on key 2 (twice). Key 2 is free again.');
   });
 });
 

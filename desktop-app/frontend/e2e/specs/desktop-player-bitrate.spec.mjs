@@ -1,5 +1,5 @@
 // The bitrate on the line under the title in the UI 2.0 player (#2513): with
-// STR's Spotify playing from a key, the line reads "playing", "Key 6",
+// STR's Spotify playing from a key, the line reads "playing", the key,
 // "156 kbit/s", the time with its bar and the link to the music services.
 // Between the smallest window and about 1160px the bitrate showed as
 // "156 kbit/…": the words' columns shrank to fit and the longest word lost
@@ -63,7 +63,7 @@ test('the bitrate is whole or hidden at every window width, never cut', async ({
   await page.evaluate(() => {
     const main = document.querySelector('#ui2Player .status-main');
     main.querySelectorAll('small').forEach((s) => s.remove());
-    main.insertAdjacentHTML('beforeend', ' <small class="now-state is-spare">playing</small> <small class="now-key">Key 6</small> <small class="now-bitrate">320 kbit/s</small>');
+    main.insertAdjacentHTML('beforeend', ' <small class="now-state is-spare">playing</small> <small class="now-key"><span class="kcaps" dir="ltr"><span>6</span></span></small> <small class="now-bitrate">320 kbit/s</small>');
   });
   const bitrate = page.locator('#ui2Player .status-main > small.now-bitrate');
   const seen = [];
@@ -102,7 +102,7 @@ test('the bitrate is whole or hidden at every window width, never cut', async ({
   }
 });
 
-// The state word (#1587): it showed as "pla..." beside "Key 11", a song's time
+// The state word (#1587): it showed as "pla..." beside the key, a song's time
 // and the link. Like the bitrate it is whole or not on screen at all, in every
 // language, and the bitrate steps aside for it. For "stream starting", news that
 // no glyph tells, the key steps aside too; where even that is not enough, it is
@@ -128,7 +128,7 @@ for (const [locale, ps] of [['en', 'PLAY_STATE'], ['de', 'PLAY_STATE'], ['it', '
       await page.evaluate(() => {
         const main = document.querySelector('#ui2Player .status-main');
         main.querySelectorAll('.now-key, .now-bitrate').forEach((s) => s.remove());
-        main.insertAdjacentHTML('beforeend', ' <small class="now-key">Key 11</small> <small class="now-bitrate">320 kbit/s</small>');
+        main.insertAdjacentHTML('beforeend', ' <small class="now-key"><span class="kcaps" dir="ltr"><span>1</span><span>1</span></span></small> <small class="now-bitrate">320 kbit/s</small>');
       });
       await page.addStyleTag({ content: '#ui2Player .status-bar small { letter-spacing: 1px; }' });
       const read = () => page.evaluate((fn) => {

@@ -141,7 +141,7 @@ function kindLabel(kind) {
 // keysHTML says how a playlist gets onto a key: started on the entry ending in
 // (STR), the only one the speaker can save from, then a key held. The speaker
 // and its remote take a hold of about three seconds (holdsave.go), the keys of
-// the Radio view one of about one. Keys 11 to 66 only on a speaker that has
+// the Radio view one of about one. The keys pressed twice only on a speaker that has
 // them (tapholdsave.go).
 function keysHTML(m) {
   const title = `<h4 class="sp2-title" id="sp2KeysTitle">${escapeHtml(t('ui2.spotify.howTitle'))}</h4>`;

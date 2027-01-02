@@ -8,7 +8,7 @@
 //   E2E_PORT=4191 npx playwright test specs/desktop-key-share.spec.mjs --project=desktop
 
 import { test, expect } from '../fixtures.mjs';
-import { en } from '../helpers/i18n.mjs';
+import { en, twice } from '../helpers/i18n.mjs';
 import { PRESETS, ROSTER } from '../../testkit/demo-data.mjs';
 
 const SHOTS = process.env.E2E_SHOTS || '';
@@ -200,7 +200,7 @@ for (const ui2 of [true, false]) {
       await expect(review.nth(0)).toContainText(en('ui2.keyReview.replace', { key: en('preset.key', { n: 1 }), name: JAZZ.name, old: 'Old Station' }));
       // The overview's order: the speaker list sorts by name.
       await expect(review.nth(1)).toContainText(en('ui2.keyReview.onOtherKey', { key: en('preset.key', { n: 5 }), name: JAZZ.name, n: 2 }));
-      await expect(review.nth(2)).toContainText(en('ui2.keyReview.copy', { key: en('preset.key', { n: 22 }), name: JAZZ.name }));
+      await expect(review.nth(2)).toContainText(en('ui2.keyReview.copy', { key: en('preset.row2.key', { n: 2 }), name: JAZZ.name }));
       expect(await mock.count('ShareKey')).toBe(0);
       expect((await mock.last('PreviewKeyShare')).args).toEqual([LR.host, LR.port, 4, [
         { host: BR.host, port: BR.port, slot: 1 },
@@ -220,7 +220,7 @@ for (const ui2 of [true, false]) {
       await expect(results).toHaveCount(3);
       await expect(results.nth(0)).toHaveText(en('presets.keyCopyCopied', { target: BR.friendlyName, keys: en('preset.key', { n: 1 }) }));
       await expect(results.nth(1)).toHaveText(en('presets.keyCopyOnOtherKey', { target: DINING.friendlyName, key: en('preset.key', { n: 5 }), name: JAZZ.name, n: 2 }));
-      await expect(results.nth(2)).toHaveText(en('presets.keyCopyCopied', { target: HALL.friendlyName, keys: en('preset.key', { n: 22 }) }));
+      await expect(results.nth(2)).toHaveText(en('presets.keyCopyCopied', { target: HALL.friendlyName, keys: en('preset.key', { n: twice(2) }) }));
       expect(await mock.count('ShareKey')).toBe(3);
       expect(await mock.maxOpen('ShareKey')).toBe(1);
       const st = (await mock.state()).presets;

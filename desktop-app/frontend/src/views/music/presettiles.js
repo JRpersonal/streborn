@@ -20,8 +20,10 @@ import {
   boxPresetRows,
   clampRow,
   closeRow2Tip,
-  keyLabel,
+  keyIn,
+  keyInHTML,
   keyNum,
+  keyCapsHTML,
   keyNumHTML as rowKeyNumHTML,
   markRow2Seen,
   row2Seen,
@@ -259,7 +261,6 @@ export function renderPresets() {
     const bpActive = !!bp && queueKey === null && !!state.nowLocation && !!bp.location && state.nowLocation === bp.location;
     if ((isActive && p) || (bpActive && !lostStrKey(bp))) playingRows.add(slotRow(i));
     if (slotRow(i) !== shownRow) continue;
-    const label = keyLabel(i, t);
     // A key that is not radio says so in one quiet word after its number. No
     // coloured dot with it: that read like a status or "playing".
     const service = p ? keyService(p) : (bp ? boxKeyService(bp.source) : '');
@@ -373,7 +374,7 @@ export function renderPresets() {
       // only a screen reader reads; Speakers > Keys and alarms prints them.
       const details = presetDetails(p, state.spotifyAccountNames, t, { named: true });
       const address = isNativeServicePreset(p) ? '' : presetAddress(p, decodeProxyUrl);
-      const nameTitle = presetNameTitle(p.name || label, details, address);
+      const nameTitle = presetNameTitle(p.name || keyIn(i, t), details, address);
       // A key shows what is SAVED on it: a short, static name, plus the markers
       // that say it is the one playing (the green .playing tile and the
       // Playing/Buffering/Paused line from presetStateLabel). It deliberately
@@ -398,11 +399,11 @@ export function renderPresets() {
       const saidByPress = hasErr && block && (block.kind === 'nobody' || block.kind === 'noLogin');
       const blockBadge = saidByPress ? '' : keyBlockBadgeHTML(block, t, { slot: i, scope: 'tiles' });
       div.innerHTML = `
-        <div class="preset-head"><span class="num">${numHTML}</span><span class="preset-acts">${keyMenuButtonHTML(i, t('keyMenu.actions', { key: label }), t('keyMenu.tip'))}</span></div>
+        <div class="preset-head"><span class="num">${numHTML}</span><span class="preset-acts">${keyMenuButtonHTML(i, t('keyMenu.actions', { key: keyIn(i, t) }), t('keyMenu.tip'))}</span></div>
         <div class="preset-body">
           ${logo}
           <div class="preset-text">
-            <div class="name clamp-2" title="${escapeAttr(nameTitle)}">${escapeHtml(p.name || label)}</div>
+            <div class="name clamp-2" title="${escapeAttr(nameTitle)}">${escapeHtml(p.name || keyIn(i, t))}</div>
             ${blockBadge ? `<div class="preset-badge">${blockBadge}</div>` : ''}
             ${presetDetailsSrHTML(details.filter((d) => d !== service))}
             ${stateLabel}
@@ -560,7 +561,7 @@ export function renameKeysIfStale() {
 // with the pair (unitname.js), as each key's name is.
 export function lostKeyNotice(slot, report) {
   const speaker = speakerUnitName(state.currentBox);
-  report(t('ui2.feedback.keyLost', { n: keyNum(slot), speaker }), 'warn');
+  report(t('ui2.feedback.keyLost', { n: keyNum(slot, t), speaker }), 'warn');
 }
 
 // clearPresetKey empties a key after the user confirmed it. The current
@@ -574,7 +575,7 @@ export function lostKeyNotice(slot, report) {
 export async function clearPresetKey(slot, report = null, mark = null) {
   const box = state.currentBox;
   if (!box) return;
-  const n = keyNum(slot);
+  const n = keyNum(slot, t);
   const speaker = speakerUnitName(box);
   try {
     await DeletePreset(box.host, box.port, slot);
@@ -601,7 +602,7 @@ export async function clearPresetKey(slot, report = null, mark = null) {
 // new name is called done only once the preset list read back from the
 // speaker carries it.
 export async function renameOutcome(slot, name, err, report = null, box = state.currentBox) {
-  const n = keyNum(slot);
+  const n = keyNum(slot, t);
   if (!report) {
     if (err) { showError(err); return; }
     showToast(t('preset.renamedKey', { n, name }));
@@ -642,7 +643,7 @@ function boxKeyNameHTML(bp, srcLabel) {
     + presetDetailsSrHTML(details);
 }
 
-// keyNumHTML is the number line of a tile: "Key 3", or "Key 33" on the second
+// keyNumHTML is the number line of a tile: one key cap, or two on the second
 // row (presetrows.keyNumHTML).
 function keyNumHTML(slot) {
   return rowKeyNumHTML(slot, t, escapeHtml);
@@ -705,7 +706,7 @@ function renderPresetRowChrome(rows, shownRow, playingRows) {
     const showIntro = shownRow === 2 && !row2TipClosed();
     intro.classList.toggle('hidden', !showIntro);
     intro.innerHTML = showIntro
-      ? `<p>${escapeHtml(t('preset.row2.introBody'))}<br>${escapeHtml(t('preset.row2.introSave'))}</p>`
+      ? `<p>${keyCapsHTML(7)} ${escapeHtml(t('preset.row2.introBody'))}<br>${escapeHtml(t('preset.row2.introSave'))}</p>`
         + (count2 === 0 ? `<button type="button" class="btn btn-mini" id="presetRow2SearchBtn">${escapeHtml(t('preset.row2.introSearch'))}</button>` : '')
         + `<button type="button" class="row2-tip-close" id="presetRow2TipClose" title="${escapeAttr(t('common.close'))}" aria-label="${escapeAttr(t('common.close'))}">&times;</button>`
       : '';
@@ -778,7 +779,7 @@ export async function confirmClearKey(slot) {
   const mark = keyFocusMark();
   const ok = await confirmWarn(
     t('preset.confirmClearTitle'),
-    t('preset.confirmClearBody', { n: keyNum(slot), name: senderName })
+    t('preset.confirmClearBody', { n: keyInHTML(slot, t, escapeHtml), name: senderName })
   );
   if (!ok) { restoreKeyFocus(mark); return; }
   await clearPresetKey(slot, keyReport(slot), mark);
@@ -802,7 +803,7 @@ export async function renamePresetKey(slot, opts = {}) {
   const mark = keyFocusMark();
   const answer = confirmWarn(
     t('preset.renameHeading'),
-    `<p>${escapeHtml(t('preset.renameBody', { n: keyNum(slot) }))}</p>`
+    `<p>${t('preset.renameBody', { n: keyInHTML(slot, t, escapeHtml) })}</p>`
     + `<input id="presetRenameInput" class="rename-input" type="text" maxlength="${PRESET_NAME_MAX}" />`,
     {
       icon: null,
@@ -836,7 +837,7 @@ export async function renamePresetKey(slot, opts = {}) {
     // The preview's key line names the key and the speaker (null: toasts).
     const box = state.currentBox;
     const report = typeof opts.report === 'function' ? opts.report : keyReport(slot, box);
-    if (report) report(t('ui2.feedback.keyRenaming', { n: keyNum(slot), speaker: speakerUnitName(box) }), 'busy');
+    if (report) report(t('ui2.feedback.keyRenaming', { n: keyNum(slot, t), speaker: speakerUnitName(box) }), 'busy');
     let failed = null;
     try {
       await RenamePreset(state.currentBox.host, state.currentBox.port, slot, name);

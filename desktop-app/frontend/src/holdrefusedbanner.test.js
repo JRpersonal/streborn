@@ -26,7 +26,7 @@ describe('hold refused banner text', () => {
     const radio = { name: 'Kitchen', source: 'LOCAL_INTERNET_RADIO', slot: '3' };
     const plain = t('speaker.holdRefusedBannerGeneric', { name: 'Kitchen', slot: '3' });
     expect(holdRefusedText({ ...radio, onKey: '1' })).toBe(`${plain} This station is already on key 1.`);
-    expect(holdRefusedText({ ...radio, onKey: '12' })).toContain('already on key 66.');
+    expect(holdRefusedText({ ...radio, onKey: '12' })).toContain('already on key 6 (twice).');
     // An older agent says nothing; a folder is no station.
     for (const onKey of [undefined, '', '0']) expect(holdRefusedText({ ...radio, onKey })).toBe(plain);
     expect(holdRefusedText({ ...radio, source: 'UPNP', onKey: '1' })).toBe(plain);

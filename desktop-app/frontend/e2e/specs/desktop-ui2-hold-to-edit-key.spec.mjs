@@ -17,7 +17,7 @@
 import { test, expect } from '../fixtures.mjs';
 import { onHost } from '../helpers/mockclient.mjs';
 import { settle, runFor } from '../helpers/clock.mjs';
-import { en } from '../helpers/i18n.mjs';
+import { en, twice } from '../helpers/i18n.mjs';
 import { openTopList } from '../helpers/ui2radio.mjs';
 import { PRESETS, ROSTER, STATIONS } from '../../testkit/demo-data.mjs';
 
@@ -361,7 +361,7 @@ test.describe('UI 2.0: hold a key to save onto it, and its choices', () => {
     await choice(page, 'find').click();
     // Row one is full, so the editor would have chosen key 1 on its own.
     await onKeysTab(page, 8);
-    await expect(page.locator('#kaeHint')).toHaveText(KE('hintEmpty', { n: 22 }));
+    await expect(page.locator('#kaeHint')).toHaveText(KE('hintEmpty', { n: `22${twice(2)}` }));
     await expect(page.locator('#kaeRadioQ')).toBeFocused();
   });
 
