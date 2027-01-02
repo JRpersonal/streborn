@@ -239,10 +239,12 @@ export function applyOptimisticZone(zoneLive, masterBox, nextMembers) {
 }
 
 // fixedAfterEdit is what the main speaker will say about its fixed group once
-// the group holds these followers: still fixed while every saved follower is
-// among them (with guests when there are more), else a group for now with the
-// fixed one set aside. The saved followers are the live ones of a fixed group
-// plus those that did not join, or the ones the speaker names as set aside.
+// the group holds these followers. The saved followers are the live ones of a
+// fixed group plus those that did not join, or the ones the speaker names as
+// set aside. A fixed group stays one (with guests when there are more) until a
+// saved follower that plays is taken out: one that is only away (asleep,
+// unplugged) still counts. A group for now becomes the fixed one again when it
+// holds every saved follower.
 function fixedAfterEdit(was, masterBox, next) {
   const same = (a, b) => (!!a.deviceID && !!b.deviceID && up(a.deviceID) === up(b.deviceID)) || (!!a.ip && a.ip === b.ip);
   const lead = { deviceID: masterBox.deviceID, ip: masterBox.host };
@@ -254,7 +256,8 @@ function fixedAfterEdit(was, masterBox, next) {
     return was.permanentWithGuests && live.every((m) => next.some((n) => same(m, n))) ? { permanentWithGuests: true } : {};
   }
   const setAside = own ? { master: masterBox.deviceID, members: saved } : was.setAside;
-  if (!saved.every((m) => next.some((n) => same(m, n)))) return { setAside };
+  const counts = isFixedGroup(was) ? saved.filter((m) => live.some((l) => same(l, m))) : saved;
+  if (!counts.every((m) => next.some((n) => same(m, n)))) return { setAside };
   if (own && next.every((n) => saved.some((m) => same(m, n)))) return { permanent: true };
   return { permanentWithGuests: true, setAside };
 }

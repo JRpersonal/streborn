@@ -74,6 +74,7 @@ test.describe('a group for now', () => {
     expect(Math.abs(after.y - before.y)).toBeLessThan(1);
     expect(Math.abs(after.height - before.height)).toBeLessThan(1);
 
+    await runFor(page, 600);
     await undo(page).focus();
     await page.keyboard.press('Enter');
     await isOpen(page);
@@ -163,6 +164,31 @@ test.describe('a low window', () => {
     await expect(undo(page)).toBeAttached();
     expect(await seen()).toBe(false);
   });
+});
+
+// The note scrolls into view there, and its Undo comes under the pointer.
+test.describe('a low window with a larger group', () => {
+  const five = [LR, BR, DR, ROSTER.hall, ROSTER.office];
+  const z = zoneOf({}, ...five);
+  const keys = ['livingRoom', 'bedroom', 'dining', 'hall', 'office'];
+  const all = (v) => Object.fromEntries(keys.map((k) => [k, v]));
+  test.use({ ui2: true, fakeClock: true, scenario: { ...scenarioOf({}), playing: all('PLAY_STATE'), zones: all(z) } });
+  for (const height of [536, 600]) {
+    test(`13. a double click on the lock is one press at ${height}`, async ({ app, mock }) => {
+      const { page } = app;
+      await page.setViewportSize({ width: 1000, height });
+      await settle(page, 10_000);
+      await expect(pinned(page).locator('.ui2-spk-row')).toHaveCount(5);
+      await lock(page).dblclick();
+      await expect(note(page)).toBeVisible();
+      await runFor(page, 1_000);
+      expect(await sent(mock)).toEqual([[LR.host, LR.port, true, false]]);
+      await isShut(page);
+      await expect(note(page)).toBeVisible();
+      await expect(undo(page)).toBeInViewport({ ratio: 1 });
+      await untouched(mock);
+    });
+  }
 });
 
 test.describe('the answer got lost', () => {
@@ -271,6 +297,7 @@ test.describe('a fixed group with guests', () => {
     await isOpen(page);
     expect(await sent(mock)).toEqual([[LR.host, LR.port, false, false]]);
     await expect(note(page)).toContainText(en('ui2.side.lock.nowLoose'));
+    await runFor(page, 600);
     await undo(page).click();
     expect((await sent(mock))[1]).toEqual([LR.host, LR.port, true, true]);
     await isShut(page);
@@ -328,6 +355,7 @@ for (const [appLocale, theme, scale] of LOOKS) {
           }
           if (!shut) { await lock(page).click(); await expect(undo(page)).toBeVisible(); }
         }
+        await runFor(page, 600);
         await undo(page).click();
         await runFor(page, 1_000);
       }

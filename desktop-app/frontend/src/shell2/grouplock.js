@@ -20,8 +20,9 @@ import { escapeAttr, escapeHtml } from '../utils.js';
 // How long a note stays; longer while the pointer or the keyboard is on it.
 export const LOCK_NOTE_MS = 12000;
 // A second press this soon after the first is the other half of a double
-// click: it would open the lock the first one just closed. After Undo, whose
-// note leaves with the press, it lands on whatever row moved up under it.
+// click: it would open the lock the first one just closed. And the note that
+// comes or goes with the press moves the list under the pointer, so it can land
+// on Undo or on another row.
 export const LOCK_REPRESS_MS = 600;
 
 // lockModel is the lock of the pinned group, or null for the plain mark.
@@ -104,15 +105,16 @@ export function failText(code, name) {
 //   memberNames(box, members) the names of the saved followers of an answer
 //   repaint(), say(text), refresh(), lingers()
 // It returns press, busy, note(), and for the list around it:
-//   undoClick()    true while a click is the second half of a double one on Undo
+//   doubleClick()  true while a click is the second half of a double one on the
+//                  lock or on Undo, wherever it lands
 //   confirm(lock)  after every read of the speaker: a press without an answer
 //                  that did work says so; true when the note changed
 export function createGroupLock(io) {
   const busy = new Set();
-  const now = io.now || (() => Date.now());
+  const now = io.now || (() => performance.now()); // never set back, unlike the time of day
   const later = io.later || setTimeout;
   let note = null;
-  let last = { host: '', at: 0, undo: false };
+  let last = { host: '', at: -Infinity };
 
   function show(next) {
     note = next;
@@ -129,7 +131,7 @@ export function createGroupLock(io) {
     const box = io.boxFor(host);
     if (!box || busy.has(host)) return;
     if (!undo && last.host === host && now() - last.at < LOCK_REPRESS_MS) return;
-    last = { host, at: now(), undo };
+    last = { host, at: now() };
     busy.add(host);
     note = null;
     const before = io.memberNames(box, null);
@@ -169,7 +171,7 @@ export function createGroupLock(io) {
     return true;
   }
 
-  const undoClick = () => last.undo && now() - last.at < LOCK_REPRESS_MS;
+  const doubleClick = () => now() - last.at < LOCK_REPRESS_MS;
 
-  return { press, busy, note: () => note, confirm, undoClick };
+  return { press, busy, note: () => note, confirm, doubleClick };
 }

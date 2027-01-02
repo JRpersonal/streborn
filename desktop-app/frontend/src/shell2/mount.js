@@ -978,7 +978,7 @@ function wireSpeakerList(root) {
     focusRow(host);
   };
   root.addEventListener('click', (e) => {
-    if (!groupLock.undoClick()) return;
+    if (!groupLock.doubleClick()) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   }, true);

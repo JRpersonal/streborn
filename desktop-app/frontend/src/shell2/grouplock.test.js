@@ -240,15 +240,35 @@ describe('a press', () => {
     expect(lock.confirm(shut(true))).toBe(false);
   });
 
-  it('knows the second click of a double one on Undo', async () => {
+  it('knows the second click of a double one, on the lock and on Undo', async () => {
+    expect(lock.doubleClick()).toBe(false);
     const p = lock.press(M.host, true);
     answer.ok({ ok: true, permanent: true });
     await p;
-    expect(lock.undoClick()).toBe(false);
-    lock.press(M.host, false, { undo: true });
-    expect(lock.undoClick()).toBe(true);
+    expect(lock.doubleClick()).toBe(true);
     at += LOCK_REPRESS_MS;
-    expect(lock.undoClick()).toBe(false);
+    expect(lock.doubleClick()).toBe(false);
+    lock.press(M.host, false, { undo: true });
+    expect(lock.doubleClick()).toBe(true);
+    at += LOCK_REPRESS_MS;
+    expect(lock.doubleClick()).toBe(false);
+  });
+
+  it('a clock that is set back does not stop the list from taking clicks', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const l = createGroupLock({
+        later: () => {}, send: async () => ({ ok: true, permanent: true }), hold: () => ({ done() {}, failed() {} }),
+        boxFor: () => M, nameOf: () => '', memberNames: () => [], repaint() {}, say() {}, refresh() {}, lingers: () => false,
+      });
+      const start = performance.now();
+      const mono = vi.spyOn(performance, 'now').mockReturnValue(start);
+      await l.press(M.host, true);
+      vi.setSystemTime(Date.now() - 3_600_000);
+      mono.mockReturnValue(start + LOCK_REPRESS_MS + 1);
+      expect(l.doubleClick()).toBe(false);
+      mono.mockRestore();
+    } finally { vi.useRealTimers(); }
   });
 
   it('does nothing for a speaker that left the list', async () => {
@@ -330,8 +350,25 @@ describe('the zone rounds during a press', () => {
       expect(isFixedGroup(out)).toBe(false);
       expect(out.permanentToggle).toBe(true);
       expect(isFixedGroup(edit(out, A, B))).toBe(true);
-      // One that is saved but did not join is not there either.
-      expect(isFixedGroup(edit(zone({ permanent: true, notJoined: [f(B)] }), A))).toBe(false);
+    });
+
+    it('a saved one that is only away does not open it', () => {
+      const G = { host: '192.0.2.4', deviceID: 'AA11BB22CC04' };
+      const H = { host: '192.0.2.5', deviceID: 'AA11BB22CC05' };
+      const aside = { setAside: { master: M.deviceID, members: [f(A), f(B)] } };
+      const guests = (...on) => zone({ permanentWithGuests: true, members: [M, A, ...on].map(f), ...aside });
+      // Fixed A+B, B away: "+" G.
+      const plus = edit(zone({ permanent: true, notJoined: [f(B)] }), A, G);
+      expect(plus).toMatchObject({ permanentWithGuests: true, setAside: { members: [f(A), f(B)] } });
+      // And on from there, and from what the speaker says itself: "+" H, "-" H.
+      expect(isFixedGroup(edit(plus, A, G, H))).toBe(true);
+      expect(isFixedGroup(edit(guests(G), A, G, H))).toBe(true);
+      expect(isFixedGroup(edit(guests(G, H), A, G))).toBe(true);
+      // The saved one that plays still opens it, and then all have to be back.
+      const out = edit(guests(G, H), G, H);
+      expect(isFixedGroup(out)).toBe(false);
+      expect(isFixedGroup(edit(out, A, G, H))).toBe(false);
+      expect(isFixedGroup(edit(out, A, B, G, H))).toBe(true);
     });
 
     it('with guests on top, only a saved one opens it', () => {
