@@ -61,3 +61,33 @@ for (const ui2 of [false, true]) {
     });
   });
 }
+
+// A station started from the favourites while Pandora plays: the old song must
+// not stand in front of it until the next status answer.
+test.describe('radio started over Pandora', () => {
+  const FAVS = [{ stationuuid: 'u-1', name: 'First Radio', url: 'http://example.com/first', url_resolved: 'http://example.com/first', bitrate: 128, starredAt: 1 }];
+  const KEYS = [{ slot: 1, name: STATION, type: 'native', stream_url: '', source: 'Pandora', native: { source: 'PANDORA', location: '100', type: 'stationurl' } }];
+  test.use({
+    ui2: false, fakeClock: true, appLocale: 'en',
+    scenario: {
+      presets: { livingRoom: KEYS },
+      seed: { extraStorage: { 'str.favStations': JSON.stringify(FAVS) } },
+      bindings: { ...PANDORA_READY, Status: { value: pandora(SONG) } },
+    },
+  });
+
+  test('the line drops the Pandora song at once', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    await runFor(page, 33_000);
+    const now = page.locator('#statusMain .now');
+    await expect(now).toContainText(TRACK);
+    await page.locator('#favModeBtn').click();
+    await runFor(page, 300);
+    await page.locator('#searchResults .play-now').first().click();
+    await runFor(page, 1);
+    await expect(now).toContainText('First Radio');
+    await expect(now).not.toContainText(TRACK);
+    await expect(now).not.toContainText('via Pandora');
+  });
+});
