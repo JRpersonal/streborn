@@ -1,17 +1,17 @@
-name: "Beta app from TestFlight or Google Play: bug"
-description: Only for the ST Reborn beta app you installed from TestFlight or Google Play. The phone page you open with the QR code is a normal Bug report.
+name: "ST Reborn app from the App Store, TestFlight or Google Play: bug"
+description: Only for the ST Reborn app you installed from the App Store, TestFlight or Google Play. The phone page you open with the QR code is a normal Bug report.
 labels: ["bug", "area: mobile app"]
 body:
   - type: markdown
     attributes:
       value: |
-        **Only for the beta app from TestFlight or Google Play.** Using the phone page you open by scanning the QR code in the computer app? That is not this app: please use the normal [Bug report](https://github.com/JRpersonal/streborn/issues/new?template=bug_report.yml). *Nur für die Test-App aus TestFlight oder Google Play. Für die Handy-Seite, die du über den QR-Code öffnest, nimm bitte die normale Fehlermeldung (Bug report).*
+        **Only for the app from the App Store, TestFlight or Google Play.** Using the phone page you open by scanning the QR code in the computer app? That is not this app: please use the normal [Bug report](https://github.com/JRpersonal/streborn/issues/new?template=bug_report.yml). *Nur für die App aus dem App Store, TestFlight oder Google Play. Für die Handy-Seite, die du über den QR-Code öffnest, nimm bitte die normale Fehlermeldung (Bug report).*
 
-        Thanks for testing the ST Reborn app. How to join and what the beta covers: [docs/MOBILE-BETA.md](https://github.com/JRpersonal/streborn/blob/main/docs/MOBILE-BETA.md).
+        Thanks for helping with the ST Reborn app. How to get it, and the Android beta: [docs/MOBILE-BETA.md](https://github.com/JRpersonal/streborn/blob/main/docs/MOBILE-BETA.md).
 
         **Please attach a diagnostic file.** In the app, open **More** and tap **Save diagnostic log**; the app opens the share sheet, save the file and attach it here. It contains no passwords and no account data.
 
-        *Danke fürs Testen. **Bitte häng eine Diagnosedatei an:** in der App unter **Mehr** auf **Diagnose-Log speichern** tippen, die Datei über das Teilen-Menü sichern und hier anhängen. Sie enthält keine Passwörter und keine Kontodaten.*
+        *Danke fürs Mithelfen. **Bitte häng eine Diagnosedatei an:** in der App unter **Mehr** auf **Diagnose-Log speichern** tippen, die Datei über das Teilen-Menü sichern und hier anhängen. Sie enthält keine Passwörter und keine Kontodaten.*
   - type: textarea
     id: what
     attributes:
@@ -58,8 +58,8 @@ body:
     id: appversion
     attributes:
       label: App version
-      description: Shown in TestFlight (iPhone) or in Google Play under the app (Android).
-      placeholder: e.g. 1.0.0 (Beta 3)
+      description: Shown in the App Store or TestFlight (iPhone), or in Google Play under the app (Android). Please say which of them you installed it from.
+      placeholder: e.g. 1.0.0 from the App Store
     validations:
       required: true
   - type: input
