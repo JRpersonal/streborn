@@ -30,6 +30,7 @@ import {
   shouldAdoptPresetArt,
   showToast,
 } from '../../utils.js';
+import { CLOCK_HOLD_MISSES, holdClock, releaseClock } from '../../trackprogress.js';
 import { deps } from './deps.js';
 import { scheduleLiveBitrate, scheduleLiveTitle } from './live.js';
 import {
@@ -53,6 +54,9 @@ import { syncMusicTabVolumeFromBox } from './volume.js';
 // last kicked a rediscovery because of it. See refreshStatus's catch: a box that
 // goes unreachable for several polls has almost certainly changed IP under us.
 let _statusFailCount = 0;
+// Unanswered status polls in a row, for the song's clock (holdClock). Not the
+// counter above: that one starts over with every search for the speaker.
+let _statusMisses = 0;
 let _lastUnreachableRediscover = 0;
 
 // spotifyKeyUsableFor answers one question for the built-in-Spotify notice:
@@ -130,6 +134,8 @@ export async function refreshStatus() {
     const xml = await Status(state.currentBox.host, state.currentBox.port);
     if (!takeStatusAnswer(ask)) return;
     _statusFailCount = 0; // the box answered: it is reachable at its current IP
+    _statusMisses = 0;
+    releaseClock(trackPos, Date.now());
     // What a Spotify key press of the last two minutes ended with in the
     // background (keyoutcome.js), read from the same answer, only while the
     // keys are on screen so a note counts as seen only where it can be.
@@ -550,6 +556,11 @@ export async function refreshStatus() {
     // looked like the display flickering to "---" and back even though
     // nothing actually changed. The next successful poll refreshes it.
     _statusFailCount++;
+    // The song stays, its clock does not run on without an answer. A failure
+    // of the speaker chosen before says nothing about this one.
+    if (state.currentBox && state.currentBox.host === ask.host && ++_statusMisses >= CLOCK_HOLD_MISSES) {
+      holdClock(trackPos, Date.now());
+    }
     // Several consecutive failures mean the active box is genuinely unreachable,
     // most likely because its IP changed under us (a router restart re-leased the
     // whole LAN, or a LAN<->Wi-Fi / band switch). Kick a full rediscovery so the

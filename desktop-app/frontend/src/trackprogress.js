@@ -57,6 +57,8 @@ export const ENGINE_JUMP_BACK_SEC = 5;
 //   "spotify"). The engine is the authority there, so a reading far behind the
 //   clock is a jump back made in the Spotify app and is followed; a small step
 //   back is the estimate of the audio in flight wobbling and is not.
+// - The first reading after the speaker gave no answer for a while (holdClock)
+//   is taken as it is, back or forward: nobody knows what it did meanwhile.
 export function applyPositionReading(tp, reading, keyAtStart, now) {
   if (reading && reading.clock === CLOCK_NONE) return false;
   const pos = reading && typeof reading.positionSec === 'number' ? reading.positionSec : -1;
@@ -70,6 +72,8 @@ export function applyPositionReading(tp, reading, keyAtStart, now) {
     if (!near && now - tp.seekAt < SEEK_SETTLE_MS) return false;
     tp.seekAt = 0;
     tp.seekUndo = null;
+    tp.heldAt = 0;
+    tp.silent = false;
     tp.sec = pos;
     if (dur > 0) tp.dur = dur;
     tp.at = now;
@@ -80,12 +84,38 @@ export function applyPositionReading(tp, reading, keyAtStart, now) {
   if (dur <= 0 && tp.dur <= 0 && continuesPrevious(tp, pos, now)) dur = tp.prevDur;
   const drifted = tp.sec + (now - tp.at) / 1000;
   const jumpedBack = reading.clock === CLOCK_SPOTIFY && pos + ENGINE_JUMP_BACK_SEC < drifted;
-  if (tp.read !== false && tp.at !== 0 && pos + 2 < drifted && dur === tp.dur && !jumpedBack) return false;
+  if (!tp.silent && tp.read !== false && tp.at !== 0 && pos + 2 < drifted && dur === tp.dur && !jumpedBack) return false;
   tp.sec = pos;
   tp.dur = dur;
   tp.at = now;
   tp.read = true;
+  tp.heldAt = 0;
+  tp.silent = false;
   return true;
+}
+
+// CLOCK_HOLD_MISSES is how many status polls in a row may go unanswered before
+// the clock stands still. One is a busy speaker. Two, about 10 to 35 seconds with
+// the keys on screen, is a speaker nobody has heard from: an unplugged one used to
+// count its song to the end, a minute and more before it was listed as offline
+// (#1587). It is not called offline for it, that needs a longer silence
+// (discoveryStickyTTL).
+export const CLOCK_HOLD_MISSES = 2;
+
+// holdClock stops the clock where it stands. Nothing to stop before the first
+// reading, and a clock that stands already keeps its place.
+export function holdClock(tp, now) {
+  if (!hasClock(tp) || tp.heldAt) return;
+  tp.heldAt = now;
+  tp.silent = true;
+}
+
+// releaseClock lets it run on from where it stood: the speaker answered. The
+// next reading then puts it right.
+export function releaseClock(tp, now) {
+  if (!tp.heldAt) return;
+  tp.at += Math.max(0, now - Math.max(tp.heldAt, tp.at));
+  tp.heldAt = 0;
 }
 
 // hasClock says whether the record holds a reading of the current track, the
@@ -132,6 +162,8 @@ export function resetProgress(tp, key, now) {
   tp.resetAt = now;
   // The reset is not a reading: nothing is shown until one arrives.
   tp.read = false;
+  tp.heldAt = 0;
+  tp.silent = false;
   // A new track is not seekable until the speaker says so, and a jump asked
   // for in the old one is over.
   tp.seekable = false;
@@ -165,9 +197,10 @@ export function canSeek(tp) {
 }
 
 // shownSec is where the bar stands now: the last reading plus the time since,
-// when the speaker is playing, capped at the track's length.
+// when the speaker is playing, up to where the clock was held (holdClock),
+// capped at the track's length.
 export function shownSec(tp, playing, now) {
-  const drift = playing && tp.at ? (now - tp.at) / 1000 : 0;
+  const drift = playing && tp.at ? Math.max(0, (tp.heldAt || now) - tp.at) / 1000 : 0;
   const sec = tp.sec + drift;
   return tp.dur > 0 ? Math.min(sec, tp.dur) : sec;
 }

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { applyPositionReading, hasClock, resetProgress, wantsFastPoll, FAST_POLL_WINDOW_MS } from './trackprogress.js';
+import {
+  applyPositionReading, hasClock, holdClock, releaseClock, resetProgress, shownSec, wantsFastPoll, FAST_POLL_WINDOW_MS,
+} from './trackprogress.js';
 import { srcOf } from './test/source.js';
 
 function fresh(key = 'loc|song', now = 1000) {
@@ -204,5 +206,54 @@ describe('wantsFastPoll', () => {
   it('never polls while not playing or before any track was seen', () => {
     expect(wantsFastPoll(fresh(), false, 2000)).toBe(false);
     expect(wantsFastPoll({ sec: 0, dur: 0, at: 0, key: '', resetAt: 0 }, true, 2000)).toBe(false);
+  });
+});
+
+// A speaker that gives no answer: its clock stands still instead of counting
+// the song to its end (#1587).
+describe('the clock of a speaker that does not answer', () => {
+  const playing = () => {
+    const tp = fresh();
+    applyPositionReading(tp, { positionSec: 100, durationSec: 232, clock: 'spotify' }, 'loc|song', 10_000);
+    return tp;
+  };
+
+  it('stands where it was held, and a second hold does not move it on', () => {
+    const tp = playing();
+    holdClock(tp, 20_000);
+    holdClock(tp, 50_000);
+    expect(shownSec(tp, true, 20_000)).toBe(110);
+    expect(shownSec(tp, true, 300_000)).toBe(110);
+  });
+
+  it('runs on from there when the speaker answers, until the next reading', () => {
+    const tp = playing();
+    holdClock(tp, 20_000);
+    releaseClock(tp, 60_000);
+    expect(shownSec(tp, true, 60_000)).toBe(110);
+    expect(shownSec(tp, true, 63_000)).toBe(113);
+  });
+
+  it.each([['on', 150], ['back', 103]])('takes the first reading after the silence as it is, %s', (_, positionSec) => {
+    for (const release of [true, false]) {
+      const tp = playing();
+      holdClock(tp, 20_000);
+      if (release) releaseClock(tp, 60_000);
+      expect(applyPositionReading(tp, { positionSec, durationSec: 232 }, 'loc|song', 60_000)).toBe(true);
+      expect(shownSec(tp, true, 61_000)).toBe(positionSec + 1);
+      // From then on the bar does not run backwards again.
+      expect(applyPositionReading(tp, { positionSec: positionSec - 5, durationSec: 232 }, 'loc|song', 61_000)).toBe(false);
+    }
+  });
+
+  it('holds nothing before the first reading, and a new track starts free', () => {
+    const tp = fresh();
+    holdClock(tp, 2_000);
+    applyPositionReading(tp, { positionSec: 1, durationSec: 232 }, 'loc|song', 3_000);
+    expect(shownSec(tp, true, 5_000)).toBe(3);
+    holdClock(tp, 5_000);
+    resetProgress(tp, 'loc|next', 9_000);
+    applyPositionReading(tp, { positionSec: 1, durationSec: 200 }, 'loc|next', 10_000);
+    expect(shownSec(tp, true, 12_000)).toBe(3);
   });
 });

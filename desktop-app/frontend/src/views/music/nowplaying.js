@@ -305,7 +305,8 @@ function spotifyContextLabelKey(uri) {
 // isUnreachable says whether the speaker you control is listed as offline. What
 // it played last is not what plays then: no song, state word, key or clock.
 // Until it is listed so, the last known line stays: a dropout of a minute looks
-// just the same (#165, #1587).
+// just the same (#165, #1587). Only the song's clock stands still after two
+// unanswered polls (trackprogress.js holdClock).
 function isUnreachable() {
   return !!(state.currentBox && state.currentBox.offline);
 }

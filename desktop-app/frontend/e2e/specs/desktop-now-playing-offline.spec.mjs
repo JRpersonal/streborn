@@ -3,7 +3,7 @@
 // end of the track (11:12 of 8:19). It shows none of them then, and comes back
 // by itself when the speaker answers, whether the speaker list or the status
 // poll notices first. Until it is listed as offline the song stays, but the
-// clock stops at the track's length.
+// clock stands still once two status polls in a row went unanswered.
 //
 //   E2E_PORT=4193 npx playwright test specs/desktop-now-playing-offline.spec.mjs --project=desktop
 
@@ -73,19 +73,33 @@ for (const ui2 of [true, false]) {
     test.use({ ui2, fakeClock: true });
     test.setTimeout(60_000);
 
-    test('the clock ends with the song, and offline there is no song', async ({ app, mock }) => {
+    test('the clock stops with the answers, and offline there is no song', async ({ app, mock }) => {
       const { page } = app;
       await settle(page, 9_000);
       await play(page, 'spotify playing');
       await runFor(page, 33_000);
       await expect(page.locator('#trackProgress')).toBeVisible();
 
-      // No answer, not listed yet: the song stays, the clock ends with it.
+      // No answer, not listed yet: the song stays, the clock stands still
+      // after the second unanswered poll, long before the song's end.
+      const before = await seconds(page);
       await silent(mock);
       await listed(mock, []);
+      await runFor(page, 20_000);
+      const held = await seconds(page);
+      expect(held).toBeGreaterThan(before);
+      expect(held).toBeLessThan(before + 16);
       await runFor(page, 400_000);
       await expect(line(page)).toContainText('Gaslighting');
-      expect(await seconds(page)).toBe(410);
+      expect(await seconds(page)).toBe(held);
+
+      // It answers again: the clock follows what it says.
+      await play(page, 'spotify playing');
+      await runFor(page, POLL);
+      const back = await seconds(page);
+      await runFor(page, 3_000);
+      expect(await seconds(page)).toBe(back + 3);
+      await silent(mock);
 
       await listed(mock, [LR]);
       await runFor(page, LOOK);
