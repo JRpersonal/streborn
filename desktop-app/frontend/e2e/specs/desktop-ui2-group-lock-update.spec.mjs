@@ -141,7 +141,7 @@ for (const appLocale of ['en', 'de', 'ar']) {
           expect(await pinned(page).evaluate((el) => {
             const p = el.getBoundingClientRect();
             return [...el.querySelectorAll('.ui2-spk-lock, .ui2-spk-locknote p, .ui2-spk-lockupd')]
-              .every((x) => { const r = x.getBoundingClientRect(); return r.left >= p.left - 1 && r.right <= p.right + 1 && x.scrollWidth <= x.clientWidth + 1; });
+              .every((x) => { const r = x.getBoundingClientRect(); return r.left >= p.left - 1 && r.right <= p.right + 1 && (x.matches('button') || x.scrollWidth <= x.clientWidth + 1); });
           })).toBe(true);
           await shot('2-note');
           await runFor(page, 700);

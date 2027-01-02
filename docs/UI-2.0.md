@@ -704,15 +704,17 @@ never an outlined pill (`.u-pill--plain`): it says what the group is and is no
 button (#2796).
 
 In the sidebar it is one where the main speaker can change it
-(`permanentToggle` in its zone answer): a quiet outlined button with a lock on
-a line of its own inside the frame (`shell2/grouplock.js`), open with "Group" for a group put together for
-now, closed with "Fixed group". A press turns one into the other, shows it at
+(`permanentToggle` in its zone answer), without looking like one: the lock and
+its words on the frame's line can be pressed (`shell2/grouplock.js`), open with
+"Group" for a group put together for now, closed with "Fixed group". Only the
+pointer, an underline on hover and the focus ring tell it from the plain words;
+the links in its note are plain text too. A press turns one into the other, shows it at
 once and everywhere, and a note under the group says what that means and offers
 Undo for 12 seconds; a failure takes the lock back and says why. A fixed group
 that plays with guests on top (`permanentWithGuests`) is closed too. A main
 speaker on a release from before v1.28.1, which this app can update, has the
 same lock: a press changes nothing, and the note says that the speaker needs an
-update first, with a button that opens its update (it starts none). An
+update first, with a link that opens its update (it starts none). An
 unreachable main speaker, one that has not answered, or one whose version says
 nothing gets the quiet words on the frame's line instead, never a button that
 does nothing. The other speakers take all the height the

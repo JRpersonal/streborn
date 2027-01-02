@@ -767,9 +767,8 @@ export function sidebarHTML(model, opts = {}) {
     // inside the frame as a quiet last line, not as a pill over it (Jens,
     // 2026-11-29).
     const count = m.grouped && m.groupSize > 1 ? ` (${m.groupSize})` : '';
-    // Where the main speaker can change it, or could after an update, the line
-    // is a button with a lock and stands there for every group, inside the
-    // frame (grouplock.js).
+    // Where the main speaker can change it, or could after an update, the same
+    // words in the same place can be pressed, for every group (grouplock.js).
     const mark = m.grouped && m.groupFixed && !m.lock
       ? `<li class="ui2-spk-fixed">${LOCK_ICON} ${escapeHtml(t('ui2.speakers.groups.pillFixed'))}</li>`
       : '';

@@ -35,6 +35,20 @@ const lock = (page) => pinned(page).locator('.ui2-spk-lock');
 const note = (page) => pinned(page).locator('.ui2-spk-locknote');
 const undo = (page) => note(page).locator('.ui2-spk-lockundo');
 const sent = async (mock) => (await mock.calls('SetGroupPermanent')).map((c) => c.args);
+// reach is how high the area is that a press on the lock counts in, and how
+// much of it lies on a speaker's row.
+const reach = (page) => lock(page).evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  let height = 0;
+  let onRow = 0;
+  const rows = [...el.closest('ul').querySelectorAll('.ui2-spk-row')].map((x) => x.getBoundingClientRect().bottom);
+  for (let y = Math.floor(r.top) - 20; y < r.bottom + 30; y++) {
+    if (!el.contains(document.elementFromPoint(r.left + r.width / 2, y))) continue;
+    height += 1;
+    if (y < Math.max(...rows)) onRow += 1;
+  }
+  return { height, onRow };
+});
 async function untouched(mock) {
   for (const b of ['FormZone', 'DissolveZone', 'ForgetPermanentGroup', 'WakeBox', 'SetBoxVolume', 'Pause', 'Stop', 'Resume', 'PlayURL']) expect(await mock.count(b), b).toBe(0);
 }
@@ -59,8 +73,9 @@ test.describe('a group for now', () => {
     await settle(page, 10_000);
     await isOpen(page);
     const before = await lock(page).boundingBox();
-    const near = await pinned(page).locator('.ui2-spk-act').first().boundingBox();
-    expect(before.height).toBeGreaterThanOrEqual(near.height);
+    // At least 24 px take the press, none of them on the row above.
+    expect(await reach(page)).toMatchObject({ onRow: 0 });
+    expect((await reach(page)).height).toBeGreaterThanOrEqual(24);
     await mock.resetCalls();
 
     await lock(page).click();
@@ -143,8 +158,13 @@ for (const at of [0.1, 0.5, 0.9]) {
   });
 }
 
-test.describe('a low window', () => {
-  test.use({ ui2: true, fakeClock: true, scenario: scenarioOf({}) });
+// The note scrolls into view there, and its Undo comes under the pointer.
+test.describe('a low window with a larger group', () => {
+  const five = [LR, BR, DR, ROSTER.hall, ROSTER.office];
+  const z = zoneOf({}, ...five);
+  const keys = ['livingRoom', 'bedroom', 'dining', 'hall', 'office'];
+  const all = (v) => Object.fromEntries(keys.map((k) => [k, v]));
+  test.use({ ui2: true, fakeClock: true, scenario: { ...scenarioOf({}), playing: all('PLAY_STATE'), zones: all(z) } });
   test('10. the note comes into view once, with its Undo', async ({ app }) => {
     const { page } = app;
     await page.setViewportSize({ width: 1000, height: 536 });
@@ -164,15 +184,6 @@ test.describe('a low window', () => {
     await expect(undo(page)).toBeAttached();
     expect(await seen()).toBe(false);
   });
-});
-
-// The note scrolls into view there, and its Undo comes under the pointer.
-test.describe('a low window with a larger group', () => {
-  const five = [LR, BR, DR, ROSTER.hall, ROSTER.office];
-  const z = zoneOf({}, ...five);
-  const keys = ['livingRoom', 'bedroom', 'dining', 'hall', 'office'];
-  const all = (v) => Object.fromEntries(keys.map((k) => [k, v]));
-  test.use({ ui2: true, fakeClock: true, scenario: { ...scenarioOf({}), playing: all('PLAY_STATE'), zones: all(z) } });
   for (const height of [536, 600]) {
     test(`13. a double click on the lock is one press at ${height}`, async ({ app, mock }) => {
       const { page } = app;
@@ -335,18 +346,24 @@ for (const [appLocale, theme, scale] of LOOKS) {
           await expect(lock(page)).toHaveAttribute('aria-pressed', String(shut));
           if (shut) await expect(undo(page)).toBeVisible();
           await noHorizontalOverflow(page);
-          // An outline in both states, so it reads as something to press, and
-          // as high as the "-" above it.
-          const [edge, h, near] = await lock(page).evaluate((el) => {
+          // Words without a box, in the muted colour, on the frame's line.
+          await page.mouse.move(700, 400);
+          const look = await lock(page).evaluate((el) => {
             const c = getComputedStyle(el);
-            return [`${c.borderTopStyle} ${parseFloat(c.borderTopWidth) > 0} ${c.borderTopColor !== 'rgba(0, 0, 0, 0)'}`, el.offsetHeight, el.closest('ul').querySelector('.ui2-spk-act').offsetHeight];
+            const ul = el.closest('ul').getBoundingClientRect();
+            const r = el.getBoundingClientRect();
+            const probe = document.createElement('i');
+            probe.style.color = 'var(--u-muted)';
+            el.appendChild(probe);
+            const muted = getComputedStyle(probe).color;
+            probe.remove();
+            return { border: c.borderTopWidth, ground: c.backgroundColor, muted: c.color === muted, onLine: r.top < ul.bottom && r.bottom > ul.bottom - 2 };
           });
-          expect(edge).toBe('solid true true');
-          expect(h).toBe(near);
+          expect(look).toEqual({ border: '0px', ground: 'rgba(0, 0, 0, 0)', muted: true, onLine: true });
           const inside = await pinned(page).evaluate((el) => {
             const p = el.getBoundingClientRect();
             return [...el.querySelectorAll('.ui2-spk-lock, .ui2-spk-locknote p, .ui2-spk-lockundo')]
-              .every((x) => { const r = x.getBoundingClientRect(); return r.left >= p.left - 1 && r.right <= p.right + 1 && x.scrollWidth <= x.clientWidth + 1; });
+              .every((x) => { const r = x.getBoundingClientRect(); return r.left >= p.left - 1 && r.right <= p.right + 1 && (x.matches('button') || x.scrollWidth <= x.clientWidth + 1); });
           });
           expect(inside).toBe(true);
           if (SHOTS) {

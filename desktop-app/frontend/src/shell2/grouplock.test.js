@@ -24,16 +24,17 @@ const deferred = () => { let ok, no; const p = new Promise((a, b) => { ok = a; n
 describe('the lock in the sidebar', () => {
   it('is an open lock with "Group", or a closed one with "Fixed group"', () => {
     const open = sidebarHTML(model());
-    expect(open).toContain(`${LOCK_OPEN_ICON}<span>${t('ui2.side.lock.group')}</span>`);
+    expect(open).toContain(`${LOCK_OPEN_ICON} <span>${t('ui2.side.lock.group')}</span>`);
     expect(open).toContain('aria-pressed="false"');
     expect(open).toContain(`aria-label="${t('ui2.side.lock.makeFixed')}" title="${t('ui2.side.lock.makeFixed')}"`);
     expect(open).not.toContain('is-fixed');
     const shut = sidebarHTML(model({ permanent: true }));
-    expect(shut).toContain(`${LOCK_ICON}<span>${t('ui2.speakers.groups.pillFixed')}</span>`);
+    expect(shut).toContain(`${LOCK_ICON} <span>${t('ui2.speakers.groups.pillFixed')}</span>`);
     expect(shut).toContain('aria-pressed="true"');
     expect(shut).toContain('is-fixed has-lock');
-    // One mark, not the plain one as well.
-    expect(shut).not.toContain('ui2-spk-fixed');
+    // One mark, in the place of the plain one.
+    expect(shut.match(/<li class="ui2-spk-fixed">/g)).toHaveLength(1);
+    expect(open).toContain('<li class="ui2-spk-fixed"><button type="button" class="ui2-spk-lock" aria-pressed="false"');
   });
 
   it('is closed for a fixed group that plays with guests on top', () => {
@@ -85,13 +86,13 @@ describe('the lock of a main speaker on older STR software', () => {
 
   it('looks the same and says what it needs, fixed or not', () => {
     const shut = sidebarHTML(old({ permanent: true }));
-    expect(shut).toContain(`${LOCK_ICON}<span>${t('ui2.speakers.groups.pillFixed')}</span>`);
+    expect(shut).toContain(`${LOCK_ICON} <span>${t('ui2.speakers.groups.pillFixed')}</span>`);
     expect(shut).toContain(`title="${t('ui2.side.lock.oldFixed', { name: 'Living Room' })}"`);
     expect(shut).toContain('data-needs-update aria-expanded="false"');
     expect(shut).not.toContain('aria-pressed');
-    expect(shut).not.toContain('ui2-spk-fixed');
+    expect(shut.match(/<li class="ui2-spk-fixed">/g)).toHaveLength(1);
     const open = sidebarHTML(old());
-    expect(open).toContain(`${LOCK_OPEN_ICON}<span>${t('ui2.side.lock.group')}</span>`);
+    expect(open).toContain(`${LOCK_OPEN_ICON} <span>${t('ui2.side.lock.group')}</span>`);
     expect(open).toContain(`aria-label="${t('ui2.side.lock.oldGroup', { name: 'Living Room' })}"`);
   });
 
@@ -128,7 +129,7 @@ describe('the lock of a main speaker on older STR software', () => {
     expect(shown.lockNote).toBe(note);
     const html = sidebarHTML(shown);
     expect(html).toContain('aria-expanded="true"');
-    expect(html).toContain(`<button type="button" class="u-btn u-btn--secondary ui2-spk-lockupd" data-host="${M.host}"`);
+    expect(html).toContain(`<button type="button" class="ui2-spk-locklink ui2-spk-lockupd" data-host="${M.host}"`);
     expect(html).toContain(t('ui2.side.lock.toUpdate'));
     expect(html).not.toContain('ui2-spk-lockundo');
     expect(model({ permanent: true }, { lockNote: note }).lockNote).toBeNull();
