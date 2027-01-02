@@ -2025,12 +2025,9 @@ func (a *agent) buildBoxLink() error {
 	webuiSrv.SetStorm1036Fn(wsClient.Storm1036)
 	// The last hold-to-store the firmware made and STR could not keep, so the
 	// app can say so instead of leaving the key to snap back in silence.
-	webuiSrv.SetHeldRefusalFn(func() (time.Time, int, string, string, bool) {
+	webuiSrv.SetHeldRefusalFn(func() (webui.HeldRefusal, bool) {
 		r, ok := margeSrv.LastHeldRefusal()
-		if !ok {
-			return time.Time{}, 0, "", "", false
-		}
-		return r.At, r.Slot, r.Source, r.Name, true
+		return webui.HeldRefusal(r), ok
 	})
 	// A save or delete on that slot through the app settles it (#1217).
 	webuiSrv.SetHeldRefusalClearFn(margeSrv.ClearHeldRefusal)

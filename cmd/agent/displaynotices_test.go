@@ -184,6 +184,11 @@ func TestHeldStoreNotices(t *testing.T) {
 	if !errors.Is(&alreadyOnKeyError{slot: 1}, errNotKeepable) {
 		t.Fatal("alreadyOnKeyError must still be errNotKeepable")
 	}
+	// The app names the key (#1587): marge reads it off the refusal.
+	var on interface{ HeldOnKey() int }
+	if !errors.As(error(&alreadyOnKeyError{slot: 8}), &on) || on.HeldOnKey() != 8 {
+		t.Fatal("alreadyOnKeyError must name the key that holds the item")
+	}
 }
 
 // TestHeldStoreNoticeNeedsAHold pins the 2026-10-22 SoundTouch 20 bundle: a

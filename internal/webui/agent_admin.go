@@ -247,12 +247,15 @@ func (s *Server) handleAgentVersion(w http.ResponseWriter, _ *http.Request) {
 	// STR has no preset form for, so the firmware keeps the old station and
 	// the key appears to snap back on its own.
 	if s.heldRefusalFn != nil {
-		if at, slot, source, name, ok := s.heldRefusalFn(); ok && time.Since(at) < heldRefusalWindow {
-			out["holdRefusedSlot"] = strconv.Itoa(slot)
-			out["holdRefusedSource"] = source
-			out["holdRefusedAgeSec"] = strconv.FormatInt(int64(time.Since(at).Seconds()), 10)
-			if name != "" {
-				out["holdRefusedName"] = name
+		if r, ok := s.heldRefusalFn(); ok && time.Since(r.At) < heldRefusalWindow {
+			out["holdRefusedSlot"] = strconv.Itoa(r.Slot)
+			out["holdRefusedSource"] = r.Source
+			out["holdRefusedAgeSec"] = strconv.FormatInt(int64(time.Since(r.At).Seconds()), 10)
+			if r.Name != "" {
+				out["holdRefusedName"] = r.Name
+			}
+			if r.OnKey > 0 {
+				out["holdRefusedOnKey"] = strconv.Itoa(r.OnKey)
 			}
 		}
 	}

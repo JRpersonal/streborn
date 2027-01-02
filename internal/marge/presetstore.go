@@ -390,7 +390,7 @@ func (s *Server) respondPresetStore(w http.ResponseWriter, r *http.Request) bool
 		ownEcho := ownSlotWriteFn(slot)
 		handled := errors.Is(err, ErrHeldStoreHandled)
 		if !ownEcho && !handled {
-			s.noteHeldRefusal(slot, item.Source, item.ItemName)
+			s.noteHeldRefusal(slot, item.Source, item.ItemName, heldOnKey(err))
 		}
 		if s.presetRefusalLogAllowed(slot) {
 			s.logger.Warn("marge preset store: the box asked to keep an item STR cannot map onto a preset, keeping the old answer",
@@ -424,12 +424,27 @@ type HeldRefusal struct {
 	Slot   int
 	Source string
 	Name   string
+	// OnKey is the key that already holds the item, when that is why it was
+	// refused and the key still holds it; 0 otherwise.
+	OnKey int
+}
+
+// heldOnKey is how a keeper's refusal names the key that already holds the
+// item, nil when it refused for another reason. It is asked again with every
+// report: the key can be given something else meanwhile, at the speaker too.
+func heldOnKey(err error) func() int {
+	var on interface{ HeldOnKey() int }
+	if errors.As(err, &on) {
+		return on.HeldOnKey
+	}
+	return nil
 }
 
 // noteHeldRefusal records the most recent refusal for the agent to report.
-func (s *Server) noteHeldRefusal(slot int, source, name string) {
+func (s *Server) noteHeldRefusal(slot int, source, name string, onKey func() int) {
 	s.mu.Lock()
 	s.lastHeldRefusal = HeldRefusal{At: time.Now(), Slot: slot, Source: source, Name: name}
+	s.lastHeldOnKey = onKey
 	s.mu.Unlock()
 }
 
@@ -466,11 +481,16 @@ func (s *Server) LastHeldRefusal() (HeldRefusal, bool) {
 		return HeldRefusal{}, false
 	}
 	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if s.lastHeldRefusal.At.IsZero() {
+	r, onKey := s.lastHeldRefusal, s.lastHeldOnKey
+	s.mu.RUnlock()
+	if r.At.IsZero() {
 		return HeldRefusal{}, false
 	}
-	return s.lastHeldRefusal, true
+	// Outside the lock: it reads the agent's preset store.
+	if onKey != nil {
+		r.OnKey = onKey()
+	}
+	return r, true
 }
 
 // presetRefusalLogAllowed rate-limits the refusal WARN to one per slot and

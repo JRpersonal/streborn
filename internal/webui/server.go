@@ -1176,7 +1176,7 @@ type Server struct {
 	// form for: when, which slot, and what the box was playing. A long press
 	// while Spotify runs is the common one, and until now it left no trace the
 	// owner could see, so the key simply snapped back.
-	heldRefusalFn func() (time.Time, int, string, string, bool)
+	heldRefusalFn func() (HeldRefusal, bool)
 	// weakWifi is the "playback dropped out while the Wi-Fi signal was weak"
 	// marker (weakwifidropout.go). Zero value ready.
 	weakWifi weakWifiDropout

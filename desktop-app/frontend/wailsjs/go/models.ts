@@ -204,6 +204,7 @@ export namespace main {
 	    speakerFaults?: string;
 	    holdRefusedSource?: string;
 	    holdRefusedSlot?: string;
+	    holdRefusedOnKey?: string;
 	    staleFolderKeySlot?: string;
 	    speakerNameUnsafe?: boolean;
 	    storm1036?: boolean;
@@ -260,6 +261,7 @@ export namespace main {
 	        this.speakerFaults = source["speakerFaults"];
 	        this.holdRefusedSource = source["holdRefusedSource"];
 	        this.holdRefusedSlot = source["holdRefusedSlot"];
+	        this.holdRefusedOnKey = source["holdRefusedOnKey"];
 	        this.staleFolderKeySlot = source["staleFolderKeySlot"];
 	        this.speakerNameUnsafe = source["speakerNameUnsafe"];
 	        this.storm1036 = source["storm1036"];

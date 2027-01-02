@@ -108,7 +108,7 @@ describe('the Update button on a sidebar row', () => {
 
 describe('the Update button in the frame (mount.js)', () => {
   it('is one of the row buttons the arrow keys move along', () => {
-    expect(mountSrc).toContain("const ROW_BUTTONS = '.ui2-spk-pick, .ui2-spk-tp, .ui2-spk-upd, .ui2-spk-act';");
+    expect(mountSrc).toContain("const ROW_BUTTONS = '.ui2-spk-pick, .ui2-spk-tp, .ui2-spk-upd, .ui2-spk-why, .ui2-spk-act';");
   });
 
   it('is handled before the pick, so a press on it never chooses the speaker', () => {
@@ -135,7 +135,7 @@ describe('the Update button in the frame (mount.js)', () => {
   });
 
   it('is laid over the chip after every paint and resize', () => {
-    expect(mountSrc).toContain('alignRowTransport(lists);\n  alignRowUpdate(lists);');
+    expect(mountSrc).toContain('alignRowTransport(lists);\n  alignRowChips(lists);');
   });
 
   it('draws nothing of its own and reaches a 24px target', () => {

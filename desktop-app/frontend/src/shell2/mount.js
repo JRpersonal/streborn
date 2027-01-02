@@ -96,8 +96,8 @@ const transportWait = new Map();
 // press timed out only speaks for the row while no newer press replaced it.
 const lastTransportPress = new Map();
 // The buttons of one sidebar row, in their order on screen: the name (pick),
-// the row's own Play/Pause, "Update", "+" or "-".
-const ROW_BUTTONS = '.ui2-spk-pick, .ui2-spk-tp, .ui2-spk-upd, .ui2-spk-act';
+// the row's own Play/Pause, "Update", "Needs attention", "+" or "-".
+const ROW_BUTTONS = '.ui2-spk-pick, .ui2-spk-tp, .ui2-spk-upd, .ui2-spk-why, .ui2-spk-act';
 // The sidebar's last model: the rows' names for the lock's note.
 let lastSidebar = null;
 // The lock's note that was last brought into view: once per note, so the list
@@ -912,6 +912,20 @@ function settleTransport(model) {
   return changed;
 }
 
+// openSpeakerCard opens Speakers > all speakers at one speaker's card, where its
+// notes stand. The speaker you control stays.
+function openSpeakerCard(host) {
+  openSpeakers('list');
+  // Once the list has painted.
+  setTimeout(() => {
+    const card = document.querySelector(`#view-speakers .spl-item[data-host="${CSS.escape(host)}"]`);
+    const target = card && (card.querySelector('.spl-act[data-act="search"]') || card.querySelector('.spl-open'));
+    if (!target) return;
+    target.focus();
+    card.scrollIntoView({ block: 'nearest' });
+  }, 0);
+}
+
 // startRowUpdate runs the update a row's "Update" button stands for
 // (discussion #1587): the classic single-speaker path (update/single.js
 // doBoxUpdate, with its checks, its questions and its progress), the same one
@@ -1017,14 +1031,16 @@ function wireSpeakerList(root) {
         const pick = [...root.querySelectorAll('.ui2-spk-pick')].find((b) => b.dataset.host === host);
         if (pick) pick.focus();
       } else if (note.dataset.noteAct === 'whatToTry') {
-        openSpeakers('list');
-        // The speaker's card, once the list has painted.
-        setTimeout(() => {
-          const card = document.querySelector(`#view-speakers .spl-item[data-host="${CSS.escape(host)}"]`);
-          const target = card && (card.querySelector('.spl-act[data-act="search"]') || card.querySelector('.spl-open'));
-          if (target) target.focus();
-        }, 0);
+        openSpeakerCard(host);
       }
+      return;
+    }
+    // "Needs attention": the speaker's card says what and offers what helps.
+    // Never a pick, so the speaker you control stays.
+    const why = e.target.closest('.ui2-spk-why');
+    if (why) {
+      rovingHost = why.dataset.host;
+      openSpeakerCard(why.dataset.host);
       return;
     }
     // A row's "Update": updates that speaker, never a pick of its own.
@@ -1588,6 +1604,7 @@ function paintSpeakers(force) {
     if (inList && active.classList.contains('ui2-spk-act')) keepCls = '.ui2-spk-act';
     else if (inList && active.classList.contains('ui2-spk-tp')) keepCls = '.ui2-spk-tp';
     else if (inList && active.classList.contains('ui2-spk-upd')) keepCls = '.ui2-spk-upd';
+    else if (inList && active.classList.contains('ui2-spk-why')) keepCls = '.ui2-spk-why';
     else if (inList && active.classList.contains('ui2-spk-lock')) keepCls = '.ui2-spk-lock';
     else if (inList && active.classList.contains('ui2-spk-lockundo')) keepCls = '.ui2-spk-lockundo';
     const keepJoin = inList && active.classList.contains('ui2-spk-join-btn') ? active.dataset.join : '';
@@ -1685,7 +1702,7 @@ function fitSpeakerLists(lists) {
 function fitRows(lists) {
   lists.querySelectorAll(SPK_LISTS).forEach(endOnRow);
   alignRowTransport(lists);
-  alignRowUpdate(lists);
+  alignRowChips(lists);
 }
 
 // fitSupport puts the three Support STR buttons side by side (.is-compact)
@@ -1705,18 +1722,18 @@ function fitSupport(lists) {
   scrollers.forEach((el, i) => { if (el.scrollTop !== tops[i]) el.scrollTop = tops[i]; });
 }
 
-// alignRowUpdate lays each row's "Update" button exactly over the "Update"
-// chip on the row's state line (speakers.js updateButtonHTML). Where the chip
+// alignRowChips lays each row's "Update" and "Needs attention" button exactly
+// over its chip on the row's state line (speakers.js updateButtonHTML,
+// attentionButtonHTML). Where the chip
 // stands depends on the name's length, the state beside it and the system's
 // font, so it is measured after every paint and every resize, like the
 // Play/Pause glyph above. Layout units (offsets), so the text-size zoom does
 // not skew it; physical left and top, so a right-to-left list lines up too.
-function alignRowUpdate(lists) {
-  for (const li of lists.querySelectorAll('.ui2-spk-row.has-upd')) {
-    const btn = li.querySelector(':scope > .ui2-spk-upd');
-    const pick = li.querySelector(':scope > .ui2-spk-pick');
-    const chip = pick && pick.querySelector('[data-chip="update"]');
-    if (!btn || !chip || chip.offsetParent !== pick || !chip.offsetWidth) continue;
+function alignRowChips(lists) {
+  for (const btn of lists.querySelectorAll('.ui2-spk-upd, .ui2-spk-why')) {
+    const pick = btn.parentElement.querySelector(':scope > .ui2-spk-pick');
+    const chip = pick && pick.querySelector(btn.matches('.ui2-spk-upd') ? '[data-chip="update"]' : '[data-chip="attention"]');
+    if (!chip || chip.offsetParent !== pick || !chip.offsetWidth) continue;
     btn.style.inset = `${pick.offsetTop + chip.offsetTop}px auto auto ${pick.offsetLeft + chip.offsetLeft}px`;
     btn.style.width = `${chip.offsetWidth}px`;
     btn.style.height = `${chip.offsetHeight}px`;

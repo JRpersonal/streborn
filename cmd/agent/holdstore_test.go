@@ -142,3 +142,28 @@ func TestHeldPresetOverwritesTheKeysOldStation(t *testing.T) {
 		t.Fatalf("slot 1 = %+v", got)
 	}
 }
+
+// The app says "already on key 1" for an hour (#1587). Another station stored
+// on key 1 at the speaker itself meanwhile takes the reason away; the sync
+// that stores the same one again, or a new name, does not.
+func TestAlreadyOnKeyEndsWhenTheKeyHoldsSomethingElse(t *testing.T) {
+	store := holdTestStore(t)
+	keep := newHeldPresetKeeper(store, heldLive{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	loc := webui.OrionStationLocation(boxurl.StreamSlot(1), "1LIVE", "")
+	var on *alreadyOnKeyError
+	if err := keep(heldRadio(3, loc, "1LIVE")); !errors.As(err, &on) || on.HeldOnKey() != 1 {
+		t.Fatalf("err = %v, want already on key 1", err)
+	}
+	if err := keep(heldRadio(1, loc, "1LIVE")); err != nil || on.HeldOnKey() != 1 {
+		t.Fatalf("after the sync of key 1: err = %v, key %d", err, on.HeldOnKey())
+	}
+	p, _ := store.Get(1)
+	p.Name = "My 1LIVE"
+	if err := store.SetSlot(p); err != nil || on.HeldOnKey() != 1 {
+		t.Fatalf("after a rename: err = %v, key %d", err, on.HeldOnKey())
+	}
+	other := webui.OrionStationLocation(boxurl.RawStream("http://radio.example.com/other.mp3"), "Other", "")
+	if err := keep(heldRadio(1, other, "Other")); err != nil || on.HeldOnKey() != 0 {
+		t.Fatalf("after another station on key 1: err = %v, key %d", err, on.HeldOnKey())
+	}
+}
