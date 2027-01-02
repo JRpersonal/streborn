@@ -510,7 +510,7 @@
   "preset.row2.key": "Mygtukas {{num}}, mygtukas {{n}} du kartus",
   "preset.row2.nowKeyTitle": "{{num}}: Groja iš garsiakalbio mygtuko {{n}}, paspaudus du kartus",
   "preset.row2.tabOnce": "1-6",
-  "preset.row2.tabTwice": "Paspausk 2×",
+  "preset.row2.tabTwice": "Spausk 2×",
   "preset.row2.tabOnceName": "{{speaker}} mygtukai nuo 1 iki 6, paspaudus vieną kartą",
   "preset.row2.tabTwiceName": "{{speaker}} mygtukai 11, 22 … 66: mygtukai nuo 1 iki 6, paspaudus du kartus",
   "preset.row2.tablistName": "{{speaker}} mygtukai",

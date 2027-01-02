@@ -450,10 +450,19 @@ button.btn:active { background:var(--press); }
 @media (max-width:360px) {
   .phead .phtools { gap:0; }
   .phead .rowsw button .seg { padding:0 5px; }
+}
+/* The switch names the second row in words, so with larger text it is drawn
+   tighter on every common phone width and leaves the heading its whole word. */
+@media (max-width:430px) {
   html:is(.a11y-scale-l, .a11y-scale-xl) .phead #lblPresets { margin-inline:2px !important; }
-  html:is(.a11y-scale-l, .a11y-scale-xl) .phtools { right:0; }
+  html:is(.a11y-scale-l, .a11y-scale-xl) .phtools { right:0; gap:0; }
   html:is(.a11y-scale-l, .a11y-scale-xl) :is(.rowsw button, .kabtn) { min-width:36px; }
   html:is(.a11y-scale-l, .a11y-scale-xl) .rowsw button .seg { padding:0 3px; }
+}
+@media (max-width:360px) {
+  html.a11y-scale-xl .phead #lblPresets { margin-inline:0 !important; }
+  html.a11y-scale-xl .phead .kabtn { min-width:30px; }
+  html.a11y-scale-xl .phead .kabtn .seg { min-width:28px; padding:0 4px; }
 }
 .preset.empty { color:var(--muted); border-style:dashed; cursor:default; }
 .preset.active { border-color:transparent; box-shadow:0 0 0 2px var(--accent) inset; }
@@ -5289,7 +5298,8 @@ function buildRowSwitch(host, opts) {
     seg.textContent = row === 2 ? T.rowTwiceTab : '1-6';
     b.appendChild(seg);
     var dot = opts.dot ? opts.dot(row) : '';
-    var name = ' ' + (row === 2 ? T.rowTwice : T.rowOnce);
+    // The second row's keys by name too, the same numbers in every language.
+    var name = ' ' + (row === 2 ? T.rowTwice + ': 11, 22 … 66' : T.rowOnce);
     if (dot) {
       var d = document.createElement('span');
       d.className = 'rdot' + (dot === 'new' ? ' new' : '');
