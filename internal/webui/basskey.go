@@ -69,7 +69,8 @@ func (s *Server) bassWrite(ctx context.Context, v int) error {
 	if s.boxHost == "" {
 		return errNoBoxHost
 	}
-	return boxapi.New(s.boxHost).SetBass(ctx, v)
+	_, err := boxapi.New(s.boxHost).SetBass(ctx, v)
+	return err
 }
 
 // nextBassLevel is where one press in direction dir (+1 or -1) takes the bass

@@ -853,13 +853,17 @@ var toneControlsHosts sync.Map // host string -> bool
 var toneBassSeen sync.Map // host string -> Bass
 
 // snapToStep moves v to the nearest level the speaker accepts: inside
-// b.Min..b.Max and a whole number of steps above b.Min.
+// b.Min..b.Max and a whole number of steps above b.Min. A step larger than
+// the whole range says nothing usable, so only the range counts then.
 func snapToStep(v int, b Bass) int {
 	if b.Max <= b.Min {
 		return v
 	}
 	step := max(1, b.Step)
 	v = max(b.Min, min(b.Max, v))
+	if step > b.Max-b.Min {
+		return v
+	}
 	n := (v - b.Min + step/2) / step
 	return b.Min + min(n, (b.Max-b.Min)/step)*step
 }
@@ -956,19 +960,20 @@ func (c *Client) toneControlsBass(ctx context.Context) (Bass, bool) {
 // until 2027-01 and a SoundTouch 300 owner found only the two ends working
 // (support mail); a page still open in a browser, and a level copied from
 // another speaker's backup, go through here too.
-func (c *Client) SetBass(ctx context.Context, b int) error {
+//
+// It returns the level that was sent. Logging a write is the caller's job: a
+// dragged slider makes several per second.
+func (c *Client) SetBass(ctx context.Context, b int) (int, error) {
 	if verdict, ok := toneControlsHosts.Load(c.Host); ok && verdict.(bool) {
 		level := b
 		if seen, ok := toneBassSeen.Load(c.Host); ok {
 			level = snapToStep(b, seen.(Bass))
 		}
 		body := fmt.Sprintf(`<audioproducttonecontrols><bass value="%d" /></audioproducttonecontrols>`, level)
-		err := c.postXML(ctx, "/audioproducttonecontrols", body)
-		c.logger().Info("tone controls: bass sent to the speaker", "asked", b, "sent", level, "err", err)
-		return err
+		return level, c.postXML(ctx, "/audioproducttonecontrols", body)
 	}
 	body := fmt.Sprintf(`<bass>%d</bass>`, b)
-	return c.postXML(ctx, "/bass", body)
+	return b, c.postXML(ctx, "/bass", body)
 }
 
 // AddWirelessProfile writes SSID/password into NetManager's OWN profile store,

@@ -661,7 +661,8 @@ func (s *Server) powerOnResumeStandDown(started time.Time, boxURL string) string
 	return ""
 }
 
-// handleBoxBass PUT sets the bass value. Body {"value":N}.
+// handleBoxBass PUT sets the bass value. Body {"value":N}. The answer carries
+// the level that was sent, which a speaker with a step may have rounded.
 func (s *Server) handleBoxBass(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPut) {
 		return
@@ -672,15 +673,16 @@ func (s *Server) handleBoxBass(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONRequest(w, r, 256, &req) {
 		return
 	}
-	c := boxapi.New(s.boxHost)
+	c := levelsClient(s.boxHost)
 	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 	defer cancel()
-	if err := c.SetBass(ctx, req.Value); err != nil {
-		s.logger.Warn("the speaker did not take the bass level", "value", req.Value, "err", err)
+	sent, err := c.SetBass(ctx, req.Value)
+	s.noteBassWrite(req.Value, sent, err)
+	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]int{"value": req.Value})
+	writeJSON(w, http.StatusOK, map[string]int{"value": sent})
 }
 
 // handleBoxReboot restarts the box via shell `reboot`. Used so that

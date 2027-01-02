@@ -33,7 +33,40 @@ check('soundbar aria', els.bass.attrs['aria-label'], 'Bass');
 showBass({ available: true, actual: -4, min: -9, max: 0, step: 0, default: 0 });
 check('classic step', els.bass.step, 1);
 check('classic label', els.lblBass.textContent, 'Bass reduction');
-if (fails.length) { console.log(fails.join('\n')); process.exit(1); }
+
+// Writes: a refused one puts the slider back and may be sent again; one that
+// the agent rounded shows the rounded level; an answer to an older change
+// leaves the newer one alone.
+var puts = [], answers = [];
+function api(path, method, body) {
+  puts.push(body.value);
+  return new Promise(function(done) { answers.push(done); });
+}
+function settle() { return new Promise(function(r) { setTimeout(r, 0); }); }
+(async function() {
+  showBass({ available: true, actual: 0, min: -100, max: 100, step: 25, default: 0 });
+  els.bass.value = 50; bassSeq++; sendBass(50);
+  answers.shift()(null); await settle();
+  check('refused: slider back', els.bass.value, 0);
+  check('refused: number back', els.bassval.textContent, 0);
+  bassSeq++; sendBass(50);
+  check('refused: same level sent again', puts.join(','), '50,50');
+  answers.shift()({ value: 50 }); await settle();
+  check('taken: slider', els.bass.value, 50);
+  sendBass(50);
+  check('taken: not sent twice', puts.length, 2);
+  bassSeq++; sendBass(60);
+  answers.shift()({ value: 50 }); await settle();
+  check('rounded: slider', els.bass.value, 50);
+  bassSeq++; sendBass(75);
+  bassSeq++; els.bass.value = 100; // moved on before the answer
+  answers.shift()(null); await settle();
+  check('older refusal: newer position stays', els.bass.value, 100);
+  sendBass(75);
+  check('older refusal: level may be sent again', puts.length, 5);
+  if (fails.length) { console.log(fails.join('\n')); process.exit(1); }
+  console.log('done');
+})();
 `
 
 func TestPhoneBassSliderTakesTheSpeakersStep(t *testing.T) {
@@ -53,7 +86,7 @@ func TestPhoneBassSliderTakesTheSpeakersStep(t *testing.T) {
 	if err := os.WriteFile(f, []byte(indexHTML[a:b]+bassHarness), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command(node, f).CombinedOutput(); err != nil {
+	if out, err := exec.Command(node, f).CombinedOutput(); err != nil || !strings.Contains(string(out), "done") {
 		t.Errorf("bass slider: %v\n%s", err, out)
 	}
 }

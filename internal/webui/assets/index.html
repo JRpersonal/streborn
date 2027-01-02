@@ -3930,7 +3930,9 @@ function liftMuteForVolume() {
 // Bass mirrors the volume slider pattern (debounced PUT). The row only shows
 // once /api/box/settings reports bass.available, so models without a bass
 // stage never render a dead control.
-var bassTimer = null, bassLast = null, bassAdds = false;
+// bassBox is the level the speaker last reported or took, bassSeq counts the
+// user's changes so an answer to an older one does not move the slider.
+var bassTimer = null, bassLast = null, bassAdds = false, bassBox = null, bassSeq = 0;
 // paintBassLabel: "Bass reduction" on a speaker that can only take bass away
 // (#1339), plain "Bass" on one whose range goes above its default, as the
 // desktop app's bassLabelKeys does.
@@ -3939,6 +3941,22 @@ function paintBassLabel() {
   var l = document.getElementById('lblBass'), b = document.getElementById('bass');
   if (l && w) l.textContent = w;
   if (b && w) b.setAttribute('aria-label', w);
+}
+function paintBass(v) {
+  document.getElementById('bass').value = v;
+  document.getElementById('bassval').textContent = v;
+}
+// sendBass writes one level. A refused one puts the slider back to the
+// speaker's level and is forgotten, so choosing it again sends it again.
+async function sendBass(v) {
+  if (v === bassLast) return;
+  bassLast = v;
+  var seq = bassSeq;
+  var r = await api('/api/box/bass', 'PUT', { value: v });
+  if (r) bassBox = typeof r.value === 'number' ? r.value : v;
+  if (seq !== bassSeq) { if (!r) bassLast = null; return; }
+  bassLast = r ? bassBox : null;
+  if (bassBox !== null) paintBass(bassBox);
 }
 // showBass puts the speaker's own range, step and level on the slider. A
 // soundbar (SoundTouch 300, Lifestyle) takes its bass only in steps, for
@@ -3949,9 +3967,8 @@ function showBass(bass) {
   if (typeof bass.min === 'number') b.min = bass.min;
   if (typeof bass.max === 'number') b.max = bass.max;
   b.step = bass.step > 1 ? bass.step : 1;
-  bassLast = bass.actual;
-  b.value = bass.actual;
-  document.getElementById('bassval').textContent = bass.actual;
+  bassLast = bassBox = bass.actual;
+  paintBass(bass.actual);
   bassAdds = typeof bass.max === 'number' && bass.max > (bass.default || 0);
   paintBassLabel();
   document.getElementById('bassCard').style.display = '';
@@ -3959,8 +3976,9 @@ function showBass(bass) {
 function onBass(v) {
   if (sliderBlocked(document.getElementById('bass'))) return;
   document.getElementById('bassval').textContent = v;
+  bassSeq++;
   if (bassTimer) clearTimeout(bassTimer);
-  bassTimer = setTimeout(function(){ if (+v !== bassLast) { bassLast = +v; api('/api/box/bass','PUT',{value:+v}); } }, 250);
+  bassTimer = setTimeout(function(){ sendBass(+v); }, 250);
 }
 // Tap a cut-off title to read all of it (discussion #1811). Long station and
 // track names stop after two lines with "…" (#1783) and the full name sat in
