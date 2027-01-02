@@ -198,6 +198,7 @@ test.describe('older speaker software', () => {
         await expect(pinned(page).locator('.ui2-spk-row')).toHaveCount(3, { timeout: 15_000 });
         await expect(lock(page)).toHaveCount(0);
         await expect(pinned(page).locator('.ui2-spk-fixed')).toHaveCount(permanent ? 1 : 0);
+        if (permanent) expect(await pinned(page).locator('.ui2-spk-fixed').evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px');
       });
     });
   }
@@ -219,6 +220,14 @@ for (const [appLocale, theme, scale] of LOOKS) {
           await expect(lock(page)).toHaveAttribute('aria-pressed', String(shut));
           if (shut) await expect(undo(page)).toBeVisible();
           await noHorizontalOverflow(page);
+          // An outline in both states, so it reads as something to press, and
+          // as high as the "-" above it.
+          const [edge, h, near] = await lock(page).evaluate((el) => {
+            const c = getComputedStyle(el);
+            return [`${c.borderTopStyle} ${parseFloat(c.borderTopWidth) > 0} ${c.borderTopColor !== 'rgba(0, 0, 0, 0)'}`, el.offsetHeight, el.closest('ul').querySelector('.ui2-spk-act').offsetHeight];
+          });
+          expect(edge).toBe('solid true true');
+          expect(h).toBe(near);
           const inside = await pinned(page).evaluate((el) => {
             const p = el.getBoundingClientRect();
             return [...el.querySelectorAll('.ui2-spk-lock, .ui2-spk-locknote p, .ui2-spk-lockundo')]

@@ -742,26 +742,26 @@ html.ui2 .ui2-spk-fixed {
 }
 /* Where a press can change it, the line is a button with a lock (grouplock.js)
    and stands inside the frame, in the same place for a fixed group and for one
-   for now, so nothing moves when the lock closes. */
+   for now, so nothing moves when the lock closes. Its outline says that it can
+   be pressed; the plain words of an older speaker have none. */
 html.ui2 .ui2-spk-pinned.has-lock { padding-bottom: 2px; }
 html.ui2 .ui2-spk-lockrow { display: flex; justify-content: flex-end; }
 html.ui2 .ui2-spk-lock {
   gap: 6px;
   max-width: 100%;
   padding: 0 var(--u-space-3);
+  border-color: var(--u-border);
   background: transparent;
   color: var(--u-text);
   font-size: var(--u-fs-xs);
   text-align: start;
 }
-html.ui2.a11y-contrast .ui2-spk-lock,
-html.ui2.a11y-contrast .ui2-spk-lock[aria-busy="true"] { border-color: var(--u-border); }
 html.ui2 .ui2-spk-lock:hover { background: var(--u-raised); }
 html.ui2 .ui2-spk-lock svg { flex: none; width: 1.4em; height: 1.4em; }
 html.ui2 .ui2-spk-lock[aria-pressed="true"] svg { color: var(--u-accent); }
 /* On its way to the speaker: it keeps its look, since the answer comes within
    a moment and the dashed "not now" would only flash. */
-html.ui2 .ui2-spk-lock[aria-busy="true"] { border-style: solid; border-color: transparent; background: transparent; color: var(--u-text); cursor: progress; }
+html.ui2 .ui2-spk-lock[aria-busy="true"] { border-style: solid; background: transparent; color: var(--u-text); cursor: progress; }
 html.ui2 .ui2-spk-locknote {
   display: flex;
   flex-wrap: wrap;

@@ -702,8 +702,8 @@ never an outlined pill (`.u-pill--plain`): it says what the group is and is no
 button (#2796).
 
 In the sidebar it is one where the main speaker can change it
-(`permanentToggle` in its zone answer): a lock on a line of its own inside the
-frame (`shell2/grouplock.js`), open with "Group" for a group put together for
+(`permanentToggle` in its zone answer): a quiet outlined button with a lock on
+a line of its own inside the frame (`shell2/grouplock.js`), open with "Group" for a group put together for
 now, closed with "Fixed group". A press turns one into the other, shows it at
 once and everywhere, and a note under the group says what that means and offers
 Undo for 12 seconds; a failure takes the lock back and says why. A fixed group
