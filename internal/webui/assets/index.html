@@ -572,8 +572,8 @@ html.pi-no-keys #savedGroupsCard { display:none !important; }
 .xfercard .xfto { display:block; font-size:13px; color:var(--muted); }
 .xfercard button.btn.xfgo { border-color:#d97706; font-weight:600; }
 .xfercard .xfmsg:empty { display:none; }
-.xfercard .xfmsg p { margin:0 0 8px; font-size:14px; line-height:1.4; overflow-wrap:anywhere; }
-.xfercard .xfmsg.ok p:first-child { color:var(--accent); font-weight:600; }
+.xfercard .xfmsg p { margin:0 0 8px; font-size:13px; line-height:1.4; overflow-wrap:anywhere; }
+.xfercard .xfmsg.ok p:first-child { color:var(--kbgreen); }
 .xfercard .xfmsg.warn, .xfercard .xfmsg.error { border-inline-start:3px solid #d97706; padding-inline-start:10px; }
 .pickhead { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .pickhead { flex-wrap:wrap; margin-bottom:4px; }
@@ -682,7 +682,7 @@ html.ui2 header .dev.has-wifi .chev { grid-column:3; }
 .share-form input[aria-invalid="true"] { border-color:var(--accent); }
 .share-form-btns { display:flex; gap:8px; flex-wrap:wrap; }
 .share-fallback { margin-top:10px; font-size:13px; }
-.share-status { margin:8px 0 0; font-size:13px; color:var(--muted); min-height:1.2em; }
+.share-status { margin:8px 0 0; font-size:13px; color:var(--kbgreen); min-height:1.2em; }
 footer { margin-top:18px; text-align:center; font-size:12px; color:var(--muted); }
 /* The language picker sits in the footer on purpose: it is a setting you touch
    once, not a control you use. Sized for a thumb like everything else here. */
@@ -1076,6 +1076,11 @@ img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:borde
 .slotpick button .sn { display:block; color:var(--muted); font-size:11px; }
 .msg { font-size:13px; line-height:1.4; color:var(--muted); margin-top:8px; }
 .msg.bad { color:var(--accent); }
+/* A confirmation (saved, added, done) is green and keeps the size of the text
+   around it, like the desktop app's (shell2.css .setup-ok). Work in progress
+   stays in the muted colour. 5.7:1 or more on every ground it stands on (#1587). */
+.msg.ok, .ss-status.ok, .ss-note.ok, .station .sname small.ok, #badNameMsg.ok, #holdNote.ok { color:var(--kbgreen); }
+#holdNote.bad { color:var(--accent); }
 /* "Update all speakers": one row per speaker with its version and progress. */
 .sufleet { list-style:none; margin:0 0 10px; padding:0; }
 .sufleet li { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; padding:7px 0; border-top:1px solid var(--line); font-size:13px; line-height:1.35; }
@@ -1083,7 +1088,11 @@ img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:borde
 .sufleet .v { color:var(--muted); font-size:12px; }
 .sufleet .s { flex-basis:100%; color:var(--muted); }
 .sufleet .s.bad { color:var(--accent); }
-.sufleet .s.ok { color:var(--fg); }
+/* em: the row to look at now, waiting or at work. warn: on the new version, but
+   its Spotify engine did not come along. Green is for a speaker that is done. */
+.sufleet .s.em { color:var(--fg); }
+.sufleet .s.ok { color:var(--kbgreen); }
+.sufleet .s.warn { color:var(--kbamber); }
 /* Something is going on: a small turning ring in front of a waiting row and
    of the card's status line, so a long wait never looks like nothing. */
 .msg.busy::before, .sufleet .s.busy::before { content:''; display:inline-block; width:.8em; height:.8em; margin-inline-end:6px; vertical-align:-1px; border-radius:50%; border:2px solid var(--line); border-top-color:var(--accent); animation:ptr-rot .8s linear infinite; }
@@ -1313,7 +1322,7 @@ details.ss-howto:not([open]) { padding-bottom:0; }
 .ss-acts .btn, .ss-acts a.btn { min-height:36px; padding:0 10px; font-size:13px; display:inline-flex; align-items:center; text-decoration:none; }
 .ss-tools { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
 .ss-status:empty { display:none; }
-.ss-status { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0; font-size:14px; }
+.ss-status { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0; font-size:13px; }
 /* Right to left (Arabic). The sheet names its sides by the line (start, end),
    so the page turns around with <html dir>; here is what has no such name or
    has to stay as it is. The player's buttons and the track's time line run with
@@ -1728,7 +1737,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div class="label" id="lblBadName"></div>
 <div id="badNameText" style="font-size:13px; line-height:1.4;"></div>
 <button type="button" id="badNameBtn" class="btn" style="width:100%; margin-top:8px;"></button>
-<div id="badNameMsg" style="font-size:13px; line-height:1.4; margin-top:6px; display:none;"></div>
+<div id="badNameMsg" role="status" style="font-size:13px; line-height:1.4; margin-top:6px; display:none;"></div>
 </div>
 
 <!-- A newer STR is out (#2796): one line that leads to the update card on More.
@@ -1927,7 +1936,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 </select>
 </div>
 <div id="results"></div>
-<div class="msg" id="searchMsg"></div>
+<div class="msg" id="searchMsg" role="status"></div>
 <!-- The library hits sit right under the station hits, above the favourites:
      under them a library-only search answered out of sight, and the Search
      button looked as if it did nothing (#2632). -->
@@ -2041,7 +2050,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div class="label" id="lblMusicLib">Music library</div>
 <div class="sum" id="lblMusicLibSum">Play from a media server on your network, on the speaker itself.</div>
 <div id="musicLibList"></div>
-<div class="msg" id="musicLibMsg"></div>
+<div class="msg" id="musicLibMsg" role="status"></div>
 </div>
 
 <!-- UI 2.0 preview: this speaker's own settings (bass, find it, display),
@@ -2083,7 +2092,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div class="label" id="lblIdent">Find this speaker</div>
 <div class="sum" id="lblIdentSum">Shows HELLO and the speaker's name on its display for a few seconds.</div>
 <button class="btn" id="btnIdent" style="width:100%"><span id="lblIdentBtn">Say hello</span></button>
-<div class="msg" id="identMsg"></div>
+<div class="msg" id="identMsg" role="status"></div>
 <!-- This speaker's Wi-Fi signal in words, what the symbol beside its name
      means (wifiPaint). Hidden while it is not known. -->
 <div class="msg" id="wifiLine" hidden></div>
@@ -2106,7 +2115,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div class="label labval"><span id="lblSv">Start volume</span><span class="val" id="startVolVal">off</span></div>
 <div class="sum" id="lblSvSum">The level this speaker returns to when it wakes up and starts playing again.</div>
 <div class="volslide"><button type="button" class="btn volstep" id="svDown" aria-label="Start volume: Quieter">&minus;</button><input type="range" id="startVol" min="0" max="100" value="0" aria-label="Start volume"><button type="button" class="btn volstep" id="svUp" aria-label="Start volume: Louder">+</button></div>
-<div class="msg" id="svMsg"></div>
+<div class="msg" id="svMsg" role="status"></div>
 </div>
 
 <!-- Max volume (#2783): the ceiling the desktop app has under Sound. Off sits
@@ -2127,7 +2136,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div class="label" id="lblFk">Library keys</div>
 <div class="sum" id="lblFkSum">For keys with a music folder or playlist. Otherwise a key continues at the track where it stopped.</div>
 <label class="msg dsopt"><input type="checkbox" id="fkFromTop" style="width:22px;height:22px;accent-color:var(--accent)"> <span id="lblFkFromTop">Always start at track 1</span></label>
-<div class="msg" id="fkMsg"></div>
+<div class="msg" id="fkMsg" role="status"></div>
 </div>
 
 <!-- Speaker display (#1309, #1123): the display settings the desktop app has
@@ -2154,7 +2163,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <label class="msg dsopt" id="dsMsgWrap" hidden><input type="checkbox" id="dsMsg" data-ds="messages" style="width:22px;height:22px;accent-color:var(--accent)"> <span id="lblDsMsg">Notes when a key cannot play</span></label>
 <label class="msg dsopt" id="dsNoticesWrap" hidden><input type="checkbox" id="dsNotices" data-ds="notices" style="width:22px;height:22px;accent-color:var(--accent)"> <span id="lblDsNotices">Notices (key saved, key empty)</span></label>
 <label class="msg dsopt" id="dsSplashWrap" hidden><input type="checkbox" id="dsSplash" data-ds="splash" style="width:22px;height:22px;accent-color:var(--accent)"> <span id="lblDsSplash">STR logo at start-up</span></label>
-<div class="msg" id="dispMsg"></div>
+<div class="msg" id="dispMsg" role="status"></div>
 </div>
 
 <!-- Deezer (docs/streaming/deezer.md): the same card the desktop app has in its
@@ -2174,7 +2183,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div class="msg bad" id="dzRejectedLine" hidden></div>
 <button class="btn" id="btnDzDisconnect" type="button" style="width:100%;margin-top:8px" hidden><span id="lblDzDisconnect">Disconnect</span></button>
 <button class="btn" id="btnDzRefresh" type="button" style="width:100%;margin-top:8px"><span id="lblDzRefresh">Check again</span></button>
-<div class="msg" id="dzMsg"></div>
+<div class="msg" id="dzMsg" role="status"></div>
 <div id="dzHome"></div>
 <div class="sum" id="lblDzLinkHint" style="margin-top:8px"></div>
 <div class="sum" id="lblDzDiag" style="margin-top:8px"></div>
@@ -4339,16 +4348,18 @@ function paintNowFav(st) {
     }
     b.disabled = true;
     var ok = await addFavorite(st.again() || st);
-    if (ok) await loadFavorites(); else nowNote(T.recFail || '');
+    if (ok) await loadFavorites(); else nowNote({ text: T.recFail || '', ok: false });
     b.disabled = false;
   });
 })();
 // nowNote says for a few seconds, under the title, what a button there did.
+// note is {text, ok}; ok makes it a confirmation.
 function nowNote(note) {
   var n = document.getElementById('ssNowNote');
   if (!n) return;
-  n.textContent = note;
-  setTimeout(function () { if (n.textContent === note) n.textContent = ''; }, 6000);
+  n.classList.toggle('ok', note.ok);
+  n.textContent = note.text;
+  setTimeout(function () { if (n.textContent === note.text) n.textContent = ''; }, 6000);
 }
 // setNow renders the now-playing card and clears its loading state. art is the
 // running song's cover (nowArtOf), station the running radio station
@@ -4764,18 +4775,18 @@ async function toggleMusicLib(s, btn) {
   musicLibBusy = true;
   var msg = document.getElementById('musicLibMsg');
   btn.disabled = true;
-  if (msg) msg.textContent = T.loading;
+  if (msg) { msg.className = msgClass(); msg.textContent = T.loading; }
   var ok;
   if (s.enabled) {
     ok = await api('/api/box/mediaservers?id=' + encodeURIComponent(s.id) +
       '&name=' + encodeURIComponent(s.friendlyName || ''), 'DELETE');
-    if (msg) msg.textContent = ok ? '' : T.musicLibFailed;
+    if (msg) { msg.className = msgClass(!ok); msg.textContent = ok ? '' : T.musicLibFailed; }
   } else {
     ok = await api('/api/box/mediaservers', 'POST', {id: s.id, name: s.friendlyName || ''});
     // Honest about the wait: the speaker confirms the account with STR before
     // the source shows up, and that took minutes when measured. Saying nothing
     // here reads as "it did not work".
-    if (msg) msg.textContent = ok ? T.musicLibWait : T.musicLibFailed;
+    if (msg) { msg.className = msgClass(ok ? 'ok' : true); msg.textContent = ok ? T.musicLibWait : T.musicLibFailed; }
     // The success goes away by itself, like in the desktop app; a failure, or
     // whatever a later tap wrote, stays.
     if (msg && ok) {
@@ -4969,6 +4980,7 @@ async function repairSpeakerName() {
   badNameRepairing = true;
   var r = await api('/api/box/name/repair', 'POST');
   msg.style.display = '';
+  msg.classList.toggle('ok', !!(r && r.name && r.status !== 'unplug'));
   if (r && r.name && r.status === 'unplug') {
     // A speaker a software restart can leave dark for hours: the agent renamed
     // it and did not restart it, the owner finishes the job by hand. The
@@ -6587,7 +6599,7 @@ function showMoveOffer(c, toSlot) {
     return;
   }
   renderMoveOffer(card, c, toSlot, {
-    say: function(msg){ setNow(msg, ''); },
+    say: holdNote,
     clear: hideMoveOffer,
   });
   card.style.display = '';
@@ -6611,11 +6623,11 @@ async function doPresetMove(fromSlot, toSlot, opts) {
   if (!r) {
     keyWriteFail(to); keyWriteFail(from);
     loadPresets();
-    if (opts.say) opts.say(T.mvFail);
+    if (opts.say) opts.say(T.mvFail, true);
     return;
   }
   keyWriteDone(to, storedPreset({ body: r }, toSlot)); keyWriteDone(from);
-  if (opts.say) opts.say(fmt(T.mvDone, { n: keyName(toSlot), from: keyName(fromSlot) }));
+  if (opts.say) opts.say(fmt(T.mvDone, { n: keyName(toSlot), from: keyName(fromSlot) }), 'ok');
   loadPresets();
 }
 
@@ -6625,8 +6637,8 @@ async function doPresetSwap(a, b) {
   var wb = keyWriteBegin(b, pa && Object.assign({}, pa, { slot: b }));
   var wa = keyWriteBegin(a, pb && Object.assign({}, pb, { slot: a }));
   var r = await api('/api/box/preset-swap', 'POST', { from: a, to: b });
-  if (r) { keyWriteDone(wb); keyWriteDone(wa); holdNote(fmt(T.mvSwapped, { a: keyName(a), b: keyName(b) })); }
-  else { keyWriteFail(wb); keyWriteFail(wa); holdNote(T.mvFail); }
+  if (r) { keyWriteDone(wb); keyWriteDone(wa); holdNote(fmt(T.mvSwapped, { a: keyName(a), b: keyName(b) }), 'ok'); }
+  else { keyWriteFail(wb); keyWriteFail(wa); holdNote(T.mvFail, true); }
   loadPresets();
   refreshStatus();
 }
@@ -6641,11 +6653,13 @@ async function doPresetSwap(a, b) {
 // holdNote shows the outcome of a hold where the status poll cannot reach it,
 // and takes it back down by itself. A save either worked or it did not, and
 // either way the person holding the key has to be told which.
+// kind is msgClass's: 'ok' for a confirmation, true for a failure.
 // ms keeps a note with a step to follow up longer than the plain 8 s.
 var holdNoteTimer = null;
-function holdNote(msg, ms) {
+function holdNote(msg, kind, ms) {
   var el = document.getElementById('holdNote');
   if (!el) return;
+  el.className = 'card' + (kind === 'ok' ? ' ok' : kind ? ' bad' : '');
   el.textContent = msg;
   el.style.display = '';
   if (holdNoteTimer) clearTimeout(holdNoteTimer);
@@ -7027,7 +7041,7 @@ async function saveHeldSlot(slot) {
   if (r.ok) {
     var ownNote = ownEntrySaveNote(ownEntry, body.account);
     heldSaved(slot, w, storedPreset(r, slot));
-    if (ownNote) holdNote(ownNote, 12000);
+    if (ownNote) holdNote(ownNote, false, 12000);
     return;
   }
   heldNotSaved(r, w);
@@ -7045,16 +7059,16 @@ async function saveHeldSlot(slot) {
   // No account on the speaker could play the key, so the speaker stored
   // nothing (#2434): say what to do instead of a bare "could not save".
   var code = r.body && r.body.code;
-  if (code === 'spotify-key-no-login') { holdNote(T.spKeyNoLogin, 20000); return; }
-  if (code === 'spotify-key-account-cannot-play') { holdNote(T.spKeyNoPlay, 20000); return; }
-  holdNote(T.saveFail);
+  if (code === 'spotify-key-no-login') { holdNote(T.spKeyNoLogin, true, 20000); return; }
+  if (code === 'spotify-key-account-cannot-play') { holdNote(T.spKeyNoPlay, true, 20000); return; }
+  holdNote(T.saveFail, true);
 }
 
 // heldSaved is the end of every hold that saved: the key settles on what the
 // speaker stored and the note says so.
 function heldSaved(slot, w, stored) {
   hideMoveOffer();
-  holdNote(fmt(T.saved, { n: keyName(slot) }));
+  holdNote(fmt(T.saved, { n: keyName(slot) }), 'ok');
   keyWriteDone(w, stored);
   // The key holds what plays, so it lights up now, not on the next poll.
   loadPresets().then(refreshStatus).catch(function(){});
@@ -7109,8 +7123,8 @@ async function savePlayingToSlot(slot, w) {
   heldNotSaved(r, w);
   var c = presetConflict(r);
   if (c) { showMoveOffer(c, slot); return; }
-  if (r.status === 422) { holdNote(T.lpNoSpotify); return; }
-  holdNote(T.saveFail);
+  if (r.status === 422) { holdNote(T.lpNoSpotify, true); return; }
+  holdNote(T.saveFail, true);
 }
 
 // saveHeldBody writes one hold-saved key and reports the outcome the way every
@@ -7122,7 +7136,7 @@ async function saveHeldBody(slot, body, w) {
   heldNotSaved(r, w);
   var c = presetConflict(r);
   if (c) { showMoveOffer(c, slot); return; }
-  holdNote(T.saveFail);
+  holdNote(T.saveFail, true);
 }
 
 // playRefusal turns the agent's refusal into the sentence that tells the user
@@ -10005,8 +10019,8 @@ function stereoSelf() { return lastBoxName || T.scOne; }
 function stereoSame(a, b) { return !!a && !!b && String(a).toUpperCase() === String(b).toUpperCase(); }
 // stereoTell shows the outcome, which stays until the tab is opened again. On
 // a phone it would otherwise land under the tab bar.
-function stereoTell(text) {
-  stp.busy = ''; stp.msg = text;
+function stereoTell(text, ok) {
+  stp.busy = ''; stp.msg = text; stp.ok = !!ok;
   renderStereo();
   var m = document.getElementById('stereoMsg');
   if (m && m.scrollIntoView) m.scrollIntoView({ block: 'center' });
@@ -10087,7 +10101,7 @@ function renderStereo() {
   }
   if (body.innerHTML !== html) body.innerHTML = html;
   var msg = document.getElementById('stereoMsg');
-  if (msg) { msg.textContent = stp.busy ? '' : stp.msg; msg.hidden = !!stp.busy || !stp.msg; }
+  if (msg) { msg.className = msgClass(stp.ok && 'ok'); msg.textContent = stp.busy ? '' : stp.msg; msg.hidden = !!stp.busy || !stp.msg; }
   // The same question on the left half's group card.
   var ask = document.getElementById('pairAsk'), un = document.getElementById('lblUngroup');
   var here = !!(zone.stereo && zone.master && stp.ask && !stp.busy);
@@ -10148,7 +10162,7 @@ async function stereoCreate() {
   catch (e) { console.error('stereo', e); out = T.stpFail; }
   var made = out === fmt(T.stpDone, sides);
   if (made) { stp.open = false; stp.name = ''; }
-  stereoTell(out);
+  stereoTell(out, made);
   await loadZone().catch(function(){});
   await loadStereo();
   if (made) setTimeout(loadZone, 4000);
@@ -10201,7 +10215,7 @@ async function stereoSeparate() {
     // stops its music from coming back after a power cut, so it is said.
     else if (o && !await stereoTidy(function(){ return stereoPeer(o, { action: 'clear' }); }) && o.left) out = fmt(T.stpHalf, { name: o.name });
   }
-  stereoTell(out);
+  stereoTell(out, out === T.stpSepDone);
   await loadZone().catch(function(){});
   await loadStereo();
 }
@@ -10282,11 +10296,23 @@ async function stereoSeparate() {
 var RB_MIRRORS = ['https://all.api.radio-browser.info', 'https://de1.api.radio-browser.info'];
 var lastResults = [];
 
-function searchMsg(text, bad) {
+// msgClass is the look of a status line: 'ok' for a confirmation (green), true
+// for a failure, anything else for a neutral line or one still at work.
+function msgClass(kind) { return 'msg' + (kind === 'ok' ? ' ok' : kind ? ' bad' : ''); }
+
+// msgClear empties a status line before the next action, so the last one's
+// confirmation never stands beside it. Returns the line.
+function msgClear(id) {
+  var el = document.getElementById(id);
+  if (el) { el.className = msgClass(); el.textContent = ''; }
+  return el;
+}
+
+function searchMsg(text, kind) {
   var el = document.getElementById('searchMsg');
   if (!el) return;
   el.textContent = text || '';
-  el.className = 'msg' + (bad ? ' bad' : '');
+  el.className = msgClass(kind);
 }
 
 /* searchToken drops a radio answer the user has already searched past, the
@@ -11957,7 +11983,7 @@ async function saveToSlot(n, st) {
   var r = await putPresetSlot(n, body);
   if (r.ok) {
     keyWriteDone(w, storedPreset(r, n));
-    searchMsg(fmt(T.saved, { n: keyName(n) }), false);
+    searchMsg(fmt(T.saved, { n: keyName(n) }), 'ok');
     box.innerHTML = '';
     loadPresets();
     return;
@@ -11971,7 +11997,7 @@ async function saveToSlot(n, st) {
   if (c) {
     searchMsg('', false);
     renderMoveOffer(box, c, n, {
-      say: function(msg){ searchMsg(msg, false); },
+      say: function(msg, kind){ searchMsg(msg, kind); },
       // Back to the result list, the same way out the key picker offers: a
       // blank screen would cost the user his search.
       clear: renderResults,
@@ -12892,15 +12918,15 @@ async function alarmSaved(r) {
   var b = document.getElementById('btnIdent');
   if (!b) return;
   b.addEventListener('click', async function(){
-    var msg = document.getElementById('identMsg');
+    var msg = msgClear('identMsg');
     press(b);
     b.disabled = true;
     var r = await api('/api/box/identify', 'POST');
-    var text = T.identFail, bad = true;
-    if (r && r.shown === true) { text = T.identOk; bad = false; }
-    else if (r && r.reason === 'no display') { text = T.identNoDisp; bad = false; }
+    var text = T.identFail, kind = true;
+    if (r && r.shown === true) { text = T.identOk; kind = 'ok'; }
+    else if (r && r.reason === 'no display') { text = T.identNoDisp; kind = false; }
     else if (r && r.reason === 'busy') { text = T.identBusy; }
-    if (msg) { msg.className = bad ? 'msg bad' : 'msg'; msg.textContent = text; }
+    if (msg) { msg.className = msgClass(kind); msg.textContent = text; }
     setTimeout(function(){ b.disabled = false; }, 3000);
   });
 })();
@@ -12958,6 +12984,7 @@ function spkNamePaint() {
     lastBoxName = r.name || name;
     i.value = lastBoxName;
     updateTopName();
+    m.className = msgClass('ok');
     m.textContent = T.spkNameSaved.replace('{name}', function(){ return lastBoxName; });
   }
   b.addEventListener('click', save);
@@ -13052,9 +13079,9 @@ async function saveDisplay(kind, enabled) {
   var body = { enabled: enabled };
   if (kind === 'track') body.mode = dsMode;
   if (kind === 'track' && dsBrief !== null) body.brief = dsBrief;
+  var msg = msgClear('dispMsg');
   var r = await api(DS_PATHS[kind], 'POST', body);
-  var msg = document.getElementById('dispMsg');
-  if (msg) { msg.className = r ? 'msg' : 'msg bad'; msg.textContent = r ? T.dsSaved : T.dsFail; }
+  if (msg) { msg.className = msgClass(r ? 'ok' : true); msg.textContent = r ? T.dsSaved : T.dsFail; }
   if (!r) { loadDisplayCard(); return; }
   if (kind === 'track') dsPaintMode(enabled);
 }
@@ -13105,9 +13132,9 @@ async function loadStartVol() {
 async function saveStartVol(v) {
   v = +v || 0;
   if (v === svLast) return;
+  var msg = msgClear('svMsg');
   var r = await api('/api/box/start-volume', 'POST', { volume: v });
-  var msg = document.getElementById('svMsg');
-  if (msg) { msg.className = r ? 'msg' : 'msg bad'; msg.textContent = r ? T.dsSaved : T.dsFail; }
+  if (msg) { msg.className = msgClass(r ? 'ok' : true); msg.textContent = r ? T.dsSaved : T.dsFail; }
   if (r) { svLast = v; } else { loadStartVol(); }
 }
 (function wireStartVol(){
@@ -13174,9 +13201,9 @@ async function loadMaxVol() {
 async function saveMaxVol(v) {
   v = +v < 100 ? +v : 0;
   if (v === mvLast) return;
+  var msg = msgClear('mvMsg');
   var r = await api('/api/box/max-volume', 'POST', { volume: v });
-  var msg = document.getElementById('mvMsg');
-  if (msg) { msg.className = r ? 'msg' : 'msg bad'; msg.textContent = r ? T.dsSaved : T.dsFail; }
+  if (msg) { msg.className = msgClass(r ? 'ok' : true); msg.textContent = r ? T.dsSaved : T.dsFail; }
   if (r) { mvLast = v; alarmHints(); } else mvShow();
 }
 (function wireMaxVol(){
@@ -13211,9 +13238,9 @@ async function loadFolderKeysFromTop() {
   card.hidden = false;
 }
 async function saveFolderKeysFromTop(on) {
+  var msg = msgClear('fkMsg');
   var r = await api('/api/box/folder-keys-from-top', 'POST', { enabled: on });
-  var msg = document.getElementById('fkMsg');
-  if (msg) { msg.className = r ? 'msg' : 'msg bad'; msg.textContent = r ? T.dsSaved : T.dsFail; }
+  if (msg) { msg.className = msgClass(r ? 'ok' : true); msg.textContent = r ? T.dsSaved : T.dsFail; }
   if (!r) loadFolderKeysFromTop();
 }
 (function wireFolderKeysFromTop(){
@@ -13258,9 +13285,9 @@ function dzStateText(v) {
 function dzIsStuck(v) {
   return v.stuck === true || (v.state === 'failed' && (v.reason === 'no-answer' || /\b1024\b/.test(String(v.detail || ''))));
 }
-function dzSay(text, bad) {
+function dzSay(text, kind) {
   var m = document.getElementById('dzMsg');
-  if (m) { m.className = 'msg' + (bad ? ' bad' : ''); m.textContent = text || ''; }
+  if (m) { m.className = msgClass(kind); m.textContent = text || ''; }
 }
 function dzPaint(v) {
   dzLast = v;
@@ -13396,8 +13423,9 @@ async function dzLoadHome() {
   var older = document.getElementById('btnDzUseOlder');
   if (older) older.addEventListener('click', async function(){
     older.disabled = true;
+    dzSay('');
     var res = await apiDetail('/api/deezer/use-older', 'POST', {}, 40000);
-    if (res.ok) dzSay(T.dzHomeOlderDone, false);
+    if (res.ok) dzSay(T.dzHomeOlderDone, 'ok');
     else dzSay(dzFill(T.dzHomeOlderFail, { e: dzAgentMsg(res) }), true);
     await loadDeezerCard();
     if (res.ok && res.data && res.data.recreate && res.data.recreate.ran === true) dzRefreshSoon();
@@ -13409,7 +13437,7 @@ async function dzCopy(btn, target) {
   var res = await apiDetail('/api/deezer/copy', 'POST', target ? { target: target } : { all: true }, 70000);
   if (res.ok) {
     var bad = ((res.data && res.data.results) || []).some(function(x){ return String(x.outcome || '').indexOf('refused:') === 0; });
-    dzSay(dzCopyText(res.data, !target), bad || !(res.data && res.data.copied > 0));
+    dzSay(dzCopyText(res.data, !target), bad || !(res.data && res.data.copied > 0) || 'ok');
   } else {
     dzSay(dzFill(T.dzHomeCopyFail, { e: dzAgentMsg(res) }), true);
   }
@@ -13439,9 +13467,10 @@ function dzLabels() {
   if (d) d.addEventListener('click', async function(){
     if (!window.confirm(T.dzDiscConfirm)) return;
     d.disabled = true;
+    dzSay('');
     var r = await apiDetail('/api/deezer/account', 'DELETE', null, 30000);
     d.disabled = false;
-    if (r.ok) dzSay(T.dzDisconnected, false);
+    if (r.ok) dzSay(T.dzDisconnected, 'ok');
     else dzSay(dzFill(T.dzDiscFail, { d: dzAgentMsg(r) }), true);
     loadDeezerCard();
   });
@@ -13485,7 +13514,7 @@ function renderDeezerLink(q, link) {
     searchMsg(T.dzStarting, false);
     var r = await apiDetail('/api/deezer/play', 'POST', { url: q }, 30000);
     b.disabled = false;
-    if (r.ok) { searchMsg(dzFill(T.dzStarted, { t: (r.data && r.data.name) || 'Deezer' }), false); return; }
+    if (r.ok) { searchMsg(dzFill(T.dzStarted, { t: (r.data && r.data.name) || 'Deezer' }), 'ok'); return; }
     var code = r.data && r.data.code;
     if (code === 'deezer-not-linked') searchMsg(T.dzNotLinked, true);
     else if (code === 'native-service-unavailable') searchMsg(T.dzUnavailable, true);
@@ -13541,9 +13570,9 @@ function renderDeezerLink(q, link) {
   function fillAll(s, m) { return String(s || '').replace(/\{(\w+)\}/g, function(all, k){ return m[k] != null ? String(m[k]) : all; }); }
   /* busy puts a turning ring in front: a wait of minutes must not look like
      nothing is happening (#1339). */
-  function show(text, bad, busy) {
+  function show(text, kind, busy) {
     var m = document.getElementById('suMsg');
-    if (m) { m.className = 'msg' + (bad ? ' bad' : '') + (busy && text ? ' busy' : ''); m.textContent = text || ''; }
+    if (m) { m.className = msgClass(kind) + (busy && text ? ' busy' : ''); m.textContent = text || ''; }
   }
   /* A failure that only means "no internet right now": a DNS answer that
      is not there yet, a timeout, a download the outage cut off. Same list as
@@ -13860,22 +13889,22 @@ function renderDeezerLink(q, link) {
     return r;
   }
   function rowTextBase(sp, mode) {
-    if (sp.state === 'waiting') return { t: mode === 'plan' ? T.sfNeeds : T.sfWaiting, c: mode === 'plan' ? 'ok' : '' };
+    if (sp.state === 'waiting') return { t: mode === 'plan' ? T.sfNeeds : T.sfWaiting, c: mode === 'plan' ? 'em' : '' };
     if (sp.state === 'skipped') {
       if (sp.reason === 'old-agent') return { t: T.sfOld, c: 'bad' };
       if (sp.reason === 'unreachable') return { t: T.sfUnreach, c: 'bad' };
       return { t: T.sfCurrent, c: '' };
     }
     if (sp.state === 'updating') {
-      if (sp.phase === 'downloading') return { t: fill(T.suDl, String(sp.pct || 0)), c: 'ok busy' };
-      if (sp.phase === 'rebooting') return { t: T.sfReboot, c: 'ok busy' };
-      if (sp.phase === 'engine') return { t: T.suEngine, c: 'ok busy' };
+      if (sp.phase === 'downloading') return { t: fill(T.suDl, String(sp.pct || 0)), c: 'em busy' };
+      if (sp.phase === 'rebooting') return { t: T.sfReboot, c: 'em busy' };
+      if (sp.phase === 'engine') return { t: T.suEngine, c: 'em busy' };
       /* Silent in the middle of a download is not a restart (#1339). */
       if (sp.phase === 'offline') return { t: T.sfNoAnswer, c: 'busy' };
       if (sp.phase === 'network') return { t: T.sfNetWait, c: 'busy' };
-      return { t: T.sfChecking, c: 'ok busy' };
+      return { t: T.sfChecking, c: 'em busy' };
     }
-    if (sp.state === 'done') return { t: fill(T.suDone, sp.version || sp.target) + (sp.reason ? ' ' + humanErr(sp.reason) : ''), c: 'ok' };
+    if (sp.state === 'done') return { t: fill(T.suDone, sp.version || sp.target) + (sp.reason ? ' ' + humanErr(sp.reason) : ''), c: sp.reason ? 'warn' : 'ok' };
     if (sp.state === 'failed') return { t: fill(T.suFail, humanErr(sp.reason)), c: 'bad' };
     return { t: '', c: '' };
   }
@@ -14018,12 +14047,12 @@ function renderDeezerLink(q, link) {
     } else if (st.state === 'rebooting') show(T.suReboot, false, true);
     else if (st.state === 'engine') show(T.suEngine, false, true);
     else if (st.state === 'failed') show(fill(T.suFail, humanErr(st.error)), true);
-    else if (target && st.current && st.current.indexOf(target) === 0) show(fill(T.suDone, target));
+    else if (target && st.current && st.current.indexOf(target) === 0) show(fill(T.suDone, target), 'ok');
     /* The page was reloaded, or the phone threw the tab away, while the
        speaker restarted: target lived in this page only, so a finished run
        said nothing and read as a failed one. The speaker keeps its last
        result; a recent one for the version it runs now is that same news. */
-    else if (suRecentDone(st)) show(fill(T.suDone, st.last.version));
+    else if (suRecentDone(st)) show(fill(T.suDone, st.last.version), 'ok');
     else if (otherPhone()) show(T.sfOther, true);
     else if (planning || probing) show(T.sfLoading);
     else if (onlyThis && fleet() && st.available) show(T.sfOneNote + (suGroupNoteDue() ? ' ' + T.suGrpNote : ''));
@@ -14590,7 +14619,7 @@ function renderDeezerLink(q, link) {
          click. Nothing is saved yet at this point, hence diagOk's wording. */
       if (window.STRebornApp && window.STRebornApp.postMessage) {
         window.STRebornApp.postMessage(JSON.stringify({ type: 'save', name: name, mime: 'application/json', text: txt }));
-        if (msg) { msg.className = 'msg'; msg.textContent = T.diagOk; }
+        if (msg) { msg.className = msgClass('ok'); msg.textContent = T.diagOk; }
         return;
       }
       var url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
@@ -14598,7 +14627,7 @@ function renderDeezerLink(q, link) {
       a.href = url; a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function(){ URL.revokeObjectURL(url); }, 10000);
-      if (msg) { msg.className = 'msg'; msg.textContent = T.diagOk; }
+      if (msg) { msg.className = msgClass('ok'); msg.textContent = T.diagOk; }
     } catch (e) {
       if (msg) { msg.className = 'msg bad'; msg.textContent = T.diagFail; }
     } finally {
@@ -15014,7 +15043,7 @@ function ssCopy(text) {
     document.body.appendChild(ta); ta.select(); var ok = document.execCommand('copy'); document.body.removeChild(ta); return Promise.resolve(ok);
   } catch (e2) { return Promise.resolve(false); }
 }
-function ssStatus(html) { var el = document.getElementById('ssStatus'); if (el) el.innerHTML = html; }
+function ssStatus(html, ok) { var el = document.getElementById('ssStatus'); if (el) { el.innerHTML = html; el.classList.toggle('ok', !!ok); } }
 function ssExportText(list) {
   var seen = {}, out = [];
   list.slice().sort(function(a, b){ return (a.ts || 0) - (b.ts || 0); }).forEach(function(x){
@@ -15048,10 +15077,10 @@ function renderSavedSongs() {
   });
   html += '</div>';
   if (songs.length > 5) html += '<button type="button" class="btn" id="ssMore">' + escapeHtml(ssShowAll ? T.ssShowFewer : fmt(T.ssShowAll, { count: songs.length })) + '</button>';
-  var keep = (document.getElementById('ssStatus') || {}).innerHTML || '';
+  var old = document.getElementById('ssStatus'), keep = old ? old.innerHTML : '', keepOk = !!old && old.classList.contains('ok');
   body.innerHTML = html;
   if (wasOpen) { var d = document.getElementById('ssHowto'); if (d) d.open = true; }
-  if (keep) ssStatus(keep);
+  if (keep) ssStatus(keep, keepOk);
   var more = document.getElementById('ssMore');
   if (more) more.onclick = function(){ ssShowAll = !ssShowAll; renderSavedSongs(); };
   var pl = function(site){ return function(){ ssCopy(ssExportText(songs)).then(function(){ ssStatus(escapeHtml(fmt(T.ssPlaylistHint, { count: songs.length }))); }); try { window.open(site, '_blank', 'noopener'); } catch (e) {} }; };
@@ -15064,7 +15093,7 @@ function renderSavedSongs() {
   };
 }
 async function ssRowAction(act, x, btn) {
-  if (act === 'copy') { if (await ssCopy(ssLabel(x))) ssStatus(escapeHtml(T.ssCopied)); return; }
+  if (act === 'copy') { if (await ssCopy(ssLabel(x))) ssStatus(escapeHtml(T.ssCopied), true); return; }
   if (act === 'play') { startLock('lib:' + x.url, function(){ press(btn); return postPlay('/api/play', { url: x.url, title: x.title || '', icon: x.art || '', mime: x.mime || '', duration_sec: x.durationSec || 0, artist: x.artist || '', album: x.album || '' }); }); return; }
   if (act === 'remove') {
     ssData.songs = ssData.songs.filter(function(y){ return y.id !== x.id; });
@@ -15073,7 +15102,7 @@ async function ssRowAction(act, x, btn) {
     var ok = await fetch('/api/saved-songs?id=' + encodeURIComponent(x.id), { method: 'DELETE' }).then(function(r){ return r.ok; }, function(){ return false; });
     if (!ok) { ssStatus(escapeHtml(fmt(T.ssFailed, { error: '' }))); loadSavedSongs(); return; }
     if (ssUndoTimer) clearTimeout(ssUndoTimer);
-    ssStatus(escapeHtml(fmt(T.ssRemoved, { song: ssLabel(x) })) + ' <button type="button" class="btn" id="ssUndo">' + escapeHtml(T.ssUndo) + '</button>');
+    ssStatus(escapeHtml(fmt(T.ssRemoved, { song: ssLabel(x) })) + ' <button type="button" class="btn" id="ssUndo">' + escapeHtml(T.ssUndo) + '</button>', true);
     var u = document.getElementById('ssUndo');
     if (u) u.onclick = async function(){
       ssStatus('');
@@ -15083,11 +15112,12 @@ async function ssRowAction(act, x, btn) {
     ssUndoTimer = setTimeout(function(){ ssStatus(''); }, 8000);
   }
 }
-// ssSaveOrRemove is the 👍 toggle of a song row or the player.
+// ssToggle is the 👍 toggle of a song row or the player. It answers with the
+// line to show, {text, ok}.
 async function ssToggle(btn, song, current) {
   var pressed = btn.getAttribute('aria-pressed') === 'true';
   btn.disabled = true;
-  var note = '';
+  var note = '', done = false;
   try {
     // The player's 👍 does what the remote's thumbs key does, Liked Songs
     // included. On STR's own Spotify that is the heart (ssLikeToggle); any
@@ -15096,12 +15126,17 @@ async function ssToggle(btn, song, current) {
     if (current) { try { await fetch('/api/spotify/liked', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ liked: !pressed }) }); } catch (e) {} }
     if (pressed && song && song.title) {
       var ids = ssIdsFor(song.artist, song.title);
-      for (var i = 0; i < ids.length; i++) await fetch('/api/saved-songs?id=' + encodeURIComponent(ids[i]), { method: 'DELETE' });
-      note = fmt(T.ssRemoved, { song: ssLabel(song) });
+      var bad = 0;
+      for (var i = 0; i < ids.length; i++) {
+        var del = await fetch('/api/saved-songs?id=' + encodeURIComponent(ids[i]), { method: 'DELETE' });
+        if (!del.ok) bad = del.status;
+      }
+      done = !bad;
+      note = done ? fmt(T.ssRemoved, { song: ssLabel(song) }) : fmt(T.ssFailed, { error: bad });
     } else {
       var r = await fetch(current ? '/api/saved-songs?current=1' : '/api/saved-songs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: current ? undefined : JSON.stringify(song) });
       var j = null; try { j = await r.json(); } catch (e) {}
-      if (r.ok && j && j.song) note = fmt(T.ssSaved, { song: ssLabel(j.song) });
+      if (r.ok && j && j.song) { note = fmt(T.ssSaved, { song: ssLabel(j.song) }); done = true; }
       else if (j && j.error === 'no-song-info') note = T.ssNoInfo;
       else if (j && j.error === 'unsupported-source') note = T.ssUnsupported;
       else note = fmt(T.ssFailed, { error: r.status });
@@ -15109,7 +15144,7 @@ async function ssToggle(btn, song, current) {
   } catch (e) { note = fmt(T.ssFailed, { error: '' }); }
   btn.disabled = false;
   await loadSavedSongs();
-  return note;
+  return { text: note, ok: done };
 }
 // ssLikeToggle is the heart: into Spotify's Liked Songs or out of them, and
 // nothing else. The saved songs are the 👍's (discussion #2796). Spotify's
@@ -15121,7 +15156,7 @@ async function ssLikeToggle(btn, song) {
   if (ok && sig === engineNow.sig) { engineNow.liked = want; likedSetAt = Date.now(); }
   btn.disabled = false;
   ssPaintNow(ssNowSong);
-  return ok ? fmt(want ? T.ssLiked : T.ssUnliked, { song: ssLabel(song) }) : T.ssLikeFail;
+  return { text: ok ? fmt(want ? T.ssLiked : T.ssUnliked, { song: ssLabel(song) }) : T.ssLikeFail, ok: ok };
 }
 // Drawn, not the emoji: that one looks different on every phone and brings its
 // own colours.
@@ -15434,7 +15469,7 @@ function recentRow(e, idx, acct, spSlot) {
     var sg = ssRowSong(e);
     holder.innerHTML = ssThumbHTML(ssIdsFor(sg.artist, sg.title).length > 0, ' data-rec="' + idx + '"');
     var tb = holder.firstChild;
-    tb.addEventListener('click', async function(){ var note = await ssToggle(tb, ssRowSong(recentCards[idx] || e), false); var sm = row.querySelector('small'); if (sm && note) { var keep = sm.textContent; sm.textContent = note; setTimeout(function(){ sm.textContent = keep; }, 4000); } });
+    tb.addEventListener('click', async function(){ var note = await ssToggle(tb, ssRowSong(recentCards[idx] || e), false); var sm = row.querySelector('small'); if (sm) { var keep = sm.textContent; sm.classList.toggle('ok', note.ok); sm.textContent = note.text; setTimeout(function(){ sm.classList.remove('ok'); sm.textContent = keep; }, 4000); } });
     btns.appendChild(tb);
   }
   /* Remove this station from the list, the same call the desktop app's

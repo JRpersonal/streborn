@@ -249,7 +249,7 @@ function paint(box, v) {
       <button class="btn btn-mini" id="deezerRefresh">${escapeHtml(t('deezer.refresh'))}</button>
       ${restore}
     </div>
-    <div id="deezerCardMsg" class="small">${keep.text ? `<div class="${escapeAttr(keep.cls)}">${escapeHtml(keep.text)}</div>` : ''}</div>
+    <div id="deezerCardMsg" class="small" role="status">${keep.text ? `<div class="${escapeAttr(keep.cls)}">${escapeHtml(keep.text)}</div>` : ''}</div>
     <div id="deezerHome"></div>
     <p class="muted small">${escapeHtml(t('deezer.linkHint'))}</p>
     <p class="muted small">${escapeHtml(t('deezer.diagHint'))}</p>`;

@@ -74,8 +74,8 @@ html.ui2 .u-check-callout { margin-top: var(--u-space-4); }
 html.ui2 .u-check-callout:empty { display: none; }
 html.ui2 .u-check-line { margin: 0 0 var(--u-space-2); line-height: 1.45; }
 html.ui2 .u-check-muted { color: var(--u-muted); }
-html.ui2 .u-check-line--ok { font-weight: var(--u-fw-semibold); }
-html.ui2 .u-check-line--ok::before { content: "\2713\00a0"; color: var(--u-ok); }
+html.ui2 .u-check-line--ok { color: var(--u-ok); font-weight: var(--u-fw-semibold); }
+html.ui2 .u-check-line--ok::before { content: "\2713\00a0"; }
 html.ui2 .u-check-line--err { color: var(--u-danger); }
 html.ui2 .u-check-line--err::before { content: "\00d7\00a0"; }
 html.ui2 .u-check-routea {
