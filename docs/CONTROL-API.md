@@ -544,7 +544,7 @@ newest level.
 | Method | Path | Body | Notes |
 | ------ | ---- | ---- | ----- |
 | `GET`    | `/api/agent/version` | - | `{"version","build"}`, plus `friendlyName` and `model` when the agent knows them, `"presetRows":"2"` on an agent with the second preset row (slots 7-12), `"spotifyLiked":"true"` on an agent whose Spotify engine takes `POST /api/spotify/liked`, `"spotifyPlayModes":"true"` on one that takes `POST /api/spotify/playmode`, `"spotifyContextPlay":"true"` on one that takes `POST /api/spotify/play`, `"spotifyElsewhere":"true"` on one that answers `GET /api/spotify/elsewhere`, and `"nowPlayingJSON":"true"` on one that answers `GET /api/nowplaying`. The cheapest "is this really an STR agent" probe: require `version` in the BODY, an open port and a 200 alone prove nothing. |
-| `PUT`    | `/api/box/bass` | `{"value":N}` | Range as the speaker reports it; not every model has bass control. |
+| `PUT`    | `/api/box/bass` | `{"value":N}` | Range and step as the speaker reports them (`bass` in `/api/box/settings`); on a soundbar a value between two steps goes to the nearest one. Not every model has bass control. |
 | `GET`    | `/api/recent` | - | Recently played, newest first: `ts`, `source`, `cardKey`, `cardName`, `cardArt`, `cardURL`, `track`, `account`, `homepage`, and for a music-library entry (`source` `upnp`) `mime` and `durationSec`. |
 | `DELETE` | `/api/recent?all=1` | - | Clears the history. Without `all=1` the call answers `400`, so a request that lost its query can never wipe everything. Answers `{"ok":true,"removed":0}`. |
 | `DELETE` | `/api/recent?cardKey=<cardKey>&ts=<ts>` | - | Removes one card (`ts` names one of its rows). Answers `{"ok":true,"removed":N}`. |

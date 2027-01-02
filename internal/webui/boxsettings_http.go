@@ -676,6 +676,7 @@ func (s *Server) handleBoxBass(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 	defer cancel()
 	if err := c.SetBass(ctx, req.Value); err != nil {
+		s.logger.Warn("the speaker did not take the bass level", "value", req.Value, "err", err)
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}

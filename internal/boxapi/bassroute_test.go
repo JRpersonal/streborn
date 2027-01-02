@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -62,7 +63,7 @@ func newRecordingBox(t *testing.T, host string, routes map[string]string) (*Clie
 	if err != nil {
 		t.Fatalf("parse test server URL: %v", err)
 	}
-	t.Cleanup(func() { toneControlsHosts.Delete(host) })
+	t.Cleanup(func() { toneControlsHosts.Delete(host); toneBassSeen.Delete(host) })
 	return &Client{
 		Host: host,
 		HTTP: &http.Client{Timeout: 2 * time.Second, Transport: &rewriteTransport{to: u}},
@@ -273,5 +274,42 @@ func TestGetBass(t *testing.T) {
 	c, _ = newRecordingBox(t, "getbass-dead-box", map[string]string{})
 	if _, err := c.GetBass(context.Background()); err == nil {
 		t.Error("a box that answers nothing gave no error")
+	}
+}
+
+// The tone controls take only levels on their step grid, so a level between
+// two steps (an old phone page, a backup from another speaker) is sent as the
+// nearest one. SoundTouch 300 support mail, 2027-01-02.
+func TestSetBassStaysOnTheToneControlGrid(t *testing.T) {
+	c, rec := newRecordingBox(t, "tone-grid-box", map[string]string{
+		"/bassCapabilities":         bassCapsNone,
+		"/capabilities":             capsWithTone,
+		"/audioproducttonecontrols": `<audioproducttonecontrols><bass value="0" minValue="-100" maxValue="100" step="25" /></audioproducttonecontrols>`,
+	})
+	if b, err := c.GetBass(context.Background()); err != nil || b.Step != 25 {
+		t.Fatalf("GetBass = %+v, %v; want step 25", b, err)
+	}
+	for _, tc := range []struct{ ask, want string }{
+		{"-37", "-25"}, {"-99", "-100"}, {"12", "0"}, {"13", "25"}, {"50", "50"}, {"100", "100"}, {"140", "100"}, {"-300", "-100"},
+	} {
+		v, _ := strconv.Atoi(tc.ask)
+		if err := c.SetBass(context.Background(), v); err != nil {
+			t.Fatalf("SetBass(%s): %v", tc.ask, err)
+		}
+		want := `<audioproducttonecontrols><bass value="` + tc.want + `" /></audioproducttonecontrols>`
+		if got := rec.lastBody("/audioproducttonecontrols"); got != want {
+			t.Errorf("SetBass(%s) sent %q, want %q", tc.ask, got, want)
+		}
+	}
+}
+
+// A range that is not a whole number of steps ends on its last step, and an
+// unusable range leaves the level alone.
+func TestSnapToStep(t *testing.T) {
+	if got := snapToStep(10, Bass{Min: -10, Max: 10, Step: 8}); got != 6 {
+		t.Errorf("top of an uneven range = %d, want 6", got)
+	}
+	if got := snapToStep(7, Bass{}); got != 7 {
+		t.Errorf("no range = %d, want 7 unchanged", got)
 	}
 }
