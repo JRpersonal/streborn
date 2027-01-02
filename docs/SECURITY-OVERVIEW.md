@@ -9,7 +9,7 @@ The short overview of what STR does and does not do for security, what a Bose fa
 
 # What I do not do for security yet
 
-- No client authentication on the agent's web UI (`:8888`). Any device on the LAN that can reach the speaker can edit presets and trigger playback. It can also replace the STR agent and the Spotify engine, and switch on SSH. Protecting these maintenance calls is discussed in [#1589](https://github.com/JRpersonal/streborn/discussions/1589).
+- No client authentication on the agent's web UI (`:8888`). Any device on the LAN that can reach the speaker can edit presets and trigger playback. It can also replace the STR agent and the Spotify engine, switch on SSH, and read the stored Spotify login. Protecting these maintenance calls is discussed in [#1589](https://github.com/JRpersonal/streborn/discussions/1589).
 - No encryption between the desktop app and the agent. Both sit on the LAN, the LAN is the trust boundary.
 - No verification of the stock speaker firmware integrity.
 - No sandboxing of the desktop application.
@@ -23,7 +23,7 @@ The short overview of what STR does and does not do for security, what a Bose fa
 
 A Bose factory reset clears only what Bose itself knows about: the Bose preset database, account, friendly name, Wi-Fi. It does not touch `/mnt/nv/streborn/`, which is where my agent binary, CA, preset store, region, name, and the `run-override.sh` hook live. After a factory reset, STR is still installed and boots automatically.
 
-Implication: a speaker being passed on or sold needs a separate "Uninstall STR" step. That ships in the desktop app: Speaker Settings offers **Remove STR** (removes `/mnt/nv/streborn/` and the boot override, returns the speaker to stock Bose firmware) and a separate **True Factory Reset**.
+Implication: a speaker being passed on or sold needs a separate "Uninstall STR" step. That ships in the desktop app: Speaker Settings offers **Remove STR** (removes `/mnt/nv/streborn/` and the boot override, returns the speaker to stock Bose firmware) and **Reset speaker setup (STR stays)**, which clears the Bose side and keeps STR. What to do before you pass a speaker on is in the [threat model](THREAT-MODEL.md#selling-or-passing-on-a-speaker).
 
 ## Verifying release artifacts
 
