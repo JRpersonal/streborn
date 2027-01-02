@@ -2133,9 +2133,11 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
      (hands a kept login back) and Disconnect. Below that, the Deezer logins of
      the home's speakers (/api/deezer/household), with Copy and "Use the older
      login" only where they apply. Hidden until the speaker answers
-     /api/deezer/account. -->
+     /api/deezer/account. Folded like the SiriusXM card below; dzFoldPaint opens
+     it where a Deezer account is linked or needs attention. -->
 <div class="card" id="dzCard" hidden>
-<div class="label">Deezer <span class="phone-beta-pill" id="lblDzBeta"></span></div>
+<details class="ssfold" id="dzDetails">
+<summary><span>Deezer <span class="phone-beta-pill" id="lblDzBeta"></span></span><svg class="chev-ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg></summary>
 <div class="sum" id="lblDzSum"></div>
 <div class="msg" id="dzState" role="status" aria-live="polite"></div>
 <div class="msg bad" id="dzStuckLine" hidden></div>
@@ -2146,6 +2148,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div id="dzHome"></div>
 <div class="sum" id="lblDzLinkHint" style="margin-top:8px"></div>
 <div class="sum" id="lblDzDiag" style="margin-top:8px"></div>
+</details>
 </div>
 
 <!-- The LAN stream source setup (docs/STREAM-SOURCE.md): the server address
@@ -13127,6 +13130,21 @@ function dzPaint(v) {
   var d = document.getElementById('btnDzDisconnect'); if (d) d.hidden = !canDisc;
   var sk = document.getElementById('dzStuckLine'); if (sk) sk.hidden = !dzIsStuck(v);
   var rj = document.getElementById('dzRejectedLine'); if (rj) rj.hidden = !(v.rejected === true && v.state !== 'connected');
+  dzFoldPaint();
+}
+/* Most homes have no Deezer, so the card starts folded. It opens by itself for
+   a linked account, and for something to act on: an account that does not work,
+   or a login STR keeps for a speaker that lost it. It never folds by itself,
+   and what the owner folded stays folded until something new needs them. */
+var dzSelf = null, dzFoldTouched = false, dzNeeded = false;
+function dzFoldPaint() {
+  var d = document.getElementById('dzDetails'), v = dzLast;
+  if (!d || !v) return;
+  var needs = dzIsStuck(v) || v.state === 'failed' || v.state === 'unavailable' || (v.rejected === true && v.state !== 'connected') ||
+    !!(dzSelf && (dzSelf.canUseOlder === true || (dzSelf.kept === true && v.state === 'not-connected')));
+  var linked = v.state === 'connected' || v.state === 'connecting';
+  if ((needs && !dzNeeded) || (linked && !dzFoldTouched)) d.open = true;
+  dzNeeded = needs;
 }
 async function loadDeezerCard(recheck) {
   var card = document.getElementById('dzCard');
@@ -13204,6 +13222,8 @@ async function dzLoadHome() {
   if (mine !== dzHomeGen) return;
   var rows = r.ok && r.data && Array.isArray(r.data.speakers) ? r.data.speakers : [];
   var self = rows.filter(function(x){ return x && x.self === true; })[0];
+  dzSelf = self || null;
+  dzFoldPaint();
   if (!(rows.length > 1 || (self && (self.kept === true || self.canUseOlder === true || self.previous > 0)))) { el.innerHTML = ''; return; }
   var copyable = rows.filter(function(x){ return x && x.self !== true && x.canCopy === true && x.id; });
   // A speaker without any Deezer login says nothing; with none anywhere the
@@ -13274,6 +13294,7 @@ function dzLabels() {
 }
 (function wireDeezerCard(){
   dzLabels();
+  document.querySelector('#dzDetails > summary').addEventListener('click', function(){ dzFoldTouched = true; });
   var d = document.getElementById('btnDzDisconnect');
   if (d) d.addEventListener('click', async function(){
     if (!window.confirm(T.dzDiscConfirm)) return;
