@@ -131,15 +131,42 @@ func (s *Server) handleOrionStation(w http.ResponseWriter, r *http.Request) {
 	}
 	var d lirDescriptor
 	d.Audio.IsRealtime = true
-	d.Audio.StreamURL = in.StreamURL
+	d.Audio.StreamURL = s.stationStreamAfterSwap(in.Name, in.StreamURL)
 	d.ImageURL = in.ImageURL
 	d.Name = in.Name
 	d.StreamType = "liveRadio"
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	s.lastStationResolve.Store(time.Now().UnixNano())
-	s.logger.Info("lir: orion station resolved", "name", in.Name, "stream", in.StreamURL)
+	s.logger.Info("lir: orion station resolved", "name", in.Name, "stream", d.Audio.StreamURL, "asked", in.StreamURL)
 	_ = json.NewEncoder(w).Encode(d)
+}
+
+// stationStreamAfterSwap names the stream of a station document the speaker asks
+// for again, after a pause or a standby. The document carries the number of the
+// key the station was started from, and after a swap that key holds another one.
+// Its name then says which station is meant: when the key has another name and
+// exactly one key has this one, the stream is that key's.
+func (s *Server) stationStreamAfterSwap(name, stream string) string {
+	slot, own := selfProxySlot(stream)
+	name = strings.TrimSpace(name)
+	if !own || name == "" || s.presets == nil {
+		return stream
+	}
+	found := 0
+	for _, p := range s.presets.All() {
+		if strings.TrimSpace(p.Name) != name {
+			continue
+		}
+		if p.Slot == slot || found > 0 || p.IsNative() || p.Type == "spotify" {
+			return stream
+		}
+		found = p.Slot
+	}
+	if found == 0 {
+		return stream
+	}
+	return boxurl.StreamSlot(found)
 }
 
 // LastStationResolve reports when the box last resolved a native station

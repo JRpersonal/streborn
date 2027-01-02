@@ -40,8 +40,13 @@ type heldSwap struct {
 	held             presets.Preset
 	source, location string
 	at               time.Time
-	// name is set once the keys were swapped.
-	name string
+	// waits: the display has said nothing about it, the press has no verdict yet.
+	waits bool
+	// name is set once the keys were swapped, seq is the press that did it, and
+	// againAt is when the speaker last asked to store the same item again.
+	name    string
+	seq     uint64
+	againAt time.Time
 }
 
 // swapHeldFunc is webui.Server.SwapHeldKeys.
@@ -55,13 +60,17 @@ func (h *holdSaver) noteDuplicate(item marge.HeldItem, err error) bool {
 		return false
 	}
 	d := heldSwap{slot: item.Slot, held: dup.held, source: item.Source, location: item.Location, at: h.now()}
+	person := h.recentPhysicalPress(d.slot, holdUnpairedCheckAfter)
 	h.mu.Lock()
 	p := h.press
 	if p.slot != d.slot || p.combo || d.at.Sub(p.at) > heldNoticeWindow || !p.used {
-		// No hold of this key so far. Its line may still come (sm2).
+		// No hold of this key so far. Its line may still come (sm2), or the
+		// verdict on a press that is known: then the outcome answers, and
+		// checkUnpaired when there is none.
+		d.waits = person && p.slot == d.slot && !p.combo
 		h.dup = d
 		h.mu.Unlock()
-		return false
+		return d.waits
 	}
 	if p.dupTaken {
 		h.mu.Unlock()
@@ -127,7 +136,7 @@ func (h *holdSaver) swapDuplicate(ctx context.Context, p holdPress, d heldSwap) 
 	}
 	// Set before the keys are written: the speaker sends each write back to the
 	// keeper while the swap still runs.
-	d.name = d.held.Name
+	d.name, d.seq = d.held.Name, p.seq
 	h.mu.Lock()
 	h.swapped = d
 	h.mu.Unlock()
@@ -145,8 +154,31 @@ func (h *holdSaver) swapDuplicate(ctx context.Context, p holdPress, d heldSwap) 
 func (h *holdSaver) swapHandled(item marge.HeldItem, at time.Time) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.swapped.slot == item.Slot && h.swapped.source == item.Source &&
-		h.swapped.location == item.Location && at.Sub(h.swapped.at) <= heldNoticeWindow
+	if h.swapped.slot != item.Slot || h.swapped.source != item.Source ||
+		h.swapped.location != item.Location || at.Sub(h.swapped.at) > heldNoticeWindow {
+		return false
+	}
+	h.swapped.againAt = h.now()
+	return true
+}
+
+// swapPressIsNewest reports whether the newest press is the one that swapped:
+// the display has answered it.
+func (h *holdSaver) swapPressIsNewest(slot int) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.swapped.slot == slot && h.swapped.seq == h.press.seq
+}
+
+// heldAgain reports whether p is a new hold of a key that took over in a swap
+// what still plays, when the keeper could not tell: on sm2 the line of a hold
+// follows the store. name is what the key holds.
+func (h *holdSaver) heldAgain(p holdPress) (name string, ok bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	w := h.swapped
+	return w.name, p.origin == boxlog.OriginStats && w.slot == p.slot && w.seq != p.seq &&
+		!w.againAt.Before(p.at.Add(-holdPairWindow)) && w.againAt.Before(p.at)
 }
 
 // swapAnnounced reports whether the display already says that key slot took
@@ -155,6 +187,21 @@ func (h *holdSaver) swapAnnounced(slot int, name string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.swapped.slot == slot && h.swapped.name == name && h.now().Sub(h.swapped.at) <= heldNoticeWindow
+}
+
+// unansweredDuplicate shows the refused store of press p, which got no hold
+// verdict to answer it.
+func (h *holdSaver) unansweredDuplicate(p holdPress) {
+	h.mu.Lock()
+	d := h.dup
+	ok := d.waits && d.slot == p.slot && h.press.seq == p.seq && !d.at.Before(p.at)
+	if ok {
+		h.dup.waits = false
+	}
+	h.mu.Unlock()
+	if ok && h.recentPhysicalHold(p.slot, heldNoticeWindow) {
+		h.notify(oled.AlreadyOnKey(d.held.Slot))
+	}
 }
 
 // duplicateStays ends press p without a swap. A refused store of it that the

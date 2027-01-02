@@ -131,7 +131,7 @@ func noticeHeldStore(item marge.HeldItem, name string, err error) {
 	case err == nil:
 		// a re-hold of what the key already holds is confirmed too
 		showNotice(oled.SavedByKey(item.Slot, name))
-	case errors.Is(err, errHeldAlreadyHere) && !hs.swapHandled(item, hs.now()):
+	case errors.Is(err, errHeldAlreadyHere) && !hs.swapPressIsNewest(item.Slot):
 		showNotice(oled.SavedByKey(item.Slot, item.ItemName))
 	case errors.As(err, &dup):
 		showNotice(oled.AlreadyOnKey(dup.slot))

@@ -586,6 +586,7 @@ func (h *holdSaver) checkUnpaired(p holdPress) {
 	if cur.seq == p.seq && cur.screen {
 		h.screen.Cancel(p.slot, "no hold verdict")
 	}
+	h.unansweredDuplicate(p)
 	verdict, afterPressMs, ageMs := "none", int64(0), int64(-1)
 	if !verdictAt.IsZero() {
 		verdict = "tap"
@@ -836,6 +837,9 @@ func (h *holdSaver) reportSave(p holdPress, holdAt time.Time, saved webui.HoldSa
 		// The speaker's own hold-to-store covers it (holdstore.go).
 		h.logger.Info("hold-to-save: nothing to do, the speaker plays a source of its own and stores it itself",
 			"slot", p.slot, "detail", err.Error())
+		if name, again := h.heldAgain(p); again {
+			h.notify(oled.SavedByKey(p.slot, name))
+		}
 	case errors.Is(err, webui.ErrHoldUnknownStream):
 		h.logger.Info("hold-to-save: not saved, the speaker plays a stream STR did not start or no longer knows",
 			"slot", p.slot)

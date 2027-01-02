@@ -329,3 +329,53 @@ func TestHeldRadioSwapSurvivesTheOldListAfterPowerLoss(t *testing.T) {
 		t.Fatalf("the old list changed the keys:\n%s\n%s", before, after)
 	}
 }
+
+// A second hold of the key that took over is answered too, in either order.
+func TestHeldRadioSecondHoldOfTheSameKeyIsAnswered(t *testing.T) {
+	for _, late := range []bool{false, true} {
+		r := newSwapRig(t)
+		hold := func() {
+			if late {
+				_ = r.keep(key1Radio(4))
+				r.now = r.at(700)
+				r.press("PRESET_4", boxlog.ProducerConsole, boxlog.OriginStats, 0)
+				r.fireAfter(holdConfirmAfter)
+				return
+			}
+			r.press("PRESET_4", boxlog.ProducerConsole, boxlog.OriginTrace, 0)
+			r.gesture(true, 1600)
+			_ = r.keep(key1Radio(4))
+		}
+		hold()
+		r.now = r.at(3000)
+		hold()
+		got := r.notices.get()
+		if len(got) != 2 || got[0].Kind != oled.NoticeSwapped || got[1] != oled.SavedByKey(4, "1LIVE") || r.swaps != 1 {
+			t.Fatalf("late %v: notices %+v, %d swaps\n%s", late, got, r.swaps, r.log.String())
+		}
+	}
+}
+
+// The store may come between the key's line and its verdict. The display waits
+// for the outcome, and still answers when no verdict ever comes.
+func TestHeldRadioStoreBeforeTheVerdictShowsOnlyTheOutcome(t *testing.T) {
+	for _, verdict := range []bool{true, false} {
+		r := newSwapRig(t)
+		r.press("PRESET_4", boxlog.ProducerConsole, boxlog.OriginTrace, 0)
+		r.now = r.at(1500)
+		r.wantRefused(key1Radio(4))
+		if got := r.notices.get(); len(got) != 0 {
+			t.Fatalf("shown before the verdict: %+v", got)
+		}
+		if verdict {
+			r.gesture(true, 1600)
+			r.notices.only(t, oled.NoticeSwapped, 4)
+			continue
+		}
+		r.fireAfter(holdUnpairedCheckAfter)
+		r.notices.only(t, oled.NoticeAlreadyOnKey, 1)
+		if r.swaps != 0 {
+			t.Fatal("swapped without a verdict")
+		}
+	}
+}

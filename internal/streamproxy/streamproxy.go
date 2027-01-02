@@ -634,6 +634,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no preset", http.StatusNotFound)
 		return
 	}
+	started := p
 	p.StreamURL = s.resolvePresetURL(slot, streamURL)
 	s.noteSlotFetch(slot)
 	defer s.noteSlotFetchDone(slot)
@@ -659,6 +660,13 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		// Fetch the current URL: the user might have changed the preset in the
 		// meantime.
 		cur, ok := s.store.Get(slot)
+		if !ok || !samePlay(cur, started) {
+			// The preset went to another key while it plays (a swap or a move):
+			// this fetch stays with it, not with what the key holds now.
+			if on, moved := s.onAnotherKey(started, slot); moved {
+				cur, ok = on, true
+			}
+		}
 		if !ok {
 			return "", false
 		}
@@ -673,6 +681,22 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		return s.resolvePresetURL(slot, curStream), true
 	})
+}
+
+// samePlay reports whether two presets play the same thing.
+func samePlay(a, b presets.Preset) bool {
+	return a.Type == b.Type && a.StreamURL == b.StreamURL && a.URI == b.URI &&
+		(a.Type != presets.TypeQueue || presets.SameFolder(a, b))
+}
+
+// onAnotherKey finds the preset p on a key other than slot.
+func (s *Server) onAnotherKey(p presets.Preset, slot int) (presets.Preset, bool) {
+	for _, other := range s.store.All() {
+		if other.Slot != slot && samePlay(other, p) {
+			return other, true
+		}
+	}
+	return presets.Preset{}, false
 }
 
 // errUpstreamFileComplete signals that the upstream was a finite file
