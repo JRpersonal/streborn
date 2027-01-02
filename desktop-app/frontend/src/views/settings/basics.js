@@ -511,9 +511,25 @@ export function refreshStartVolume(box) {
 // speaker back down when its own keys go higher. Up here the main slider simply
 // stops at the marker, so nobody drags it to a level the speaker will refuse.
 let ceiling = 0;
+let ceilingBox = null;
+let ceilingSeen = null;
+
+// onMaxVolume hands the ceiling of the speaker shown (0 for none, or not read
+// yet) to fn now and on every change: the alarm editor says when an alarm is set
+// louder than that. One listener; the next one takes its place.
+export function onMaxVolume(fn) {
+  ceilingSeen = fn;
+  fn(ceiling);
+}
+
+function setCeiling(v) {
+  ceiling = v;
+  if (ceilingSeen) ceilingSeen(v);
+}
 
 export function refreshMaxVolume(box) {
-  ceiling = 0;
+  ceilingBox = box;
+  setCeiling(0);
   return wireLevelMark(box, {
     prefix: 'boxMaxVol',
     get: GetMaxVolume,
@@ -523,7 +539,9 @@ export function refreshMaxVolume(box) {
     // the person can see it rather than under the native handle.
     firstLevel: 50,
     onLevel: (v) => {
-      ceiling = v;
+      // The answer of a speaker the page no longer shows.
+      if (ceilingBox !== box) return;
+      setCeiling(v);
       holdUnderCeiling(document.getElementById('boxVolume'));
     },
   });

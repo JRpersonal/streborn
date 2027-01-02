@@ -678,6 +678,20 @@ export function inLiveGroup(box, zoneLive) {
       ((idUp && String(m.deviceID || '').toUpperCase() === idUp) || (box.host && m.ip === box.host))));
 }
 
+// inAnyGroup reports whether box plays together with other speakers: in a live
+// group, or in a fixed group that is not formed right now. Unlike inLiveGroup
+// it also looks at a stereo pair, which counts as one speaker: a pair is no
+// group by itself, but it can be in one.
+export function inAnyGroup(box, zoneLive, boxes) {
+  if (!box || boxIsPi(box)) return false;
+  const unit = (b) => (b && pairUnitBox(b, zoneLive, boxes)) || b;
+  const self = unit(box);
+  if (masterOf(self.deviceID, zoneLive)) return true;
+  const isSelf = (b) => !!b && unit(b).host === self.host;
+  return storedPermanentGroupsOf(zoneLive, boxes)
+    .some((g) => isSelf(g.masterBox) || g.members.some((m) => isSelf(m.box)));
+}
+
 // anyInLiveGroup is inLiveGroup for a whole update run: true when any of the
 // speakers the run is about to restart sits in a live group that is not a
 // stereo pair. Updating all speakers breaks such a group just as the

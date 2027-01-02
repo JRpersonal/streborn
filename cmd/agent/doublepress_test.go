@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"sync"
 	"testing"
 	"time"
@@ -392,7 +393,15 @@ const key3Location = "http://127.0.0.1:8888/stream/3"
 func webhookHits(t *testing.T, replace, additional []int) (*webhooks.Store, chan struct{}) {
 	t.Helper()
 	hits := make(chan struct{}, 8)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	// Only this test's own webhook counts: a late request of an earlier test
+	// can land here when the system hands out its server's port again.
+	path := "/" + url.PathEscape(t.Name())
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.EscapedPath() != path {
+			t.Logf("not this test's webhook: %s %s (%s)", r.Method, r.URL, r.UserAgent())
+			http.NotFound(w, r)
+			return
+		}
 		hits <- struct{}{}
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -405,7 +414,7 @@ func webhookHits(t *testing.T, replace, additional []int) (*webhooks.Store, chan
 	}{{replace, webhooks.ModeReplace}, {additional, webhooks.ModeAdditional}} {
 		for _, k := range group.keys {
 			cfg.Buttons[presetButtonID(k)] = webhooks.Trigger{
-				Action: webhooks.Action{Enabled: true, URL: srv.URL},
+				Action: webhooks.Action{Enabled: true, URL: srv.URL + path},
 				Mode:   group.mode,
 			}
 		}

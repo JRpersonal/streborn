@@ -392,6 +392,13 @@ export function saveAlarm(draft, isNew) {
   };
 }
 
+// volumeOverMax says whether an alarm's volume is above the speaker's max volume
+// (0: none set, or a speaker that does not report one), which the speaker then
+// stops at.
+export function volumeOverMax(volume, max) {
+  return Number(max) > 0 && Number(volume) > Number(max);
+}
+
 export function deleteAlarm(id) {
   return (doc) => {
     const i = indexById(doc, id);
