@@ -11,7 +11,7 @@ import (
 // The lock on the phone's group card, in every language. What it does is in
 // desktop-app/frontend/e2e/specs/phone-group-lock.spec.mjs.
 func TestPhoneGroupLockWords(t *testing.T) {
-	for _, key := range []string{"lockKeep", "lockFree", "lockHint", "lockOn", "lockOff"} {
+	for _, key := range []string{"lockKeep", "lockFree", "lockHint", "lockOn", "lockOnOne", "lockOff"} {
 		vals := regexp.MustCompile(`\b`+key+`:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1)
 		if len(vals) != 21 {
 			t.Fatalf("%s in %d languages, want 21", key, len(vals))
@@ -25,10 +25,10 @@ func TestPhoneGroupLockWords(t *testing.T) {
 			if regexp.MustCompile(` - |[\x{2013}\x{2014}]`).MatchString(v[1]) {
 				t.Errorf("%s: %q uses a dash as punctuation", key, v[1])
 			}
-			if (key == "lockHint" || key == "lockOn") && !strings.Contains(v[1], "{{master}}") {
+			if (key == "lockHint" && !strings.Contains(v[1], "{{master}}")) || (strings.HasPrefix(key, "lockOn") && !strings.Contains(v[1], "{{main}}")) {
 				t.Errorf("%s: %q does not name the main speaker", key, v[1])
 			}
-			if key == "lockOn" && !strings.Contains(v[1], "{{names}}") {
+			if strings.HasPrefix(key, "lockOn") && !strings.Contains(v[1], "{{members}}") {
 				t.Errorf("%s: %q does not name the members", key, v[1])
 			}
 		}

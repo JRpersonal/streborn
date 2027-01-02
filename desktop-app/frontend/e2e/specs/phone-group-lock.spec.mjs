@@ -14,7 +14,7 @@ const NAMES = { de: ['Wohnzimmer', 'Küche', 'Schlafzimmer', 'Arbeitszimmer'] };
 // record: { permanent, permanentWithGuests }.
 async function speaker(page, state = {}, lang = 'en') {
   const names = NAMES[lang] || ['Living Room', 'Kitchen', 'Bathroom'];
-  const members = names.slice(0, 3).map((name, i) => ({
+  const members = names.slice(0, state.size || 3).map((name, i) => ({
     name, ip: i ? PHONE.PEERS[i - 1].ip : '127.0.0.1', deviceID: i ? PHONE.PEERS[i - 1].deviceID : 'DEV-0', isSelf: i === (state.follower ? 1 : 0), isMaster: i === 0, volume: 24 + i * 4, muted: false,
   }));
   const s = { toggle: true, lock: {}, answer: null, posts: [], hold: null, ...state };
@@ -42,8 +42,8 @@ test('a tap closes the lock, the next one opens it, and nothing moves', async ({
   const s = await speaker(page);
   await expect(lock(page)).toHaveText('Group');
   await expect(lock(page)).toHaveAttribute('aria-pressed', 'false');
-  await expect(lock(page)).toHaveAccessibleName('Group. Keep as a fixed group');
-  await expect(lock(page)).toHaveAttribute('title', 'Keep as a fixed group');
+  await expect(lock(page)).toHaveAccessibleName('Group: make it a fixed group that forms by itself');
+  await expect(lock(page)).toHaveAttribute('title', 'Group: make it a fixed group that forms by itself');
   const place = () => page.evaluate(() => ['#lblGroup .glockbtn', '#members'].map((q) => {
     const r = document.querySelector(q).getBoundingClientRect();
     return [Math.round(r.top + window.scrollY), Math.round(r.height)];
@@ -54,8 +54,8 @@ test('a tap closes the lock, the next one opens it, and nothing moves', async ({
   await lock(page).tap();
   await expect(lock(page)).toHaveText('Fixed group');
   await expect(lock(page)).toHaveAttribute('aria-pressed', 'true');
-  await expect(lock(page)).toHaveAccessibleName('Fixed group. Stop forming by itself');
-  await expect(page.locator('#lockNote')).toContainText('From now on the group forms by itself as soon as Living Room plays. In it: Kitchen, Bathroom.');
+  await expect(lock(page)).toHaveAccessibleName('Fixed group: let it play on, but no longer form by itself');
+  await expect(page.locator('#lockNote')).toContainText('From now on Kitchen and Bathroom play along whenever Living Room plays.');
   expect(await place()).toEqual(before);
 
   await lock(page).tap();
@@ -63,6 +63,12 @@ test('a tap closes the lock, the next one opens it, and nothing moves', async ({
   await expect(page.locator('#lockNote')).toContainText(await word(page, 'lockOff'));
   expect(await place()).toEqual(before);
   expect(s.posts).toEqual([{ permanent: true }, { permanent: false }]);
+});
+
+test('one other speaker is spoken of as one', async ({ phone }) => {
+  await speaker(phone.page, { size: 2 });
+  await lock(phone.page).tap();
+  await expect(phone.page.locator('#lockNote')).toContainText('From now on Kitchen plays along whenever Living Room plays.');
 });
 
 test('Undo asks for what was saved before, and is gone afterwards', async ({ phone }) => {
