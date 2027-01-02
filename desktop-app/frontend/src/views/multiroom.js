@@ -21,7 +21,7 @@ import { gkMembersForSave, normalizeDoc, templateFromBoxes, templateFromStored, 
 import { normalizeKeyActions, sleepOn, snoozeOn, bassOn, playModeOn } from '../keyactions.js';
 // Group membership + the shared zoneLive poll live in groups.js: ONE
 // implementation for this tab, the music-tab frames and the group chips.
-import { masterOf as zoneMasterOf, zoneBoxes as strZoneBoxes, fetchZoneLive, groupMembersOf, stereoPairsOf, stereoPairKey, stereoSelectionPick, pairMemberBoxes, stereoUndoTargets, groupColorMap, zoneOrPairMaster, masterBoxForKey, storedPermanentGroupsOf, pairBlockedHosts, defaultZoneMasterID, livePairFor, dropOfflineMembers, boxUnreachable, inAnyStereoPair, isPairMaster, pairMasterBox, pairOfBox, pairUnitBox, pairUnitName } from '../groups.js';
+import { isFixedGroup, masterOf as zoneMasterOf, zoneBoxes as strZoneBoxes, fetchZoneLive, groupMembersOf, stereoPairsOf, stereoPairKey, stereoSelectionPick, pairMemberBoxes, stereoUndoTargets, groupColorMap, zoneOrPairMaster, masterBoxForKey, storedPermanentGroupsOf, pairBlockedHosts, defaultZoneMasterID, livePairFor, dropOfflineMembers, boxUnreachable, inAnyStereoPair, isPairMaster, pairMasterBox, pairOfBox, pairUnitBox, pairUnitName } from '../groups.js';
 // What the editors do and say about a speaker the app cannot reach (#1741).
 import { groupCreateBlock, zoneFormFailure, stereoReachBlock, stereoFormFailure } from '../zonereach.js';
 // App-side pair display name (STR keeps its own, survives updates): see stereoNames.js.
@@ -410,7 +410,7 @@ export function renderMultiroom(fetchLive) {
         // The main speaker's chip is named as such, and a permanent group
         // says so on its frame (Jens, 2026-09-06: neither could be told
         // apart from a temporary group or a plain member).
-        const permanent = !pair && masterBox && !!(((state.zoneLive || {})[masterBox.deviceID] || {}).permanent);
+        const permanent = !pair && masterBox && isFixedGroup((state.zoneLive || {})[masterBox.deviceID]);
         const permBadge = permanent
           ? permanentBadgeHTML()
           : '';
@@ -1019,12 +1019,17 @@ export function renderMultiroom(fetchLive) {
 async function refreshZoneLive() {
   const ran = await fetchZoneLive(state.boxes, { maxAgeMs: 0, minBoxes: 1 });
   if (!ran) return;
-  // Do not repaint while the user is typing the pair name. The repaint rebuilds
-  // the input, which drops focus mid-word and swallows the keystrokes, so the
-  // box beeps and nothing lands in the field (#775). The live poll waits a
-  // cycle; the value is already mirrored into state.stereoName by its oninput,
-  // so nothing is lost, and the next poll after they click away still picks up
-  // any change made elsewhere.
+  repaintMultiroomIdle();
+}
+
+// repaintMultiroomIdle repaints this view for news the user did not ask for
+// here: the live poll, or the sidebar's lock. Not while a name is being typed:
+// the repaint rebuilds the input, which drops focus mid-word and swallows the
+// keystrokes, so the box beeps and nothing lands in the field (#775). It waits
+// for the next poll; the value is already mirrored into state.stereoName by its
+// oninput, so nothing is lost, and the poll after they click away still picks
+// up any change made elsewhere.
+export function repaintMultiroomIdle() {
   const active = document.activeElement;
   if (active && (active.id === 'stereoName' || active.id === 'gkName')) return;
   renderMultiroom(false);

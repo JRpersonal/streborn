@@ -154,6 +154,9 @@ type Server struct {
 	// taps then cost one drive, not N).
 	zoneFormSerial sync.Mutex
 	zoneFormSeq    atomic.Uint64
+	// zonePermanentUndo is the last change of the group lock, for its undo
+	// (zones_permanent.go). Guarded by zoneFormSerial.
+	zonePermanentUndo *zonePermanentUndo
 	// zoneDocDoubt holds the fingerprint of the stored group document that the
 	// speaker's own firmware has already contradicted once (see boxInZone). It
 	// is the FIRST of the two observations needed before that document is
@@ -2649,6 +2652,7 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/box/sleep", s.handleSleep)
 	mux.HandleFunc("/api/box/zone/member", s.handleZoneMember)
 	mux.HandleFunc("/api/box/zone/purge", s.handleZonePurge)
+	mux.HandleFunc("/api/box/zone/permanent", s.handleZonePermanent)
 	mux.HandleFunc("/api/group/master-key", s.handleGroupMasterKey)
 	mux.HandleFunc("/api/group/member-started", s.handleGroupMemberStarted)
 	mux.HandleFunc("/api/group/now-playing", s.handleGroupNowPlaying)

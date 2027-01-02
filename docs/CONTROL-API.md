@@ -408,15 +408,40 @@ alone.
 
 | Method | Path | Body | Notes |
 | ------ | ---- | ---- | ----- |
-| `GET`    | `/api/box/zone` | - | The live zone, plus `remembered` when none is live, `permanent` when the saved group is the durable kind, and `setAside` (`{"master","name","members":[...]}`) while a temporary group holds a permanent one aside. |
+| `GET`    | `/api/box/zone` | - | The live zone, plus `remembered` when none is live, `permanent` when the saved group is the durable kind, and `setAside` (`{"master","name","members":[...]}`) while a temporary group holds a permanent one aside. `permanentWithGuests` is true while the permanent group plays with speakers added for now and nobody was taken out of it (a member that was away when they were added still counts); `permanent` stays absent then, because the group on record is not the permanent one. `permanentToggle: true` says the agent has the next endpoint. |
+| `POST`   | `/api/box/zone/permanent` | `{"permanent":true\|false,"undo":true}` | The lock on the group that plays, sent to its main speaker. See [The lock](#the-lock). |
 | `POST`   | `/api/box/zone` | the whole group | Forms or REPLACES the group. Send the full member list every time. |
 | `DELETE` | `/api/box/zone` | - | Takes the live group apart. The saved group survives; add `?forget=1` to delete that too. |
-| `GET`    | `/api/box/zone/volume` | - | `{"grouped","stereo","members":[...],"average"}`, plus `"permanent":true` on the main speaker of a permanent group. A member that did not answer reports `volume: -1` rather than disappearing. |
+| `GET`    | `/api/box/zone/volume` | - | `{"grouped","stereo","members":[...],"average"}`, plus `"permanentToggle":true` on the main speaker of a group and `"permanent":true` or `"permanentWithGuests":true` when it is its permanent one. A member that did not answer reports `volume: -1` rather than disappearing. |
 | `POST`   | `/api/box/zone/volume` | `{"value":N}` or `{"ip":"...","value":N}` | Every member, or one of them. |
 | `POST`   | `/api/box/zone/mute` | `{"muted":true}`, `{}` or `{"ip":"...","muted":true}` | Mutes or unmutes every member, or one of them. An empty body toggles the group as one: it unmutes only when every member is muted. Answers `{"ok","muted","members":[{"ip","name","muted","answered","changed"}],"failed"}`; `muted` is true when every member that answered is muted. The GET of `/api/box/zone/volume` carries each member's `muted` flag. |
 
 The form body is
 `{"master":{"deviceID","ip"},"slaves":[{"deviceID","ip"}],"mode","permanent","defineOnly","stereo","name"}`.
+
+### The lock
+
+`POST /api/box/zone/permanent` makes the group that plays permanent, or an
+ordinary one again, and changes nothing but what the main speaker has saved: no
+speaker wakes, stops, joins or changes its volume. In the app and on the phone
+page it is the lock beside "Group" and "Fixed group".
+
+- `true` keeps the saved group when it covers every speaker that plays, so a
+  member that is switched off stays in it. Otherwise it saves the speakers that
+  play. A permanent group that was set aside is dropped.
+- `false` leaves the group playing and saved as an ordinary one, and drops a
+  permanent group that was set aside.
+- `"undo":true` (optional) asks for what was saved before the last change of the
+  lock, whatever it was then; `permanent` in the answer says what it is now. When the playing or the saved group
+  changed since, or the agent restarted, it is ignored. When the lock already is
+  as asked (another device turned it since), nothing changes.
+
+It answers 200 with `{"ok":true,"permanent":bool,"members":[{"ip","deviceID",
+"name"}]}` (the saved members), or `{"ok":false,"code":"..."}` with `no-group`
+(this speaker leads no playing group), `stereo-pair`, or `save-failed` and an
+`error`. Draw the lock closed when `permanent` or `permanentWithGuests` is true,
+and as a button only when `permanentToggle` is there: an older agent answers the
+POST with its web page.
 
 ### Stereo pair names
 

@@ -51,6 +51,7 @@ import { LOCK_ICON } from '../../glyphs.js';
 import { getLocale, t } from '../../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../../utils.js';
 import { roomItems } from '../rooms.js';
+import { groupMainWords } from '../speakers.js';
 import { chipHTML, pillLabel, pillTitle, statusPillHTML, updateTitle, CHIP_LABEL_KEYS } from '../pill.js';
 import { connectBusy, connectFocus, connectHTML, listStateNow, noSpeakersState, restoreConnectFocus } from '../state.js';
 import { attentionItems, attentionNoteHTML, attentionSig, runAttentionAction } from '../attention.js';
@@ -229,7 +230,7 @@ export function speakerListModel(boxes, ctx = {}) {
     if (stock) meta.push(t('ui2.speakers.list.boseOriginal'));
     else if (!pair && pick.version) meta.push(t('ui2.speakers.list.version', { version: ver(pick.version) }));
     let group = '';
-    if (role && role.role === 'main') group = t('ui2.speakers.list.groupMain', { names: role.members.join(', ') });
+    if (role && role.role === 'main') group = groupMainWords(role.members);
     else if (role) group = t('ui2.speakers.list.groupMember', { name: role.main });
     // What plays: known for the speaker you control (and the group it leads).
     const controls = !!cur && r.hosts.includes(cur.host);

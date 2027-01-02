@@ -52,7 +52,7 @@ func TestZoneVolumeSetOnOneHalfOfAStereoPairSetsBoth(t *testing.T) {
 	}
 }
 
-// The phone page titles the group card "Permanent group" and pins it from this
+// The phone page titles the group card "Fixed group" and pins it from this
 // answer. It asked for the field for months while the answer never carried it,
 // so the card of a permanent group read plain "Group".
 func TestZoneVolumeGetSaysWhenTheGroupIsPermanent(t *testing.T) {

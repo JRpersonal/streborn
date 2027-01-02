@@ -1,6 +1,7 @@
 // #2357: the sidebar marks the main speaker of every fixed group with the
 // Multi-Room page's crown, also while the group is idle, so the speaker that
-// forms the group when it plays can be told apart before anything plays.
+// forms the group when it plays can be told apart before anything plays. The
+// speaker that leads the group in the frame wears it for every group.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { sidebarHTML, sidebarModel, speakerRowLabel } from './speakers.js';
@@ -76,13 +77,41 @@ describe('main speaker star in the sidebar (#2357)', () => {
     expect(starred(model(copy, { currentBox: W, boxPlaying: { ...IDLE, WWW: true, KKK: true } }))).toEqual([W.host]);
   });
 
-  it('gives no star to a temporary group, nor to a fixed one without members', () => {
-    const temp = {
-      ...STORED,
-      WWW: { master: 'WWW', members: [{ deviceID: 'WWW', ip: W.host }, { deviceID: 'KKK', ip: K.host }] },
-      KKK: { master: 'WWW' },
-    };
-    expect(starred(model(temp))).toEqual([]);
+  const led = (by, ...others) => {
+    const z = { master: by.deviceID, members: [by, ...others].map((b) => ({ deviceID: b.deviceID, ip: b.host })) };
+    return { ...STORED, WWW: {}, ...Object.fromEntries([by, ...others].map((b) => [b.deviceID, z])) };
+  };
+  const playing = (...boxes) => ({ ...IDLE, ...Object.fromEntries(boxes.map((b) => [b.deviceID, true])) });
+
+  it('crowns the leader of an ordinary group in the frame, and moves with the lead', () => {
+    const m = model(led(W, K), { currentBox: K, boxPlaying: playing(W, K) });
+    expect(starred(m)).toEqual([W.host]);
+    expect(rowOf(m, W).groupMain).toBe('Main speaker');
+    expect(speakerRowLabel(rowOf(m, W))).toContain('Main speaker');
+    expect(sidebarHTML(m).match(/data-kind="groupMain"/g)).toHaveLength(1);
+    const moved = model(led(K, W), { currentBox: K, boxPlaying: playing(W, K) });
+    expect(starred(moved)).toEqual([K.host]);
+    expect(moved.pinned[0].host).toBe(K.host);
+  });
+
+  it('crowns the leader of a fixed group with guests, naming the saved members', () => {
+    const z = led(W, K, B);
+    z.WWW = { ...z.WWW, permanentWithGuests: true, setAside: { master: 'WWW', members: [{ deviceID: 'KKK', ip: K.host }] } };
+    const m = model(z, { currentBox: W, boxPlaying: playing(W, K, B) });
+    expect(starred(m)).toEqual([W.host]);
+    expect(rowOf(m, W).groupMain).toBe('Main speaker of a fixed group with Kitchen');
+  });
+
+  it('gives none to a stereo pair on its own, nor to a speaker on its own', () => {
+    const only = { ...STORED, WWW: {} };
+    expect(starred(model(only, { currentBox: P1, boxPlaying: playing(P1) }))).toEqual([]);
+    expect(starred(model(only, { currentBox: W, boxPlaying: playing(W) }))).toEqual([]);
+  });
+
+  it('gives none to an ordinary group outside the frame, nor to a fixed one without members', () => {
+    const other = model(led(W, K), { currentBox: L, boxPlaying: playing(L) });
+    expect(other.pinned.map((r) => r.host)).toEqual([L.host]);
+    expect(starred(other)).toEqual([]);
     const lone = { ...STORED, WWW: { permanent: true, members: [], remembered: [{ deviceID: 'WWW', ip: W.host }] } };
     expect(starred(model(lone))).toEqual([]);
     expect(starred(model({}))).toEqual([]);
