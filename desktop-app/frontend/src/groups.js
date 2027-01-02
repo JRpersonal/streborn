@@ -207,6 +207,11 @@ export function mergeZoneLive(prev, boxes, results, now = Date.now()) {
 // members}) — the earlier {master}-only optimistic shape desynced the
 // selector frame/star and the Multi-Room summary from the chips. An empty
 // nextMembers means the zone was dissolved.
+//
+// What the main speaker said about the group beside its members stays on its
+// entry: that it can change a fixed group (permanentToggle), and that the group
+// it already leads is one (a speaker added to it plays along as a guest).
+// Without them the sidebar's lock left and came back on every "+".
 export function applyOptimisticZone(zoneLive, masterBox, nextMembers) {
   const zl = { ...(zoneLive || {}) };
   const masterUp = ((masterBox && masterBox.deviceID) || '').toUpperCase();
@@ -217,13 +222,82 @@ export function applyOptimisticZone(zoneLive, masterBox, nextMembers) {
   }
   const next = nextMembers || [];
   if (next.length === 0) return zl;
+  const was = (zoneLive || {})[masterBox.deviceID] || {};
   const members = next.map(m => ({ deviceID: (m && m.deviceID) || '', ip: (m && m.ip) || '' }));
   const entry = { master: masterBox.deviceID, senderIP: masterBox.host || '', members };
   for (const m of members) {
     if (m.deviceID) zl[m.deviceID] = entry;
   }
-  zl[masterBox.deviceID] = entry;
+  zl[masterBox.deviceID] = {
+    ...entry,
+    ...(was.permanentToggle ? { permanentToggle: true } : {}),
+    ...(isFixedGroup(was) && (was.members || []).length ? { permanent: true } : {}),
+  };
   return zl;
+}
+
+// isFixedGroup reports whether a speaker's zone answer is about a fixed group:
+// permanent, or permanentWithGuests while speakers that are not in the saved
+// one play along on top of it.
+export function isFixedGroup(zone) {
+  return !!zone && !!(zone.permanent || zone.permanentWithGuests);
+}
+
+// ---- A group made fixed, or for now again ----
+//
+// The sidebar's lock shows its new state the moment it is pressed, and so does
+// every other view of the group, since all of them read state.zoneLive. A zone
+// round that is already under way then still brings the old state: until a
+// round that STARTED after the speaker's answer has read the main speaker, the
+// pressed state is laid over what the rounds say, so the lock never flickers.
+const _heldPermanent = new Map(); // main speaker's deviceID -> { permanent, settledAt }
+
+function withZoneFlags(zoneLive, id, flags) {
+  const e = (zoneLive || {})[id];
+  return e ? { ...zoneLive, [id]: { ...e, ...flags } } : zoneLive;
+}
+const fixedFlags = (permanent) => ({ permanent, permanentWithGuests: false });
+
+// holdPermanent shows the group led by box as fixed or not from now on.
+//   done(permanent)  the speaker did it: held until a later round says so too
+//   failed()         it did not: back to what it was, and the rounds count
+// A newer hold on the same speaker takes the older one's place.
+export function holdPermanent(box, permanent) {
+  const id = box.deviceID;
+  const e = (state.zoneLive || {})[id] || {};
+  const was = { permanent: !!e.permanent, permanentWithGuests: !!e.permanentWithGuests };
+  const hold = { permanent, settledAt: 0 };
+  const put = (flags) => { state.zoneLive = withZoneFlags(state.zoneLive, id, flags); notifyZoneLive(); };
+  _heldPermanent.set(id, hold);
+  put(fixedFlags(permanent));
+  return {
+    done(v) {
+      if (_heldPermanent.get(id) !== hold) return;
+      hold.permanent = v;
+      hold.settledAt = Date.now();
+      put(fixedFlags(v));
+    },
+    failed() {
+      if (_heldPermanent.get(id) !== hold) return;
+      _heldPermanent.delete(id);
+      put(was);
+    },
+  };
+}
+
+// keepHeldPermanent lays the held states over a round's result and lets go of
+// the ones this round has confirmed or overruled. answered: the deviceIDs that
+// answered it.
+function keepHeldPermanent(map, startedAt, answered) {
+  let out = map;
+  for (const [id, h] of [..._heldPermanent]) {
+    if (h.settledAt && ((answered.has(id) && startedAt > h.settledAt) || Date.now() - h.settledAt > ZONE_CARRY_MS)) {
+      _heldPermanent.delete(id);
+      continue;
+    }
+    out = withZoneFlags(out, id, fixedFlags(h.permanent));
+  }
+  return out;
 }
 
 // sameBoxIdentity reports whether two box records mean the same physical
@@ -334,11 +408,9 @@ export async function fetchZoneLive(boxes, { maxAgeMs = 0, minBoxes = 1 } = {}, 
   _inFlight = (async () => {
     try {
       const results = await Promise.allSettled(strBoxes.map(b => fetchZone(b.host, b.port)));
-      state.zoneLive = mergeZoneLive(state.zoneLive, strBoxes, results);
-      _lastRound = {
-        startedAt,
-        answered: new Set(strBoxes.filter((b, i) => results[i] && results[i].status === 'fulfilled' && results[i].value).map(b => b.host)),
-      };
+      const answered = strBoxes.filter((b, i) => results[i] && results[i].status === 'fulfilled' && results[i].value);
+      state.zoneLive = keepHeldPermanent(mergeZoneLive(state.zoneLive, strBoxes, results), startedAt, new Set(answered.map(b => b.deviceID)));
+      _lastRound = { startedAt, answered: new Set(answered.map(b => b.host)) };
       notifyZoneLive();
     } catch { /* keep previous entries */ }
   })();
@@ -380,6 +452,7 @@ export function notifyZoneLive() {
 export function resetZoneLivePoll() {
   _fetchedAt = 0;
   _inFlight = null;
+  _heldPermanent.clear();
 }
 
 // ---- Stereo pairs ----

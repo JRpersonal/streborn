@@ -23,7 +23,7 @@
 
 import { state } from '../state.js';
 import { t } from '../i18n/index.js';
-import { groupMembersOf, lastZoneRound, onZoneLive, stereoPairsOf } from '../groups.js';
+import { fetchZoneLive, groupMembersOf, holdPermanent, lastZoneRound, onZoneLive, stereoPairsOf } from '../groups.js';
 import { shellMarkup } from './markup.js';
 import { navEntryFor, navStep } from './nav.js';
 import { goSourceLabelKey, goSourceListWords, goSourceTarget } from './gotosource.js';
@@ -32,9 +32,10 @@ import { wirePopover } from './popover.js';
 import { refreshSleepMore, wireSleepMore } from './sleepmore.js';
 import { watchLineFit } from './bitratefit.js';
 import { rovingIndex, sidebarHTML, sidebarModel, sidebarSignature } from './speakers.js';
+import { createGroupLock } from './grouplock.js';
 import { morphHTML } from './morph.js';
 import { TRANSPORT_SEND_MS, TRANSPORT_WITHIN_MS, transportVerdict } from './sessionplay.js';
-import { BrowserOpenURL, Pause, Resume, SaveDiagnosticBundle, SetBoxPower } from '../api.js';
+import { BrowserOpenURL, Pause, Resume, SaveDiagnosticBundle, SetBoxPower, SetGroupPermanent } from '../api.js';
 import { filterSidebarModel, searchShown, searchStatusText, speakerTerms } from './spksearch.js';
 import { playerOnScreen } from '../statusrefreshscope.js';
 import {
@@ -97,6 +98,27 @@ const lastTransportPress = new Map();
 // The buttons of one sidebar row, in their order on screen: the name (pick),
 // the row's own Play/Pause, "Update", "+" or "-".
 const ROW_BUTTONS = '.ui2-spk-pick, .ui2-spk-tp, .ui2-spk-upd, .ui2-spk-act';
+// The sidebar's last model: the rows' names for the lock's note.
+let lastSidebar = null;
+// The lock of the group that plays (grouplock.js).
+const groupLock = createGroupLock({
+  send: (host, port, fixed, undo) => SetGroupPermanent(host, port, fixed, undo),
+  hold: holdPermanent,
+  boxFor: (host) => (state.boxes || []).find((b) => b && b.host === host) || null,
+  nameOf: (b) => label(b),
+  memberNames: savedMemberNames,
+  // The other views of the same group (Speakers > Groups) follow at once.
+  repaint: () => {
+    paintSpeakers(true);
+    if (typeof deps.repaintGroups === 'function') deps.repaintGroups();
+  },
+  say: announceSpeakers,
+  refresh: () => { fetchZoneLive(state.boxes || []).catch(() => {}); },
+  lingers: () => {
+    const el = document.querySelector('#ui2SpkLists .ui2-spk-locknote');
+    return !!el && (el.matches(':hover') || el.contains(document.activeElement));
+  },
+});
 // A row's "Update" was pressed and its update has not ended yet: its checks
 // and questions (a stick in the speaker, weak Wi-Fi, little space) come before
 // the update itself, and a second press meanwhile must not start another.
@@ -751,6 +773,21 @@ function confirmAwaiting() {
   }
 }
 
+// savedMemberNames names the followers a speaker says it saved, as the sidebar
+// calls them (a stereo pair by its own name); without a list in the answer, the
+// ones it plays with.
+function savedMemberNames(box, members) {
+  const boxes = state.boxes || [];
+  const rows = lastSidebar ? [...lastSidebar.pinned, ...lastSidebar.others] : [];
+  const list = Array.isArray(members) && members.length ? members : groupMembersOf(box, state.zoneLive || {}, boxes);
+  const names = list.filter((m) => m && m.ip !== box.host).map((m) => {
+    const b = boxes.find((x) => x && ((m.deviceID && x.deviceID === m.deviceID) || (m.ip && x.host === m.ip)));
+    const row = b && rows.find((r) => (r.hosts || []).includes(b.host));
+    return (row && (row.shownName || row.name)) || (b && label(b)) || m.name || m.ip || '';
+  });
+  return [...new Set(names)];
+}
+
 // rowTransportPress is a row's own Play/Pause: Pause or Resume on that row's
 // host and port (a group's master, a pair's master, a single speaker), never
 // through the speaker you control, which stays the one it was. On a speaker
@@ -945,6 +982,20 @@ function wireSpeakerList(root) {
     }
     if (e.target.closest('[data-spk-find-clear]')) {
       clearSpeakerSearch(true);
+      return;
+    }
+    const lock = e.target.closest('.ui2-spk-lock');
+    if (lock) {
+      if (lock.getAttribute('aria-disabled') !== 'true') groupLock.press(lock.dataset.host, lock.getAttribute('aria-pressed') !== 'true');
+      return;
+    }
+    const undo = e.target.closest('.ui2-spk-lockundo');
+    if (undo) {
+      const host = undo.dataset.host;
+      groupLock.press(host, undo.dataset.want === 'fixed', { undo: true });
+      // The note goes with its button: the keyboard goes to the lock.
+      const again = root.querySelector('.ui2-spk-lock');
+      if (again) again.focus();
       return;
     }
     const note = e.target.closest('.ui2-spk-note-act');
@@ -1463,6 +1514,8 @@ function paintSpeakers(force) {
     nowLocation: state.nowLocation,
     boxNow: state.boxNow || {},
     review: joinReviewHost,
+    lockBusy: groupLock.busy,
+    lockNote: groupLock.note(),
     attention: deps.speakerAttention,
     label,
     offlineTitle: deps.offlineTitle,
@@ -1489,6 +1542,7 @@ function paintSpeakers(force) {
   if (joinReviewHost && ![...full.pinned, ...full.others].some((r) => r.host === joinReviewHost && r.reviewOpen)) {
     joinReviewHost = '';
   }
+  lastSidebar = full;
   const levels = levelsText(full);
   // The search (spksearch.js) only narrows what the list shows; the player's
   // Levels keep reading the whole model.
@@ -1521,6 +1575,8 @@ function paintSpeakers(force) {
     if (inList && active.classList.contains('ui2-spk-act')) keepCls = '.ui2-spk-act';
     else if (inList && active.classList.contains('ui2-spk-tp')) keepCls = '.ui2-spk-tp';
     else if (inList && active.classList.contains('ui2-spk-upd')) keepCls = '.ui2-spk-upd';
+    else if (inList && active.classList.contains('ui2-spk-lock')) keepCls = '.ui2-spk-lock';
+    else if (inList && active.classList.contains('ui2-spk-lockundo')) keepCls = '.ui2-spk-lockundo';
     const keepJoin = inList && active.classList.contains('ui2-spk-join-btn') ? active.dataset.join : '';
     if (keepJoin) keepCls = '.ui2-spk-act';
     // A new search starts the list at its top; a poll keeps where it was.

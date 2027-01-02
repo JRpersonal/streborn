@@ -25,12 +25,13 @@ import { t } from '../i18n/index.js';
 import { CROWN_ICON, PAUSE_ICON, LOCK_ICON, PLAY_ICON, sized } from '../glyphs.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
 import { consoleHintDue } from '../consolehint.js';
-import { fixedGroupRoles, groupCandidates, groupMemberBoxes, groupMembersOf, inAnyStereoPair, masterOf, resolvePlayTarget } from '../groups.js';
+import { fixedGroupRoles, groupCandidates, groupMemberBoxes, groupMembersOf, inAnyStereoPair, isFixedGroup, masterOf, resolvePlayTarget } from '../groups.js';
 import { roomItems } from './rooms.js';
 import { CHIP_LABEL_KEYS, chipHTML, pillLabel, pillTitle, statusPillHTML, updateTitle } from './pill.js';
 import { discoveryPhase, noSpeakersState } from './state.js';
 import { pausedNow, rowTransport, rowTransportLabel } from './sessionplay.js';
 import { joinReview } from './playclaim.js';
+import { lockHTML, lockModel, lockNoteHTML, lockNoteModel } from './grouplock.js';
 import { labelVia } from '../boxes.js';
 import { playingMarkSVG, SPEAKER_ICONS_MIN_PX, speakerIconHTML, speakerIconsWidth } from '../speakericon.js';
 import { noMatchHTML } from './spksearch.js';
@@ -340,6 +341,10 @@ export function sidebarModel(boxes, ctx = {}) {
   // A CineMate in the pinned group, or just asked to join it (consolehint.js).
   const consoleHint = !!master && consoleHintDue([master, ...groupMemberBoxes(master, zl, list)]);
   const allOffline = all.length > 0 && all.every((r) => r.offline);
+  const groupSize = grouped ? pinned.reduce((n, r) => n + ((r.hosts || []).length || 1), 0) : 0;
+  const masterZone = (master && master.deviceID && zl[master.deviceID]) || null;
+  // The group's lock (grouplock.js), null where the plain mark stands.
+  const lock = lockModel({ grouped, groupSize, master, entry: masterZone, busy: ctx.lockBusy });
   return {
     pinned,
     // In the list's own order, never re-sorted: rows do not jump under the
@@ -350,8 +355,10 @@ export function sidebarModel(boxes, ctx = {}) {
     // is one row and two speakers) and whether it is a fixed group, which
     // the list frames in another colour and names.
     grouped,
-    groupSize: grouped ? pinned.reduce((n, r) => n + ((r.hosts || []).length || 1), 0) : 0,
-    groupFixed: grouped && !!(master && master.deviceID && zl[master.deviceID] && zl[master.deviceID].permanent),
+    groupSize,
+    groupFixed: grouped && isFixedGroup(masterZone),
+    lock,
+    lockNote: lockNoteModel(ctx.lockNote, { master, lock }),
     groupable,
     pairAlone,
     consoleHint,
@@ -388,6 +395,8 @@ export function sidebarSignature(model, extra = {}) {
     grouped: !!m.grouped,
     size: m.groupSize || 0,
     fixed: !!m.groupFixed,
+    lock: m.lock || null,
+    lockNote: m.lockNote || null,
     alone: !!m.pairAlone,
     consoleHint: !!m.consoleHint,
     searching: !!m.searching,
@@ -724,7 +733,9 @@ export function sidebarHTML(model, opts = {}) {
     // inside the frame as a quiet last line, not as a pill over it (Jens,
     // 2026-11-29).
     const count = m.grouped && m.groupSize > 1 ? ` (${m.groupSize})` : '';
-    const fixed = m.grouped && m.groupFixed
+    // Where the main speaker can change it, the line is a button with a lock
+    // and stands there for every group, inside the frame (grouplock.js).
+    const mark = m.grouped && m.groupFixed && !m.lock
       ? `<li class="ui2-spk-fixed">${LOCK_ICON} ${escapeHtml(t('ui2.speakers.groups.pillFixed'))}</li>`
       : '';
     // A group you control is one thing (discussion #2296): while it plays the
@@ -736,9 +747,10 @@ export function sidebarHTML(model, opts = {}) {
     // the tint means "yours, and it plays".
     const ownGroup = m.grouped && m.pinned.some((r) => r.isCurrent);
     const groupPlays = m.grouped && m.pinned.some(rowPlays);
-    pinned = `<div class="ui2-spk-pinned${m.grouped ? ' is-group' : ''}${fixed ? ' is-fixed' : ''}${ownGroup ? ' has-current' : ''}${groupPlays ? ' is-playing' : ''}" role="group" aria-labelledby="ui2SpkNowHead">`
+    pinned = `<div class="ui2-spk-pinned${m.grouped ? ' is-group' : ''}${m.grouped && m.groupFixed ? ' is-fixed' : ''}${m.lock ? ' has-lock' : ''}${ownGroup ? ' has-current' : ''}${groupPlays ? ' is-playing' : ''}" role="group" aria-labelledby="ui2SpkNowHead">`
       + `<div class="ui2-spk-subhead" id="ui2SpkNowHead">${escapeHtml(t(m.headingKey || 'ui2.side.controlling') + count)}</div>`
-      + `<ul class="ui2-spk-list">${m.pinned.map((r) => rowHTML(r, tabHost)).join('')}${fixed}</ul>`
+      + `<ul class="ui2-spk-list">${m.pinned.map((r) => rowHTML(r, tabHost)).join('')}${mark}${lockHTML(m.lock)}</ul>`
+      + lockNoteHTML(m.lockNote)
       + (m.pairAlone ? `<p class="ui2-spk-note">${escapeHtml(t('ui2.side.pairAlone'))}</p>` : '')
       + (m.consoleHint ? `<p class="ui2-spk-note">${escapeHtml(t('group.consoleHint'))}</p>` : '')
       + '</div>';

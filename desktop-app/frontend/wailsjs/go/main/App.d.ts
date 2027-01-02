@@ -469,6 +469,8 @@ export function SetDonateCard(arg1:string):Promise<void>;
 
 export function SetFolderKeysFromTop(arg1:string,arg2:number,arg3:boolean):Promise<void>;
 
+export function SetGroupPermanent(arg1:string,arg2:number,arg3:boolean,arg4:boolean):Promise<Record<string, any>>;
+
 export function SetMaxVolume(arg1:string,arg2:number,arg3:number):Promise<void>;
 
 export function SetOTARunning(arg1:boolean):Promise<void>;

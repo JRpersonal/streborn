@@ -21,7 +21,7 @@ import { gkMembersForSave, normalizeDoc, templateFromBoxes, templateFromStored, 
 import { normalizeKeyActions, sleepOn, snoozeOn, bassOn, playModeOn } from '../keyactions.js';
 // Group membership + the shared zoneLive poll live in groups.js: ONE
 // implementation for this tab, the music-tab frames and the group chips.
-import { masterOf as zoneMasterOf, zoneBoxes as strZoneBoxes, fetchZoneLive, groupMembersOf, stereoPairsOf, stereoPairKey, stereoSelectionPick, pairMemberBoxes, stereoUndoTargets, groupColorMap, zoneOrPairMaster, masterBoxForKey, storedPermanentGroupsOf, pairBlockedHosts, defaultZoneMasterID, livePairFor, dropOfflineMembers, boxUnreachable, inAnyStereoPair, isPairMaster, pairMasterBox, pairOfBox, pairUnitBox, pairUnitName } from '../groups.js';
+import { isFixedGroup, masterOf as zoneMasterOf, zoneBoxes as strZoneBoxes, fetchZoneLive, groupMembersOf, stereoPairsOf, stereoPairKey, stereoSelectionPick, pairMemberBoxes, stereoUndoTargets, groupColorMap, zoneOrPairMaster, masterBoxForKey, storedPermanentGroupsOf, pairBlockedHosts, defaultZoneMasterID, livePairFor, dropOfflineMembers, boxUnreachable, inAnyStereoPair, isPairMaster, pairMasterBox, pairOfBox, pairUnitBox, pairUnitName } from '../groups.js';
 // What the editors do and say about a speaker the app cannot reach (#1741).
 import { groupCreateBlock, zoneFormFailure, stereoReachBlock, stereoFormFailure } from '../zonereach.js';
 // App-side pair display name (STR keeps its own, survives updates): see stereoNames.js.
@@ -410,7 +410,7 @@ export function renderMultiroom(fetchLive) {
         // The main speaker's chip is named as such, and a permanent group
         // says so on its frame (Jens, 2026-09-06: neither could be told
         // apart from a temporary group or a plain member).
-        const permanent = !pair && masterBox && !!(((state.zoneLive || {})[masterBox.deviceID] || {}).permanent);
+        const permanent = !pair && masterBox && isFixedGroup((state.zoneLive || {})[masterBox.deviceID]);
         const permBadge = permanent
           ? permanentBadgeHTML()
           : '';

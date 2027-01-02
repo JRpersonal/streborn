@@ -1602,6 +1602,9 @@ function safeMountShell2() {
       pairName: (pair) => pairDisplayName(pair, renderBoxSelect),
       toggleGroupMember,
       groupEditPendingHosts,
+      // A group made fixed (or for now again) with the sidebar's lock: the
+      // group's own page shows it at once.
+      repaintGroups: () => { if (state.view === 'multiroom') renderMultiroom(false); },
       // The sidebar's own Play/Pause on a playing row asks who plays now
       // right after its press, so the row confirms without the 15 s wait
       // (skipped during a speaker update or an install: the press then

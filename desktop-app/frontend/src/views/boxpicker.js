@@ -14,6 +14,7 @@ import { AddBoxByIP, CheckSpeaker, DissolveZone, InstallHolds, Stop } from '../a
 import { agoText } from '../format.js';
 import {
   applyOptimisticZone,
+  isFixedGroup,
   masterBoxForKey,
   notifyZoneLive,
   pairMemberBoxes,
@@ -511,7 +512,7 @@ export function renderBoxSelect() {
       // A permanent group says so on its frame: it comes back by itself when
       // the main speaker plays, a temporary one ends with the next standby.
       // The main speaker's own zone answer carries the flag.
-      const permanent = !isPair && masterBox && !!(((state.zoneLive || {})[masterBox.deviceID] || {}).permanent);
+      const permanent = !isPair && masterBox && isFixedGroup((state.zoneLive || {})[masterBox.deviceID]);
       const permBadge = permanent
         ? permanentBadgeHTML()
         : '';
