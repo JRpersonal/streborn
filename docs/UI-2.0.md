@@ -216,6 +216,17 @@ release.
   three; and the donate buttons at the foot of the sidebar are neutral in
   colour, on screen as before, with the brand colours kept on Help and info.
   No control left and no flow changed.
+- **A calmer Overview** (28 December 2026, discussion #1278). DrDBanner's
+  screenshot showed six cards of equal weight, with ten rows of technical
+  facts first and the two things one changes there, name and language, at the
+  end. Now one card holds the software state (with its update), the name and
+  the language, the phone card stands beside it, and firmware, device ID,
+  network, USB stick and sources are in one closed fold, "Technical details",
+  that says what is inside and stays open once opened. What needs the owner
+  never goes into the fold: outdated Bose firmware with its guide, a stick
+  still in the speaker and the open-SSH advice stay in the card. No control
+  left. Screenshots `screenshots/speaker-overview-calm-ui2-dark.png`,
+  `-light.png` and `-light-open.png`.
 - **Hold a key to change it** (15 November 2026). A short press plays a key,
   as on the speaker. Holding it for about 0.7 s (a bar fills along its foot;
   with less motion asked for it stands full at once) opens the key's choices

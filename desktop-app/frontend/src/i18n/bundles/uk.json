@@ -2925,6 +2925,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "Кнопки з 1 по 6 також можуть отримати свій вебхук прямо в редакторі кнопок вище.",
   "ui2.speakers.speaker.keyMapToEditorBtn": "Відкрити в редакторі кнопок",
   "ui2.speakers.speaker.aboutHeading": "Про цю колонку",
+  "ui2.speakers.speaker.techHeading": "Технічні відомості",
   "ui2.speakers.speaker.otherHalf": "Відкрити іншу половину: {{name}}",
   "ui2.speakers.groups.nowTitle": "Грають разом зараз",
   "ui2.speakers.groups.pairsTitle": "Стереопари",

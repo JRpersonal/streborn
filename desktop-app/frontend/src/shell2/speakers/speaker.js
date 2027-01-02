@@ -118,11 +118,11 @@ const panelId = (tab) => `ui2SpkPanel-${tab}`;
 // about the AirPlay stream, and announce speaks a text.
 export const SPEAKER_SECTIONS = Object.freeze([
   ['status', 'overview'],
-  ['speakerInfo', 'overview'],
-  ['netSummary', 'overview'],
-  ['phone', 'overview'],
   ['name', 'overview'],
   ['language', 'overview'],
+  ['phone', 'overview'],
+  ['speakerInfo', 'overview'],
+  ['netSummary', 'overview'],
   ['sources', 'overview'],
   ['volume', 'sound'],
   ['bass', 'sound'],
@@ -161,7 +161,15 @@ export const PAGE_SECTIONS = Object.freeze(['netSummary', 'hwKeys']);
 
 // The Overview sections that make up the one "About this speaker" card
 // (arrangeSpeakerSections), in the order SPEAKER_SECTIONS lists them.
-export const ABOUT_SECTIONS = Object.freeze(['status', 'speakerInfo', 'netSummary']);
+export const ABOUT_SECTIONS = Object.freeze(['status', 'name', 'language']);
+
+// The Overview sections folded away under "Technical details": facts one
+// looks up now and then, not every day (#1278).
+export const TECH_SECTIONS = Object.freeze(['speakerInfo', 'netSummary', 'sources']);
+
+// Whether the fold is open. Kept here because every reload of the settings
+// builds the page anew, and a fold somebody opened must not shut by itself.
+let techOpen = false;
 
 // sectionTab is the tab a section key lives on when the speaker offers tabs
 // (speakerTabs; all six by default). A section nobody mapped yet (added to
@@ -520,13 +528,16 @@ export function arrangeSpeakerSections(ctx = {}) {
   body.querySelectorAll('.settings-section').forEach((el) => {
     if (!el.closest('.sps-sec')) wraps[sectionTab(el.dataset.ui2Sec, tabs)].appendChild(el);
   });
-  // Overview: what there is to know about the speaker is one card, "About
-  // this speaker" (its software and update state, its model and firmware, how
-  // it is connected), where there were three. The sections inside are the
-  // same nodes, moved whole (ids, handlers, data-ui2-sec), so everything that
-  // finds, reveals or reports in one of them still does; speaker.css takes
-  // their own card look away inside this one.
-  const facts = [...wraps.overview.children].filter((el) => ABOUT_SECTIONS.includes(el.dataset.ui2Sec));
+  // Overview: what one sees and sets is one card, "About this speaker" (its
+  // software and update state, its name, its language). The sections inside
+  // are the same nodes, moved whole (ids, handlers, data-ui2-sec), so
+  // everything that finds, reveals or reports in one of them still does;
+  // speaker.css takes their own card look away inside this one. Outdated Bose
+  // firmware needs something from the owner, so its section then belongs to
+  // this card and not to the fold below.
+  const needsFirmware = !!wraps.overview.querySelector('#fwUpdateBanner');
+  const inAbout = (key) => ABOUT_SECTIONS.includes(key) || (needsFirmware && key === 'speakerInfo');
+  const facts = [...wraps.overview.children].filter((el) => inAbout(el.dataset.ui2Sec));
   if (facts.length) {
     const about = document.createElement('section');
     about.className = 'sps-about';
@@ -534,6 +545,28 @@ export function arrangeSpeakerSections(ctx = {}) {
     about.innerHTML = `<h3 class="sps-about-title" id="ui2SpkAboutTitle">${escapeHtml(t('ui2.speakers.speaker.aboutHeading'))}</h3>`;
     wraps.overview.insertBefore(about, facts[0]);
     for (const el of facts) about.appendChild(el);
+  }
+  // Overview: the technical facts, closed until asked for. The summary names
+  // what is inside, so nobody has to open it to find out.
+  const tech = [...wraps.overview.children].filter((el) => TECH_SECTIONS.includes(el.dataset.ui2Sec));
+  if (tech.length) {
+    const fold = document.createElement('details');
+    fold.className = 'sps-tech';
+    fold.id = 'ui2SpkTech';
+    fold.open = techOpen;
+    const inside = ['settingsView.firmwareLabel', 'ui2.speakers.tab.network', 'settingsView.sourcesHeading'].map((k) => t(k)).join(' · ');
+    fold.innerHTML = `<summary><span class="sps-tech-title">${escapeHtml(t('ui2.speakers.speaker.techHeading'))}</span>`
+      + ` <span class="sps-tech-inside">${escapeHtml(inside)}</span></summary>`
+      + '<div class="sps-tech-body"></div>';
+    fold.addEventListener('toggle', () => { if (fold.isConnected) techOpen = fold.open; });
+    const inner = fold.querySelector('.sps-tech-body');
+    for (const el of tech) inner.appendChild(el);
+    // The USB stick row joins them while there is nothing to do about it
+    // (views/settings/status.js fills the slot).
+    const stick = document.createElement('div');
+    stick.id = 'ui2StickSlot';
+    (inner.querySelector('[data-ui2-sec="speakerInfo"]') || inner.firstElementChild).appendChild(stick);
+    wraps.overview.appendChild(fold);
   }
   // The accordion groups are empty now; the tabs replace them.
   body.querySelectorAll('details.settings-group').forEach((d) => d.remove());

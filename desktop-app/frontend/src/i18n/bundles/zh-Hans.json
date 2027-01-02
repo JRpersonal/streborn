@@ -2925,6 +2925,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "预设键 1 到 6 也可以直接在上方的预设键编辑器中设置 Webhook。",
   "ui2.speakers.speaker.keyMapToEditorBtn": "在预设键编辑器中打开",
   "ui2.speakers.speaker.aboutHeading": "关于这台音箱",
+  "ui2.speakers.speaker.techHeading": "技术信息",
   "ui2.speakers.speaker.otherHalf": "打开另一半：{{name}}",
   "ui2.speakers.groups.nowTitle": "正在一起播放",
   "ui2.speakers.groups.pairsTitle": "立体声配对",

@@ -2925,6 +2925,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "Las teclas 1 a 6 también reciben su webhook directamente en el editor de teclas de arriba.",
   "ui2.speakers.speaker.keyMapToEditorBtn": "Abrir en el editor de teclas",
   "ui2.speakers.speaker.aboutHeading": "Acerca de este altavoz",
+  "ui2.speakers.speaker.techHeading": "Detalles técnicos",
   "ui2.speakers.speaker.otherHalf": "Abrir la otra mitad: {{name}}",
   "ui2.speakers.groups.nowTitle": "Sonando juntos ahora",
   "ui2.speakers.groups.pairsTitle": "Pares estéreo",

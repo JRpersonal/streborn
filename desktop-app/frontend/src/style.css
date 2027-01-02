@@ -3136,11 +3136,11 @@ img.logo-fit {
 .combobox input:focus { outline: none; border-color: var(--brand); }
 .combo-toggle {
   position: absolute;
-  right: 4px;
+  right: 3px;
   top: 50%;
   transform: translateY(-50%);
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   background: transparent;
   color: var(--c-muted);
   border: none;
