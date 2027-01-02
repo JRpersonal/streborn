@@ -31,6 +31,7 @@ import { CHIP_LABEL_KEYS, chipHTML, pillLabel, pillTitle, statusPillHTML, update
 import { discoveryPhase, noSpeakersState } from './state.js';
 import { pausedNow, rowTransport, rowTransportLabel } from './sessionplay.js';
 import { joinReview } from './playclaim.js';
+import { isUpdateRunning } from '../updaterunning.js';
 import { lockHTML, lockModel, lockNoteHTML, lockNoteModel } from './grouplock.js';
 import { labelVia } from '../boxes.js';
 import { playingMarkSVG, SPEAKER_ICONS_MIN_PX, speakerIconHTML, speakerIconsWidth } from '../speakericon.js';
@@ -357,7 +358,11 @@ export function sidebarModel(boxes, ctx = {}) {
   const groupSize = grouped ? pinned.reduce((n, r) => n + ((r.hosts || []).length || 1), 0) : 0;
   const masterZone = (master && master.deviceID && zl[master.deviceID]) || null;
   // The group's lock (grouplock.js), null where the plain mark stands.
-  const lock = lockModel({ grouped, groupSize, master, entry: masterZone, busy: ctx.lockBusy });
+  const lock = lockModel({
+    grouped, groupSize, master, entry: masterZone, busy: ctx.lockBusy,
+    update: !!master && !isUpdateRunning(master.host) && typeof ctx.needsUpdate === 'function' && !!ctx.needsUpdate(master),
+  });
+  if (lock && lock.needsUpdate) lock.main = labelVia(ctx.label, master);
   return {
     pinned,
     // In the list's own order, never re-sorted: rows do not jump under the
@@ -762,8 +767,9 @@ export function sidebarHTML(model, opts = {}) {
     // inside the frame as a quiet last line, not as a pill over it (Jens,
     // 2026-11-29).
     const count = m.grouped && m.groupSize > 1 ? ` (${m.groupSize})` : '';
-    // Where the main speaker can change it, the line is a button with a lock
-    // and stands there for every group, inside the frame (grouplock.js).
+    // Where the main speaker can change it, or could after an update, the line
+    // is a button with a lock and stands there for every group, inside the
+    // frame (grouplock.js).
     const mark = m.grouped && m.groupFixed && !m.lock
       ? `<li class="ui2-spk-fixed">${LOCK_ICON} ${escapeHtml(t('ui2.speakers.groups.pillFixed'))}</li>`
       : '';
@@ -778,7 +784,7 @@ export function sidebarHTML(model, opts = {}) {
     const groupPlays = m.grouped && m.pinned.some(rowPlays);
     pinned = `<div class="ui2-spk-pinned${m.grouped ? ' is-group' : ''}${m.grouped && m.groupFixed ? ' is-fixed' : ''}${m.lock ? ' has-lock' : ''}${ownGroup ? ' has-current' : ''}${groupPlays ? ' is-playing' : ''}" role="group" aria-labelledby="ui2SpkNowHead">`
       + `<div class="ui2-spk-subhead" id="ui2SpkNowHead">${escapeHtml(t(m.headingKey || 'ui2.side.controlling') + count)}</div>`
-      + `<ul class="ui2-spk-list">${m.pinned.map((r) => rowHTML(r, tabHost)).join('')}${mark}${lockHTML(m.lock)}</ul>`
+      + `<ul class="ui2-spk-list">${m.pinned.map((r) => rowHTML(r, tabHost)).join('')}${mark}${lockHTML(m.lock, { main: m.lock && m.lock.main, open: !!m.lockNote })}</ul>`
       + lockNoteHTML(m.lockNote)
       + (m.pairAlone ? `<p class="ui2-spk-note">${escapeHtml(t('ui2.side.pairAlone'))}</p>` : '')
       + (m.consoleHint ? `<p class="ui2-spk-note">${escapeHtml(t('group.consoleHint'))}</p>` : '')

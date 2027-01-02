@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  changedText, createGroupLock, failText, LOCK_NOTE_MS, LOCK_REPRESS_MS, lockHTML, lockModel, lockNoteHTML, lockNoteModel, nameList,
+  beforeToggle, changedText, createGroupLock, failText, LOCK_NOTE_MS, LOCK_REPRESS_MS, lockHTML, lockModel, lockNoteHTML, lockNoteModel, nameList,
 } from './grouplock.js';
 import { sidebarHTML, sidebarModel, sidebarSignature } from './speakers.js';
 import { applyOptimisticZone, fetchZoneLive, fixedGroupRoles, holdPermanent, isFixedGroup, resetZoneLivePoll } from '../groups.js';
 import { LOCK_ICON, LOCK_OPEN_ICON } from '../glyphs.js';
 import { state } from '../state.js';
+import { clearUpdateRunning, setUpdateRunning } from '../updaterunning.js';
 import { setLocale, t } from '../i18n/index.js';
 
 setLocale('en');
@@ -73,6 +74,69 @@ describe('the lock in the sidebar', () => {
   });
 });
 
+describe('the lock of a main speaker on older STR software', () => {
+  const old = (own = {}, { version = 'v1.27.0', needsUpdate = () => true, ...ctx } = {}, more = {}) => {
+    const m = { ...M, version, ...more };
+    return sidebarModel([m, A, B], {
+      currentBox: A, needsUpdate, zoneLive: { [M.deviceID]: zone({ permanentToggle: undefined, ...own }), [A.deviceID]: zone(), [B.deviceID]: {} }, ...ctx,
+    });
+  };
+  afterEach(() => clearUpdateRunning());
+
+  it('looks the same and says what it needs, fixed or not', () => {
+    const shut = sidebarHTML(old({ permanent: true }));
+    expect(shut).toContain(`${LOCK_ICON}<span>${t('ui2.speakers.groups.pillFixed')}</span>`);
+    expect(shut).toContain(`title="${t('ui2.side.lock.oldFixed', { name: 'Living Room' })}"`);
+    expect(shut).toContain('data-needs-update aria-expanded="false"');
+    expect(shut).not.toContain('aria-pressed');
+    expect(shut).not.toContain('ui2-spk-fixed');
+    const open = sidebarHTML(old());
+    expect(open).toContain(`${LOCK_OPEN_ICON}<span>${t('ui2.side.lock.group')}</span>`);
+    expect(open).toContain(`aria-label="${t('ui2.side.lock.oldGroup', { name: 'Living Room' })}"`);
+  });
+
+  it('is the plain mark whenever the software is not known to be too old', () => {
+    const plain = [
+      old({ permanent: true }, { version: '' }),
+      old({ permanent: true }, { version: 'v1.28.0' }),
+      old({ permanent: true }, { version: 'v1.27.0-40-gabc1234' }),
+      old({ permanent: true }, { version: 'v1.0.0' }),
+      // Current, updated elsewhere, or still finishing its update.
+      old({ permanent: true }, { needsUpdate: () => false }),
+      old({ permanent: true }, { needsUpdate: null }),
+      old({ permanent: true }, {}, { offline: true }),
+      old({}, { zoneLive: { [M.deviceID]: null, [A.deviceID]: zone({ permanentToggle: undefined }) } }),
+    ];
+    for (const m of plain) expect(m.lock).toBeNull();
+    for (const m of plain.slice(0, 6)) expect(sidebarHTML(m)).toContain('ui2-spk-fixed');
+    setUpdateRunning(M.host, true);
+    expect(old({ permanent: true }).lock).toBeNull();
+    clearUpdateRunning();
+    expect(old({ permanent: true }).lock).not.toBeNull();
+    // A speaker that says it can, can: whatever version the list still shows.
+    expect(old({ permanentToggle: true }).lock.needsUpdate).toBeUndefined();
+  });
+
+  it('reads versions as releases only', () => {
+    for (const v of ['v1.27.0', '1.9.12', 'v0.9.88']) expect(beforeToggle(v), v).toBe(true);
+    for (const v of ['v1.28.0', 'v1.28.1', 'v2.0.0', 'dev', '', undefined, '1.0.0']) expect(beforeToggle(v), String(v)).toBe(false);
+  });
+
+  it('keeps its note only while the speaker still needs the update', () => {
+    const note = { host: M.host, port: M.port, tone: 'update', text: failText('too-old', 'Living Room') };
+    const shown = old({ permanent: true }, { lockNote: note });
+    expect(shown.lockNote).toBe(note);
+    const html = sidebarHTML(shown);
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain(`<button type="button" class="u-btn u-btn--secondary ui2-spk-lockupd" data-host="${M.host}"`);
+    expect(html).toContain(t('ui2.side.lock.toUpdate'));
+    expect(html).not.toContain('ui2-spk-lockundo');
+    expect(model({ permanent: true }, { lockNote: note }).lockNote).toBeNull();
+    expect(old({ permanent: true }, { lockNote: note, needsUpdate: () => false }).lockNote).toBeNull();
+    expect(sidebarSignature(shown)).not.toBe(sidebarSignature(old({ permanent: true })));
+  });
+});
+
 describe('the note', () => {
   const lock = { fixed: true, host: M.host };
   const ok = { host: M.host, port: 8888, tone: 'ok', fixed: true, text: 'a <b>' };
@@ -126,6 +190,29 @@ describe('a press', () => {
       memberNames: (b, ms) => (ms || [{ name: 'Kitchen' }]).map((m) => m.name),
       repaint: () => {}, say: (x) => said.push(x), refresh: () => { refreshed += 1; }, lingers: () => lingers,
     });
+  });
+
+  it('explains a lock that waits for an update, sends nothing, and goes with a second press', () => {
+    lock.explain(M.host);
+    const text = failText('too-old', 'Living Room');
+    expect(lock.note()).toMatchObject({ host: M.host, tone: 'update', text });
+    expect(said).toEqual([text]);
+    // The other half of a double click leaves it.
+    at += LOCK_REPRESS_MS - 1;
+    lock.explain(M.host);
+    expect(lock.note()).not.toBeNull();
+    at += LOCK_REPRESS_MS;
+    lock.explain(M.host);
+    expect(lock.note()).toBeNull();
+    at += LOCK_REPRESS_MS;
+    lock.explain(M.host);
+    const [drop, ms] = timers[timers.length - 1];
+    expect(ms).toBe(LOCK_NOTE_MS);
+    drop();
+    expect(lock.note()).toBeNull();
+    expect(sent).toEqual([]);
+    expect(held).toEqual([]);
+    expect(refreshed).toBe(0);
   });
 
   it('shows the new state at once, says what it means, and offers Undo', async () => {
