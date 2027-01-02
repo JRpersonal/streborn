@@ -1160,8 +1160,9 @@ html.inapp #lblTip, html.inapp #donateCard { display:none !important; }
 #lookNote .look-btns .btn { flex:1 1 150px; }
 #appBetaNote .ab-row { display:flex; gap:8px; align-items:flex-start; }
 #appBetaNote .ab-text { flex:1 1 auto; font-size:14px; line-height:1.4; font-weight:600; }
-#appBetaNote .ab-close, #updNote .ab-close { flex:none; min-width:44px; min-height:44px; margin:-10px 0; margin-inline-end:-8px; background:none; border:none; color:var(--muted); font-size:22px; cursor:pointer; }
-#updNote .ab-close { position:relative; z-index:1; margin:0; }
+#appBetaNote .ab-close, #updNote .ab-close { flex:none; min-width:44px; min-height:44px; margin:0; background:none; border:none; color:var(--muted); font-size:22px; cursor:pointer; }
+#appBetaNote .ab-close { margin:-10px 0; margin-inline-end:-8px; }
+#updNote .ab-close { position:relative; z-index:1; }
 .ab-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--accent); margin-inline-start:6px; vertical-align:middle; }
 #tabMore .ab-dot { position:absolute; top:6px; inset-inline-end:calc(50% - 18px); margin:0; }
 #tabMore { position:relative; }
@@ -1491,8 +1492,10 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
         if ((v=get(r.css, p + '-inline'))) put(1, r.at, s, '-webkit-' + p + '-start:' + v + ';-webkit-' + p + '-end:' + v);
       });
       // Chromium before 69 knows the sides of a line only by their old names.
+      // These copies come last, so a later rule of the same weight that sets
+      // "margin:0" would lose: such an element needs a rule of its own.
       if (!sides) ['margin', 'padding', 'border'].forEach(function(p){
-        ['start', 'end'].forEach(function(e){
+        ['start', 'end', 'start-color', 'end-color'].forEach(function(e){
           if ((v=get(r.css, p + '-inline-' + e))) put(1, r.at, s, '-webkit-' + p + '-' + e + ':' + v);
         });
       });

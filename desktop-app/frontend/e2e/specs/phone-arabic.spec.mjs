@@ -106,7 +106,7 @@ for (const layout of ['new', 'classic']) {
 for (const lang of ['ar', 'en']) test.describe(`sliders, ${lang}`, () => {
   test.use({ phoneLang: lang, phoneOverrides: playsFile });
 
-  test('volume follows the slider, the time line runs from left to right', async ({ phone }) => {
+  test('volume follows the slider, the time line runs from left to right', async ({ phone, browserName }) => {
     const { page, handler } = phone;
     await open(page);
     const vol = page.locator('#vol');
@@ -118,7 +118,8 @@ for (const lang of ['ar', 'en']) test.describe(`sliders, ${lang}`, () => {
     await expect.poll(async () => Number(await vol.inputValue())).toBeGreaterThan(50);
     await vol.focus();
     const was = Number(await vol.inputValue());
-    await page.keyboard.press(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
+    // Chromium turns the arrow keys around with the slider, WebKit does not.
+    await page.keyboard.press(lang === 'ar' && browserName !== 'webkit' ? 'ArrowLeft' : 'ArrowRight');
     await expect.poll(async () => Number(await vol.inputValue())).toBe(was + 1);
 
     const bar = page.locator('#trackBar');

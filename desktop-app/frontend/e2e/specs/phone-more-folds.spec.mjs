@@ -22,6 +22,17 @@ const engineGone = (o = {}) => ({ body: {
 } });
 const SPOTIFY_KEY = { body: [{ slot: 1, name: 'My mix', type: 'spotify', uri: 'spotify:playlist:0123456789abcdefghijkl' }] };
 
+// Opening More reads the update card three times: the state, a check, the list
+// of speakers. A test that changes the speaker's answer waits for the last one,
+// or that read takes the new answer and switches the button off before the tap.
+// The button is enabled in the markup, so it says nothing about the reads.
+const cardRead = async (page, open) => {
+  const planned = page.waitForResponse((r) => r.url().endsWith(SU) && r.request().method() === 'POST' && r.request().postDataJSON().action === 'plan');
+  await open();
+  await (await planned).finished();
+  await expect(page.locator('#suMsg')).toHaveText('');
+};
+
 const isOpen = (fold) => fold.evaluate((d) => d.open);
 const openMore = async (page) => {
   await page.locator('#tabMore').click();
@@ -184,7 +195,7 @@ test.describe('the Spotify engine is missing', () => {
       const shot = (n) => (process.env.SHOOT_DIR ? page.screenshot({ path: `${process.env.SHOOT_DIR}/engine-${n}-360.png` }) : null);
       const note = page.locator('#suEngineNote');
       const button = page.locator('#btnSuEngine');
-      await page.locator('#noEngineGo').click();
+      await cardRead(page, () => page.locator('#noEngineGo').click());
       await expect(page.locator('#suFleetList li')).toHaveCount(6);
       await expect(button).toBeVisible();
       answer({ state: 'engine' });
@@ -215,7 +226,8 @@ test.describe('the Spotify engine is missing', () => {
     test.use({ phoneOverrides: { [SU]: engineGone({ latest: 'v1.28.1', available: true, fleet: undefined }) } });
     test('is told with the other lines of that update', async ({ phone }) => {
       const { page, handler } = phone;
-      await openMore(page);
+      await cardRead(page, () => openMore(page));
+      await expect(page.locator('#btnSu')).toHaveText((await page.evaluate(() => window.T.suInstall)).replace('{v}', 'v1.28.1'));
       await expect(page.locator('#btnSu')).toBeEnabled();
       page.on('dialog', (d) => d.accept());
       handler.options.overrides = { ...handler.options.overrides, [SU]: engineGone({ state: 'engine', current: 'v1.28.1', latest: 'v1.28.1', fleet: undefined }) };
