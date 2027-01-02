@@ -44,6 +44,8 @@ func TestInputScreenFor(t *testing.T) {
 		{src: "AUX", clock: true, track: false, song: false, want: onInputClock, wantName: "AUX, track off: the clock"},
 		{src: "AUX", clock: false, track: true, song: false, want: onInputFirmware, wantName: "AUX, clock off, no song: the firmware"},
 		{src: "AUX", clock: false, track: false, song: false, want: onInputFirmware, wantName: "AUX, nothing: the firmware"},
+		{src: "AIRPLAY", clock: false, track: true, song: true, want: onInputTrack, wantName: "AirPlay song without the clock"},
+		{src: "AIRPLAY", clock: true, track: true, song: false, want: onInputClock, wantName: "AirPlay no song: the clock"},
 	}
 	for _, c := range cases {
 		if got := inputScreenFor(c.src, c.clock, c.track, c.song); got != c.want {
