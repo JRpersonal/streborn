@@ -83,7 +83,7 @@ test.describe('UI 2.0 sidebar: a group that plays together', () => {
     await expect(pinned(page).locator('[data-kind="playing"], .u-pill--ok')).toHaveCount(0);
     await expect(pinned(page).locator('.ui2-spk-list')).not.toContainText(PLAYING);
     // Every row still says it to a screen reader.
-    await expect(pick(page, LR)).toHaveAccessibleName(`${LR.friendlyName}, ${PLAYING}`);
+    await expect(pick(page, LR)).toHaveAccessibleName(`${LR.friendlyName}, ${PLAYING}, ${en('ui2.side.mainSpeaker')}`);
     await expect(pick(page, DR)).toHaveAccessibleName(`${DR.friendlyName}, ${PLAYING}`);
     await expect(pick(page, HA)).toHaveAccessibleName(new RegExp(`^${HA.friendlyName}, ${PLAYING}, `));
     // The other chips stay.

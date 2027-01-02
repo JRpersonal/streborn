@@ -125,6 +125,16 @@ describe('fixedGroupRoles', () => {
     expect(fixedGroupRoles(plain, BOXES).size).toBe(0);
     expect(fixedGroupRoles(null, BOXES).size).toBe(0);
   });
+
+  it('marks only the main speaker while guests play on top of the fixed group', () => {
+    const zone = { master: 'F03', permanentWithGuests: true, setAside: { members: [{ deviceID: 'F04', ip: HALL.host }] },
+      members: [DIN, HALL, BED].map((b) => ({ deviceID: b.deviceID, ip: b.host })) };
+    const rows = speakerListModel(BOXES, ctx({ zoneLive: { F03: zone } })).rows;
+    const of = (b) => rows.find((r) => r.host === b.host);
+    expect(of(DIN).pill).toBe('fixedGroup');
+    expect(of(DIN).pillTitle).toBe('Fixed group: the other speakers play along whenever this one plays.');
+    for (const b of [HALL, BED]) expect(of(b).pill).not.toBe('fixedGroup');
+  });
 });
 
 describe('speakerListModel', () => {

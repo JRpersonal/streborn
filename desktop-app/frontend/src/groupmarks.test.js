@@ -42,7 +42,7 @@ describe('the marks of a group', () => {
     const files = readdirSync(new URL('.', import.meta.url), { recursive: true })
       .map((f) => String(f).replace(/\\/g, '/')).filter((f) => f.endsWith('.js') && !f.endsWith('.test.js'));
     expect(files.filter((f) => read(`./${f}`).includes('LOCK_ICON')).sort()).toEqual([
-      'glyphs.js', 'groupmarks.js', 'shell2/speakers.js', 'shell2/speakers/groups.js', 'shell2/speakers/list.js', 'views/multiroom.js']);
+      'glyphs.js', 'groupmarks.js', 'shell2/grouplock.js', 'shell2/speakers.js', 'shell2/speakers/groups.js', 'shell2/speakers/list.js', 'views/multiroom.js']);
     const page = read('../../../internal/webui/assets/index.html');
     expect(page.match(/LOCK_ICON/g)).toHaveLength(2);
     for (const text of [page, ...files.map((f) => read(`./${f}`)), ...readdirSync(new URL('./i18n/bundles', import.meta.url)).map((f) => read(`./i18n/bundles/${f}`))]) {

@@ -42,7 +42,7 @@ export const MODELLED_BINDINGS = [
   'RecentPlayed', 'RefreshKnownBoxes', 'SavedSongs', 'SaveSong', 'SaveCurrentSong', 'DeleteSavedSong', 'ClearSavedSongs', 'ExportSavedSongsFile', 'ResolveOSUpdateHint', 'ResolveStationLogo', 'Resume', 'ResumeUpdates', 'RunSpeakerUpdate',
   'SaveStickerPDF', 'StickerImage',
   'SaveFolderPreset', 'SaveLibraryPreset', 'SaveNativePreset', 'SavePandoraStationPreset', 'SaveQueuePreset', 'SaveSpotifyPreset', 'SaveWebhookConfig', 'SearchLibrary',
-  'SetAppFlag', 'SetAppLocale', 'ShareKey', 'SetDonateCard', 'SetBoxPower', 'SetBoxVolume', 'SetClockBrightness', 'SetClockDisplay', 'SetDisplayClock', 'SetFolderKeysFromTop', 'SetPreset', 'SetStandbyClock',
+  'SetAppFlag', 'SetAppLocale', 'ShareKey', 'SetDonateCard', 'SetBoxPower', 'SetBoxVolume', 'SetClockBrightness', 'SetClockDisplay', 'SetDisplayClock', 'SetFolderKeysFromTop', 'SetGroupPermanent', 'SetPreset', 'SetStandbyClock',
   'SpotifyNowPlaying', 'StartQueue', 'Status', 'Stop', 'StickConfigs', 'StickVersion', 'StoreSpeakerWiFiCopy', 'StreamBitrate', 'StreamTitleInfo',
   'SuggestBoxLanguage', 'SwapPresets', 'TestWebhookAction', 'TrackPosition', 'TryWiFiPassword', 'VerifySpeakerInstall', 'WakeBox',
 ];
@@ -285,6 +285,14 @@ export function installDesktopMock({ scenario, demo }) {
     // call itself, and a moving zone document would race its assertions.
     FormZone: () => ({ ok: true }),
     DissolveZone: () => ({ ok: true }),
+    // The saved record of the group a speaker leads: fixed or for now.
+    SetGroupPermanent: ([h, , permanent]) => {
+      const z = state.zones[h];
+      if (!z || !(z.members || []).length) return { ok: false, code: 'no-group' };
+      const { permanentWithGuests: _guests, ...rest } = z;
+      state.zones[h] = { ...rest, permanent };
+      return { ok: true, permanent, members: clone(z.members.filter((m) => m.ip !== h)) };
+    },
     WakeBox: () => ({}),
     // No favourite removed or starred on a phone (#1389, #1621): the app's
     // own list stays as it is.

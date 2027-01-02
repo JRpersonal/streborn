@@ -49,9 +49,12 @@ export const TRASH_ICON = svg('<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 1
 
 // The marks of a group: the crown is its main speaker, the lock a permanent
 // group. The star is a favourite and the loop is Repeat, nothing else. The
-// lock marks nothing else, no password and no network.
+// lock marks nothing else, no password and no network. Open, it is a group for
+// now that a press makes a permanent one.
 export const CROWN_ICON = svg('<path d="M3.5 7.5l4.3 4.2L12 5l4.2 6.7 4.3-4.2-1.8 11H5.3z"/>', SOLID);
-export const LOCK_ICON = svg('<rect x="5.5" y="11" width="13" height="9" rx="1.5" fill="currentColor"/><path d="M8.2 11V7.6a3.8 3.8 0 0 1 7.6 0V11"/>', LINE);
+const LOCK_BODY = '<rect x="5.5" y="11" width="13" height="9" rx="1.5" fill="currentColor"/>';
+export const LOCK_ICON = svg(`${LOCK_BODY}<path d="M8.2 11V7.6a3.8 3.8 0 0 1 7.6 0V11"/>`, LINE);
+export const LOCK_OPEN_ICON = svg(`${LOCK_BODY}<path d="M8.2 11V7.6a3.8 3.8 0 0 1 7.4-1.2"/>`, LINE);
 
 // The eye shows a typed password, crossed out it hides it again.
 const EYE = '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';

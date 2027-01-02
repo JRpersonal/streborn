@@ -367,7 +367,7 @@ release.
   speaker first, and its settings were one more click away. The area now
   has the row of tabs Music services has (`tabrow.js`, one look and one
   keyboard for both): Speaker settings (its second line names the speaker
-  you control), Groups ("Active: 2", or "Saved: 2" for permanent groups that
+  you control), Groups ("Active: 2", or "Saved: 2" for fixed groups that
   are not formed right now) and Add speaker (the wizard). Speakers opens on
   the first; without a speaker to control (none found yet, only Bose
   originals) it opens the list. The list of every speaker is still there,
@@ -691,15 +691,27 @@ filled with `--u-danger-fill` and labelled in `--u-on-danger`.
 The sidebar speaker list adds no colour token, only one size: `--u-spk-row`
 (one row). A pinned group shows every member, framed in `--u-ok`, or in
 `--u-accent` with the quiet words "Fixed group" (`--u-muted`, the lock beside
-them) when it is a fixed one, and its heading counts the speakers. The main speaker of every fixed group wears the
-Multi-Room page's crown (in `--u-accent`) after its name, also while the group
-is idle and nothing frames it (#2357): a fixed group forms when its main
-speaker plays, so the list says which one that is before anything plays. The
-crown's words ("Main speaker of a fixed group with ...") are its tooltip, shown
-on a tap too, and part of the row's accessible name. The crown is 3 px larger
+them) when it is a fixed one, and its heading counts the speakers. In that frame the
+speaker that leads the group, fixed or not, wears the Multi-Room page's crown
+(in `--u-accent`) after its name ("Main speaker"), as on the phone page. The
+main speaker of a fixed group wears it also while the group is idle and nothing
+frames it (#2357): a fixed group forms when its main speaker plays, so the list
+says which one that is before anything plays. There its words are "Main speaker
+of a fixed group with ...". The words are the crown's tooltip, shown on a tap
+too, and part of the row's accessible name. The crown is 3 px larger
 than the text beside it, in the accent wherever it stands. "Fixed group" is
 never an outlined pill (`.u-pill--plain`): it says what the group is and is no
-button (#2796). The other speakers take all the height the
+button (#2796).
+
+In the sidebar it is one where the main speaker can change it
+(`permanentToggle` in its zone answer): a quiet outlined button with a lock on
+a line of its own inside the frame (`shell2/grouplock.js`), open with "Group" for a group put together for
+now, closed with "Fixed group". A press turns one into the other, shows it at
+once and everywhere, and a note under the group says what that means and offers
+Undo for 12 seconds; a failure takes the lock back and says why. A fixed group
+that plays with guests on top (`permanentWithGuests`) is closed too. An older or
+unreachable main speaker gets the quiet words on the frame's line instead, never
+a button that does nothing. The other speakers take all the height the
 sidebar has left and are its one scroll box.
 An offline speaker is greyed with `--u-muted`, never with opacity, so its
 name keeps 4.5:1.

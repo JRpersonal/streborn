@@ -519,6 +519,68 @@ func (a *App) ForgetPermanentGroup(masterHost string, masterPort int) (map[strin
 	return out, nil
 }
 
+// SetGroupPermanent turns the group that plays on masterHost into a fixed one
+// (permanent true) or back into one for now (false). Only the saved record
+// changes: nothing stops, wakes, or forms again. undo asks the speaker to put
+// back exactly what it had saved before its last change; permanent is then the
+// state from before it.
+//
+// The agent's answer goes back as it is: ok with the new state and the saved
+// followers, or ok:false with a code (no-group, stereo-pair, save-failed). An
+// agent without the endpoint answers the POST with its catch-all page, 200 and
+// HTML, which must not read as done: it comes back as ok:false with the code
+// too-old. An error means that the speaker gave no answer at all.
+func (a *App) SetGroupPermanent(masterHost string, masterPort int, permanent, undo bool) (map[string]any, error) {
+	req := map[string]bool{"permanent": permanent}
+	if undo {
+		req["undo"] = true
+	}
+	body, err := json.Marshal(req)
+	if err != nil {
+		return nil, err
+	}
+	// The budget of a group form, not the shared 6 s: the agent does one group
+	// change at a time, so this one may wait behind a form that runs.
+	resp, err := a.boxDoTimeout(masterHost, masterPort, http.MethodPost, "/api/box/zone/permanent", "application/json", string(body), zoneCallTimeout)
+	if err != nil {
+		a.logger.Warn("zone: changing the fixed group failed", "master", masterHost, "permanent", permanent, "err", err)
+		return nil, err
+	}
+	defer resp.Body.Close()
+	tooOld := func() (map[string]any, error) {
+		a.logger.Warn("zone: the speaker's STR cannot change a fixed group, it needs an update", "master", masterHost,
+			"permanent", permanent, "status", resp.StatusCode, "contentType", resp.Header.Get("Content-Type"))
+		return map[string]any{"ok": false, "code": "too-old"}, nil
+	}
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed {
+		return tooOld()
+	}
+	if resp.StatusCode != http.StatusOK {
+		herr := readHTTPError(resp)
+		a.logger.Warn("zone: changing the fixed group rejected", "master", masterHost, "permanent", permanent, "err", herr)
+		return nil, herr
+	}
+	if !strings.HasPrefix(resp.Header.Get("Content-Type"), "application/json") {
+		return tooOld()
+	}
+	var out map[string]any
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&out); err != nil {
+		a.logger.Warn("zone: unreadable answer about the fixed group", "master", masterHost, "permanent", permanent, "err", err)
+		return nil, fmt.Errorf("the speaker's answer could not be read: %w", err)
+	}
+	// Only an explicit ok counts as done.
+	if ok, _ := out["ok"].(bool); !ok {
+		if out == nil {
+			out = map[string]any{}
+		}
+		out["ok"] = false
+		a.logger.Warn("zone: the speaker did not change the fixed group", "master", masterHost, "permanent", permanent, "code", out["code"], "error", out["error"])
+		return out, nil
+	}
+	a.logger.Info("zone: fixed group changed", "master", masterHost, "permanent", out["permanent"])
+	return out, nil
+}
+
 // relayStereoPairClear relays the pair-record DELETE to the partner's agent
 // when a stereo dissolve response says the agent could not clear it directly.
 func (a *App) relayStereoPairClear(out map[string]any) {

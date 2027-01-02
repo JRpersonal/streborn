@@ -184,6 +184,7 @@ export {
   FormZone,
   DissolveZone,
   ForgetPermanentGroup,
+  SetGroupPermanent,
   DissolveStereoPair,
   SyncSpotifyLogin,
   SyncSpotifyLoginFrom,

@@ -926,6 +926,10 @@ export function SetFolderKeysFromTop(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetFolderKeysFromTop'](arg1, arg2, arg3);
 }
 
+export function SetGroupPermanent(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['SetGroupPermanent'](arg1, arg2, arg3, arg4);
+}
+
 export function SetMaxVolume(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetMaxVolume'](arg1, arg2, arg3);
 }

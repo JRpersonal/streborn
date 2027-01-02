@@ -94,6 +94,37 @@ for (const theme of ['dark', 'light']) {
   }
 }
 
+// The sidebar says who leads: the frame's leader for every group, and the main
+// speaker of a fixed group that is only stored.
+const PLAYS = { livingRoom: 'PLAY_STATE', bedroom: 'PLAY_STATE' };
+const live = (extra) => ({ ...scenario, playing: PLAYS, zones: { ...base.zones, dining: {}, [LR.host]: { ...ZONE, permanentToggle: true, ...extra }, [BR.host]: ZONE } });
+const SIDEBAR = [
+  ['standby', { ...scenario, playing: {}, zones: base.zones }, ROSTER.dining, 'Hauptlautsprecher einer festen Gruppe mit '],
+  ['ordinary', live({ permanent: undefined }), LR, 'Hauptlautsprecher'],
+  ['fixed', live({}), LR, 'Hauptlautsprecher einer festen Gruppe mit '],
+];
+for (const theme of ['dark', 'light']) {
+  for (const [name, sc, lead, words] of SIDEBAR) {
+    test.describe(`sidebar ${name} ${theme}`, () => {
+      test.use({ ui2: true, theme, appLocale: 'de', scenario: sc });
+      test('the crown stands on the main speaker only', async ({ app }) => {
+        const { page } = app;
+        const crown = page.locator('#ui2SpkLists .ui2-spk-main');
+        await expect(crown).toHaveCount(1, { timeout: 15_000 });
+        const label = await crown.getAttribute('aria-label');
+        if (name === 'ordinary') expect(label).toBe(words);
+        else expect(label.startsWith(words)).toBe(true);
+        await expect(crown).toHaveAttribute('title', label);
+        const row = page.locator('#ui2SpkLists .ui2-spk-row', { has: page.locator('.ui2-spk-main') });
+        await expect(row.locator('.ui2-spk-pick')).toHaveAttribute('data-host', lead.host);
+        await expect(page.locator('.ui2-spk-pinned .ui2-spk-main')).toHaveCount(name === 'standby' ? 0 : 1);
+        await noHorizontalOverflow(page);
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/crown-${name}-de-${theme}.png` });
+      });
+    });
+  }
+}
+
 test.describe('a finger', () => {
   test.use({ ui2: true, scenario, hasTouch: true });
 
