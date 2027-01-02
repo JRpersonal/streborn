@@ -30,7 +30,7 @@ problem is in [SECURITY.md](../SECURITY.md).
 ## What STR does not do
 
 These are known limits. If one of them matters to you, give the speakers their
-own network segment.
+own network segment. [VLAN-SETUP.md](VLAN-SETUP.md) shows how, step by step.
 
 - **No login for the speaker's web interface** (`:8888`, on some models
   `:17008`). Any device in the home network can:
