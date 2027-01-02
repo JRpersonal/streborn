@@ -4,7 +4,7 @@
 // The speaker's own store of the key is refused in every such case
 // (holdstore.go): nothing at that point proves a hold. Key syncs and STR's own
 // writes come in the same way, and on the sm2 SoundTouch 10 the key's line in
-// the log follows the store. The refusal leaves the speaker's list as it was.
+// the log follows the store.
 // The keeper leaves a note here instead, and the hold saver swaps the two keys
 // when it has confirmed the hold by all its own checks (confirmAndSave). One
 // press swaps at most once.

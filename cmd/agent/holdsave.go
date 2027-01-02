@@ -229,8 +229,15 @@ type holdSaver struct {
 	// swapHeld swaps a held key with the one its station sits on
 	// (webui.Server.SwapHeldKeys, holdswap.go). nil: such a hold stays refused.
 	swapHeld swapHeldFunc
+	// restoreKey writes a key's own preset back onto the speaker when the
+	// speaker has another station there, and reports whether it did
+	// (heldkeyrestore.go). nil: left to the reconcile.
+	restoreKey func(slot int) bool
 
 	mu sync.Mutex
+	// restoredSlot and restoredAt are the newest such look.
+	restoredSlot int
+	restoredAt   time.Time
 	// tap is the newest selection frame a person caused (tapholdsave.go).
 	tap   tapMark
 	press holdPress

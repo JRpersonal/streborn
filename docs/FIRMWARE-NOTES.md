@@ -1291,6 +1291,12 @@ listed. It is the account copy failing, not the key. The reconcile matches a
 sweep's refusals to its UPnP-form writes by count and only treats the rest as
 a real refusal (`cmd/agent/presetwriteverify.go`, field bundles 2026-10-26).
 
+The same holds for a radio store STR refuses: the speaker's list has the playing
+item on the held key all the same, with the address of the key it was started
+from, and keeps it (Portable: still there 40 s later; SoundTouch 10 alike,
+2027-01-02). STR writes the key's own preset back 5 s after the refusal
+(`cmd/agent/heldkeyrestore.go`), the reconcile does it when that was called off.
+
 The answer goes through the firmware's preset parser (`GetPresetsCB`), so
 it must be ONE `<preset id="N">` element in the dialect of the preset list.
 Anything else fails the gesture: the generic account document produced

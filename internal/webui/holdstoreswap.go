@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/JRpersonal/streborn/internal/presets"
 )
@@ -13,8 +14,7 @@ import (
 // station already sits on another key.
 //
 // The speaker stores such a station itself and asks marge to keep it
-// (cmd/agent/holdstore.go). STR refuses that store, which leaves the speaker's
-// own key list as it was, and swaps the two keys here once the hold is
+// (cmd/agent/holdstore.go). STR refuses that store and swaps the two keys here once the hold is
 // confirmed (cmd/agent/holdswap.go): the same holdSwapKeys a held key uses for
 // STR's own stream.
 
@@ -58,6 +58,29 @@ func (s *Server) SwapHeldKeys(ctx context.Context, slot int, held presets.Preset
 		s.NoteQueueSavedSlot(slot)
 	}
 	return saved, err
+}
+
+// RewriteSpeakerKey writes what STR's store has on key slot onto the speaker
+// again and reports whether it did. Not into a standby: the write would wake
+// the speaker.
+func (s *Server) RewriteSpeakerKey(slot int) bool {
+	if s.presets == nil || s.boxHost == "" {
+		return false
+	}
+	p, ok := s.presets.Get(slot)
+	if !ok {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if src, _, ok := s.boxNowPlaying(ctx); !ok || src == "STANDBY" {
+		return false
+	}
+	if err := s.writeStorePresetToBox(ctx, p); err != nil {
+		s.logger.Warn("box preset sync failed", "slot", slot, "err", err)
+		return false
+	}
+	return true
 }
 
 // samePlayingItem reports whether two items of the speaker's are the same one.

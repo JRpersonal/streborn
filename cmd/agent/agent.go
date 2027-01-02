@@ -1842,6 +1842,9 @@ func (a *agent) buildBoxLink() error {
 	// A held key whose station, played by the speaker itself, sits on another
 	// key swaps with that one (holdswap.go).
 	holdSave.swapHeld = webuiSrv.SwapHeldKeys
+	holdSave.restoreKey = func(slot int) bool {
+		return speakerKeyIsForeign(a.flags.boxHost, slot) && webuiSrv.RewriteSpeakerKey(slot)
+	}
 	holdSave.tapHold = tapHoldWiring{
 		save:    webuiSrv.SaveSnapshot,
 		play:    wsHandler.playTapHoldSlot,

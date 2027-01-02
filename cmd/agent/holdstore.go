@@ -198,6 +198,9 @@ func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logge
 			return errTapHoldRowTwo
 		}
 		name, err := keep(item, at, judged)
+		if hs := heldGestureSaver.Load(); hs != nil && err != nil && !ownKeyStore(item.Slot) {
+			hs.restoreRefusedKey(item)
+		}
 		if hs := heldGestureSaver.Load(); hs != nil && !ownKeyStore(item.Slot) && hs.noteDuplicate(item, err) {
 			return err
 		}
@@ -215,8 +218,9 @@ func newHeldPresetKeeper(store *presets.Store, live heldLive, logger *slog.Logge
 // store), the ad-hoc raw proxy an app play routes through (the origin is
 // inside it), or a plain origin URL. The artwork is unwound the same way.
 //
-// A station already on ANOTHER key is refused here (#836), which is loss-free:
-// the firmware keeps the key as it was. When the store turns out to be a
+// A station already on ANOTHER key is refused here (#836): STR's store keeps
+// the key as it was, and the speaker's own list gets it back shortly after
+// (heldkeyrestore.go). When the store turns out to be a
 // person's hold, the two keys swap right after (holdswap.go).
 //
 // A media-server folder STR plays as a queue is a UPnP push to the speaker,

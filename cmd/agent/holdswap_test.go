@@ -72,7 +72,7 @@ func (r *swapRig) wantKeys(want map[int]string) {
 	}
 }
 
-// wantRefused stores item and expects the loss-free refusal.
+// wantRefused stores item and expects the refusal.
 func (r *swapRig) wantRefused(item marge.HeldItem) {
 	r.t.Helper()
 	if err := r.keep(item); err == nil {

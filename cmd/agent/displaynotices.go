@@ -126,6 +126,8 @@ func noticeHeldStore(item marge.HeldItem, name string, err error) {
 	}
 	var dup *alreadyOnKeyError
 	switch {
+	case err == nil && hs.restoreEcho(item.Slot):
+		// the speaker sends the key STR has put back
 	case err == nil && hs.swapPressIsNewest(item.Slot) && hs.swapAnnounced(item.Slot, name):
 		// the speaker sends STR's own write of the swapped key back
 	case err == nil:
