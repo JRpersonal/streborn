@@ -448,10 +448,21 @@ button.btn:active { background:var(--press); }
    words there and the heading gets the room at the line's ends. */
 @media (max-width:400px) { html.a11y-scale-xl .preset.has-art { flex-direction:column; align-items:flex-start; } }
 @media (max-width:360px) {
-  html.a11y-scale-xl .phead #lblPresets { margin-inline:2px !important; }
-  html.a11y-scale-xl .phtools { right:0; gap:0; }
-  html.a11y-scale-xl :is(.rowsw button, .kabtn) { min-width:36px; }
-  html.a11y-scale-xl .rowsw button .seg { padding:0 6px; }
+  .phead .phtools { gap:0; }
+  .phead .rowsw button .seg { padding:0 5px; }
+}
+/* The switch names the second row in words, so with larger text it is drawn
+   tighter on every common phone width and leaves the heading its whole word. */
+@media (max-width:430px) {
+  html:is(.a11y-scale-l, .a11y-scale-xl) .phead #lblPresets { margin-inline:2px !important; }
+  html:is(.a11y-scale-l, .a11y-scale-xl) .phtools { right:0; gap:0; }
+  html:is(.a11y-scale-l, .a11y-scale-xl) :is(.rowsw button, .kabtn) { min-width:36px; }
+  html:is(.a11y-scale-l, .a11y-scale-xl) .rowsw button .seg { padding:0 3px; }
+}
+@media (max-width:360px) {
+  html.a11y-scale-xl .phead #lblPresets { margin-inline:0 !important; }
+  html.a11y-scale-xl .phead .kabtn { min-width:31px; }
+  html.a11y-scale-xl .phead .kabtn .seg { min-width:28px; padding:0 4px; }
 }
 .preset.empty { color:var(--muted); border-style:dashed; cursor:default; }
 .preset.active { border-color:transparent; box-shadow:0 0 0 2px var(--accent) inset; }
@@ -474,7 +485,7 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
 .preset .kbwhy p { margin:0; }
 .preset .kbwhy p + p { margin-top:4px; }
 /* The second row of keys (#1110): a hardware key pressed twice quickly plays
-   slot 6+n. One compact "1-6 | 11-66" switch picks which six the grid shows; the
+   slot 6+n. One compact "1-6 | Press 2×" switch picks which six the grid shows; the
    grid itself stays 2x3. The switch shares the heading line, so the keys keep
    the place #1371 gave them above the fold. Each segment is a 44x40 target;
    only the 26px pill inside is drawn. The label keeps its own block layout and
@@ -486,9 +497,10 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
    laid over the label's line, so they add no height: the label keeps its own
    block layout and margins, and its padding keeps its text clear of the
    tools. The padding is the tools' measured width (--phtools, set by
-   paintPresetTools). */
+   paintPresetTools). One word that does not fit ends in dots, it never breaks
+   in the middle and pushes the keys down. */
 .phead { position:relative; }
-.phead.tools #lblPresets { padding-right:var(--phtools, 120px); overflow-wrap:anywhere; }
+.phead.tools #lblPresets { padding-right:var(--phtools, 120px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* The Raspberry Pi speaker (piSpeaker "true" on /api/agent/version) has no
    hardware keys and keeps no saved songs, so the phone remote shows no keys
    and no saved-songs controls: the heading, the grid, the row-2 hint, the
@@ -1754,7 +1766,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 </div>
 
 <!-- The heading line of the keys. On an agent that knows the second row of
-     keys (a hardware key pressed twice, #1110) the 1-6/11-66 switch sits on this
+     keys (a hardware key pressed twice, #1110) the "1-6 | Press 2×" switch sits on this
      same line, so the keys stay where #1371 put them; on any other agent the
      wrapper adds nothing and the heading is exactly what it was. -->
 <div class="phead" id="presetHead">
@@ -2708,31 +2720,32 @@ var I18NSS = {
 };
 // Where a key's music comes from (#2796): the word beside its number for radio
 // and for the music library (the desktop app's words), and the switch in the
-// keys' menu. viaService is the last line of Now playing, under the playlist.
+// keys' menu. rowTwiceTab names the second row on its switch: never a range of
+// its keys, which was read as 66 stations. viaService is the last line of Now playing, under the playlist.
 // One locale per line; pickDict merges it like the others and
 // every locale carries every key.
 var I18NKS = {
-  en:{srcRadio:"Radio",srcLib:"Library",keySrcShow:"Show source on keys",viaService:"via {{service}}"},
-  de:{srcRadio:"Radio",srcLib:"Mediathek",keySrcShow:"Quelle auf den Tasten anzeigen",viaService:"über {{service}}"},
-  nl:{srcRadio:"Radio",srcLib:"Bibliotheek",keySrcShow:"Bron op de toetsen tonen",viaService:"via {{service}}"},
-  fr:{srcRadio:"Radio",srcLib:"Bibliothèque",keySrcShow:"Afficher la source sur les touches",viaService:"via {{service}}"},
-  es:{srcRadio:"Radio",srcLib:"Biblioteca",keySrcShow:"Mostrar la fuente en las teclas",viaService:"a través de {{service}}"},
-  cs:{srcRadio:"Rádio",srcLib:"Knihovna",keySrcShow:"Zobrazovat zdroj u předvoleb",viaService:"přes {{service}}"},
-  pl:{srcRadio:"Radio",srcLib:"Biblioteka",keySrcShow:"Pokazuj źródło na przyciskach",viaService:"przez {{service}}"},
-  tr:{srcRadio:"Radyo",srcLib:"Kitaplık",keySrcShow:"Kaynağı tuşlarda göster",viaService:"{{service}} üzerinden"},
-  ar:{srcRadio:"راديو",srcLib:"المكتبة",keySrcShow:"إظهار المصدر على الأزرار",viaService:"عبر {{service}}"},
-  ja:{srcRadio:"ラジオ",srcLib:"ライブラリ",keySrcShow:"キーにソースを表示",viaService:"{{service}} で再生"},
-  lt:{srcRadio:"Radijas",srcLib:"Biblioteka",keySrcShow:"Rodyti šaltinį ant mygtukų",viaService:"per „{{service}}“"},
-  lv:{srcRadio:"Radio",srcLib:"Bibliotēka",keySrcShow:"Rādīt avotu uz pogām",viaService:"no {{service}}"},
-  uk:{srcRadio:"Радіо",srcLib:"Бібліотека",keySrcShow:"Показувати джерело на кнопках",viaService:"через {{service}}"},
-  zh:{srcRadio:"电台",srcLib:"媒体库",keySrcShow:"在预设键上显示来源",viaService:"来自 {{service}}"},
-  pt:{srcRadio:"Rádio",srcLib:"Biblioteca",keySrcShow:"Mostrar a fonte nos botões",viaService:"via {{service}}"},
-  sv:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Visa källan på knapparna",viaService:"via {{service}}"},
-  da:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Vis kilden på knapperne",viaService:"via {{service}}"},
-  nb:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Vis kilden på knappene",viaService:"via {{service}}"},
-  fi:{srcRadio:"Radio",srcLib:"Kirjasto",keySrcShow:"Näytä lähde painikkeissa",viaService:"palvelusta {{service}}"},
-  it:{srcRadio:"Radio",srcLib:"Libreria",keySrcShow:"Mostra la sorgente sui tasti",viaService:"tramite {{service}}"},
-  'zh-Hant':{srcRadio:"電台",srcLib:"音樂庫",keySrcShow:"在預設鍵上顯示來源",viaService:"來自 {{service}}"},
+  en:{rowTwiceTab:"Press 2×",srcRadio:"Radio",srcLib:"Library",keySrcShow:"Show source on keys",viaService:"via {{service}}"},
+  de:{rowTwiceTab:"2× drücken",srcRadio:"Radio",srcLib:"Mediathek",keySrcShow:"Quelle auf den Tasten anzeigen",viaService:"über {{service}}"},
+  nl:{rowTwiceTab:"2× drukken",srcRadio:"Radio",srcLib:"Bibliotheek",keySrcShow:"Bron op de toetsen tonen",viaService:"via {{service}}"},
+  fr:{rowTwiceTab:"Appuyer 2×",srcRadio:"Radio",srcLib:"Bibliothèque",keySrcShow:"Afficher la source sur les touches",viaService:"via {{service}}"},
+  es:{rowTwiceTab:"Presiona 2×",srcRadio:"Radio",srcLib:"Biblioteca",keySrcShow:"Mostrar la fuente en las teclas",viaService:"a través de {{service}}"},
+  cs:{rowTwiceTab:"2× stisk",srcRadio:"Rádio",srcLib:"Knihovna",keySrcShow:"Zobrazovat zdroj u předvoleb",viaService:"přes {{service}}"},
+  pl:{rowTwiceTab:"Naciśnij 2×",srcRadio:"Radio",srcLib:"Biblioteka",keySrcShow:"Pokazuj źródło na przyciskach",viaService:"przez {{service}}"},
+  tr:{rowTwiceTab:"2× bas",srcRadio:"Radyo",srcLib:"Kitaplık",keySrcShow:"Kaynağı tuşlarda göster",viaService:"{{service}} üzerinden"},
+  ar:{rowTwiceTab:"اضغط مرتين",srcRadio:"راديو",srcLib:"المكتبة",keySrcShow:"إظهار المصدر على الأزرار",viaService:"عبر {{service}}"},
+  ja:{rowTwiceTab:"2回押し",srcRadio:"ラジオ",srcLib:"ライブラリ",keySrcShow:"キーにソースを表示",viaService:"{{service}} で再生"},
+  lt:{rowTwiceTab:"Spausk 2×",srcRadio:"Radijas",srcLib:"Biblioteka",keySrcShow:"Rodyti šaltinį ant mygtukų",viaService:"per „{{service}}“"},
+  lv:{rowTwiceTab:"Nospied 2×",srcRadio:"Radio",srcLib:"Bibliotēka",keySrcShow:"Rādīt avotu uz pogām",viaService:"no {{service}}"},
+  uk:{rowTwiceTab:"Натисни 2×",srcRadio:"Радіо",srcLib:"Бібліотека",keySrcShow:"Показувати джерело на кнопках",viaService:"через {{service}}"},
+  zh:{rowTwiceTab:"按两次",srcRadio:"电台",srcLib:"媒体库",keySrcShow:"在预设键上显示来源",viaService:"来自 {{service}}"},
+  pt:{rowTwiceTab:"Aperte 2×",srcRadio:"Rádio",srcLib:"Biblioteca",keySrcShow:"Mostrar a fonte nos botões",viaService:"via {{service}}"},
+  sv:{rowTwiceTab:"Tryck 2×",srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Visa källan på knapparna",viaService:"via {{service}}"},
+  da:{rowTwiceTab:"Tryk 2×",srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Vis kilden på knapperne",viaService:"via {{service}}"},
+  nb:{rowTwiceTab:"Trykk 2×",srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Vis kilden på knappene",viaService:"via {{service}}"},
+  fi:{rowTwiceTab:"Paina 2×",srcRadio:"Radio",srcLib:"Kirjasto",keySrcShow:"Näytä lähde painikkeissa",viaService:"palvelusta {{service}}"},
+  it:{rowTwiceTab:"Premi 2×",srcRadio:"Radio",srcLib:"Libreria",keySrcShow:"Mostra la sorgente sui tasti",viaService:"tramite {{service}}"},
+  'zh-Hant':{rowTwiceTab:"按兩下",srcRadio:"電台",srcLib:"音樂庫",keySrcShow:"在預設鍵上顯示來源",viaService:"來自 {{service}}"},
 };
 // The lock on a playing group (/api/box/zone/permanent), one locale per line;
 // pickDict merges it like the others and every locale carries every key. But for
@@ -5327,14 +5340,15 @@ function buildRowSwitch(host, opts) {
     b.type = 'button';
     b.dataset.row = String(row);
     b.setAttribute('aria-pressed', String(opts.row === row));
-    // The name is the visible "11-66" followed by words in a visually hidden
+    // The name is the visible "Press 2×" followed by words in a visually hidden
     // span, so what a screen reader says starts with what is on screen.
     var seg = document.createElement('span');
     seg.className = 'seg';
-    seg.textContent = row === 2 ? '11-66' : '1-6';
+    seg.textContent = row === 2 ? T.rowTwiceTab : '1-6';
     b.appendChild(seg);
     var dot = opts.dot ? opts.dot(row) : '';
-    var name = ' ' + (row === 2 ? T.rowTwice : T.rowOnce);
+    // The second row's keys by name too, the same numbers in every language.
+    var name = ' ' + (row === 2 ? T.rowTwice + ': 11, 22 … 66' : T.rowOnce);
     if (dot) {
       var d = document.createElement('span');
       d.className = 'rdot' + (dot === 'new' ? ' new' : '');
@@ -12298,7 +12312,7 @@ function alarmEditorHtml(a) {
       escapeHtml(names[d]) + '</button>';
   }).join('');
   // The six keys of one row; on an agent with the second row of keys (#1110)
-  // the 1-6/11-66 switch picks which, starting on the row the alarm's key is on.
+  // the "1-6 | Press 2×" switch picks which, starting on the row the alarm's key is on.
   if (alarmPickFor !== a) { alarmPickFor = a; alarmPickRow = presetRowsOK ? slotRow(a.slot) : 1; }
   if (!presetRowsOK) alarmPickRow = 1;
   var slots = '';

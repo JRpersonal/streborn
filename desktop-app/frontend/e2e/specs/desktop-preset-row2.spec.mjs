@@ -3,7 +3,7 @@
 // calls it "Key 11" to "Key 66" (#3042).
 //
 // Covered in the classic layout (the UI 2.0 preview wraps the same grid):
-// the 1-6 | 11-66 tabs and their keyboard model, the explainer of an empty
+// the 1-6 | Press 2× tabs and their keyboard model, the explainer of an empty
 // second row and its way to the station search, the "New" marker, putting a
 // station on "Key 22" from the search, the lit key and the now-playing
 // line while a row-2 key plays, copying both rows to another speaker (and row
@@ -27,7 +27,7 @@ const twiceTab = (page) => page.locator('#presetRowTab2');
 const names = (page) => page.locator('#presets .preset .name');
 
 test.describe('a speaker with the second row of keys', () => {
-  test('1-6 | 11-66 are tabs named with the speaker, and the keyboard moves between them', async ({ app }) => {
+  test('1-6 | Press 2× are tabs named with the speaker, and the keyboard moves between them', async ({ app }) => {
     const { page } = app;
     const list = page.getByRole('tablist', { name: en('preset.row2.tablistName', { speaker: SPEAKER }) });
     await expect(list).toBeVisible();
@@ -66,7 +66,7 @@ test.describe('a speaker with the second row of keys', () => {
     await expect(names(page)).toHaveText(PRESETS.map((p) => p.name));
   });
 
-  test('a row-2 key plays slot 6+n, lights in the 11-66 tab, and the line names it', async ({ app, mock }) => {
+  test('a row-2 key plays slot 6+n, lights in the Press 2× tab, and the line names it', async ({ app, mock }) => {
     const { page } = app;
     await twiceTab(page).click();
     await expect(page.locator('#presets')).toContainText(PRESETS_ROW2[0].name);
@@ -77,7 +77,7 @@ test.describe('a speaker with the second row of keys', () => {
     await expect(page.locator('#presets .preset.playing')).toHaveCount(1);
     await expect(page.locator('#presets .preset.playing')).toContainText(PRESETS_ROW2[0].name);
     await expect(page.locator('#statusMain .now-key')).toHaveText(en('preset.key', { n: 11 }));
-    // Back on 1-6, the 11-66 tab carries the playing marker, in words too.
+    // Back on 1-6, the Press 2× tab carries the playing marker, in words too.
     await onceTab(page).click();
     await expect(page.locator('#presets .preset.playing')).toHaveCount(0);
     await expect(page.locator('#statusMain .now-key')).toHaveText(en('preset.key', { n: 11 }));
@@ -118,7 +118,7 @@ test.describe('a speaker with the second row of keys', () => {
     expect(call.args[2]).toBe(8);
     await expect(page.locator('#pickModal')).toBeHidden();
     await expect(page.locator('#toast')).toContainText(en('preset.savedToKey', { n: '22', name: call.args[3] }));
-    // The grid follows, on the 11-66 tab, with the count up by one.
+    // The grid follows, on the Press 2× tab, with the count up by one.
     await twiceTab(page).click();
     await expect(page.locator('#presets .preset').nth(1)).toContainText(call.args[3]);
     await expect(twiceTab(page).locator('.prt-count')).toHaveText('3');
@@ -205,7 +205,7 @@ test.describe('a second row in use', () => {
 test.describe('an empty second row', () => {
   test.use({ scenario: { presets: { livingRoom: PRESETS } } });
 
-  test('the 11-66 tab is marked New until opened, explains itself and leads to the search', async ({ app }) => {
+  test('the Press 2× tab is marked New until opened, explains itself and leads to the search', async ({ app }) => {
     const { page } = app;
     await expect(twiceTab(page).locator('.prt-new')).toHaveText(en('preset.row2.new'));
     await expect(twiceTab(page).locator('.prt-count')).toHaveCount(0);

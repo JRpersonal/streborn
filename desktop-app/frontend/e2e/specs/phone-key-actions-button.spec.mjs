@@ -70,7 +70,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [390, 844, true], [32
       ...(mobile ? {} : { userAgent: CHROME }),
     });
 
-    test('keys 1-6 and 11-66: no number runs into the three dots, the editor and the clear question fit their key', async ({ phone }) => {
+    test('both rows of keys: no number runs into the three dots, the editor and the clear question fit their key', async ({ phone }) => {
       const { page } = phone;
       for (const [row, first] of [[1, 1], [2, 7]]) {
         await page.locator(`#presetRowSw button[data-row="${row}"]`).click();

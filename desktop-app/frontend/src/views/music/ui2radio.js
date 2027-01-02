@@ -154,7 +154,7 @@ export function ensureUi2Radio() {
   fillUi2RadioState();
 
   // One line over the keys: the heading, on a two-row speaker its
-  // 1-6 | 11-66 tabs, and the "More key actions" menu at its end, so the keys take
+  // 1-6 | Press 2× tabs, and the "More key actions" menu at its end, so the keys take
   // two rows of tiles and one line. The menu is the classic row's own, moved
   // here with Transfer added as its first entry, before Print stickers
   // (placeRadioKeyActions); the rest of that row stays hidden (ui2radio.css),
@@ -167,7 +167,7 @@ export function ensureUi2Radio() {
   const keys = document.createElement('div');
   keys.className = 'ui2-keys-head';
   keys.innerHTML = ui2KeysHeadHTML();
-  // A speaker with the second row of keys (#1110) shows its 1-6 | 11-66 tabs
+  // A speaker with the second row of keys (#1110) shows its 1-6 | Press 2× tabs
   // in this same line, after the heading, so the second row costs no height;
   // the empty-row explainer stays between the line and the keys.
   const rowTabs = $('presetRowTabs');
@@ -264,13 +264,13 @@ export function syncUi2Keys() {
   // marks the speaker you control, and the name a second time over the keys
   // only made the page busier (discussion #2272). Every key still names the
   // speaker for a screen reader (the labels below), and so do the
-  // 1-6 | 11-66 tabs.
+  // 1-6 | Press 2× tabs.
   const title = $('ui2KeysTitle');
   if (title) title.textContent = speaker ? t('ui2.radio.keysTitle') : '';
   const grid = $('presets');
   if (!grid) return;
   // The heading names the keys; on a two-row speaker the grid is the panel of
-  // the 1-6 | 11-66 tabs instead (presettiles.js).
+  // the 1-6 | Press 2× tabs instead (presettiles.js).
   if (grid.getAttribute('role') !== 'tabpanel') {
     grid.setAttribute('role', 'group');
     grid.setAttribute('aria-labelledby', 'ui2KeysTitle');

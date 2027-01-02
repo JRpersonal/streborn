@@ -1,6 +1,6 @@
 // phone-preset-row2: the second row of keys on the phone remote (#1110). A
 // hardware key pressed twice quickly plays slot 6+n; the page shows those six
-// behind a "1-6 | 11-66" switch on the heading line of the keys, only when the
+// behind a "1-6 | Press 2×" switch on the heading line of the keys, only when the
 // agent says presetRows "2". Covers the switch, the explainer of an empty
 // row 2 and its "New" marker, a row-2 play, a Find save and an alarm on a
 // row-2 key, the move offer across rows, the playing dot, the layout at phone
@@ -244,7 +244,7 @@ test.describe('alarm', () => {
 test.describe('playing on row 2', () => {
   test.use({ phoneRow2: true, phonePlaying: { name: 'Jazz Lounge', loc: ROW2_LOC, key: '' } });
 
-  test('row 1 shows a playing dot on 11-66 and lights no row-1 tile', async ({ phone }) => {
+  test('row 1 shows a playing dot on Press 2× and lights no row-1 tile', async ({ phone }) => {
     const { page } = phone;
     await bootDone(page);
     await expect(seg(page, 2).locator('.rdot:not(.new)')).toHaveCount(1);

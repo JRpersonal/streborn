@@ -995,7 +995,7 @@ the panel goes back to BoseApp.
 | Key + check | a held key stored what plays (`cmd/agent/holdsave.go` for STR's own stream, `holdstore.go` for the speaker's own store gesture) | `SAVED N`, the item's name | 2.5 s |
 | Key + check | the app or the phone page put something new on a key (per-slot PUT, queue save, native save, preset move) | `SAVED N`, `From STR app` | 2 s |
 | Key + equals | a save was refused because the item is on another key (#836) | `ON KEY M`, `Already saved` | 3 s |
-| Key n, any of the above | the same about a second-row slot, key n pressed twice: named 11 to 66, the symbol shows the key to press | `KEY 11`, `SAVED 11`, `ON 22`, `22 now empty`; while it starts `11: station name` | as above |
+| Key n, any of the above | the same about a second-row slot, key n pressed twice: named 11, 22 … 66, the symbol shows the key to press | `KEY 11`, `SAVED 11`, `ON 22`, `22 now empty`; while it starts `11: station name` | as above |
 | Key + X | a held key could not be saved (STR has no preset form for what plays) | `NOT SAVED`, `Source not supported` | 3 s |
 | Dotted key | a physical press on a key with nothing in STR's store or the box's own list, and no activation after it | `KEY N`, `Empty. Set in STR app` | 2.5 s |
 | Key grid + arrow | the first reconcile pass after a box boot wrote keys back the box had lost | `N KEYS`, `Restored after reboot` | 2 s, once per boot |

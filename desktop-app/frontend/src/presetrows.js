@@ -106,7 +106,7 @@ export function nowKeyTitle(activeSlot, t) {
     : t('preset.nowKeyTitle', { n });
 }
 
-// rowCountTitle is the tooltip of the count on the "11-66" tab: how many keys
+// rowCountTitle is the tooltip of the count on the "Press 2×" tab: how many keys
 // have something saved for a double press. Two keys, one for a single key
 // and one for the rest (the bundles' .one / .many pattern).
 export function rowCountTitle(count, t) {
@@ -143,7 +143,7 @@ export function copyRowsNote(sourcePresets, targetBox) {
   return boxPresetRows(targetBox) >= 2 ? 'both' : 'row1Only';
 }
 
-// SEEN_KEY remembers that the user opened the "11-66" tab once, so the "New"
+// SEEN_KEY remembers that the user opened the "Press 2×" tab once, so the "New"
 // marker stops showing. Per app, not per speaker.
 const SEEN_KEY = 'str.presetRow2Seen';
 
@@ -184,7 +184,7 @@ export function closeRow2Tip(storage) {
   } catch { /* blocked storage: the tip comes back with the next start */ }
 }
 
-// showNewMarker: the "11-66" tab wears "New" while the speaker supports row 2,
+// showNewMarker: the "Press 2×" tab wears "New" while the speaker supports row 2,
 // nothing is on it yet, and the user has never opened it.
 export function showNewMarker(rows, row2Count, seen) {
   return rows >= 2 && row2Count === 0 && !seen;

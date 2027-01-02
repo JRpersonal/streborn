@@ -144,11 +144,11 @@ test.describe('UI 2.0 player and keys', () => {
     const rate = page.locator('#ui2Player .now-bitrate');
     await expect(rate).toHaveCount(1);
     await expect(rate).toHaveAttribute('title', en('status.bitrateTitle'));
-    // The count on "11-66": two keys hold something there.
+    // The count on "Press 2×": two keys hold something there.
     const count = page.locator('#presetRowTab2 .prt-count');
     await expect(count).toHaveText('2');
     await expect(count).toHaveAttribute('title', en('preset.row2.countTitle.many', { n: 2 }));
-    await expect(page.locator('#presetRowTab2')).toHaveAccessibleName(/^11-66.*double press/);
+    await expect(page.locator('#presetRowTab2')).toHaveAccessibleName(/^Press 2×.*double press/);
     await shot(page, page.locator('#ui2Player'), val, 'ui2-tooltip-volume');
     await shot(page, page.locator('#ui2Player'), key, 'ui2-tooltip-key');
     await shot(page, page.locator('.ui2-keys-head'), count, 'ui2-tooltip-twice-count');
