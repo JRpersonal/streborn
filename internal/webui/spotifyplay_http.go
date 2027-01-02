@@ -259,6 +259,7 @@ func cleanSpotifyAPIName(v string) string {
 // the refusals that need no speaker, the pair refusals, the wake, and the
 // shared start (startSpotifyContextLocked) on the plain Spotify stream.
 func (s *Server) startSpotifyForAPI(ctx context.Context, uri, name, art string, shuffle, repeat bool) *playRefusal {
+	s.notePlayWaiting()
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
 	if s.renderer == nil {

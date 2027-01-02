@@ -176,6 +176,9 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) {
 	if req.Mime != "" {
 		s.warmFileServing(r.Context(), fileRelayOrigin(usbLoopbackURL(req.URL)), req.Mime)
 	}
+	if isHTTPURL(usbLoopbackURL(req.URL)) { // anything else is refused below
+		s.notePlayWaiting()
+	}
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
 	// A file on this speaker's own USB stick is fetched over loopback.

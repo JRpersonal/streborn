@@ -1,6 +1,7 @@
 package webui
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -47,6 +48,10 @@ type announceBox struct {
 	// phoneStartsAt is the PLAY press the phone reacts to, 0 for never;
 	// leavesAt is the press after which somebody switched the speaker away.
 	phoneStartsAt, leavesAt, playKeys int
+	// phoneBuffers is how long the speaker reports BUFFERING_STATE once the
+	// phone starts, before afterBuffer (PLAY_STATE when empty).
+	phoneBuffers time.Duration
+	afterBuffer  string
 
 	// startLag: a pushed stream shows up in now_playing only that many reads
 	// after its Play; until then the speaker still names the finished clip.
@@ -223,6 +228,14 @@ func (b *announceBox) playKey(context.Context) bool {
 		switch b.playKeys {
 		case b.phoneStartsAt:
 			b.np.PlayStatus = "PLAY_STATE"
+			if b.phoneBuffers > 0 {
+				b.np.PlayStatus = "BUFFERING_STATE"
+				time.AfterFunc(b.phoneBuffers, func() {
+					b.mu.Lock()
+					defer b.mu.Unlock()
+					b.np.PlayStatus = cmp.Or(b.afterBuffer, "PLAY_STATE")
+				})
+			}
 		case b.leavesAt:
 			b.np = nowPlayingSnapshot{Source: "AUX", PlayStatus: "PLAY_STATE"}
 		}
@@ -276,6 +289,8 @@ func fastAnnounceTiming() *announceTiming {
 		unknownWait: 50 * time.Millisecond,
 		wakeTimeout: 50 * time.Millisecond,
 		leaveWait:   50 * time.Millisecond,
+		bufferWait:  5 * time.Second,
+		phoneWait:   10 * time.Second,
 		verifyWait:  50 * time.Millisecond,
 	}
 }
@@ -731,6 +746,198 @@ func TestAnnounceAsksThePhoneAgain(t *testing.T) {
 		if got := strings.Count(b.seen(), "playkey"); got != c.want {
 			t.Errorf("%s: %d PLAY presses, want %d (%s)", c.name, got, c.want, b.seen())
 		}
+	}
+}
+
+// A phone whose stream is starting gets no further PLAY press while the speaker
+// buffers (#2389). A start that falls back to a pause, or that never gets past
+// buffering, is asked again.
+func TestAnnounceLeavesAStartingPhoneAlone(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name        string
+		buffers     time.Duration
+		afterBuffer string
+		bufferWait  time.Duration
+		want        int
+	}{
+		{"buffers longer than one look", 250 * time.Millisecond, "", 5 * time.Second, 2},
+		{"falls back to a pause", 100 * time.Millisecond, "PAUSE_STATE", 5 * time.Second, bluetoothPlayPresses},
+		{"never gets past buffering", time.Hour, "", 200 * time.Millisecond, bluetoothPlayPresses},
+	}
+	for _, c := range cases {
+		b := &announceBox{volume: 35, np: nowPlayingSnapshot{Source: bluetoothSource, PlayStatus: "PLAY_STATE"},
+			phoneStartsAt: 2, phoneBuffers: c.buffers, afterBuffer: c.afterBuffer}
+		s := newAnnounceServer(t, b)
+		s.announceTiming.bufferWait = c.bufferWait
+		s.boxSettingsFn = func(context.Context) (boxapi.Settings, error) {
+			return boxapi.Settings{Sources: []boxapi.Source{{Source: bluetoothSource}}}, nil
+		}
+		s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
+		if got := strings.Count(b.seen(), "playkey"); got != c.want {
+			t.Errorf("%s: %d PLAY presses, want %d (%s)", c.name, got, c.want, b.seen())
+		}
+	}
+}
+
+// bufferingPhone is a speaker whose phone starts at the first PLAY press and
+// then buffers for good.
+func bufferingPhone(t *testing.T) (*announceBox, *Server) {
+	t.Helper()
+	b := &announceBox{volume: 35, np: nowPlayingSnapshot{Source: bluetoothSource, PlayStatus: "PLAY_STATE"},
+		phoneStartsAt: 1, phoneBuffers: time.Hour}
+	s := newAnnounceServer(t, b)
+	s.boxSettingsFn = func(context.Context) (boxapi.Settings, error) {
+		return boxapi.Settings{Sources: []boxapi.Source{{Source: bluetoothSource}}}, nil
+	}
+	return b, s
+}
+
+// The wait for a phone ends as soon as somebody asks for something else: a play
+// waits behind the announcement's lock (#2389), a stop must not be undone by
+// the next PLAY press. The plays come in through their real handlers, which
+// have to say so before they wait for that lock.
+func TestAnnouncePhoneWaitGivesWay(t *testing.T) {
+	t.Parallel()
+	cases := map[string]func(*Server){
+		"stop or pause": (*Server).NoteExplicitStop,
+		"preset key":    func(s *Server) { s.NoteKeyPress(3); s.NoteUserPlay() },
+		"station from the app": func(s *Server) {
+			s.handlePlay(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/play",
+				strings.NewReader(`{"url":"http://stream.example/nova.mp3","title":"Nova"}`)))
+		},
+		"spotify over the api": func(s *Server) {
+			s.startSpotifyForAPI(context.Background(), "spotify:album:x", "x", "", false, false)
+		},
+	}
+	for name, ask := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b, s := bufferingPhone(t)
+			s.ownSelectionFn = func(int) bool { return false }
+			s.boxCmdMu.Lock() // as startAnnouncement does
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 0, 0)
+			}()
+			for i := 0; i < 2000 && !strings.Contains(b.seen(), "playkey"); i++ {
+				time.Sleep(time.Millisecond)
+			}
+			asked := make(chan struct{})
+			go func() { defer close(asked); ask(s) }() // its play then runs or is refused, either is fine
+			select {
+			case <-done:
+			case <-time.After(2 * time.Second):
+				t.Error("the announcement still waits for the phone")
+			}
+			if got := strings.Count(b.seen(), "playkey"); got != 1 {
+				t.Errorf("%d PLAY presses, want 1 (%s)", got, b.seen())
+			}
+			s.boxCmdMu.Unlock()
+			<-asked
+			<-done
+		})
+	}
+}
+
+// What somebody asks for while the speaker is switched back to Bluetooth counts
+// like during the wait (#2389): no PLAY press follows it. Without anything, one
+// does, so neither the select nor STR's own stop passes for a person.
+func TestAnnouncePhoneWaitSeesWhatCameDuringTheSelect(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		ask  func(*Server)
+		want int
+	}{
+		{"nothing", func(*Server) {}, 1},
+		{"pause", (*Server).NoteExplicitStop, 0},
+		{"play", (*Server).notePlayWaiting, 0},
+	}
+	for _, c := range cases {
+		b, s := bufferingPhone(t)
+		s.announceTiming.phoneWait = 200 * time.Millisecond
+		s.selectFn = func(ctx context.Context, body string) error {
+			c.ask(s)
+			time.Sleep(20 * time.Millisecond) // past the clock's step on Windows
+			return b.selectItem(ctx, body)
+		}
+		s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 0, 0)
+		if got := strings.Count(b.seen(), "playkey"); got != c.want {
+			t.Errorf("%s: %d PLAY presses, want %d (%s)", c.name, got, c.want, b.seen())
+		}
+	}
+}
+
+// A play that arrives during the clip and is refused once its turn comes is no
+// newer play: the radio comes back.
+func TestAnnounceRefusedPlayDuringTheClipBringsTheRadioBack(t *testing.T) {
+	t.Parallel()
+	gone := httptest.NewServer(http.NotFoundHandler())
+	gone.Close() // a music server that is off
+	cases := map[string]func(*Server) int{
+		"library file, its server is off": func(s *Server) int {
+			w := httptest.NewRecorder()
+			s.handlePlay(w, httptest.NewRequest(http.MethodPost, "/api/play",
+				strings.NewReader(`{"url":"`+gone.URL+`/a.mp3","title":"a","mime":"audio/mpeg"}`)))
+			return w.Code
+		},
+		"spotify without a login": func(s *Server) int {
+			if ref := s.startSpotifyForAPI(context.Background(), "spotify:album:x", "x", "", false, false); ref != nil {
+				return ref.Status
+			}
+			return http.StatusOK
+		},
+	}
+	for name, ask := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			radio := "http://stream.example/nova.mp3"
+			b := &announceBox{volume: 35, np: nowPlayingSnapshot{Source: "UPNP", Location: radio, PlayStatus: "PLAY_STATE"}, clipHangs: true}
+			s := newAnnounceServer(t, b)
+			s.announceTiming.unknownWait = 300 * time.Millisecond
+			s.boxCmdMu.Lock() // as startAnnouncement does
+			code := make(chan int, 1)
+			began := time.Now()
+			go func() {
+				for !strings.Contains(b.seen(), "announce/audio") {
+					time.Sleep(time.Millisecond)
+				}
+				code <- ask(s)
+			}()
+			s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 0, 0)
+			if got := b.seen(); !strings.HasSuffix(got, "seturi:"+radio+",play") {
+				t.Errorf("speaker saw %q, want the radio back", got)
+			}
+			if !s.playWaitingSince(began) {
+				t.Error("the play did not arrive during the announcement, the test proves nothing")
+			}
+			s.boxCmdMu.Unlock()
+			if c := <-code; c < 400 {
+				t.Errorf("the play was answered %d, the test needs a refused one", c)
+			}
+		})
+	}
+}
+
+// Without anybody asking, the wait for a phone that never plays is bounded as a
+// whole, and on a real speaker below what the app waits for a play.
+func TestAnnouncePhoneWaitIsBounded(t *testing.T) {
+	t.Parallel()
+	const appPlayTimeout = 20 * time.Second // playCallTimeout in desktop-app
+	if p := productionAnnounceTiming; p.leaveWait+p.phoneWait >= appPlayTimeout {
+		t.Errorf("clip release %v and phone wait %v reach the app's %v", p.leaveWait, p.phoneWait, appPlayTimeout)
+	}
+	b, s := bufferingPhone(t)
+	s.announceTiming.phoneWait = 200 * time.Millisecond
+	began := time.Now()
+	s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 0, 0)
+	if d := time.Since(began); d > 3*time.Second {
+		t.Errorf("the announcement took %v", d)
+	}
+	if got := strings.Count(b.seen(), "playkey"); got != 1 {
+		t.Errorf("%d PLAY presses, want 1 (%s)", got, b.seen())
 	}
 }
 

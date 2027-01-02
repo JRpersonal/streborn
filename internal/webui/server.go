@@ -1076,6 +1076,9 @@ type Server struct {
 	// the firmware's own power-on resume sends too, nor by STR's own
 	// recoveries going through playSlot. See requestedplay.go.
 	requestedPlayAt atomic.Pointer[time.Time]
+	// playWaitingAt is when a play that may still be refused began to wait for
+	// boxCmdMu. See requestedplay.go.
+	playWaitingAt atomic.Pointer[time.Time]
 
 	// lastExplicitStop is the narrower signal: a stop or pause that came in as a
 	// REQUEST (the app, the phone remote, a webhook), never the box's own

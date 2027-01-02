@@ -32,3 +32,18 @@ func (s *Server) requestedPlaySince(t time.Time) bool {
 	at := s.requestedPlayAt.Load()
 	return at != nil && at.After(t)
 }
+
+// notePlayWaiting stamps a play that is about to wait for boxCmdMu and is only
+// checked behind it. It may still be refused, so nothing that brings music back
+// may stand down for it: only the wait for a phone after an announcement reads
+// it (phoneWatch), which holds that lock.
+func (s *Server) notePlayWaiting() {
+	now := time.Now()
+	s.playWaitingAt.Store(&now)
+}
+
+// playWaitingSince reports whether such a play arrived strictly after t.
+func (s *Server) playWaitingSince(t time.Time) bool {
+	at := s.playWaitingAt.Load()
+	return at != nil && at.After(t)
+}
