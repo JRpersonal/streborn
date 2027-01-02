@@ -4354,12 +4354,14 @@ function paintNowFav(st) {
 })();
 // nowNote says for a few seconds, under the title, what a button there did.
 // note is {text, ok}; ok makes it a confirmation.
+var nowNoteTimer = null;
 function nowNote(note) {
   var n = document.getElementById('ssNowNote');
   if (!n) return;
   n.classList.toggle('ok', note.ok);
   n.textContent = note.text;
-  setTimeout(function () { if (n.textContent === note.text) n.textContent = ''; }, 6000);
+  clearTimeout(nowNoteTimer);
+  nowNoteTimer = setTimeout(function () { n.textContent = ''; }, 6000);
 }
 // setNow renders the now-playing card and clears its loading state. art is the
 // running song's cover (nowArtOf), station the running radio station
@@ -6457,7 +6459,7 @@ function startRename(tile, slot, current) {
         settled = true;
         renamingSlot = 0;
         if (held) doPresetSwap(slot, n);
-        else doPresetMove(slot, n, { say: holdNote });
+        else doPresetMove(slot, n, { say: moveNote });
       });
       g.appendChild(b);
     })(n);
@@ -6637,8 +6639,8 @@ async function doPresetSwap(a, b) {
   var wb = keyWriteBegin(b, pa && Object.assign({}, pa, { slot: b }));
   var wa = keyWriteBegin(a, pb && Object.assign({}, pb, { slot: a }));
   var r = await api('/api/box/preset-swap', 'POST', { from: a, to: b });
-  if (r) { keyWriteDone(wb); keyWriteDone(wa); holdNote(fmt(T.mvSwapped, { a: keyName(a), b: keyName(b) }), 'ok'); }
-  else { keyWriteFail(wb); keyWriteFail(wa); holdNote(T.mvFail, true); }
+  if (r) { keyWriteDone(wb); keyWriteDone(wa); moveNote(fmt(T.mvSwapped, { a: keyName(a), b: keyName(b) }), 'ok'); }
+  else { keyWriteFail(wb); keyWriteFail(wa); moveNote(T.mvFail, true); }
   loadPresets();
   refreshStatus();
 }
@@ -6664,6 +6666,18 @@ function holdNote(msg, kind, ms) {
   el.style.display = '';
   if (holdNoteTimer) clearTimeout(holdNoteTimer);
   holdNoteTimer = setTimeout(function(){ el.style.display = 'none'; holdNoteTimer = null; }, ms || 8000);
+}
+// moveNote is holdNote for a key moved from its editor, which can stand above
+// the screen's edge where the note comes up.
+function moveNote(msg, kind) { holdNote(msg, kind); noteInView(); }
+// noteInView moves the page just far enough to show the note between the header
+// and the tab bar, and not at all when it is there already.
+function noteInView() {
+  var el = document.getElementById('holdNote');
+  if (!el || el.style.display === 'none') return;
+  el.style.scrollMarginTop = document.querySelector('header').offsetHeight + 'px';
+  el.style.scrollMarginBottom = ((parseInt(document.querySelector('main').style.paddingBottom, 10) || 98) - 8) + 'px';
+  el.scrollIntoView({ block: 'nearest' });
 }
 function hideHoldNote() {
   var el = document.getElementById('holdNote');
@@ -15469,7 +15483,9 @@ function recentRow(e, idx, acct, spSlot) {
     var sg = ssRowSong(e);
     holder.innerHTML = ssThumbHTML(ssIdsFor(sg.artist, sg.title).length > 0, ' data-rec="' + idx + '"');
     var tb = holder.firstChild;
-    tb.addEventListener('click', async function(){ var note = await ssToggle(tb, ssRowSong(recentCards[idx] || e), false); var sm = row.querySelector('small'); if (sm) { var keep = sm.textContent; sm.classList.toggle('ok', note.ok); sm.textContent = note.text; setTimeout(function(){ sm.classList.remove('ok'); sm.textContent = keep; }, 4000); } });
+    // The song's line, kept over any number of notes in its place.
+    var songLine = null, songTimer = null;
+    tb.addEventListener('click', async function(){ var note = await ssToggle(tb, ssRowSong(recentCards[idx] || e), false); var sm = row.querySelector('small'); if (sm) { if (songLine === null) songLine = sm.textContent; clearTimeout(songTimer); sm.classList.toggle('ok', note.ok); sm.textContent = note.text; songTimer = setTimeout(function(){ sm.classList.remove('ok'); sm.textContent = songLine; songLine = null; }, 4000); } });
     btns.appendChild(tb);
   }
   /* Remove this station from the list, the same call the desktop app's
@@ -16476,6 +16492,8 @@ function focusTipText(el) {
     // The editor may still be open, or ask whether to clear the key.
     var ed = document.querySelector('#presets .renaming');
     if (ed && !moved) reveal(ed);
+    // A key moved within that moment: its result stays in view.
+    else if (!moved) noteInView();
   }
   function check() {
     if (!field) { settle(); return; }
