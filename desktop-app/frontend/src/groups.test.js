@@ -18,7 +18,7 @@ import {
   masterOf,
   isFollower,
   followersOf,
-  groupPeersOf, groupMembersOf,
+  inAnyGroup, groupMembersOf,
   resolvePlayTarget,
   mergeZoneLive,
   balanceSourceBox,
@@ -1073,43 +1073,40 @@ describe('groupCandidates / inAnyStereoPair', () => {
   });
 });
 
-// The alarm editor's "rings only on this speaker" line and its buttons (#3074).
-describe('groupPeersOf', () => {
-  const box = (n, over = {}) => ({ deviceID: `AABBCCDDEE0${n}`, host: `192.0.2.${n}`, port: 8888, kind: 'str', friendlyName: `S${n}`, ...over });
+// The alarm editor's "rings only on this speaker" line (#3074).
+describe('inAnyGroup', () => {
+  const box = (n) => ({ deviceID: `AABBCCDDEE0${n}`, host: `192.0.2.${n}`, port: 8888, kind: 'str', friendlyName: `S${n}` });
   const [a, b, c] = [1, 2, 3].map((n) => box(n));
   const ref = (x) => ({ deviceID: x.deviceID, ip: x.host });
-  const hosts = (r) => r.peers.map((p) => p.host);
   const live = { master: a.deviceID, members: [ref(a), ref(b)] };
 
-  it('says nothing for a speaker that plays alone', () => {
-    expect(groupPeersOf(c, { [a.deviceID]: live, [b.deviceID]: live }, [a, b, c])).toEqual({ grouped: false, peers: [] });
-    expect(groupPeersOf(null, {}, [])).toEqual({ grouped: false, peers: [] });
+  it('is false for a speaker that plays alone', () => {
+    expect(inAnyGroup(c, { [a.deviceID]: live, [b.deviceID]: live }, [a, b, c])).toBe(false);
+    expect(inAnyGroup(null, {}, [])).toBe(false);
   });
 
-  it('lists the others of a live group, from the main speaker and from a member', () => {
+  it('is true in a live group, for the main speaker and for a member', () => {
     const zl = { [a.deviceID]: live, [b.deviceID]: live };
-    expect(hosts(groupPeersOf(a, zl, [a, b, c]))).toEqual([b.host]);
-    expect(hosts(groupPeersOf(b, zl, [a, b, c]))).toEqual([a.host]);
+    expect(inAnyGroup(a, zl, [a, b, c])).toBe(true);
+    expect(inAnyGroup(b, zl, [a, b, c])).toBe(true);
+    // Also when the app does not know the other speaker.
+    expect(inAnyGroup(a, { [a.deviceID]: live }, [a])).toBe(true);
   });
 
   it('knows a fixed group that is not formed right now, on either side', () => {
     const zl = { [a.deviceID]: { members: [], permanent: true, remembered: [ref(b)] } };
-    expect(hosts(groupPeersOf(a, zl, [a, b, c]))).toEqual([b.host]);
-    expect(hosts(groupPeersOf(b, zl, [a, b, c]))).toEqual([a.host]);
+    expect(inAnyGroup(a, zl, [a, b, c])).toBe(true);
+    expect(inAnyGroup(b, zl, [a, b, c])).toBe(true);
     // A group that was only remembered forms no more by itself.
-    expect(groupPeersOf(a, { [a.deviceID]: { members: [], remembered: [ref(b)] } }, [a, b]).grouped).toBe(false);
-  });
-
-  it('is a group even when the app does not know the other speaker', () => {
-    expect(groupPeersOf(a, { [a.deviceID]: live }, [a])).toEqual({ grouped: true, peers: [] });
+    expect(inAnyGroup(a, { [a.deviceID]: { members: [], remembered: [ref(b)] } }, [a, b])).toBe(false);
   });
 
   it('takes a stereo pair as one speaker and no pair as a group', () => {
     const stereo = { id: 'p', masterDeviceID: b.deviceID, members: [{ ...ref(b), role: 'LEFT' }, { ...ref(c), role: 'RIGHT' }] };
     const pair = { [b.deviceID]: { stereo }, [c.deviceID]: { stereo } };
-    expect(groupPeersOf(b, pair, [a, b, c]).grouped).toBe(false);
+    expect(inAnyGroup(b, pair, [a, b, c])).toBe(false);
     const zl = { ...pair, [a.deviceID]: { members: [], permanent: true, remembered: [ref(b), ref(c)] } };
-    expect(hosts(groupPeersOf(a, zl, [a, b, c]))).toEqual([b.host]);
-    expect(hosts(groupPeersOf(c, zl, [a, b, c]))).toEqual([a.host]);
+    expect(inAnyGroup(a, zl, [a, b, c])).toBe(true);
+    expect(inAnyGroup(c, zl, [a, b, c])).toBe(true);
   });
 });

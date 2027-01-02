@@ -11,10 +11,10 @@ import { escapeHtml, escapeAttr } from '../../utils.js';
 import { TRASH_ICON } from '../../glyphs.js';
 import { t, getLocale } from '../../i18n/index.js';
 import { state } from '../../state.js';
-import { boxFetch, GetPresets, PreviewPresetKeyCopy } from '../../api.js';
-import { boxUnreachable, fetchZoneLive, groupPeersOf, onZoneLive } from '../../groups.js';
+import { boxFetch, GetPresets } from '../../api.js';
+import { fetchZoneLive, inAnyGroup, onZoneLive } from '../../groups.js';
 import { ROW_SIZE, boxPresetRows, keyLabel, keyNum } from '../../presetrows.js';
-import { reportDone, reportError, revealInSettings, settingsBoxLabel } from './shared.js';
+import { reportDone, reportError, revealInSettings } from './shared.js';
 import { onMaxVolume } from './basics.js';
 import {
   DAY_ORDER, SNOOZE_CHOICES, SNOOZE_DEFAULT,
@@ -23,13 +23,12 @@ import {
   draftProblem, keyIsEmptyIn, presetName, todayISO, skipLabel, fadeInUsable,
   removeSkipDay, saveAlarm, deleteAlarm, setEnabled,
   skipRuns, skipRangeProblem, addSkipRange, removeSkipRange, runLabel,
-  volumeOverMax, slotOnOther, copyAlarm,
+  volumeOverMax,
 } from './alarmsmodel.js';
 import './alarms.css';
 
 // One speaker's editor at a time, like the rest of Speaker settings.
-// also: the addresses of the group members the open alarm is to go onto as well.
-let cur = { box: null, doc: null, presets: null, draft: null, isNew: false, busy: false, gen: 0, also: new Set() };
+let cur = { box: null, doc: null, presets: null, draft: null, isNew: false, busy: false, gen: 0 };
 // The speaker's max volume, 0 for none (basics.js, from the same page).
 let maxVolume = 0;
 
@@ -59,7 +58,7 @@ export function renderAlarmSections(ctx) {
 export function wireAlarmSections(ctx) {
   const section = document.getElementById('alarmsSection');
   if (!section) return;
-  cur = { box: ctx.box, doc: null, presets: null, draft: null, isNew: false, busy: false, gen: cur.gen + 1, also: new Set() };
+  cur = { box: ctx.box, doc: null, presets: null, draft: null, isNew: false, busy: false, gen: cur.gen + 1 };
   onMaxVolume((v) => { maxVolume = v; paintMaxHint(); });
   const gen = cur.gen;
   const add = document.getElementById('alarmsAdd');
@@ -72,7 +71,6 @@ export function wireAlarmSections(ctx) {
 function openEditor(draft, isNew) {
   cur.draft = draft;
   cur.isNew = isNew;
-  cur.also = new Set();
   paint();
   // The group hint needs the groups as they are now; the lists that read them
   // all the time answer within this age (onZoneLive below repaints).
@@ -91,69 +89,12 @@ function paintMaxHint() {
 }
 
 // An alarm wakes its own speaker only, also in a group (#3074). Said only where
-// there is a group, with a button per member that puts the alarm there too.
+// there is a group.
 function paintGroupHint() {
   const el = document.getElementById('alarmsGroupHint');
-  if (!el || !cur.draft) return;
-  const { grouped, peers } = groupPeersOf(cur.box, state.zoneLive || {}, state.boxes || []);
-  const offer = peers.filter((b) => b.kind !== 'stock' && !boxUnreachable(b));
-  // A speaker whose button is gone is not written to either.
-  for (const host of cur.also) if (!offer.some((b) => b.host === host)) cur.also.delete(host);
-  const html = !grouped ? '' : `<small class="muted small">${escapeHtml(t('alarms.groupOnly'))}</small>
-    ${offer.length ? `<div class="alarms-days">${offer.map((b) => {
-    const on = cur.also.has(b.host);
-    return `<button class="btn btn-mini toggle-btn${on ? ' active' : ''}" type="button" data-alarm-also="${escapeAttr(b.host)}" aria-pressed="${on}">${escapeHtml(t('alarms.alsoOn', { name: settingsBoxLabel(b) }))}</button>`;
-  }).join('')}</div>` : ''}`;
-  el.hidden = !grouped;
-  // Every zone round comes by here: nothing is redrawn under a finger or the
-  // keyboard focus unless the group changed.
-  if (el.dataset.drawn === html) return;
-  el.dataset.drawn = html;
-  el.innerHTML = html;
-  el.querySelectorAll('[data-alarm-also]').forEach((b) => {
-    b.onclick = () => {
-      const host = b.dataset.alarmAlso;
-      const on = !cur.also.has(host);
-      if (on) cur.also.add(host); else cur.also.delete(host);
-      paintGroupHint();
-      const again = [...el.querySelectorAll('[data-alarm-also]')].find((x) => x.dataset.alarmAlso === host);
-      if (again) again.focus();
-    };
-  });
+  if (el) el.hidden = !inAnyGroup(cur.box, state.zoneLive || {}, state.boxes || []);
 }
 onZoneLive(paintGroupHint);
-
-// copyToOther puts the saved alarm onto one more speaker and answers why it is
-// not there, '' when it is. It rings a key, so that speaker needs one with the
-// same station or music; its number may differ.
-async function copyToOther(from, to, draft, before) {
-  const unreachable = t('alarms.unreachable');
-  try {
-    const preview = await PreviewPresetKeyCopy(from.host, from.port, to.host, to.port, [draft.slot]);
-    const step = ((preview && preview.steps) || [])[0];
-    const keys = step && step.action === 'copy' ? await GetPresets(to.host, to.port) : null;
-    const slot = slotOnOther(step, keys);
-    if (!slot) return t('alarms.alsoNoKey');
-    const doc = readDoc(await readBody(await boxFetch(to, '/api/alarms')));
-    if (!doc) return t('alarms.unsupported');
-    const res = await commitChange(doc, copyAlarm(draft, slot, before), (body) => put(body, to), localZone());
-    return res.ok ? '' : refusalText(res.status, res.data) || unreachable;
-  } catch {
-    return unreachable;
-  }
-}
-
-// copyToOthers does that for every speaker picked and answers the sentences
-// about those that did not take it.
-async function copyToOthers(draft, before) {
-  const from = cur.box;
-  const targets = (state.boxes || []).filter((b) => b && cur.also.has(b.host));
-  const lines = await Promise.all(targets.map(async (to) => {
-    const why = await copyToOther(from, to, draft, before);
-    return why && `${t('alarms.alsoFail', { name: settingsBoxLabel(to) })} ${why}`;
-  }));
-  return lines.filter(Boolean).join(' ');
-}
 
 async function load(gen) {
   const box = cur.box;
@@ -189,8 +130,8 @@ async function readBody(r) {
   try { return JSON.parse(text); } catch { return text; }
 }
 
-async function put(body, box = cur.box) {
-  const r = await boxFetch(box, '/api/alarms', {
+async function put(body) {
+  const r = await boxFetch(cur.box, '/api/alarms', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -211,7 +152,7 @@ async function commit(change, anchor) {
   const gen = cur.gen;
   let res;
   try {
-    res = await commitChange(cur.doc, change, (body) => put(body), localZone());
+    res = await commitChange(cur.doc, change, put, localZone());
   } catch (e) {
     cur.busy = false;
     if (gen === cur.gen) reportError(anchor, t('alarms.unreachable'));
@@ -387,7 +328,7 @@ function editorHtml(a) {
       <select id="alarmsSnooze">${snoozes}</select>
       <small class="muted small">${escapeHtml(t('alarms.snoozeHint'))}</small>
     </div>
-    <div class="alarms-field" id="alarmsGroupHint" hidden></div>
+    <div class="alarms-field" id="alarmsGroupHint" hidden><small class="muted small">${escapeHtml(t('alarms.groupOnly'))}</small></div>
     <div class="setting-row alarms-buttons">
       <button class="btn btn-mini" type="button" id="alarmsSave">${escapeHtml(t('alarms.save'))}</button>
       <button class="btn btn-mini" type="button" id="alarmsCancel">${escapeHtml(t('alarms.cancel'))}</button>
@@ -472,15 +413,10 @@ function wireEditor() {
       return;
     }
     save.disabled = true;
-    const gen = cur.gen;
-    const before = cur.isNew ? null : cur.doc.alarms.find((a) => a.id === draft.id) || null;
     const ok = await commit(saveAlarm(draft, cur.isNew), save);
-    const missed = ok && cur.also.size ? await copyToOthers(draft, before) : '';
-    if (gen !== cur.gen) return;
     save.disabled = false;
     if (ok) { cur.draft = null; cur.isNew = false; }
     paint();
-    say(missed);
   };
   const cancel = document.getElementById('alarmsCancel');
   if (cancel) cancel.onclick = () => { cur.draft = null; cur.isNew = false; paint(); };

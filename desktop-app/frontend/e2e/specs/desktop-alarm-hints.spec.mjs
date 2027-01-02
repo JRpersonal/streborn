@@ -14,25 +14,20 @@ const GROUP = {
   members: [{ deviceID: LR.deviceID, ip: LR.host }, { deviceID: BR.deviceID, ip: BR.host }],
 };
 const ALARM = { id: 'a1', enabled: true, hour: 6, minute: 45, days: [1, 2, 3, 4, 5], slot: 2, volume: 20, autoOff: 60, snooze: 9 };
-const scenario = ({ max = 30, grouped = true, step = { slot: 2, action: 'onOtherKey', onSlot: 5 } } = {}) => mergeScenario(speakersScenario(), {
+const scenario = ({ max = 30, grouped = true } = {}) => mergeScenario(speakersScenario(), {
   zones: grouped ? { livingRoom: GROUP, bedroom: GROUP } : {},
   bindings: {
     GetMaxVolume: { value: max === null ? { supported: false } : { supported: true, volume: max } },
-    PreviewPresetKeyCopy: { value: { steps: [step] } },
   },
 });
 
-// Each speaker keeps its own alarms; puts is what was saved where.
-async function speakers(page) {
-  const docs = {};
+async function alarms(page) {
   const puts = [];
-  await page.route('**/api/alarms', async (route) => {
-    const host = new URL(route.request().url()).hostname;
-    const doc = docs[host] || (docs[host] = { zone: 'Europe/Berlin', alarms: host === LR.host ? [ALARM] : [], skipDates: [], rev: 1, status: { clockTrusted: true } });
+  const doc = { zone: 'Europe/Berlin', alarms: [ALARM], skipDates: [], rev: 1, status: { clockTrusted: true } };
+  await page.route('**/api/alarms', (route) => {
     if (route.request().method() === 'PUT') {
-      const body = JSON.parse(route.request().postData());
-      puts.push({ host, body });
-      Object.assign(doc, { alarms: body.alarms.map((a, i) => ({ ...a, id: a.id || `n${i}` })), rev: doc.rev + 1 });
+      puts.push(new URL(route.request().url()).hostname);
+      doc.rev += 1;
     }
     return route.fulfill({ json: doc });
   });
@@ -50,7 +45,7 @@ test.describe('in a group, max volume 30', () => {
   test.use({ ui2: true, appLocale: 'en', scenario: scenario() });
 
   test('the max volume is said at the volume, with the way to it', async ({ app: { page } }) => {
-    await speakers(page);
+    await alarms(page);
     const sec = await openEditor(page);
     const hint = sec.locator('#alarmsMaxHint');
     await expect(hint).toBeHidden();
@@ -68,46 +63,21 @@ test.describe('in a group, max volume 30', () => {
     await expect(hint).toBeHidden();
   });
 
-  test('the alarm goes onto the other speaker too, on the key with the same station', async ({ app: { page } }) => {
-    const puts = await speakers(page);
+  test('the group line says the alarm rings here only, and saving writes only here', async ({ app: { page } }) => {
+    const puts = await alarms(page);
     const sec = await openEditor(page);
-    await expect(sec.locator('#alarmsGroupHint')).toContainText('The alarm rings only on this speaker');
-    const also = sec.getByRole('button', { name: 'Also on Bedroom' });
-    await also.click();
-    await expect(also).toHaveAttribute('aria-pressed', 'true');
-    await expect(also).toBeFocused();
+    await expect(sec.locator('#alarmsGroupHint')).toHaveText('The alarm rings only on this speaker, not in the whole group. The other speakers need an alarm of their own.');
+    await expect(sec.locator('#alarmsGroupHint button')).toHaveCount(0);
     await sec.locator('#alarmsSave').click();
-    await expect(sec.locator('.alarms-row')).toHaveCount(1);
-    await expect(sec.locator('#alarmsMsg')).toBeHidden();
-    expect(puts.map((p) => p.host)).toEqual([LR.host, BR.host]);
-    expect(puts[1].body.alarms).toEqual([expect.objectContaining({ id: '', hour: 6, minute: 45, slot: 5, volume: 20, enabled: true })]);
-  });
-
-  test('not picked, only this speaker is written', async ({ app: { page } }) => {
-    const puts = await speakers(page);
-    const sec = await openEditor(page);
-    await sec.locator('#alarmsSave').click();
-    await expect(sec.locator('.alarms-row')).toHaveCount(1);
-    expect(puts.map((p) => p.host)).toEqual([LR.host]);
-  });
-});
-
-test.describe('the other speaker has no such key', () => {
-  test.use({ ui2: true, appLocale: 'en', scenario: scenario({ step: { slot: 2, action: 'replace' } }) });
-  test('the alarm is saved here, and the card says why not there', async ({ app: { page } }) => {
-    const puts = await speakers(page);
-    const sec = await openEditor(page);
-    await sec.getByRole('button', { name: 'Also on Bedroom' }).click();
-    await sec.locator('#alarmsSave').click();
-    await expect(sec.locator('#alarmsMsg')).toHaveText('Saved here, but not on Bedroom. No key there has this station or music.');
-    expect(puts.map((p) => p.host)).toEqual([LR.host]);
+    await expect(sec.locator('#alarmsGroupHint')).toHaveCount(0);
+    expect(puts).toEqual([LR.host]);
   });
 });
 
 test.describe('alone, on a speaker without the max volume setting', () => {
   test.use({ ui2: true, appLocale: 'en', scenario: scenario({ max: null, grouped: false }) });
   test('neither line shows', async ({ app: { page } }) => {
-    await speakers(page);
+    await alarms(page);
     const sec = await openEditor(page);
     await sec.locator('#alarmsVol').fill('100');
     await expect(sec.locator('#alarmsMaxHint')).toBeHidden();
@@ -120,7 +90,7 @@ for (const lang of ['de', 'fr', 'ar']) {
     test.describe(`${lang} ${theme}`, () => {
       test.use({ ui2: true, appLocale: lang, theme, scenario: scenario() });
       test('the lines fit at every width', async ({ app: { page } }) => {
-        await speakers(page);
+        await alarms(page);
         const sec = await openEditor(page);
         await sec.locator('#alarmsVol').fill('45');
         for (const [w, h] of [[1000, 1300], [1240, 1300], [1800, 1300]]) {

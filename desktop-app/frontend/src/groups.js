@@ -678,34 +678,18 @@ export function inLiveGroup(box, zoneLive) {
       ((idUp && String(m.deviceID || '').toUpperCase() === idUp) || (box.host && m.ip === box.host))));
 }
 
-// groupPeersOf lists the speakers box plays together with: the others of its
-// live group, or of the fixed group it belongs to while that one is not formed.
-// A stereo pair counts as one speaker, its main half. Only speakers the app
-// knows are listed, so `grouped` says on its own whether there is a group.
-// Returns { grouped, peers: [box] }.
-export function groupPeersOf(box, zoneLive, boxes) {
-  const none = { grouped: false, peers: [] };
-  if (!box || boxIsPi(box)) return none;
+// inAnyGroup reports whether box plays together with other speakers: in a live
+// group, or in a fixed group that is not formed right now. Unlike inLiveGroup
+// it also looks at a stereo pair, which counts as one speaker: a pair is no
+// group by itself, but it can be in one.
+export function inAnyGroup(box, zoneLive, boxes) {
+  if (!box || boxIsPi(box)) return false;
   const unit = (b) => (b && pairUnitBox(b, zoneLive, boxes)) || b;
   const self = unit(box);
+  if (masterOf(self.deviceID, zoneLive)) return true;
   const isSelf = (b) => !!b && unit(b).host === self.host;
-  let members = null;
-  const master = masterOf(self.deviceID, zoneLive);
-  if (master) {
-    const lead = masterBoxForKey(master, zoneLive, boxes);
-    members = lead ? [lead, ...groupMemberBoxes(lead, zoneLive, boxes)] : [];
-  } else {
-    const stored = storedPermanentGroupsOf(zoneLive, boxes)
-      .find((g) => isSelf(g.masterBox) || g.members.some((m) => isSelf(m.box)));
-    if (stored) members = [stored.masterBox, ...stored.members.map((m) => m.box)];
-  }
-  if (!members) return none;
-  const peers = [];
-  for (const m of members) {
-    const b = m && unit(m);
-    if (b && b.host && b.host !== self.host && !peers.some((p) => p.host === b.host)) peers.push(b);
-  }
-  return { grouped: true, peers };
+  return storedPermanentGroupsOf(zoneLive, boxes)
+    .some((g) => isSelf(g.masterBox) || g.members.some((m) => isSelf(m.box)));
 }
 
 // anyInLiveGroup is inLiveGroup for a whole update run: true when any of the

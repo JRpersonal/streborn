@@ -5,7 +5,7 @@ import {
   DAY_ORDER, newAlarm, dayNames, daysLabel, hhmm, parseHHMM, readDoc, putBody, indexById,
   commitChange, refusalText, offChoices, offLabel, offAtDefault, draftProblem, keyIsEmptyIn,
   presetName, todayISO, addSkipDay, removeSkipDay, saveAlarm, deleteAlarm, setEnabled, fadeInUsable,
-  addDaysISO, skipRangeDays, skipRuns, skipRangeProblem, addSkipRange, removeSkipRange, runEndLabel, runLabel, volumeOverMax, slotOnOther, copyAlarm,
+  addDaysISO, skipRangeDays, skipRuns, skipRangeProblem, addSkipRange, removeSkipRange, runEndLabel, runLabel, volumeOverMax,
 } from './alarmsmodel.js';
 
 const doc = (over = {}) => ({
@@ -305,44 +305,5 @@ describe('an alarm above the max volume', () => {
     expect(volumeOverMax(0, 30)).toBe(false); // "Leave as it is"
     expect(volumeOverMax(40, 0)).toBe(false); // off, or a speaker that does not report one
     expect(volumeOverMax(40, undefined)).toBe(false);
-  });
-});
-
-describe('an alarm put onto another speaker of the group', () => {
-  it('finds the key that holds the same there', () => {
-    expect(slotOnOther({ slot: 2, action: 'same' }, null)).toBe(2);
-    expect(slotOnOther({ slot: 2, action: 'onOtherKey', onSlot: 5 }, null)).toBe(5);
-    // "copy" is an empty key, or the same station under another name.
-    expect(slotOnOther({ slot: 2, action: 'copy' }, [{ slot: 2, name: 'NDR' }])).toBe(2);
-    expect(slotOnOther({ slot: 2, action: 'copy' }, [{ slot: 1, name: 'NDR' }])).toBe(0);
-    expect(slotOnOther({ slot: 2, action: 'replace' }, [{ slot: 2, name: 'Other' }])).toBe(0);
-    expect(slotOnOther({ slot: 8, action: 'notKept' }, [])).toBe(0);
-    expect(slotOnOther(undefined, [])).toBe(0);
-  });
-
-  const draft = { id: 'a9', enabled: true, hour: 7, minute: 30, days: [2, 1], slot: 4, volume: 25 };
-
-  it('goes on as a new alarm, with no id of the speaker it came from', () => {
-    const d = doc();
-    copyAlarm(draft, 6, null)(d);
-    expect(d.alarms).toHaveLength(3);
-    expect(d.alarms[2]).toEqual({ ...draft, id: '', slot: 6 });
-    expect(draft.slot).toBe(4);
-  });
-
-  it('updates the alarm already there at that time instead of adding a second', () => {
-    const d = doc({ alarms: [{ id: 'b1', enabled: false, hour: 7, minute: 30, days: [1, 2], slot: 1 }] });
-    copyAlarm(draft, 6, null)(d);
-    expect(d.alarms).toEqual([{ ...draft, id: 'b1', slot: 6 }]);
-  });
-
-  it('moves the copy made before the time was changed, and no other alarm', () => {
-    const before = { ...draft, hour: 7, minute: 0 };
-    const d = doc({ alarms: [{ ...before, id: 'b1', slot: 6 }] });
-    copyAlarm(draft, 6, before)(d);
-    expect(d.alarms).toEqual([{ ...draft, id: 'b1', slot: 6 }]);
-    const own = doc({ alarms: [{ ...before, id: 'b2', slot: 3 }] });
-    copyAlarm(draft, 6, before)(own);
-    expect(own.alarms.map((a) => a.id)).toEqual(['b2', '']);
   });
 });
