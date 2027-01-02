@@ -12,7 +12,7 @@
 import { test, expect } from '../fixtures.mjs';
 import { settle, runFor } from '../helpers/clock.mjs';
 import { KILL_ANIM } from '../helpers/a11y.mjs';
-import { bundle } from '../helpers/i18n.mjs';
+import { LOCALES, bundle } from '../helpers/i18n.mjs';
 import { ROSTER } from '../../testkit/demo-data.mjs';
 import { NOW, PANDORA_READY, auditNow, fromKey, play } from '../helpers/nowplaying.mjs';
 
@@ -90,6 +90,69 @@ test.describe('now playing over the whole width', () => {
     await expect.poll(async () => { await runFor(page, 50); return player.getAttribute('class'); }).not.toContain('is-stacked');
   });
 });
+
+// With the cover shown and no word left on the line, the time began behind the
+// cover and its end lay under the link (#1587, v1.27.0: the smallest window,
+// normal text size). Every width from the smallest window up, every text size,
+// with and without the key's name.
+const ART = 'https://img.example.com/cover.svg';
+const ART_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#b03060"/></svg>';
+const LINK_WORDS = LOCALES.map((l) => [l, bundle(l)['nav.spotify']]);
+for (const scale of ['1', '2', '3']) {
+  for (const locale of ['en', 'de', 'lv', 'ar']) {
+    test.describe(`the time beside the cover, ${locale}, text size ${scale}`, () => {
+      test.use({ ui2: true, fakeClock: true, appLocale: locale, scale, viewport: { width: 1000, height: 600 } });
+
+      test('the link never lies on the time, at any width', async ({ app }) => {
+        test.setTimeout(120_000);
+        const { page } = app;
+        await page.route('https://img.example.com/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: ART_SVG }));
+        await settle(page, 9_000);
+        await page.addStyleTag({ content: KILL_ANIM });
+        await play(page, 'spotify playing');
+        await page.evaluate(([info, clock]) => {
+          window.__strMock.set('SpotifyNowPlaying', { value: info });
+          window.__strMock.set('TrackPosition', { value: clock });
+        }, [{ ...NOW['spotify playing'].SpotifyNowPlaying, cover: ART }, { positionSec: 189, durationSec: 660, seekable: false, clock: 'spotify' }]);
+        await runFor(page, 33_000);
+        await expect(page.locator('#nowCover')).not.toHaveClass(/\bhidden\b/);
+        await expect(page.locator('#trackTotal')).toHaveText('11:00');
+        await expect(page.locator('#ui2GoSource')).toBeVisible();
+        const bad = [];
+        const check = async (what) => {
+          let a;
+          for (let i = 0; i < 12; i++) {
+            await runFor(page, 50);
+            a = await page.evaluate(auditNow, '#ui2Player');
+            if (i > 1 && !a.overlap.length && !a.cut.length && !a.outside.length) break;
+          }
+          for (const k of ['overlap', 'cut', 'outside']) if (a[k].length) bad.push(`${what} ${k}: ${a[k].join(', ')}`);
+          return a;
+        };
+        const shot = (name) => (SHOTS ? page.locator('#ui2Player').screenshot({ path: `${SHOTS}/now-cover-${locale}-${scale}-${name}.png` }) : null);
+        for (const key of ['', '11']) {
+          if (key) await fromKey(page, bundle(locale)['preset.key'].replace('{{n}}', key));
+          for (let width = 1000; width <= 1400; width += 25) {
+            await page.setViewportSize({ width, height: 600 });
+            await check(`${width}px${key ? ', with the key' : ''}`);
+            if (width === 1000) await shot(key ? '1000-key' : '1000');
+          }
+          // The link's words in every language, where the room is shortest.
+          if (locale !== 'en' || key) continue;
+          for (const width of [1000, 1100]) {
+            await page.setViewportSize({ width, height: 600 });
+            for (const [l, words] of LINK_WORDS) {
+              await page.evaluate((w) => { document.querySelector('#ui2GoSource .ui2-go-source-text').textContent = w; }, words);
+              await check(`${width}px, the link in ${l}`);
+            }
+          }
+          await page.evaluate((w) => { document.querySelector('#ui2GoSource .ui2-go-source-text').textContent = w; }, bundle(locale)['nav.spotify']);
+        }
+        expect(bad).toEqual([]);
+      });
+    });
+  }
+}
 
 const members = [LR, ROSTER.bedroom].map((b) => ({ deviceID: b.deviceID, ip: b.host }));
 const group = { master: LR.deviceID, senderIP: LR.host, members };
