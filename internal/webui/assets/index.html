@@ -233,8 +233,13 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
    name. overflow-wrap breaks a name with no spaces, which line-clamp alone
    would let run out sideways. */
 .clamp2, .nowcard .now.clamp2 { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
-/* A name on one line, cut with "…" (the music servers under More). */
+/* A name on one line, cut with "…" (a music server not added yet). */
 .cut1 { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* The name of an added music server on the Speakers tab opens its folders on
+   the Find tab (#3064). A tap opens here, so a long name wraps, never cut. */
+button.mlib-open { flex:1; min-width:0; min-height:44px; display:flex; align-items:center; gap:8px; margin:0; padding:4px 0; border:0; background:none; font:inherit; color:inherit; text-align:start; cursor:pointer; touch-action:manipulation; }
+.mlib-open span { min-width:0; overflow-wrap:anywhere; }
+.mlib-open .go { flex:none; color:var(--muted); font-size:20px; line-height:1; }
 /* A cut-off title a tap opened to its full length (#1811, titlePress below). */
 .clamp2.title-open, .nowcard .now.clamp2.title-open { -webkit-line-clamp:unset; line-clamp:unset; overflow:visible; }
 .cut1.title-open { overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:anywhere; }
@@ -1919,7 +1924,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div id="pandoraResults"></div>
 <div class="msg" id="pandoraMsg" hidden></div>
 </div>
-<div class="card" id="browseCard" hidden>
+<div class="card" id="browseCard" role="group" aria-labelledby="lblBrowseHead" tabindex="-1" hidden>
 <div class="label sec" id="lblBrowseHead" hidden></div>
 <div class="row" id="browseSrv"></div>
 <div class="msg" id="browseNoSrvMsg" hidden></div>
@@ -4548,9 +4553,18 @@ async function loadMusicLib() {
     var row = document.createElement('div');
     row.className = 'row';
     row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px';
-    var name = document.createElement('div');
-    name.className = 'cut1';
-    name.textContent = s.friendlyName || s.modelName || s.id;
+    var label = s.friendlyName || s.modelName || s.id;
+    var name = document.createElement(s.enabled ? 'button' : 'div');
+    if (s.enabled) {
+      name.type = 'button';
+      name.className = 'mlib-open';
+      name.innerHTML = '<span>' + escapeHtml(label) + '</span><span class="go" aria-hidden="true">\u203a</span>';
+      name.setAttribute('aria-label', T.brHead + ': ' + label);
+      name.addEventListener('click', function(){ openLibServer(s.id); });
+    } else {
+      name.className = 'cut1';
+      name.textContent = label;
+    }
     var b = document.createElement('button');
     b.className = 'btn';
     b.type = 'button';
@@ -4561,6 +4575,38 @@ async function loadMusicLib() {
     row.appendChild(b);
     list.appendChild(row);
   });
+}
+
+// libServerBtn finds a server's button in the Find tab's library card. The ids
+// are compared like the agent does (udnKey): without "uuid:", in any case.
+function libServerBtn(id) {
+  var key = function(u){ return String(u || '').trim().replace(/^uuid:/, '').toUpperCase(); };
+  return Array.prototype.filter.call(document.getElementById('browseSrv').children, function(b){
+    return b.udn && key(b.udn) === key(id);
+  })[0];
+}
+// openLibServer goes from a server's name on the Speakers tab to its folders on
+// the Find tab (#3064). A server the Find tab does not list still ends at the
+// library card, which says what there is.
+async function openLibServer(id) {
+  var panel = document.getElementById('panelBrowse'), card = document.getElementById('browseCard');
+  var b = libServerBtn(id);
+  showTab('Browse');
+  settle(panel);
+  card.scrollIntoView({ block: 'start' });
+  card.focus({ preventScroll: true });
+  var y = window.scrollY;
+  if (!b) {
+    await loadBrowseServers().catch(function(){});
+    b = libServerBtn(id);
+  }
+  if (b && !panel.hidden) {
+    brStack = [{ udn: b.udn, id: '0', title: b.textContent }];
+    await browseOpen(0);
+  }
+  // The folders made the page longer: bring the card up, unless the user has
+  // scrolled or left meanwhile.
+  if (!panel.hidden && window.scrollY === y) card.scrollIntoView({ block: 'start' });
 }
 
 async function toggleMusicLib(s, btn) {
@@ -15504,6 +15550,7 @@ async function loadBrowseServers() {
     var b = document.createElement('button');
     b.className = 'btn'; b.type = 'button';
     b.textContent = name;
+    b.udn = s.udn;
     b.addEventListener('click', function(){
       brStack = [{ udn: s.udn, id: '0', title: name }];
       browseOpen(0);

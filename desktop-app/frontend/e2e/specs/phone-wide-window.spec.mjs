@@ -25,7 +25,7 @@ for (const [width, wide] of [[1800, true], [390, false]]) {
     await expect(page.locator('#dev .wifi-sym')).toBeVisible();
 
     for (const r of await page.locator('#musicLibList .row').all()) {
-      const name = await r.locator('.cut1').boundingBox(), btn = await r.locator('button').boundingBox();
+      const name = await r.locator('.mlib-open').boundingBox(), btn = await r.locator('.btn').boundingBox();
       expect(Math.abs(mid(name) - mid(btn))).toBeLessThan(3);
       expect(btn.x).toBeGreaterThanOrEqual(name.x + name.width);
     }
