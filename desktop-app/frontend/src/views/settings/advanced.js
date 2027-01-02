@@ -935,7 +935,7 @@ export function wireAdvancedSections(ctx) {
       urlPresetBtn.disabled = true;
       try {
         await SetPreset(box.host, box.port, slot, name, url, '', 0, '', '');
-        reportDone(urlPresetBtn, t('settingsView.urlPresetSaved', { n: keyNum(slot) }));
+        reportDone(urlPresetBtn, t('settingsView.urlPresetSaved', { n: keyNum(slot, t) }));
         if (state.currentBox && state.currentBox.host === box.host) await deps.loadPresets();
       } catch (e) {
         const conflict = parsePresetConflict(e);

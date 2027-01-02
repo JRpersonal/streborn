@@ -741,8 +741,8 @@ export function holdRefusedBannerKey(source) {
 // reason and stands behind it (#1587); an older agent does not say. A folder
 // (UPNP) is refused the same way, but is no station.
 export function holdRefusedText({ name, source, slot, onKey }) {
-  const on = String(source || '').toUpperCase() === 'UPNP' ? '' : keyNumText(onKey);
-  const text = t(on ? 'speaker.holdRefusedBannerGeneric' : holdRefusedBannerKey(source), { name, slot: keyNumText(slot, '?') });
+  const on = String(source || '').toUpperCase() === 'UPNP' ? '' : keyNumText(onKey, t);
+  const text = t(on ? 'speaker.holdRefusedBannerGeneric' : holdRefusedBannerKey(source), { name, slot: keyNumText(slot, t, '?') });
   return on ? `${text} ${t('preset.alreadyOnKey', { n: on })}` : text;
 }
 

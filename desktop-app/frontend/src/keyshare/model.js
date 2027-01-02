@@ -19,7 +19,7 @@
 // Pure (no DOM, no api.js, no i18n import: t comes in as an argument), so the
 // selection and the review are unit-tested.
 
-import { ROW_SIZE, boxPresetRows, keyLabel, keyNum } from '../presetrows.js';
+import { ROW_SIZE, boxPresetRows, keyIn, keyLabel, keyNum } from '../presetrows.js';
 import { nativeServiceBadge, isNativeServicePreset } from '../nativeservice.js';
 
 // Row states. 'ok' rows take a copy; 'source' is the speaker the key comes
@@ -179,7 +179,7 @@ export function reviewLine(step, t) {
       key: keyLabel(step.slot, t),
       name: step.name || '',
       old: step.replaces || '',
-      n: step.onSlot ? keyNum(step.onSlot) : '',
+      n: step.onSlot ? keyNum(step.onSlot, t) : '',
     }),
     kind,
   };
@@ -196,7 +196,7 @@ export function writesSomething(steps) {
 // kind: 'ok', 'skip' or 'error'.
 export function resultLine(target, res, err, t) {
   const who = target.name;
-  const key = keyLabel(target.slot, t);
+  const key = keyIn(target.slot, t);
   if (err) {
     return { text: t('presets.keyCopyFailed', { target: who, reason: String((err && err.message) || err) }), kind: 'error' };
   }
@@ -205,7 +205,7 @@ export function resultLine(target, res, err, t) {
   if ((r.same || []).length) return { text: t('presets.keyCopySame', { target: who, keys: key }), kind: 'ok' };
   if ((r.notKept || []).length) return { text: t('presets.keyCopyNotKept', { target: who, keys: key }), kind: 'skip' };
   const s = (r.skipped || [])[0];
-  if (s && s.onSlot) return { text: t('presets.keyCopyOnOtherKey', { target: who, key, name: s.name || '', n: keyNum(s.onSlot) }), kind: 'skip' };
+  if (s && s.onSlot) return { text: t('presets.keyCopyOnOtherKey', { target: who, key, name: s.name || '', n: keyNum(s.onSlot, t) }), kind: 'skip' };
   if (s) return { text: t('presets.keyCopyRefused', { target: who, key, reason: s.reason || '' }), kind: 'error' };
   return { text: t('presets.keyCopyNothing', { target: who }), kind: 'skip' };
 }

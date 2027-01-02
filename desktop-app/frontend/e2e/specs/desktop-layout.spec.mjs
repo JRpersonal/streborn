@@ -148,9 +148,10 @@ async function titleOwnLine(page) {
   const within = p.go.x >= zone.x - 0.5 && p.go.y >= zone.y - 0.5
     && p.go.x + p.go.width <= zone.x + zone.width + 0.5 && p.go.y + p.go.height <= zone.y + zone.height + 0.5;
   expect(within, `the link is not inside the Now Playing zone ${JSON.stringify(zone)}: ${msg}`).toBe(true);
-  // "Key 2" stays on one line (nowrap): no taller than the title's line.
-  const key = await page.locator('#ui2Player #statusBar .now-key').boundingBox();
-  expect(key.height, `"Key 2" wraps: ${JSON.stringify(key)}`).toBeLessThanOrEqual(p.title.height + 1);
+  // The key stays on one line: its cap is a little higher than the letters of
+  // some fonts, never two lines high.
+  const key = await page.locator('#ui2Player #statusBar .now-key .kcaps').boundingBox();
+  expect(key.height, `the key takes more than one line: ${JSON.stringify(key)}`).toBeLessThan(p.title.height * 1.5);
 }
 
 // tabsReachable: every tab of the row above the page lies inside the window
@@ -374,7 +375,7 @@ test.describe('wide window, UI 2.0 preview, the Radio keys', () => {
       const bar = await page.locator('#view-box .ui2-radio-bar .search-input-row').boundingBox();
       expect(Math.abs(grid.width - bar.width), `the key grid and the search row differ: ${JSON.stringify({ grid, bar })}`).toBeLessThanOrEqual(2);
       expect(grid.x + grid.width, `the key grid leaves the window's right side empty: ${JSON.stringify(grid)}`).toBeGreaterThanOrEqual(width - 60);
-      // The second tab (keys 11 to 66) follows the same rule.
+      // The second tab (keys pressed twice) follows the same rule.
       const twice = page.locator('#presetRowTabs [role="tab"]').nth(1);
       await expect(twice).toBeVisible();
       await twice.click();

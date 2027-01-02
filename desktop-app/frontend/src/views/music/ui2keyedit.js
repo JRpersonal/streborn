@@ -27,7 +27,7 @@
 // words) take no DOM, so vitest reads them without a document.
 
 import { t } from '../../i18n/index.js';
-import { keyNum } from '../../presetrows.js';
+import { keyNum, keyTextHTML } from '../../presetrows.js';
 import { state } from '../../state.js';
 import { speakerUnitName } from '../../unitname.js';
 import { $, escapeAttr, escapeHtml } from '../../utils.js';
@@ -86,8 +86,9 @@ const ACTION_KEYS = Object.freeze({
 // keyEditWords is everything the panel says, for key slot of speaker holding
 // name (empty for an empty key).
 export function keyEditWords({ kind, slot, speaker, name, actions }) {
-  const n = keyNum(slot);
+  const n = keyNum(slot, t);
   return {
+    slot,
     title: t(kind === 'empty' ? 'ui2.radio.keyAssignTitle' : 'ui2.radio.keyEditTitle', { n, speaker }),
     now: kind === 'empty' || !name ? t('ui2.radio.keyEditEmpty') : t('ui2.radio.keyEditNow', { name }),
     note: actions.includes('find') ? t('ui2.radio.keyEditNoteEditor', { n, speaker }) : '',
@@ -100,12 +101,12 @@ export function keyEditWords({ kind, slot, speaker, name, actions }) {
 export function keyEditHTML(words) {
   const acts = words.actions.map((a, i) => `<button type="button" class="u-btn ${i === 0 ? 'u-btn--primary' : 'u-btn--secondary'} ui2-key-edit-act" data-ke="${escapeAttr(a.id)}">${escapeHtml(a.label)}</button>`).join('');
   return '<div class="ui2-key-edit-head">'
-    + `<h3 class="ui2-key-edit-title" id="ui2KeyEditTitle">${escapeHtml(words.title)}</h3>`
+    + `<h3 class="ui2-key-edit-title" id="ui2KeyEditTitle">${keyTextHTML(words.title, words.slot, t, escapeHtml)}</h3>`
     + `<button type="button" class="u-btn u-btn--icon ui2-key-edit-close" data-ke="close" aria-label="${escapeAttr(words.close)}" title="${escapeAttr(words.close)}"><span aria-hidden="true">&times;</span></button>`
     + '</div>'
     + `<p class="ui2-key-edit-now" id="ui2KeyEditNow">${escapeHtml(words.now)}</p>`
     + `<div class="ui2-key-edit-acts" role="group" aria-labelledby="ui2KeyEditTitle">${acts}</div>`
-    + (words.note ? `<p class="ui2-key-edit-note">${escapeHtml(words.note)}</p>` : '');
+    + (words.note ? `<p class="ui2-key-edit-note">${keyTextHTML(words.note, words.slot, t, escapeHtml)}</p>` : '');
 }
 
 // ---------- The panel ----------

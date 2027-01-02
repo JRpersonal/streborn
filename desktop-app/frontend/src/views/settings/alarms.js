@@ -183,7 +183,7 @@ function say(text) {
 function keyName(slot) {
   const name = presetName(cur.presets, slot);
   const label = keyLabel(slot, t);
-  if (keyIsEmptyIn(cur.presets, slot)) return t('alarms.keyEmpty', { n: keyNum(slot) });
+  if (keyIsEmptyIn(cur.presets, slot)) return t('alarms.keyEmpty', { key: label });
   return name ? `${label} · ${name}` : label;
 }
 
@@ -249,7 +249,7 @@ function paint() {
       if (c.checked && keyIsEmptyIn(cur.presets, a.slot)) {
         // Switched on, it would be skipped when it comes due: say so instead.
         c.checked = false;
-        say(t('alarms.keyEmptyFail', { n: keyNum(a.slot) }));
+        say(t('alarms.keyEmptyFail', { n: keyNum(a.slot, t) }));
         return;
       }
       await commit(setEnabled(a.id, c.checked), c);
@@ -272,7 +272,7 @@ function editorHtml(a) {
   const last = Math.max(maxSlot, Number(a.slot) || 1);
   let slots = '';
   for (let i = 1; i <= last; i++) {
-    // Keys 11 to 66 stand under "Pressed twice", which says what they are.
+    // The keys pressed twice stand in a group of their own.
     if (i === ROW_SIZE + 1) slots += `<optgroup label="${escapeAttr(t('ui2.speakers.keyEditor.rowTwice'))}">`;
     slots += `<option value="${i}"${Number(a.slot) === i ? ' selected' : ''}>${escapeHtml(keyName(i))}</option>`;
   }
@@ -409,7 +409,7 @@ function wireEditor() {
     const problem = draftProblem(draft, (slot) => keyIsEmptyIn(cur.presets, slot));
     if (problem) {
       // The editor stays open so the fix (a day, another key) can be made.
-      say(t(problem, { n: keyNum(draft.slot) }));
+      say(t(problem, { n: keyNum(draft.slot, t) }));
       return;
     }
     save.disabled = true;

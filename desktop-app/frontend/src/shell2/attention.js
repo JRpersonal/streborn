@@ -115,7 +115,7 @@ export function itemText(item) {
       detail: item.key === 'speaker.groupKeyErrorBanner' ? '' : item.reason,
     };
     case 'holdErr': return { text: holdRefusedText(item) };
-    case 'staleKey': return { text: t('speaker.staleFolderKeyBanner', { name, slot: keyNumText(item.slot) }) };
+    case 'staleKey': return { text: t('speaker.staleFolderKeyBanner', { name, slot: keyNumText(item.slot, t) }) };
     case 'weakWifi': return { text: t('speaker.weakWifiDropoutBanner', { name }) };
     case 'badName': return { title: t('speaker.badNameBanner', { name }), text: t('speaker.badNameHint') };
     default: return { text: '' };

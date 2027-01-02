@@ -21,14 +21,18 @@
 //         guide holds the text lines of the home screen steps (texts.homeScreen):
 //         on the last page under the control line, or on a page of its own.
 
-import { ROW_SIZE, keyNum } from '../presetrows.js';
-
 const u = (px) => px / 6;
-// The marker in front of a pressed-twice name is what that key is called, 11 to
-// 66 (presetrows.keyNum). Every marker gets the room of the widest one, so the
-// names after them start at the same place.
-const MARKER_ROOM = '44';
-const marker = (n) => String(keyNum(ROW_SIZE + n));
+// A key's number stands in a small key cap, as in the app (.kcaps in
+// style.css) and on the speaker's display; a key pressed twice is two caps
+// close together. The parts of a cap in shares of its height.
+const CAP = { digit: 1 / 1.36, radius: 0.27 / 1.36, line: 0.055, gap: 0.06 };
+const capsWidth = (h, count) => count * h + (count - 1) * CAP.gap * h;
+// The two caps of a key pressed twice are a little lower than their line: what
+// stands behind them needs the width.
+const TWICE_CAP = 0.85;
+// The cap of a key's own number, in shares of the number size a cell asks for:
+// wide enough to read, without taking the name's room.
+const NUM_CAP = 0.9;
 
 export const PAGE = { w: 210, h: 297 };
 // Everything stays inside this area, centred on the A4 page. It also fits a
@@ -206,12 +210,18 @@ function largestWhole(text, maxW, sizes, maxLines, roomAt, measure) {
 }
 
 // twiceRoom is the width the name on a pressed-twice line of width w has at
-// size: what is left after the marker and, for a playlist, the list symbol
+// size: what is left after the two caps and, for a playlist, the list symbol
 // (the way addTwice lays the line out).
 function twiceRoom(twice, w, size, measure) {
-  let at = measure(MARKER_ROOM, { size, weight: 700 }) + u(4);
+  let at = capsWidth(size * TWICE_CAP, 2) + u(4);
   if (twice.kind === 'playlist') at += size + u(4);
   return Math.max(0, w - at);
+}
+
+// twiceScale is how much smaller than size the name on a pressed-twice line is
+// set before it is cut: this line has the least room.
+function twiceScale(name, maxW, size, measure) {
+  return [1, 0.9].find((z) => measure(name, { size: size * z, weight: 600 }) <= loose(maxW)) || 0.8;
 }
 
 // withSize adds size to a list from sizesDown, in its place, when it is not
@@ -266,10 +276,10 @@ function largeName(key, w, w2, s, maxLines, roomFor, measure, twoCap = Infinity,
     // Only the names set at the shared size choose the pressed-twice size;
     // every pressed-twice line counts for the ratio bound.
     if (tw && tw.fits && fit.size >= shared.name - 1e-9) shared.twos.push(tw.t);
-    // As drawn: addTwice sets a line one step smaller where its name does
-    // not fit at its size.
+    // As drawn: addTwice sets a line smaller where its name does not fit at
+    // its size.
     const drawn = tw || twiceAt(0);
-    shared.twosAll.push(drawn.fits ? drawn.t : drawn.t * 0.9);
+    shared.twosAll.push(drawn.t * twiceScale(key.twice.name, twiceRoom(key.twice, w2, drawn.t, measure), drawn.t, measure));
     shared.twoLows.push(low);
   }
   return fit ? { fit, two: tw ? tw.t : low } : null;
@@ -359,44 +369,33 @@ function addTile(piece, key, x, y, size) {
   });
 }
 
-function addNumber(piece, n, x, cy, size, pal, measure) {
-  const w = measure(String(n), { size, weight: 700 });
-  piece.texts.push({ text: String(n), x, y: cy, size, weight: 700, color: pal.mute, align: 'left', maxW: w });
-  return w;
+// addCaps draws key n as one cap, or two for a key pressed twice, from x on and
+// centred on the line cy. h is the height of a cap. Answers the width taken.
+function addCaps(piece, n, count, x, cy, h, color) {
+  for (let i = 0; i < count; i++) {
+    const cx = x + i * h * (1 + CAP.gap);
+    piece.texts.push({
+      text: String(n), x: cx + h / 2, y: cy, size: h * CAP.digit, weight: 600, color, align: 'center', maxW: h * (1 - 2 * CAP.line),
+      cap: { x: cx, y: cy - h / 2, h, r: h * CAP.radius, line: h * CAP.line, twice: count === 2 },
+    });
+  }
+  return capsWidth(h, count);
 }
 
-// markerText is the "11" in front of a pressed-twice name, set as a small
-// pill: the paper colour on an ink-filled capsule, so the marker stands out
-// from the name beside it (#2560: plain, it was easy to overlook). The pill
-// is paint only: it starts where the marker started, is no taller than the
-// line and takes at most PILL_GAP of the gap before the name, so no position
-// or fit in the layout changes. The marker inside is set a step smaller
-// (PILL_TEXT) to leave the capsule an edge. mw is the marker's width at size,
-// gap the room between it and the name.
-const PILL_TEXT = 0.8;
-const PILL_GAP = 0.3;
-function markerText(text, x, cy, size, mw, gap, pal) {
-  const w = mw + gap * PILL_GAP;
-  return {
-    text, x: x + w / 2, y: cy, size: size * PILL_TEXT, weight: 700, color: pal.paper, align: 'center', maxW: mw * PILL_TEXT,
-    pill: { x, w, h: size, fill: pal.ink },
-  };
+function addNumber(piece, n, x, cy, size, pal) {
+  return addCaps(piece, n, 1, x, cy, size * NUM_CAP, pal.mute);
 }
 
-// addTwice is the line for the key pressed twice: the marker, the list symbol
+// addTwice is the line for the key pressed twice: its two caps, the list symbol
 // for a playlist, the name on one line.
 function addTwice(piece, n, twice, x, cy, w, size, pal, measure) {
-  const mw = measure(MARKER_ROOM, { size, weight: 700 });
-  piece.texts.push(markerText(marker(n), x, cy, size, mw, u(4), pal));
-  let at = x + mw + u(4);
+  let at = x + addCaps(piece, n, 2, x, cy, size * TWICE_CAP, pal.ink) + u(4);
   if (twice.kind === 'playlist') {
     piece.icons.push({ x: at, y: cy - size / 2, size, color: pal.ink });
     at += size + u(4);
   }
   const maxW = Math.max(0, x + w - at);
-  // One step smaller before the name is cut: this line has the least room.
-  const fits = measure(twice.name, { size, weight: 600 }) <= loose(maxW);
-  const font = { size: fits ? size : size * 0.9, weight: 600 };
+  const font = { size: size * twiceScale(twice.name, maxW, size, measure), weight: 600 };
   piece.texts.push({ text: ellipsise(twice.name, loose(maxW), font, measure), x: at, y: cy, size: font.size, weight: 600, color: pal.ink, align: 'left', maxW });
 }
 
@@ -413,7 +412,7 @@ function addNameLines(piece, fit, x, top, maxW, pal) {
 // curved edge over the whole width of the cell: large text keeps inside it.
 function rowCell(piece, key, box, s, pal, measure) {
   const cy = box.y + box.h / 2;
-  const numW = addNumber(piece, key.n, box.x, cy, s.num, pal, measure);
+  const numW = addNumber(piece, key.n, box.x, cy, s.num, pal);
   const tileX = box.x + numW + u(8);
   addTile(piece, key, tileX, cy - s.tile / 2, s.tile);
   const textX = tileX + s.tile + u(8);
@@ -443,7 +442,7 @@ function rowCell(piece, key, box, s, pal, measure) {
 function stackCell(piece, key, box, s, pal, measure) {
   const head0 = u(42);
   const cy = box.y + head0 / 2;
-  const numW = addNumber(piece, key.n, box.x, cy, s.num, pal, measure);
+  const numW = addNumber(piece, key.n, box.x, cy, s.num, pal);
   const tileX = box.x + numW + u(6);
   addTile(piece, key, tileX, cy - s.tile / 2, s.tile);
   const textX = tileX + s.tile + u(6);
@@ -471,7 +470,7 @@ function stackCell(piece, key, box, s, pal, measure) {
 // shrinks in small steps to s.floor (the ST20's size) before it is broken or
 // cut; the pressed-twice line keeps its proportion to the name.
 function tallCell(piece, key, box, s, pal, measure) {
-  const numW = addNumber(piece, key.n, box.x, box.y + s.tile / 2, s.num, pal, measure);
+  const numW = addNumber(piece, key.n, box.x, box.y + s.tile / 2, s.num, pal);
   addTile(piece, key, box.x + numW + u(10), box.y, s.tile);
   const areaY = box.y + s.tile + u(8);
   const areaH = box.h - s.tile - u(8);
@@ -779,14 +778,13 @@ function planRemoteKey(key, box, s, numW, measure) {
   let ok = true;
   let twice = null;
   if (key.twice && key.twice.name) {
-    const markerW = measure(MARKER_ROOM, { size: s2, weight: 700 });
-    const at = markerW + s2 * 0.35;
+    const at = capsWidth(s2 * TWICE_CAP, 2) + s2 * 0.35;
     const w2 = Math.max(0, textW - at);
     const name = String(key.twice.name);
     const sc = R_SCALES.find((k) => measure(name, { size: s2 * k, weight: 600 }) <= loose(w2));
     const size = s2 * (sc || R_SCALES[R_SCALES.length - 1]);
     if (!sc) ok = false;
-    twice = { markerW, at, w2, size, text: sc ? name : ellipsise(name, loose(w2), { size, weight: 600 }, measure) };
+    twice = { at, w2, size, text: sc ? name : ellipsise(name, loose(w2), { size, weight: 600 }, measure) };
   }
   const twiceH = twice ? s2 * R_LH : 0;
   const gap = twice && key.name ? s * R_GAP_Y : 0;
@@ -817,7 +815,7 @@ export function planRemote(keys, grid, measure, from = REMOTE_SIZE_MAX) {
     const s = Math.round((from - i * R_STEP) * 100) / 100;
     // One number size and one text column for all keys, so the names line up.
     const numSize = Math.min(s * R_NUM, cells[0].h - 2 * R_VPAD);
-    const numW = Math.max(...[1, 2, 3, 4, 5, 6].map((n) => measure(String(n), { size: numSize, weight: 700 })));
+    const numW = capsWidth(numSize * NUM_CAP, 1);
     const planned = keys.map((k, j) => planRemoteKey(k, cells[j], s, numW, measure));
     plan = { size: s, numSize, numW, cells, keys: planned, ok: planned.every((p) => p.ok) };
     if (plan.ok) break;
@@ -880,7 +878,7 @@ function remoteSticker(sp, idx, label, measure) {
   plan.cells.forEach((box, j) => {
     const pl = plan.keys[j];
     const cy = box.y + box.h / 2;
-    p.texts.push({ text: String(keys[j].n), x: box.x, y: cy, size: plan.numSize, weight: 700, color: pal.ink, align: 'left', maxW: plan.numW });
+    addCaps(p, keys[j].n, 1, box.x, cy, plan.numSize * NUM_CAP, pal.ink);
     const tx = box.x + plan.numW + R_GAP_X;
     let y = cy - (pl.onceH + pl.gap + pl.twiceH) / 2;
     if (pl.once) {
@@ -892,7 +890,7 @@ function remoteSticker(sp, idx, label, measure) {
     }
     if (pl.twice) {
       const ty = y + pl.twiceH / 2;
-      p.texts.push(markerText(marker(keys[j].n), tx, ty, pl.s2, pl.twice.markerW, pl.twice.at - pl.twice.markerW, pal));
+      addCaps(p, keys[j].n, 2, tx, ty, pl.s2 * TWICE_CAP, pal.ink);
       p.texts.push({ text: pl.twice.text, x: tx + pl.twice.at, y: ty, size: pl.twice.size, weight: 600, color: pal.ink, align: 'left', maxW: pl.twice.w2 });
     }
   });

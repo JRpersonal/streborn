@@ -48,7 +48,7 @@
 // not come back, and a note that was on screen when the app last ran counts as
 // seen after a restart.
 
-import { keyLabel } from './presetrows.js';
+import { keyIn } from './presetrows.js';
 import { refusalText } from './spotifyrefused.js';
 
 // KEY_NOTE_MAX_AGE_SEC is how old a press may be for its note: the agent hands
@@ -188,7 +188,7 @@ function pruneSeen(seen) {
   return out;
 }
 
-// keyNoteText is a note in words: the key ("Key 6", "Key 66") and the
+// keyNoteText is a note in words: the key ("Key 6", "Key 6 (twice)") and the
 // sentence about it. Null for a code this app does not know. ctx.speaker is
 // the speaker's name in the Spotify app, for the refusal's words.
 // ctx.engineMissing is the app's own reading of the speaker (enginestate.js):
@@ -201,7 +201,7 @@ export function keyNoteText(note, t, ctx = {}) {
   if (note.keyFree) return keyFreeWords(note, t, ctx.account);
   const own = refusedKeyOwnWords(note, t, ctx.block);
   const code = note.code === 'not-reachable' && ctx.engineMissing === true ? 'engine-missing' : note.code;
-  return { key: keyLabel(note.slot, t), text: own || CODES[code](note, t, ctx) };
+  return { key: keyIn(note.slot, t), text: own || CODES[code](note, t, ctx) };
 }
 
 // keyFreeWords is a keyFree note in the parts it is drawn in: what went wrong
@@ -210,7 +210,7 @@ export function keyNoteText(note, t, ctx = {}) {
 // an account nobody has a name for leaves them out instead of standing there
 // empty.
 function keyFreeWords(note, t, account) {
-  const key = keyLabel(note.slot, t);
+  const key = keyIn(note.slot, t);
   const why = t('keyNote.keyAccountFree', { account: String(note.account || account || '').trim() })
     .replace(/\s*[(（]\s*[)）]/, '');
   const fixLabel = t('keyNote.keyFreeFixLabel');

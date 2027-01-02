@@ -9,7 +9,7 @@
 //   E2E_PORT=4183 npx playwright test specs/desktop-preset-copy-keys.spec.mjs
 
 import { test, expect } from '../fixtures.mjs';
-import { en } from '../helpers/i18n.mjs';
+import { en, twice } from '../helpers/i18n.mjs';
 import { pressTransfer } from '../helpers/keyactions.mjs';
 import { PRESETS, ROSTER } from '../../testkit/demo-data.mjs';
 
@@ -40,7 +40,7 @@ test.describe('classic layout', () => {
     // Living Room keeps both rows: six keys pressed once and two pressed twice.
     await expect(keyBoxes(page)).toHaveCount(8);
     for (const box of await keyBoxes(page).all()) await expect(box).toBeChecked();
-    await expect(page.locator('#presetXferKeys')).toContainText(en('preset.key', { n: 11 }));
+    await expect(page.locator('#presetXferKeys')).toContainText(en('preset.row2.keyPress', { n: 1 }));
     // Neutral intro; with every key ticked the line under it says the keys
     // on the target are replaced, with a choice that the others stay.
     await expect(page.locator('#warnBody')).toContainText(en('presets.transferIntro', { name: 'Living Room' }));
@@ -140,7 +140,7 @@ test.describe('UI 2.0', () => {
     // Bedroom keeps one row here, so the key pressed twice cannot go.
     await expect(status).toHaveText(
       en('presets.keyCopyCopied', { target: BR.friendlyName, keys: en('preset.key', { n: 2 }) }) + ' '
-      + en('presets.keyCopyNotKept', { target: BR.friendlyName, keys: en('preset.key', { n: 11 }) }),
+      + en('presets.keyCopyNotKept', { target: BR.friendlyName, keys: en('preset.key', { n: twice(1) }) }),
     );
     await expect(status).toHaveClass(/is-warn/);
     await expect(page.locator('#toast')).not.toHaveClass(/show/);

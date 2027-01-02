@@ -1613,13 +1613,13 @@ async function librarySaveFolderAsPreset() {
           setLibStatus('folder', {
             tone: 'ok',
             text: queueItems.length < totalItems
-              ? t('ui2.library.onKeyCapped', { n: keyNum(i), name: spk, kept: queueItems.length, total: totalItems })
-              : t('ui2.library.onKey', { n: keyNum(i), name: spk }),
+              ? t('ui2.library.onKeyCapped', { n: keyNum(i, t), name: spk, kept: queueItems.length, total: totalItems })
+              : t('ui2.library.onKey', { n: keyNum(i, t), name: spk }),
           });
         } else if (queueItems.length < totalItems) {
-          showToast(t('library.folderPresetSavedCapped', { n: keyNum(i), name, kept: queueItems.length, total: totalItems }));
+          showToast(t('library.folderPresetSavedCapped', { n: keyNum(i, t), name, kept: queueItems.length, total: totalItems }));
         } else {
-          showToast(t('library.folderPresetSaved', { n: keyNum(i), name }) + libraryTreeNoteSuffix(tree));
+          showToast(t('library.folderPresetSaved', { n: keyNum(i, t), name }) + libraryTreeNoteSuffix(tree));
         }
       } catch (e) {
         // The folder already sits on another key (#1695): a question, not an
@@ -1695,8 +1695,8 @@ function librarySaveAsPreset(item) {
       });
       // A refusal (already on another key) stays with the key picker, which
       // offers the move; a save the speaker took is said in the track's row.
-      if (ui2()) setLibStatus(key, { tone: 'ok', text: t('ui2.library.onKey', { n: keyNum(i), name: speakerName() }) });
-      else showToast(t('preset.savedToKey', { n: keyNum(i), name: item.title || '(track)' }));
+      if (ui2()) setLibStatus(key, { tone: 'ok', text: t('ui2.library.onKey', { n: keyNum(i, t), name: speakerName() }) });
+      else showToast(t('preset.savedToKey', { n: keyNum(i, t), name: item.title || '(track)' }));
     },
   });
 }

@@ -166,7 +166,7 @@ export function checkBoxIssueBanner() {
   if (staleKey.length) {
     const names = staleKey.map(b => getBoxLabel(b)).join(', ');
     msgs.push(escapeHtml(t('speaker.staleFolderKeyBanner', {
-      name: names, slot: keyNumText(staleKey[0].staleFolderKeySlot),
+      name: names, slot: keyNumText(staleKey[0].staleFolderKeySlot, t),
     })));
   }
   if (weakWifi.length) {

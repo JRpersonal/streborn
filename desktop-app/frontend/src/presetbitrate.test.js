@@ -67,7 +67,7 @@ describe('presetNameTitle', () => {
 
   it('is what the key tile puts on the name, in both layouts', () => {
     const tiles = fileSource('views/music/presettiles.js');
-    expect(tiles).toContain('const nameTitle = presetNameTitle(p.name || label, details, address);');
+    expect(tiles).toContain('const nameTitle = presetNameTitle(p.name || keyIn(i, t), details, address);');
     expect(tiles).toContain('<div class="name clamp-2" title="$' + '{escapeAttr(nameTitle)}">');
   });
 });

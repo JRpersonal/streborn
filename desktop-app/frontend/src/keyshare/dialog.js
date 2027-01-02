@@ -9,7 +9,7 @@
 import { GetPresets, MovePreset, PreviewKeyShare, ShareKey, SpotifyStoredLogins, SwapPresets } from '../api.js';
 import { t } from '../i18n/index.js';
 import { monogramDataUri } from '../logos.js';
-import { keyLabel, keyNum } from '../presetrows.js';
+import { keyCapsHTML, keyIn, keyLabel, keyNum, keyTextHTML } from '../presetrows.js';
 import { state } from '../state.js';
 import { escapeAttr, escapeHtml, friendlyErrorText } from '../utils.js';
 import { isStr, labelOf } from '../boxes.js';
@@ -32,7 +32,7 @@ export function canShare(box) {
 
 // shareButtonHTML is the Share button in a key's head, beside rename and clear.
 export function shareButtonHTML(slot) {
-  const name = t('keyShare.btnTitle', { n: keyNum(slot) });
+  const name = t('keyShare.btnTitle', { n: keyNum(slot, t) });
   return `<span class="share" data-slot="${slot}" role="button" tabindex="0" title="${escapeAttr(name)}" aria-label="${escapeAttr(name)}">${SHARE_ICON}</span>`;
 }
 
@@ -74,11 +74,10 @@ function gridHTML(m) {
   const cols = Math.max(6, ...m.rows.filter((r) => r.state === ROW_OK || r.state === ROW_SOURCE).map((r) => r.keys.length));
   const head = [];
   for (let slot = 1; slot <= cols; slot++) {
-    const label = keyLabel(slot, t);
     const able = m.rows.some((r) => r.state === ROW_OK && r.keys.some((k) => k.slot === slot));
     const pressed = columnChosen(m.sel, m.rows, slot);
-    const title = t('keyShare.column', { key: label });
-    head.push(`<th scope="col"><button type="button" class="keyshare-col" data-col="${slot}" aria-pressed="${pressed}" title="${escapeAttr(title)}" aria-label="${escapeAttr(title)}"${able ? '' : ' disabled'}>${slot}</button></th>`);
+    const title = t('keyShare.column', { key: keyIn(slot, t) });
+    head.push(`<th scope="col"><button type="button" class="keyshare-col" data-col="${slot}" aria-pressed="${pressed}" title="${escapeAttr(title)}" aria-label="${escapeAttr(title)}"${able ? '' : ' disabled'}>${keyCapsHTML(slot)}</button></th>`);
   }
   const body = m.rows.map((r) => {
     const reason = rowReasonKey(r.state);
@@ -153,7 +152,7 @@ async function review(mine) {
   m.targets = targets(m.sel, m.rows);
   m.move = moveTarget(m.sel, m.rows);
   $('keyShareIntro').textContent = m.targets.length ? t('keyShare.reviewIntro', { name: m.preset.name }) : '';
-  $('keyShareGo').textContent = m.targets.length ? t('keyShare.shareBtn') : t('preset.moveButton', { n: keyNum(m.move.slot) });
+  $('keyShareGo').textContent = m.targets.length ? t('keyShare.shareBtn') : t('preset.moveButton', { n: keyNum(m.move.slot, t) });
   $('keyShareBody').innerHTML = '';
   show('keyShareNext', false);
   show('keyShareBack', true);
@@ -194,8 +193,8 @@ async function review(mine) {
   });
   if (m.move) {
     const line = m.move.old
-      ? t('keyMove.reviewSwap', { name: m.move.old, key: keyLabel(m.move.slot, t) })
-      : t('preset.moveButton', { n: keyNum(m.move.slot) });
+      ? t('keyMove.reviewSwap', { name: m.move.old, key: keyIn(m.move.slot, t) })
+      : t('preset.moveButton', { n: keyNum(m.move.slot, t) });
     parts.push(`<div class="keyshare-review" data-host="${escapeAttr(m.move.host)}"><h4>${escapeHtml(m.move.name)}</h4><p class="keyshare-line is-change" data-slot="${m.move.slot}">${escapeHtml(line)}</p></div>`);
   }
   $('keyShareBody').innerHTML = parts.join('');
@@ -230,8 +229,8 @@ async function moveOwn(m) {
   row.srcSlot = to;
   return {
     text: m.move.old
-      ? t('keyMove.swapped', { a: keyNum(from), b: keyNum(to) })
-      : t('preset.movedToKey', { n: keyNum(to), from: keyNum(from) }),
+      ? t('keyMove.swapped', { a: keyNum(from, t), b: keyNum(to, t) })
+      : t('preset.movedToKey', { n: keyNum(to, t), from: keyNum(from, t) }),
     kind: 'ok',
   };
 }
@@ -310,7 +309,7 @@ export async function openKeyShare(slot, onMoved = null) {
     rows: [], sel: new Map(), steps: [], targets: [], done: new Set(), busy: false, step: 'load',
   };
   model = m;
-  $('keyShareTitle').textContent = t('keyShare.title', { key: keyLabel(slot, t), name: preset.name });
+  $('keyShareTitle').innerHTML = keyTextHTML(t('keyShare.title', { key: keyIn(slot, t), name: preset.name }), slot, t, escapeHtml);
   $('keyShareTitle').tabIndex = -1;
   $('keyShareIntro').textContent = '';
   $('keyShareBody').innerHTML = '';

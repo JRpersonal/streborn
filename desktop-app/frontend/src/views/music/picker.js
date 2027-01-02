@@ -7,7 +7,7 @@ import { keyFailedVerdict, keyHolds, keySavingVerdict, keyVerdict } from '../../
 import { stationLogoChain } from '../../logos.js';
 import { parsePresetConflict } from '../../presetmove.js';
 import { state } from '../../state.js';
-import { boxPresetRows, clampRow, keyNum, keyNumHTML, markRow2Seen, rowSlots } from '../../presetrows.js';
+import { boxPresetRows, clampRow, keyCapsHTML, keyNum, keyNumHTML, markRow2Seen, rowSlots } from '../../presetrows.js';
 import { speakerUnitName } from '../../unitname.js';
 import { $, escapeHtml, friendlyErrorText, showError, showToast } from '../../utils.js';
 import { loadPresets } from './presets.js';
@@ -59,8 +59,8 @@ let pickSubtitle = '';
 // renderPickSlots draws the row switch (when the speaker has two rows) and the
 // six slots of the chosen row, each with what is on it now.
 function renderPickSlots({ row, rows, onPick, target, report = null }) {
-  // On the second row the line under the title also says what 11 to 66 mean.
-  $('pickSub').textContent = [pickSubtitle, row === 2 ? t('preset.row2.introBody') : ''].filter(Boolean).join('\n');
+  // On the second row the line under the title also says what two caps mean.
+  $('pickSub').innerHTML = [escapeHtml(pickSubtitle), row === 2 ? `${keyCapsHTML(7)} ${escapeHtml(t('preset.row2.introBody'))}` : ''].filter(Boolean).join('\n');
   const switcher = $('pickRows');
   if (switcher) {
     if (rows < 2) {
@@ -122,7 +122,7 @@ function renderPickSlots({ row, rows, onPick, target, report = null }) {
         if (report) {
           closePick();
           const speaker = speakerUnitName(target);
-          report(keyFailedVerdict(keyNum(i), speaker, friendlyErrorText(String((err && err.message) || err))).text, 'error');
+          report(keyFailedVerdict(keyNum(i, t), speaker, friendlyErrorText(String((err && err.message) || err))).text, 'error');
           return;
         }
         showError(err);
@@ -206,10 +206,10 @@ export function openPick(station, report = null) {
       const box = state.currentBox;
       await putStationOnKey(box, i, station);
       if (!report) {
-        showToast(t('preset.savedToKey', { n: keyNum(i), name: station.name }));
+        showToast(t('preset.savedToKey', { n: keyNum(i, t), name: station.name }));
         return;
       }
-      const n = keyNum(i);
+      const n = keyNum(i, t);
       const speaker = speakerUnitName(box);
       report(keySavingVerdict(n, speaker).text, 'busy');
       let fresh = null;

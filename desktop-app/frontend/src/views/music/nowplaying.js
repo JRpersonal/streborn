@@ -6,7 +6,7 @@ import { buttonRepeatMode, mergePlayModeAnswer, playModeUnsupported, spotifyPlay
 import { loneRepeatShown, shownRepeat } from '../../playmodeinuse.js';
 import { balanceSourceBox, inStereoPair, stereoPairsOf } from '../../groups.js';
 import { t } from '../../i18n/index.js';
-import { nowKeyTag, nowKeyTitle } from '../../presetrows.js';
+import { keyCapsHTML, keyWords, nowKeySlot, nowKeyTitle } from '../../presetrows.js';
 import { localIsAuxSocket } from '../../sourceinputs.js';
 import { spotifySongText } from '../../spotifynowplaying.js';
 import { boxSongParts } from '../../boxsong.js';
@@ -573,13 +573,13 @@ export function renderNowPlayingBar() {
   // by colour alone (accessibility): play arrow normally, pause bars when
   // paused, a stop square when stopped (#1526).
   const stateGlyph = nowStateGlyph(ps, srcU);
-  // The key that is playing, named the way the grid names it ("Key 2",
-  // "Key 7", #1110). Only an STR key: activePresetSlot is set for a key
+  // The key that is playing, as the caps the grid shows it with (#1110), in
+  // words for a screen reader. Only an STR key: activePresetSlot is set for a key
   // of the store, never for a station started from a list or the box's own.
-  const keyText = nowKeyTag(state.activePresetSlot, t);
+  const keySlot = nowKeySlot(state.activePresetSlot);
   // Its tooltip says which press on the remote that is ("key 1, pressed twice").
-  const keyTag = keyText
-    ? ` <small class="now-key" title="${escapeHtml(nowKeyTitle(state.activePresetSlot, t))}">${escapeHtml(keyText)}</small>`
+  const keyTag = keySlot
+    ? ` <small class="now-key" title="${escapeHtml(nowKeyTitle(keySlot, t))}">${keyCapsHTML(keySlot)}<span class="visually-hidden">${escapeHtml(keyWords(keySlot, t))}</span></small>`
     : '';
   // "playing", "active", "paused" and "stopped" only repeat the glyph, so UI 2.0
   // may leave them out where they do not fit (.is-spare, shell2/bitratefit.js).

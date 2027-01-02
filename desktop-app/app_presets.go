@@ -379,12 +379,12 @@ func (a *App) LogSpotifySaveGate(host string, slot int, canRecall, premiumRequir
 // presetRowSize is how many keys one row holds: the six hardware keys.
 const presetRowSize = 6
 
-// presetKeyName is what a slot is called in a text the user reads (discussion
-// #3042): "3" for key 3, "33" for key 3 pressed twice, so slots 7..12 are 11 to
-// 66. The agent's twin is presets.KeyName, the frontend's keyNum.
+// presetKeyName is what stands after "key" in a text the user reads (discussion
+// #3042): "3" for key 3, "3 (twice)" for key 3 pressed twice (slots 7..12). The
+// frontend's keyNum is the same in the user's language.
 func presetKeyName(slot int) string {
 	if slot > presetRowSize && slot <= 2*presetRowSize {
-		return strconv.Itoa((slot - presetRowSize) * 11)
+		return strconv.Itoa(slot-presetRowSize) + " (twice)"
 	}
 	return strconv.Itoa(slot)
 }
@@ -623,7 +623,7 @@ func (a *App) copyPresetsPerSlot(dstHost string, dstPort int, set []Preset) (int
 		if err != nil {
 			a.logger.Warn("copy presets: slot rejected by the target",
 				"dst", dstHost, "slot", p.Slot, "type", p.Type, "err", err)
-			slotErrs = append(slotErrs, fmt.Sprintf("key %s (%s): %v", presetKeyName(p.Slot), p.Name, err))
+			slotErrs = append(slotErrs, fmt.Sprintf("key %s, %s: %v", presetKeyName(p.Slot), p.Name, err))
 			continue
 		}
 		copied++

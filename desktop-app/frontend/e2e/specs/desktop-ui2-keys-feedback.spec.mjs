@@ -10,7 +10,7 @@
 import { test, expect } from '../fixtures.mjs';
 import { onHost } from '../helpers/mockclient.mjs';
 import { settle, runFor } from '../helpers/clock.mjs';
-import { en } from '../helpers/i18n.mjs';
+import { en, twice } from '../helpers/i18n.mjs';
 import { pressTransfer } from '../helpers/keyactions.mjs';
 import { PRESETS, ROSTER } from '../../testkit/demo-data.mjs';
 
@@ -326,7 +326,7 @@ test.describe('UI 2.0 key tiles', () => {
       // Bedroom keeps one row: keys 1 to 6 go, the two keys pressed twice cannot.
       await expect(status).toHaveText(
         en('presets.keyCopyCopied', { target: BR.friendlyName, keys: [1, 2, 3, 4, 5, 6].map((n) => en('preset.key', { n })).join(', ') }) + ' '
-        + en('presets.keyCopyNotKept', { target: BR.friendlyName, keys: [1, 3].map((n) => en('preset.key', { n: n * 11 })).join(', ') }),
+        + en('presets.keyCopyNotKept', { target: BR.friendlyName, keys: [1, 3].map((n) => en('preset.key', { n: twice(n) })).join(', ') }),
       );
       await expect(status).toHaveClass(/is-warn/);
       await expect(page.locator('#toast')).not.toHaveClass(/show/);

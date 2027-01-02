@@ -202,7 +202,8 @@ html.ui2 #view-box .preset:not(.empty) {
   align-items: center;
   column-gap: var(--u-space-1);
   min-height: 0;
-  padding: 2px 2px 6px var(--u-space-3);
+  padding-block: 2px 6px;
+  padding-inline: var(--u-space-3) 2px;
 }
 html.ui2 #view-box .preset.empty { min-height: 0; padding: var(--u-space-2) var(--u-space-3); }
 html.ui2 #view-box .preset:not(.empty) .preset-head { display: contents; }

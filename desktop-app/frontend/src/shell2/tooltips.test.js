@@ -154,7 +154,7 @@ describe('Speakers > All speakers', () => {
 describe('player line and keys', () => {
   it('spells out the key that plays, and a second-row key as pressed twice', () => {
     expect(nowKeyTitle(2, t)).toBe('Playing from key 2 on the speaker');
-    expect(nowKeyTitle(8, t)).toBe('22: Playing from key 2 on the speaker, pressed twice');
+    expect(nowKeyTitle(8, t)).toBe('Playing from key 2 on the speaker, pressed twice');
     expect(nowKeyTitle(0, t)).toBe('');
     expect(nowKeyTitle(13, t)).toBe('');
   });

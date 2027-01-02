@@ -8,11 +8,11 @@
 // speaker and an overall kind for the toast or the UI 2.0 status line.
 // Pure (no DOM, no api.js), so it is vitest-covered.
 
-import { keyLabel, keyNum } from './presetrows.js';
+import { keyIn, keyNum } from './presetrows.js';
 
-// keyList is "Key 1, Key 11" for a list of slots.
+// keyList is "Key 1, Key 2 (twice)" for a list of slots.
 function keyList(slots, t) {
-  return (slots || []).map((s) => keyLabel(s, t)).join(', ');
+  return (slots || []).map((s) => keyIn(s, t)).join(', ');
 }
 
 // keyCopyOutcomeLines is the sentences for ONE target speaker. outcome is
@@ -34,9 +34,9 @@ export function keyCopyOutcomeLines(outcome, t) {
   if (same.length) lines.push(t('presets.keyCopySame', { target, keys: keyList(same, t) }));
   for (const s of skipped) {
     if (s.onSlot) {
-      lines.push(t('presets.keyCopyOnOtherKey', { target, key: keyLabel(s.slot, t), name: s.name, n: keyNum(s.onSlot) }));
+      lines.push(t('presets.keyCopyOnOtherKey', { target, key: keyIn(s.slot, t), name: s.name, n: keyNum(s.onSlot, t) }));
     } else {
-      lines.push(t('presets.keyCopyRefused', { target, key: keyLabel(s.slot, t), reason: s.reason || '' }));
+      lines.push(t('presets.keyCopyRefused', { target, key: keyIn(s.slot, t), reason: s.reason || '' }));
     }
   }
   if (notKept.length) lines.push(t('presets.keyCopyNotKept', { target, keys: keyList(notKept, t) }));

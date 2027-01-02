@@ -1,18 +1,18 @@
 // desktop-preset-row2: the second row of six keys (#1110), played by pressing
 // a hardware key twice quickly. Slot 6+n is key n pressed twice; the app
-// calls it "Key 11" to "Key 66" (#3042).
+// shows it as two small key caps, [1][1] to [6][6] (#3042).
 //
 // Covered in the classic layout (the UI 2.0 preview wraps the same grid):
 // the 1-6 | Press 2× tabs and their keyboard model, the explainer of an empty
 // second row and its way to the station search, the "New" marker, putting a
-// station on "Key 22" from the search, the lit key and the now-playing
+// station on key 2 pressed twice from the search, the lit key and the now-playing
 // line while a row-2 key plays, copying both rows to another speaker (and row
 // 1 only to one without the second row), and a speaker whose agent predates
 // the second row showing exactly the classic grid.
 
 import { test, expect } from '../fixtures.mjs';
 import { onHost } from '../helpers/mockclient.mjs';
-import { en } from '../helpers/i18n.mjs';
+import { en, twice } from '../helpers/i18n.mjs';
 import { pressTransfer } from '../helpers/keyactions.mjs';
 import { PRESETS, PRESETS_ROW2, STATIONS } from '../../testkit/demo-data.mjs';
 
@@ -48,13 +48,12 @@ test.describe('a speaker with the second row of keys', () => {
     await expect(onceTab(page)).toHaveAttribute('tabindex', '-1');
     await expect(page.locator('#presets')).toHaveAttribute('aria-labelledby', 'presetRowTab2');
     await expect(page.locator('#presets .preset')).toHaveCount(6);
-    // Called 11 to 66 (#3042), with the press in words for a screen reader.
+    // Two caps (#3042), with the press in words for a screen reader.
     const num = page.locator('#presets .preset .num').first();
-    await expect(num.locator('.row2-key')).toHaveText(en('preset.key', { n: 11 }));
-    await expect(num.locator('.row2-key')).toHaveAttribute('title', en('preset.row2.key', { num: 11, n: 1 }));
-    await expect(num.locator('.visually-hidden')).toHaveText(en('preset.row2.key', { num: 11, n: 1 }));
+    await expect(num.locator('.kcaps > span')).toHaveText(['1', '1']);
+    await expect(num.locator('.key-caps')).toHaveAttribute('title', en('preset.row2.keyPress', { n: 1 }));
+    await expect(num.locator('.visually-hidden')).toHaveText(en('preset.row2.keyPress', { n: 1 }));
     await expect(page.locator('#presets')).toContainText(PRESETS_ROW2[0].name);
-    await expect(page.locator('#presets')).not.toContainText(/Key (1|2|3|4|5|6)\b/);
 
     await page.keyboard.press('Home');
     await expect(onceTab(page)).toBeFocused();
@@ -76,16 +75,16 @@ test.describe('a speaker with the second row of keys', () => {
     expect((await mock.last('PlaySlot')).args).toEqual([LIVING, 8888, 7]);
     await expect(page.locator('#presets .preset.playing')).toHaveCount(1);
     await expect(page.locator('#presets .preset.playing')).toContainText(PRESETS_ROW2[0].name);
-    await expect(page.locator('#statusMain .now-key')).toHaveText(en('preset.key', { n: 11 }));
+    await expect(page.locator('#statusMain .now-key')).toHaveText(`11${en('preset.row2.keyPress', { n: 1 })}`);
     // Back on 1-6, the Press 2× tab carries the playing marker, in words too.
     await onceTab(page).click();
     await expect(page.locator('#presets .preset.playing')).toHaveCount(0);
-    await expect(page.locator('#statusMain .now-key')).toHaveText(en('preset.key', { n: 11 }));
+    await expect(page.locator('#statusMain .now-key')).toHaveText(`11${en('preset.row2.keyPress', { n: 1 })}`);
     await expect(twiceTab(page).locator('.prt-playing')).toBeVisible();
     await expect(twiceTab(page)).toHaveAccessibleName(new RegExp(en('preset.row2.tabPlayingName')));
   });
 
-  test('"Save to key" switches rows and puts a station on Key 22', async ({ app, mock }) => {
+  test('"Save to key" switches rows and puts a station on key 2 pressed twice', async ({ app, mock }) => {
     const { page } = app;
     await page.locator('#topBtn').click();
     const row = page.locator('#searchResults .result-row').first();
@@ -104,12 +103,12 @@ test.describe('a speaker with the second row of keys', () => {
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('#pickRowTab2')).toBeFocused();
     await expect(page.locator('#pickRowTab2')).toHaveAttribute('aria-selected', 'true');
-    // The line under the title says what 11 to 66 are.
+    // The line under the title says what two caps mean.
     await expect(page.locator('#pickSub')).toContainText(en('preset.row2.introBody'));
     // Each slot shows what is on it: key 1 pressed twice holds a station, key 2 is empty.
     await expect(page.locator('#pickGrid .pick-slot').nth(0)).toContainText(PRESETS_ROW2[0].name);
     const key2 = page.locator('#pickGrid .pick-slot').nth(1);
-    await expect(key2).toContainText(en('preset.key', { n: 22 }));
+    await expect(key2).toContainText(en('preset.row2.keyPress', { n: 2 }));
     await expect(key2).toContainText(en('preset.pickEmpty'));
     await key2.click();
     await mock.expectCalled('SetPreset', { times: 1 });
@@ -117,7 +116,7 @@ test.describe('a speaker with the second row of keys', () => {
     expect(call.args[0]).toBe(LIVING);
     expect(call.args[2]).toBe(8);
     await expect(page.locator('#pickModal')).toBeHidden();
-    await expect(page.locator('#toast')).toContainText(en('preset.savedToKey', { n: '22', name: call.args[3] }));
+    await expect(page.locator('#toast')).toContainText(en('preset.savedToKey', { n: twice(2), name: call.args[3] }));
     // The grid follows, on the Press 2× tab, with the count up by one.
     await twiceTab(page).click();
     await expect(page.locator('#presets .preset').nth(1)).toContainText(call.args[3]);
@@ -132,7 +131,7 @@ test.describe('the now-playing line on a row-1 key', () => {
     const { page } = app;
     // The demo speaker plays key 2 (Best Of Rock.FM).
     await expect(page.locator('#presets .preset.playing')).toContainText(PRESETS[1].name);
-    await expect(page.locator('#statusMain .now-key')).toHaveText(en('preset.key', { n: 2 }));
+    await expect(page.locator('#statusMain .now-key')).toHaveText(`2${en('preset.key', { n: 2 })}`);
   });
 });
 

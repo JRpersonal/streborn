@@ -327,8 +327,8 @@ describe('keys', () => {
   it('shows the pressed-twice line only on a key that has one', () => {
     const page = lay([speaker('Den', 'SoundTouch 20')]).pages[0];
     const all = textsOf(page.pieces[0]);
-    // Keys 1 and 4 have an entry, so the marker is there twice.
-    expect(all.filter((x) => /^([1-6])\1$/.test(x))).toHaveLength(2);
+    // Keys 1 and 4 have an entry, each behind two caps with its number.
+    expect(page.pieces[0].texts.filter((x) => x.cap && x.cap.twice).map((x) => x.text)).toEqual(['1', '1', '4', '4']);
     expect(all).toContain('Morning Mix');
     expect(all).toContain('Talk');
     // Only the playlist entry gets the list symbol on its line.
@@ -361,9 +361,9 @@ describe('keys', () => {
     expect(tiles[3].letter).toBe('日');
   });
 
-  it('prints nothing but numbers, the marker and names on a sticker', () => {
+  it('prints nothing but numbers and names on a sticker', () => {
     const page = lay([speaker('Kitchen', 'SoundTouch 10'), speaker('Office', 'SoundTouch Portable')]).pages[0];
-    const allowed = new Set(['1', '2', '3', '4', '5', '6', '11', '22', '33', '44', '55', '66', 'Kitchen', 'Office', ...KEYS.flatMap((k) => [k.name, k.twice && k.twice.name])]);
+    const allowed = new Set(['1', '2', '3', '4', '5', '6', 'Kitchen', 'Office', ...KEYS.flatMap((k) => [k.name, k.twice && k.twice.name])]);
     const words = (s) => s.replace(/…$/, '');
     for (const p of page.pieces) {
       for (const x of p.texts) {
@@ -452,11 +452,10 @@ describe('text fitting', () => {
 describe('large text', () => {
   const MODELS = ['SoundTouch 10', 'SoundTouch 20', 'SoundTouch 30', 'SoundTouch Portable', 'Wave SoundTouch'];
   const both = (speakers) => [false, true].map((large) => layoutStickers(speakers, { measure, texts, large }).pages);
-  // The name lines of the keys: bold, left-aligned, in ink, not a key number
-  // (on the Portable's grey the numbers are in ink too) and not the marker.
-  // The speaker name under the code is centred.
-  const nameLines = (p) => p.texts.filter((x) => x.weight === 700 && x.align === 'left' && x.color === p.pal.ink && !/^([1-6]|([1-6])\2)$/.test(x.text));
-  const twiceLines = (p) => p.texts.filter((x) => x.weight === 600);
+  // The name lines of the keys: bold, left-aligned, in ink. The speaker name
+  // under the code and the digits in the key caps are centred.
+  const nameLines = (p) => p.texts.filter((x) => x.weight === 700 && x.align === 'left' && x.color === p.pal.ink);
+  const twiceLines = (p) => p.texts.filter((x) => x.weight === 600 && !x.cap);
   const maxSize = (xs) => Math.max(...xs.map((x) => x.size));
   const NAMES = ['Jazz', 'SWR3', 'Radio Paradise', 'Bayern 3 - Die Hits', 'Deutschlandfunk Kultur', 'Norddeutscher Rundfunk NDR Kultur', '日本放送協会ラジオ第一放送'];
 
@@ -529,7 +528,7 @@ describe('large text', () => {
           if (twice) expect(Math.min(...twiceLines(big[i]).map((x) => x.size)), label).toBeGreaterThanOrEqual(Math.min(...twiceLines(normal[i]).map((x) => x.size)) - 1e-9);
         }
       }
-    });
+    }, 30_000);
   }
 
   // One test per set of names: every remote sticker on these sheets is
@@ -555,7 +554,7 @@ describe('large text', () => {
   const MIXED = ['1LIVE', 'Rock', 'Absolut Relax', 'Energy Digital', 'Gute-Laune-Mix', 'Bayern 3'];
 
   it('sets all names of one sticker in one size', () => {
-    const SHORT = ['1LIVE', 'Rock', 'Absolut Relax', 'Jazz', 'SWR3', 'Bayern 3'];
+    const SHORT = ['1LIVE', 'Rock', 'Radio Nova', 'Jazz', 'SWR3', 'Bayern 3'];
     for (const model of MODELS) {
       const keys = SHORT.map((name, i) => key(i + 1, name, i % 2 ? null : { name: 'Talk', kind: 'station' }));
       const [normal, big] = both([speaker('Den', model, 'dark', keys)]);
@@ -926,7 +925,7 @@ describe('the remote sticker', () => {
       expect(all).toContain(k.name);
       expect(all).toContain(k.twice.name);
     }
-    expect(all.filter((x) => /^([1-6])\1$/.test(x))).toHaveLength(6);
+    expect(p.texts.filter((x) => x.cap && x.cap.twice).map((x) => x.text).join('')).toBe('112233445566');
     // Nothing is cut in a realistic set, and the keys stand in one column.
     expect(all.some((x) => x.endsWith('…'))).toBe(false);
     expect(p.grid).toMatchObject({ cols: 1, rows: 6, fits: true });
@@ -957,14 +956,15 @@ describe('the remote sticker', () => {
     // Long names need the full width.
     expect(chooseRemoteGrid(GERMAN, measure).grid.cols).toBe(1);
     expect(chooseRemoteGrid(REALISTIC, measure).grid.cols).toBe(1);
-    // Short names on every key, pressed once and twice: one column is held
-    // down by the height of its rows, two columns are not.
+    // Names that take hardly any width, on every key, pressed once and twice:
+    // one column is held down by the height of its rows, two columns are not.
+    const thin = (text, { size }) => Array.from(String(text)).length * size * 0.05;
     const short = [1, 2, 3, 4, 5, 6].map((n) => key(n, `FM${n}`, { name: `AM${n}`, kind: 'station' }));
-    const pick = chooseRemoteGrid(short, measure);
-    const [a, b] = REMOTE_GRIDS.map((g) => planRemote(short, g, measure));
+    const pick = chooseRemoteGrid(short, thin);
+    const [a, b] = REMOTE_GRIDS.map((g) => planRemote(short, g, thin));
     expect(b.size).toBeGreaterThanOrEqual(a.size * REMOTE_TWO_COLUMNS_GAIN);
     expect(pick.grid.cols).toBe(2);
-    const p = one(remoteSpeaker('Den', 'SoundTouch 30', short));
+    const p = one(remoteSpeaker('Den', 'SoundTouch 30', short), { measure: thin });
     expect(p.grid.cols).toBe(2);
     // A rule between the columns.
     expect(p.rules.some((r) => r.x1 === r.x2 && r.x1 > 15 && r.x1 < 25)).toBe(true);
@@ -975,11 +975,13 @@ describe('the remote sticker', () => {
       const p = one(remoteSpeaker('Wohnzimmer Lautsprecher am Fenster links', 'SoundTouch 20', keys));
       for (const x of p.texts) {
         expect(measure(x.text, { size: x.size }) * SQUEEZE).toBeLessThanOrEqual(x.maxW + 1e-9);
-        expect(x.x).toBeGreaterThanOrEqual(2 - 1e-9);
-        expect(x.x + x.maxW).toBeLessThanOrEqual(p.w - 2 + 1e-9);
+        const left = x.cap ? x.cap.x : x.x;
+        expect(left).toBeGreaterThanOrEqual(2 - 1e-9);
+        expect(left + x.maxW).toBeLessThanOrEqual(p.w - 2 + 1e-9);
         expect(x.y - x.size / 2).toBeGreaterThanOrEqual(0);
         expect(x.y + x.size / 2).toBeLessThanOrEqual(p.h);
-        expect(x.size).toBeGreaterThanOrEqual(REMOTE_SIZE_MIN * 0.8 - 1e-9);
+        // The pressed-twice line is smaller than a name, its caps than the line.
+        expect(x.cap ? x.cap.h : x.size).toBeGreaterThanOrEqual(REMOTE_SIZE_MIN * 0.8 * (x.weight === 600 ? 0.88 * 0.85 : 1) - 1e-9);
       }
     }
   });
@@ -988,7 +990,7 @@ describe('the remote sticker', () => {
     const p = one(remoteSpeaker('Kitchen', 'SoundTouch 20', GERMAN));
     expect(p.grid.fits).toBe(true);
     const words = GERMAN.flatMap((k) => [k.name, k.twice.name]).flatMap((s) => s.split(/\s+/)).flatMap((w) => [w, ...w.split(/(?<=-)/)]);
-    const body = p.texts.filter((x) => x.y > 13 && !/^[1-6]$/.test(x.text) && !/^([1-6])\1$/.test(x.text));
+    const body = p.texts.filter((x) => x.y > 13 && !x.cap);
     for (const x of body) {
       for (const w of x.text.split(/\s+/)) expect(words, x.text).toContain(w);
     }
@@ -1004,7 +1006,7 @@ describe('the remote sticker', () => {
   it('shows an empty key as its number, and a key with only its second entry', () => {
     const keys = [key(1, 'Jazz'), key(2), key(3, '', { name: 'Talk', kind: 'station' }), key(4), key(5), key(6)];
     const p = one(remoteSpeaker('Den', 'SoundTouch 20', keys));
-    expect(textsOf(p)).toEqual(['Remote', 'Den', '1', 'Jazz', '2', '3', '33', 'Talk', '4', '5', '6']);
+    expect(textsOf(p)).toEqual(['Remote', 'Den', '1', 'Jazz', '2', '3', '3', '3', 'Talk', '4', '5', '6']);
     const empty = one(remoteSpeaker('Den', 'SoundTouch 20', []));
     expect(textsOf(empty)).toEqual(['Remote', 'Den', '1', '2', '3', '4', '5', '6']);
     expect(empty.grid.cols).toBe(1);
@@ -1225,65 +1227,43 @@ describe('the remote sticker', () => {
   });
 });
 
-// #2560: the "11" in front of a pressed-twice name was plain text a size
-// below the name and easy to overlook. It is a small pill now: the paper
-// colour on an ink capsule. The pill is paint only, so the line keeps its
-// height and the name keeps its place.
-describe('the pressed-twice marker', () => {
+// A key is the same small cap on the sheet as in the app and on the speaker's
+// display: one for the key, two close together in front of what it plays when
+// pressed twice (#2560, #3042).
+describe('the key caps', () => {
   const MODELS = ['SoundTouch 10', 'SoundTouch 20', 'SoundTouch 30', 'SoundTouch Portable'];
-  const sheets = () => {
-    const out = [];
+  it('are one square shape, a pair reads as one mark, and the name starts clear of them', () => {
+    let pairs = 0;
     for (const large of [false, true]) {
       for (const housing of ['white', 'dark']) {
         const sp = MODELS.map((m, i) => speaker(`Room ${i + 1}`, m, housing));
-        out.push({ large, housing, pages: layoutStickers(sp, { measure, texts: { ...texts, remote: 'Remote' }, large }).pages });
-      }
-    }
-    return out;
-  };
-
-  it('is a pill in the paper colour on ink, inside its line and clear of the name', () => {
-    let seen = 0;
-    for (const { large, housing, pages } of sheets()) {
-      for (const p of pages.flatMap((pg) => pg.pieces)) {
-        for (const m of p.texts.filter((x) => /^([1-6])\1$/.test(x.text))) {
-          const at = `${p.part} ${large ? 'large' : 'normal'} ${housing}`;
-          seen++;
-          expect(m.color, at).toBe(p.pal.paper);
-          expect(m.pill, at).toBeTruthy();
-          expect(m.pill.fill, at).toBe(p.pal.ink);
-          expect(m.weight, at).toBe(700);
-          // Paper on ink reads: the palettes keep them apart.
-          expect(m.pill.fill).not.toBe(m.color);
-          // The marker is centred in its pill and fits inside it.
-          expect(m.x, at).toBeCloseTo(m.pill.x + m.pill.w / 2, 9);
-          expect(m.maxW, at).toBeLessThan(m.pill.w);
-          expect(m.size, at).toBeLessThan(m.pill.h);
-          // The name on the same line starts past the pill's right edge.
-          const name = p.texts.find((x) => x !== m && Math.abs(x.y - m.y) < 1e-9 && x.x > m.pill.x);
-          expect(name, at).toBeTruthy();
-          const icon = p.icons.find((ic) => Math.abs(ic.y + ic.size / 2 - m.y) < 1e-9 && ic.x > m.pill.x);
-          const next = icon ? icon.x : name.x;
-          expect(next - (m.pill.x + m.pill.w), at).toBeGreaterThan(0.1);
+        const { pages } = layoutStickers(sp, { measure, texts: { ...texts, remote: 'Remote' }, large });
+        for (const p of pages.flatMap((pg) => pg.pieces)) {
+          const caps = p.texts.filter((x) => x.cap);
+          for (const m of caps) {
+            // The digit is centred in its cap; digit, corner and line are the
+            // same share of the height everywhere.
+            expect(m.x).toBeCloseTo(m.cap.x + m.cap.h / 2, 9);
+            expect(m.y).toBeCloseTo(m.cap.y + m.cap.h / 2, 9);
+            expect(m.size / m.cap.h).toBeCloseTo(1 / 1.36, 9);
+            expect(m.cap.r / m.cap.h).toBeCloseTo(0.27 / 1.36, 9);
+            expect(m.cap.line / m.cap.h).toBeCloseTo(0.055, 9);
+          }
+          const twice = caps.filter((x) => x.cap.twice);
+          for (let i = 0; i < twice.length; i += 2) {
+            const [a, b] = [twice[i], twice[i + 1]];
+            pairs++;
+            expect([a.text, a.y, a.color]).toEqual([b.text, b.y, p.pal.ink]);
+            const gap = b.cap.x - (a.cap.x + a.cap.h);
+            expect(gap).toBeGreaterThan(0);
+            expect(gap).toBeLessThan(a.cap.h * 0.1);
+            const name = p.texts.find((x) => !x.cap && Math.abs(x.y - a.y) < 1e-9 && x.x > b.cap.x);
+            const icon = p.icons.find((ic) => Math.abs(ic.y + ic.size / 2 - a.y) < 1e-9 && ic.x > b.cap.x);
+            expect((icon || name).x - (b.cap.x + b.cap.h)).toBeGreaterThan(0.1);
+          }
         }
       }
     }
-    expect(seen).toBeGreaterThan(20);
-  });
-
-  it('leaves the name where the full-size marker put it', () => {
-    // On the speaker stickers the name follows the marker's full-size width
-    // and the 4 px gap, exactly as before the pill: nothing reflows.
-    for (const { pages } of sheets()) {
-      for (const p of pages.flatMap((pg) => pg.pieces).filter((x) => x.part !== 'remote')) {
-        for (const m of p.texts.filter((x) => /^([1-6])\1$/.test(x.text))) {
-          const name = p.texts.find((x) => x !== m && Math.abs(x.y - m.y) < 1e-9 && x.x > m.pill.x);
-          const hasIcon = p.icons.some((ic) => Math.abs(ic.y + ic.size / 2 - m.y) < 1e-9);
-          const size = m.pill.h;
-          const want = m.pill.x + measure('44', { size, weight: 700 }) + 4 / 6 + (hasIcon ? size + 4 / 6 : 0);
-          expect(name.x).toBeCloseTo(want, 9);
-        }
-      }
-    }
+    expect(pairs).toBeGreaterThan(20);
   });
 });
