@@ -22,7 +22,8 @@ type zonePermanentReq struct {
 	// Undo asks for the records as they were before the last toggle (a member
 	// that is away, guests, a group set aside), whatever the lock was then: a
 	// page that was behind may have drawn it the other way round. When anything
-	// changed since, it is a plain toggle.
+	// changed since, it is a plain toggle; when the lock already is as asked,
+	// nothing changes.
 	Undo bool `json:"undo"`
 }
 
@@ -104,11 +105,15 @@ func (s *Server) setGroupPermanent(ctx context.Context, localIP string, want, un
 	before, liveKey := s.zones.Snapshot(), liveZoneKey(group)
 	changed, undone := false, false
 	u := s.zonePermanentUndo
-	if undo && u != nil && u.live == liveKey {
+	// Another device may have turned the lock since. When it already is as asked
+	// there is nothing to take back, and a plain toggle would touch the guests or
+	// the group set aside.
+	settled := undo && s.groupLockClosed() == want
+	if undo && !settled && u != nil && u.live == liveKey {
 		undone, err = s.zones.RestoreIf(u.after, u.before)
 		changed = undone
 	}
-	if err == nil && !undone {
+	if err == nil && !undone && !settled {
 		if want {
 			changed, err = s.zones.MakePermanent(group)
 		} else {

@@ -94,6 +94,6 @@ describe('keyBitrate', () => {
     expect(details).toContain('presetBitrateLine(p, keyBitrate(p))');
     expect(details).not.toMatch(/presetBitrateLine\([^)]*nowBitrate/);
     expect(details).not.toContain('nowBitrate');
-    expect(fileSource('views/music/presettiles.js')).toContain('presetDetails(p, state.spotifyAccountNames)');
+    expect(fileSource('views/music/presettiles.js')).toContain('presetDetails(p, state.spotifyAccountNames, t, { named: true })');
   });
 });

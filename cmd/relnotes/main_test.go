@@ -55,11 +55,11 @@ func TestRenderMarkdownSections(t *testing.T) {
 	for _, want := range []string{
 		"## What's changed in v1.2.3",
 		"### Breaking changes",
-		"- Drop legacy config (core)",
+		"- **Core**\n  - Drop legacy config\n",
 		"### New features",
-		"- Add Lithuanian (i18n)",
+		"- **Languages**\n  - Add Lithuanian\n",
 		"### Fixes",
-		"- Sort language filter (frontend)",
+		"- **Desktop app**\n  - Sort language filter\n",
 	} {
 		if !strings.Contains(md, want) {
 			t.Errorf("rendered markdown missing %q:\n%s", want, md)
@@ -68,6 +68,20 @@ func TestRenderMarkdownSections(t *testing.T) {
 	// Breaking section must come before the New features section.
 	if strings.Index(md, "Breaking changes") > strings.Index(md, "New features") {
 		t.Error("breaking changes should be listed before new features")
+	}
+}
+
+func TestRenderMarkdownGroupsByTopic(t *testing.T) {
+	md := renderMarkdown("", []change{
+		{Type: "fix", Scope: "phone", Summary: "P"},
+		{Type: "fix", Scope: "frontend", Summary: "B"},
+		{Type: "fix", Scope: "saved-songs", Summary: "S"},
+		{Type: "fix", Summary: "No topic"},
+		{Type: "fix", Scope: "app", Summary: "A"},
+	})
+	want := "### Fixes\n\n- No topic\n- **Desktop app**\n  - A\n  - B\n- **Phone page**\n  - P\n- **Saved songs**\n  - S\n"
+	if !strings.HasSuffix(md, want) {
+		t.Errorf("got:\n%s\nwant it to end in:\n%s", md, want)
 	}
 }
 

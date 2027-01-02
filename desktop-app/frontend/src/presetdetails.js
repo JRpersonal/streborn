@@ -28,7 +28,10 @@ export const DETAIL_SEP = ' · ';
 // Spotify account of a Spotify key. Empty for a key that has none. names maps
 // Spotify account ids to the display names the speaker remembered
 // (state.spotifyAccountNames); tr is the translator, for "Account 316r7m…".
-export function presetDetails(p, names, tr) {
+// named puts "Account: " before a display name too, where the details stand
+// without anything that says what they are (the hover title of a key on the
+// Radio screen, which ended in a bare name, discussion #1587).
+export function presetDetails(p, names, tr, { named = false } = {}) {
   if (!p) return [];
   const out = [];
   const source = String(p.source || nativeServiceBadge(p) || '').trim();
@@ -39,7 +42,7 @@ export function presetDetails(p, names, tr) {
   const rate = isNativeServicePreset(p) ? '' : presetBitrateLine(p, keyBitrate(p));
   if (rate) out.push(rate);
   if (p.type === 'spotify') {
-    const account = spotifyAccountLabel(p.account, names, tr);
+    const account = spotifyAccountLabel(p.account, names, tr, { named });
     if (account) out.push(account);
   }
   return out;

@@ -173,6 +173,31 @@ test('the saved groups show the automatic start the lock changed', async ({ phon
   await expect(page.locator('#savedGroupsCard')).toBeHidden();
 });
 
+test('the lock is free again as soon as a saved group has started or is deleted', async ({ phone }) => {
+  const { page, handler } = phone;
+  handler.options.savedGroups = { templates: [{ name: 'Evening', master: { name: 'Living Room' }, members: [{ name: 'Kitchen' }] }], live: [] };
+  const s = await speaker(page);
+  await page.evaluate(() => window.loadSavedGroups());
+  let go;
+  const wait = () => new Promise((r) => { go = r; });
+  let held = wait();
+  await page.route('**/api/groupkeys/run', async (route) => { await held; return route.fallback(); });
+  await page.route('**/api/groupkeys', async (route) => { await held; return route.fallback(); });
+  // No read of the group frees it: that one comes up to 15 s later.
+  await page.evaluate(() => { window.loadZone = async () => {}; });
+  await page.locator('#savedGroupsCard [data-sg-run]').tap();
+  await expect(lock(page)).toBeDisabled();
+  go();
+  await expect(lock(page)).toBeEnabled();
+  held = wait();
+  await page.locator('#savedGroupsCard [data-sg-del]').tap();
+  await page.locator('#savedGroupsCard [data-sg-delyes]').tap();
+  await expect(lock(page)).toBeDisabled();
+  go();
+  await expect(lock(page)).toBeEnabled();
+  expect(s.posts).toEqual([]);
+});
+
 test('with guests the line does not promise that everybody plays along', async ({ phone }) => {
   const { page } = phone;
   await speaker(page, { lock: { permanentWithGuests: true } });

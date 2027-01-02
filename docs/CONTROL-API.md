@@ -433,7 +433,8 @@ page it is the lock beside "Group" and "Fixed group".
   permanent group that was set aside.
 - `"undo":true` (optional) asks for what was saved before the last change of the
   lock, whatever it was then; `permanent` in the answer says what it is now. When the playing or the saved group
-  changed since, or the agent restarted, it is ignored.
+  changed since, or the agent restarted, it is ignored. When the lock already is
+  as asked (another device turned it since), nothing changes.
 
 It answers 200 with `{"ok":true,"permanent":bool,"members":[{"ip","deviceID",
 "name"}]}` (the saved members), or `{"ok":false,"code":"..."}` with `no-group`

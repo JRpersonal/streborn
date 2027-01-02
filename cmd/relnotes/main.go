@@ -370,7 +370,7 @@ func capitalize(s string) string {
 
 // renderMarkdown builds the "What's changed" block: a Breaking changes
 // section first (when any), then one section per kept type in
-// sectionOrder. Each line is "- Summary (scope)".
+// sectionOrder, grouped by topic (writeList).
 func renderMarkdown(version string, changes []change) string {
 	var b strings.Builder
 	if version != "" {
@@ -413,20 +413,51 @@ func renderMarkdown(version string, changes []change) string {
 	return strings.TrimRight(b.String(), "\n") + "\n"
 }
 
+// scopeTopics puts the commit scopes that mean the same thing to a reader under
+// one topic. A scope that is not listed is its own topic (topicOf).
+var scopeTopics = map[string]string{
+	"agent": "Speaker", "speaker": "Speaker", "playback": "Speaker",
+	"app": "Desktop app", "frontend": "Desktop app", "ui2": "Desktop app", "desktop": "Desktop app",
+	"phone": "Phone page", "webui": "Phone page",
+	"ui":   "App and phone page",
+	"i18n": "Languages",
+	"cli":  "Command line (strctl)", "strctl": "Command line (strctl)",
+	"diagnostic": "Diagnostics", "diagnostics": "Diagnostics",
+	"multiroom": "Groups", "groups": "Groups",
+	"presets": "Preset keys", "keys": "Preset keys",
+	"install": "Installation", "setup": "Installation",
+	"update": "Updates", "ota": "Updates",
+	"wifi": "Wi-Fi", "pi": "Raspberry Pi",
+}
+
+// topicOf is the heading a change is listed under, "" for one without a scope.
+func topicOf(scope string) string {
+	if t, ok := scopeTopics[strings.ToLower(scope)]; ok {
+		return t
+	}
+	return capitalize(strings.ReplaceAll(scope, "-", " "))
+}
+
+// writeList lists the changes by topic, so a reader finds the part of STR they
+// use without reading every line: first the lines without a topic, then each
+// topic with its changes below it.
 func writeList(b *strings.Builder, cs []change) {
-	// Stable, readable order within a section: by scope, then summary.
 	sort.SliceStable(cs, func(i, j int) bool {
-		if cs[i].Scope != cs[j].Scope {
-			return cs[i].Scope < cs[j].Scope
+		if ti, tj := topicOf(cs[i].Scope), topicOf(cs[j].Scope); ti != tj {
+			return ti < tj
 		}
 		return cs[i].Summary < cs[j].Summary
 	})
+	topic := ""
 	for _, c := range cs {
-		if c.Scope != "" {
-			fmt.Fprintf(b, "- %s (%s)\n", c.Summary, c.Scope)
-		} else {
-			fmt.Fprintf(b, "- %s\n", c.Summary)
+		if t := topicOf(c.Scope); t != topic {
+			topic = t
+			fmt.Fprintf(b, "- **%s**\n", topic)
 		}
+		if topic != "" {
+			b.WriteString("  ")
+		}
+		fmt.Fprintf(b, "- %s\n", c.Summary)
 	}
 }
 

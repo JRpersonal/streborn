@@ -2444,6 +2444,7 @@
   "spotify.accountRefusedFree": "Spotify streamt dit account niet op (STR), omdat het een gratis account is.",
   "spotify.accountRefusedFreeNamed": "Spotify streamt het account {{account}} niet op (STR), omdat het een gratis account is.",
   "spotify.accountIdPrefix": "Account {{id}}",
+  "spotify.accountNamed": "Account: {{name}}",
   "spotify.blocked.idKey": "Account {{id}} (toets {{key}})",
   "spotify.blocked.idKeys": "Account {{id}} (toetsen {{keys}})",
   "spotify.blocked.idNoKey": "Account {{id}} (geen toets van deze speaker gebruikt het)",

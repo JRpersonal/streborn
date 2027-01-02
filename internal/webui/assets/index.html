@@ -15850,6 +15850,7 @@ function savedGroupsSay(text) {
 function renderSavedGroups() {
   var card = document.getElementById('savedGroupsCard'), list = document.getElementById('savedGroupsList');
   if (!card || !list) return;
+  lockHold(); // savedGroupBusy holds the lock on the playing group
   card.style.display = savedGroups.length ? '' : 'none';
   list.innerHTML = savedGroups.map(function(g, i){
     var on = savedGroupsLive.indexOf(g.name) >= 0;

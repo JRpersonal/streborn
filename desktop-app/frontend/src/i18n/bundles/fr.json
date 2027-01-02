@@ -2444,6 +2444,7 @@
   "spotify.accountRefusedFree": "Spotify refuse de diffuser ce compte sur (STR), car c'est un compte gratuit.",
   "spotify.accountRefusedFreeNamed": "Spotify refuse de diffuser le compte {{account}} sur (STR), car c'est un compte gratuit.",
   "spotify.accountIdPrefix": "Compte {{id}}",
+  "spotify.accountNamed": "Compte : {{name}}",
   "spotify.blocked.idKey": "Compte {{id}} (touche {{key}})",
   "spotify.blocked.idKeys": "Compte {{id}} (touches {{keys}})",
   "spotify.blocked.idNoKey": "Compte {{id}} (aucune touche de cette enceinte ne l'utilise)",

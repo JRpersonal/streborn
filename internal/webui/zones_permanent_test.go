@@ -294,6 +294,40 @@ func TestGroupLockUndo(t *testing.T) {
 	}
 }
 
+// Two devices: the other one turned the lock after this one's tap. An Undo that
+// asks for what already is changes nothing, and never turns it the other way.
+func TestGroupLockUndoAfterAnotherDevice(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, live string
+		docs       []zones.Zone
+		posts      []string
+		want       string
+		closed     bool
+	}{
+		{"the other one opened it", "AB", []zones.Zone{lockDoc(false, "AB")},
+			[]string{`{"permanent":true}`, `{"permanent":false}`, `{"permanent":false,"undo":true}`}, "AB", false},
+		{"the other one closed it", "AB", []zones.Zone{lockDoc(true, "AB")},
+			[]string{`{"permanent":false}`, `{"permanent":true}`, `{"permanent":true,"undo":true}`}, "AB*", true},
+		{"both undo, guests stay guests", "ABG", []zones.Zone{lockDoc(true, "AB"), lockDoc(false, "ABG")},
+			[]string{`{"permanent":false}`, `{"permanent":true,"undo":true}`, `{"permanent":true,"undo":true}`}, "ABG over AB*", true},
+		{"both undo, the group set aside stays", "C", []zones.Zone{lockDoc(true, "AB"), lockDoc(false, "C")},
+			[]string{`{"permanent":true}`, `{"permanent":false,"undo":true}`, `{"permanent":false,"undo":true}`}, "C over AB*", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			live := lockLive(lockLeader, tc.live)
+			s, _ := lockServer(t, &live, tc.docs...)
+			var got map[string]any
+			for _, p := range tc.posts {
+				got = postLock(t, s, p)
+			}
+			if got["ok"] != true || got["permanent"] != tc.closed || lockState(s) != tc.want {
+				t.Errorf("answer %v, stored %q, want %q", got, lockState(s), tc.want)
+			}
+		})
+	}
+}
+
 // A form that runs finishes first; the lock then acts on what it left.
 func TestGroupLockWaitsForARunningForm(t *testing.T) {
 	t.Parallel()
