@@ -18,7 +18,7 @@ import {
   masterOf,
   isFollower,
   followersOf,
-  groupMembersOf,
+  inAnyGroup, groupMembersOf,
   resolvePlayTarget,
   mergeZoneLive,
   balanceSourceBox,
@@ -1070,5 +1070,43 @@ describe('groupCandidates / inAnyStereoPair', () => {
     // Not in a group: the pair is its own frame, keyed by its pair master.
     const alone = { MDNS72: { stereo: zl.P.stereo }, R74: { stereo: zl.P.stereo } };
     expect(zoneOrPairMaster(R, alone, boxes)).toBe('MDNS72');
+  });
+});
+
+// The alarm editor's "rings only on this speaker" line (#3074).
+describe('inAnyGroup', () => {
+  const box = (n) => ({ deviceID: `AABBCCDDEE0${n}`, host: `192.0.2.${n}`, port: 8888, kind: 'str', friendlyName: `S${n}` });
+  const [a, b, c] = [1, 2, 3].map((n) => box(n));
+  const ref = (x) => ({ deviceID: x.deviceID, ip: x.host });
+  const live = { master: a.deviceID, members: [ref(a), ref(b)] };
+
+  it('is false for a speaker that plays alone', () => {
+    expect(inAnyGroup(c, { [a.deviceID]: live, [b.deviceID]: live }, [a, b, c])).toBe(false);
+    expect(inAnyGroup(null, {}, [])).toBe(false);
+  });
+
+  it('is true in a live group, for the main speaker and for a member', () => {
+    const zl = { [a.deviceID]: live, [b.deviceID]: live };
+    expect(inAnyGroup(a, zl, [a, b, c])).toBe(true);
+    expect(inAnyGroup(b, zl, [a, b, c])).toBe(true);
+    // Also when the app does not know the other speaker.
+    expect(inAnyGroup(a, { [a.deviceID]: live }, [a])).toBe(true);
+  });
+
+  it('knows a fixed group that is not formed right now, on either side', () => {
+    const zl = { [a.deviceID]: { members: [], permanent: true, remembered: [ref(b)] } };
+    expect(inAnyGroup(a, zl, [a, b, c])).toBe(true);
+    expect(inAnyGroup(b, zl, [a, b, c])).toBe(true);
+    // A group that was only remembered forms no more by itself.
+    expect(inAnyGroup(a, { [a.deviceID]: { members: [], remembered: [ref(b)] } }, [a, b])).toBe(false);
+  });
+
+  it('takes a stereo pair as one speaker and no pair as a group', () => {
+    const stereo = { id: 'p', masterDeviceID: b.deviceID, members: [{ ...ref(b), role: 'LEFT' }, { ...ref(c), role: 'RIGHT' }] };
+    const pair = { [b.deviceID]: { stereo }, [c.deviceID]: { stereo } };
+    expect(inAnyGroup(b, pair, [a, b, c])).toBe(false);
+    const zl = { ...pair, [a.deviceID]: { members: [], permanent: true, remembered: [ref(b), ref(c)] } };
+    expect(inAnyGroup(a, zl, [a, b, c])).toBe(true);
+    expect(inAnyGroup(c, zl, [a, b, c])).toBe(true);
   });
 });

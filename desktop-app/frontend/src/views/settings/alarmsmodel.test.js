@@ -5,7 +5,7 @@ import {
   DAY_ORDER, newAlarm, dayNames, daysLabel, hhmm, parseHHMM, readDoc, putBody, indexById,
   commitChange, refusalText, offChoices, offLabel, offAtDefault, draftProblem, keyIsEmptyIn,
   presetName, todayISO, addSkipDay, removeSkipDay, saveAlarm, deleteAlarm, setEnabled, fadeInUsable,
-  addDaysISO, skipRangeDays, skipRuns, skipRangeProblem, addSkipRange, removeSkipRange, runEndLabel, runLabel,
+  addDaysISO, skipRangeDays, skipRuns, skipRangeProblem, addSkipRange, removeSkipRange, runEndLabel, runLabel, volumeOverMax,
 } from './alarmsmodel.js';
 
 const doc = (over = {}) => ({
@@ -294,5 +294,16 @@ describe('skip ranges', () => {
     expect(runEndLabel('2026-12-24', 'de-DE')).toBe('24.12.');
     expect(runLabel({ from: '2026-12-24', to: '2027-01-06' }, 'de-DE', t)).toBe('24.12. to 6.1.');
     expect(runLabel({ from: '2026-12-24', to: '2026-12-24' }, 'de-DE', t)).toContain('2026');
+  });
+});
+
+// What people miss about alarms (#3074).
+describe('an alarm above the max volume', () => {
+  it('counts only with a max volume set and a level above it', () => {
+    expect(volumeOverMax('40', 30)).toBe(true);
+    expect(volumeOverMax(30, 30)).toBe(false);
+    expect(volumeOverMax(0, 30)).toBe(false); // "Leave as it is"
+    expect(volumeOverMax(40, 0)).toBe(false); // off, or a speaker that does not report one
+    expect(volumeOverMax(40, undefined)).toBe(false);
   });
 });

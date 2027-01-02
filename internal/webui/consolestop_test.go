@@ -168,6 +168,12 @@ func consoleTestServer(f *fakeConsole) (*Server, *bytes.Buffer) {
 	s.consoleIn.verifyEvery = time.Millisecond
 	s.consoleIn.verifyFor = 20 * time.Millisecond
 	s.consoleIn.holdFor = 20 * time.Millisecond
+	if f.blip > 0 {
+		// The moment of LOCAL ends by the count of reads, not by the clock: on
+		// a busy machine a single read can take 20 ms, and the hold would be
+		// over before the speaker shows INVALID_SOURCE.
+		s.consoleIn.holdFor = 10 * time.Second
+	}
 	return s, &logs
 }
 

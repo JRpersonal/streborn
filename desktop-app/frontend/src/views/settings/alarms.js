@@ -10,9 +10,12 @@
 import { escapeHtml, escapeAttr } from '../../utils.js';
 import { TRASH_ICON } from '../../glyphs.js';
 import { t, getLocale } from '../../i18n/index.js';
+import { state } from '../../state.js';
 import { boxFetch, GetPresets } from '../../api.js';
+import { fetchZoneLive, inAnyGroup, onZoneLive } from '../../groups.js';
 import { ROW_SIZE, boxPresetRows, keyLabel, keyNum } from '../../presetrows.js';
-import { reportDone, reportError } from './shared.js';
+import { reportDone, reportError, revealInSettings } from './shared.js';
+import { onMaxVolume } from './basics.js';
 import {
   DAY_ORDER, SNOOZE_CHOICES, SNOOZE_DEFAULT,
   newAlarm, dayNames, daysLabel, hhmm, parseHHMM, timeLabel, nextLabel,
@@ -20,11 +23,14 @@ import {
   draftProblem, keyIsEmptyIn, presetName, todayISO, skipLabel, fadeInUsable,
   removeSkipDay, saveAlarm, deleteAlarm, setEnabled,
   skipRuns, skipRangeProblem, addSkipRange, removeSkipRange, runLabel,
+  volumeOverMax,
 } from './alarmsmodel.js';
 import './alarms.css';
 
 // One speaker's editor at a time, like the rest of Speaker settings.
 let cur = { box: null, doc: null, presets: null, draft: null, isNew: false, busy: false, gen: 0 };
+// The speaker's max volume, 0 for none (basics.js, from the same page).
+let maxVolume = 0;
 
 export function renderAlarmSections(ctx) {
   const { box } = ctx;
@@ -53,15 +59,42 @@ export function wireAlarmSections(ctx) {
   const section = document.getElementById('alarmsSection');
   if (!section) return;
   cur = { box: ctx.box, doc: null, presets: null, draft: null, isNew: false, busy: false, gen: cur.gen + 1 };
+  onMaxVolume((v) => { maxVolume = v; paintMaxHint(); });
   const gen = cur.gen;
   const add = document.getElementById('alarmsAdd');
   if (add) add.onclick = () => {
-    cur.draft = newAlarm();
-    cur.isNew = true;
-    paint();
+    openEditor(newAlarm(), true);
   };
   load(gen);
 }
+
+function openEditor(draft, isNew) {
+  cur.draft = draft;
+  cur.isNew = isNew;
+  paint();
+  // The group hint needs the groups as they are now; the lists that read them
+  // all the time answer within this age (onZoneLive below repaints).
+  fetchZoneLive(state.boxes || [], { maxAgeMs: 8000, minBoxes: 2 }).catch(() => {});
+}
+
+// An alarm set louder than the speaker's max volume stays at that level: say so
+// where the volume is picked, with the way to the setting (#3074).
+function paintMaxHint() {
+  const el = document.getElementById('alarmsMaxHint');
+  const vol = document.getElementById('alarmsVol');
+  if (!el || !vol) return;
+  el.hidden = !volumeOverMax(vol.value, maxVolume);
+  const text = el.querySelector('span');
+  if (text) text.textContent = el.hidden ? '' : t('alarms.overMax', { n: maxVolume });
+}
+
+// An alarm wakes its own speaker only, also in a group (#3074). Said only where
+// there is a group.
+function paintGroupHint() {
+  const el = document.getElementById('alarmsGroupHint');
+  if (el) el.hidden = !inAnyGroup(cur.box, state.zoneLive || {}, state.boxes || []);
+}
+onZoneLive(paintGroupHint);
 
 async function load(gen) {
   const box = cur.box;
@@ -206,9 +239,7 @@ function paint() {
     b.onclick = () => {
       const a = cur.doc.alarms[Number(b.dataset.alarmEdit)];
       if (!a) return;
-      cur.draft = JSON.parse(JSON.stringify(a));
-      cur.isNew = false;
-      paint();
+      openEditor(JSON.parse(JSON.stringify(a)), false);
     };
   });
   list.querySelectorAll('[data-alarm-on]').forEach((c) => {
@@ -272,6 +303,10 @@ function editorHtml(a) {
     <div class="alarms-field">
       <label class="muted small" for="alarmsVol">${escapeHtml(t('alarms.vol'))}: <span id="alarmsVolVal">${escapeHtml(vol > 0 ? String(vol) : t('alarms.volKeep'))}</span></label>
       <input type="range" id="alarmsVol" min="0" max="100" step="1" value="${vol}">
+      <div class="alarms-hint" id="alarmsMaxHint" role="status" hidden>
+        <span></span>
+        <button class="btn btn-mini" type="button" id="alarmsMaxGo">${escapeHtml(t('settingsView.maxVolLabel'))}</button>
+      </div>
     </div>
     <div class="alarms-field">
       <label class="alarms-check${fadeInUsable(vol) ? '' : ' is-off'}" id="alarmsFadeInRow">
@@ -293,6 +328,7 @@ function editorHtml(a) {
       <select id="alarmsSnooze">${snoozes}</select>
       <small class="muted small">${escapeHtml(t('alarms.snoozeHint'))}</small>
     </div>
+    <div class="alarms-field" id="alarmsGroupHint" hidden><small class="muted small">${escapeHtml(t('alarms.groupOnly'))}</small></div>
     <div class="setting-row alarms-buttons">
       <button class="btn btn-mini" type="button" id="alarmsSave">${escapeHtml(t('alarms.save'))}</button>
       <button class="btn btn-mini" type="button" id="alarmsCancel">${escapeHtml(t('alarms.cancel'))}</button>
@@ -350,7 +386,16 @@ function wireEditor() {
     const row = document.getElementById('alarmsFadeInRow');
     if (fade) fade.disabled = !fadeInUsable(vol.value);
     if (row) row.classList.toggle('is-off', !fadeInUsable(vol.value));
+    paintMaxHint();
   };
+  const go = document.getElementById('alarmsMaxGo');
+  if (go) go.onclick = () => {
+    revealInSettings(document.getElementById('boxMaxVolRow'));
+    const box = document.getElementById('boxMaxVolOn');
+    if (box) box.focus({ preventScroll: true });
+  };
+  paintMaxHint();
+  paintGroupHint();
   const off = document.getElementById('alarmsOff');
   if (off) off.onchange = () => {
     const row = document.getElementById('alarmsOffAtRow');
