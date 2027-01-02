@@ -10,6 +10,9 @@ import (
 // log is mirrored to the speaker's flash, so a drag becomes one line.
 const bassLogSettle = 2 * time.Second
 
+// bassWrite is one write: the level asked for and the level sent.
+type bassWrite struct{ asked, sent int }
+
 // bassLogState is what a run of bass writes has done so far.
 type bassLogState struct {
 	mu      sync.Mutex
@@ -17,22 +20,22 @@ type bassLogState struct {
 	timer   *time.Timer
 	writes  int
 	refused int
-	asked   int // the last write
-	sent    int
-	err     error // the last refusal
+	last    bassWrite // the last write
+	failed  bassWrite // the last one that failed, and why
+	err     error
 }
 
 // noteBassWrite adds one write to the run and logs the run once it has come to
-// rest: Info with the last level, or Warn if any of its writes failed.
+// rest: Info with the last level, or Warn with the last failed one.
 func (s *Server) noteBassWrite(asked, sent int, err error) {
 	b := &s.bassLog
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.writes++
-	b.asked, b.sent = asked, sent
+	b.last = bassWrite{asked, sent}
 	if err != nil {
 		b.refused++
-		b.err = err
+		b.failed, b.err = b.last, err
 	}
 	settle := b.settle
 	if settle == 0 {
@@ -48,15 +51,15 @@ func (s *Server) noteBassWrite(asked, sent int, err error) {
 func (s *Server) logBassWrites() {
 	b := &s.bassLog
 	b.mu.Lock()
-	writes, refused, asked, sent, err := b.writes, b.refused, b.asked, b.sent, b.err
+	writes, refused, last, failed, err := b.writes, b.refused, b.last, b.failed, b.err
 	b.writes, b.refused, b.err, b.timer = 0, 0, nil, nil
 	b.mu.Unlock()
 	switch {
 	case writes == 0:
 	case refused > 0:
-		s.logger.Warn("bass: the speaker did not take a level", "asked", asked, "sent", sent,
+		s.logger.Warn("bass: the speaker did not take a level", "asked", failed.asked, "sent", failed.sent,
 			"writes", writes, "failed", refused, "err", err)
 	default:
-		s.logger.Info("bass: level sent to the speaker", "asked", asked, "sent", sent, "writes", writes)
+		s.logger.Info("bass: level sent to the speaker", "asked", last.asked, "sent", last.sent, "writes", writes)
 	}
 }

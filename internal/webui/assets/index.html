@@ -3930,9 +3930,9 @@ function liftMuteForVolume() {
 // Bass mirrors the volume slider pattern (debounced PUT). The row only shows
 // once /api/box/settings reports bass.available, so models without a bass
 // stage never render a dead control.
-// bassBox is the level the speaker last reported or took, bassSeq counts the
-// user's changes so an answer to an older one does not move the slider.
-var bassTimer = null, bassLast = null, bassAdds = false, bassBox = null, bassSeq = 0;
+// bassBox is the level the speaker last reported or took. bassTimer is set
+// while a change of the user's still waits to be sent.
+var bassTimer = null, bassLast = null, bassAdds = false, bassBox = null;
 // paintBassLabel: "Bass reduction" on a speaker that can only take bass away
 // (#1339), plain "Bass" on one whose range goes above its default, as the
 // desktop app's bassLabelKeys does.
@@ -3951,11 +3951,20 @@ function paintBass(v) {
 async function sendBass(v) {
   if (v === bassLast) return;
   bassLast = v;
-  var seq = bassSeq;
   var r = await api('/api/box/bass', 'PUT', { value: v });
   if (r) bassBox = typeof r.value === 'number' ? r.value : v;
-  if (seq !== bassSeq) { if (!r) bassLast = null; return; }
-  bassLast = r ? bassBox : null;
+  if (!r && bassLast === v) bassLast = null;
+  // The slider may hold something newer than this answer: a finger that is
+  // down (a tap has moved the value but sends only when it lifts), a change
+  // still waiting, or another level. Painting over it would lose that change.
+  var el = document.getElementById('bass'), g = sliderGuards && sliderGuards.get(el);
+  if (g && g.down) {
+    // Should the touch turn into a scroll, go back to the speaker's level.
+    if (+g.startVal === v && bassBox !== null) g.startVal = String(bassBox);
+    return;
+  }
+  if (bassTimer || +el.value !== v) return;
+  if (r) bassLast = bassBox;
   if (bassBox !== null) paintBass(bassBox);
 }
 // showBass puts the speaker's own range, step and level on the slider. A
@@ -3976,9 +3985,8 @@ function showBass(bass) {
 function onBass(v) {
   if (sliderBlocked(document.getElementById('bass'))) return;
   document.getElementById('bassval').textContent = v;
-  bassSeq++;
   if (bassTimer) clearTimeout(bassTimer);
-  bassTimer = setTimeout(function(){ sendBass(+v); }, 250);
+  bassTimer = setTimeout(function(){ bassTimer = null; sendBass(+v); }, 250);
 }
 // Tap a cut-off title to read all of it (discussion #1811). Long station and
 // track names stop after two lines with "…" (#1783) and the full name sat in

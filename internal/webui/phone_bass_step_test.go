@@ -34,36 +34,78 @@ showBass({ available: true, actual: -4, min: -9, max: 0, step: 0, default: 0 });
 check('classic step', els.bass.step, 1);
 check('classic label', els.lblBass.textContent, 'Bass reduction');
 
-// Writes: a refused one puts the slider back and may be sent again; one that
-// the agent rounded shows the rounded level; an answer to an older change
-// leaves the newer one alone.
-var puts = [], answers = [];
+// Writes, through the page's own onBass and slider guard. Timers and answers
+// are run by hand.
+var puts = [], answers = [], timers = [];
+function setTimeout(f) { timers.push(f); return timers.length; }
+function clearTimeout(id) { timers[id - 1] = null; }
+function runTimers() { var l = timers.slice(); l.forEach(function(f, i) { if (f) { timers[i] = null; f(); } }); }
 function api(path, method, body) {
   puts.push(body.value);
   return new Promise(function(done) { answers.push(done); });
 }
-function settle() { return new Promise(function(r) { setTimeout(r, 0); }); }
+async function answer(r) { answers.shift()(r); for (var i = 0; i < 5; i++) await null; }
+var ls = {};
+els.bass.addEventListener = function(n, f) { (ls[n] = ls[n] || []).push(f); };
+function fire(n, e) { (ls[n] || []).forEach(function(f) { f(e || {}); }); }
+scrollSafeSlider(els.bass, function(v) { onBass(v); }, null, { anyTap: true });
+function touch(v) { // the browser moves the value, then reports it
+  fire('pointerdown', { pointerType: 'touch', clientX: 100, clientY: 100 });
+  els.bass.value = String(v); onBass(els.bass.value);
+}
+function tap(v) { touch(v); fire('pointerup'); }
+function start(bass) {
+  puts = []; answers = []; timers = [];
+  bassTimer = null;
+  showBass(Object.assign({ available: true, default: 0 }, bass));
+}
+var bar = { actual: 0, min: -100, max: 100, step: 25 }, classic = { actual: 0, min: -9, max: 0, step: 0 };
 (async function() {
-  showBass({ available: true, actual: 0, min: -100, max: 100, step: 25, default: 0 });
-  els.bass.value = 50; bassSeq++; sendBass(50);
-  answers.shift()(null); await settle();
+  // refused: back to the speaker's level, and the same level goes out again
+  start(bar); tap(50); runTimers(); await answer(null);
   check('refused: slider back', els.bass.value, 0);
   check('refused: number back', els.bassval.textContent, 0);
-  bassSeq++; sendBass(50);
-  check('refused: same level sent again', puts.join(','), '50,50');
-  answers.shift()({ value: 50 }); await settle();
+  tap(50); runTimers();
+  check('refused: same level sent again', puts, '50,50');
+  await answer({ value: 50 });
   check('taken: slider', els.bass.value, 50);
-  sendBass(50);
-  check('taken: not sent twice', puts.length, 2);
-  bassSeq++; sendBass(60);
-  answers.shift()({ value: 50 }); await settle();
+  tap(50); runTimers();
+  check('taken: not sent twice', puts, '50,50');
+
+  // rounded by the agent
+  start(bar); tap(60); runTimers(); await answer({ value: 50 });
   check('rounded: slider', els.bass.value, 50);
-  bassSeq++; sendBass(75);
-  bassSeq++; els.bass.value = 100; // moved on before the answer
-  answers.shift()(null); await settle();
-  check('older refusal: newer position stays', els.bass.value, 100);
-  sendBass(75);
-  check('older refusal: level may be sent again', puts.length, 5);
+
+  // an answer while the finger is down leaves the finger's level alone
+  for (var c of [{ name: 'classic', bass: classic, a: -3, b: -6 }, { name: 'soundbar', bass: bar, a: 50, b: 75 }]) {
+    for (var ok of [true, false]) {
+      var n = c.name + (ok ? ' taken' : ' refused') + ' under the finger: ';
+      start(c.bass); tap(c.a); runTimers(); touch(c.b);
+      await answer(ok ? { value: c.a } : null);
+      check(n + 'slider', els.bass.value, c.b);
+      fire('pointerup'); runTimers();
+      check(n + 'both sent', puts, c.a + ',' + c.b);
+      await answer({ value: c.b });
+      check(n + 'end', els.bass.value, c.b);
+    }
+  }
+
+  // refused under the finger, and the touch turns out to be a scroll
+  start(bar); tap(50); runTimers(); touch(75); await answer(null); fire('pointercancel');
+  check('scroll after a refusal: slider', els.bass.value, 0);
+
+  // 50 in flight, on to 75 and back to 50 before the next send. Refused before
+  // that send: 50 goes out again and its own answer decides.
+  start(bar); tap(50); runTimers(); tap(75); tap(50); await answer(null);
+  check('back to 50, refused early: still waiting', els.bass.value, 50);
+  runTimers();
+  check('back to 50, refused early: sent again', puts, '50,50');
+  await answer({ value: 50 });
+  check('back to 50, refused early: taken', els.bass.value, 50);
+  // Refused after it: the slider goes back.
+  start(bar); tap(50); runTimers(); tap(75); tap(50); runTimers(); await answer(null);
+  check('back to 50, refused late: slider', els.bass.value, 0);
+  check('back to 50, refused late: number', els.bassval.textContent, 0);
   if (fails.length) { console.log(fails.join('\n')); process.exit(1); }
   console.log('done');
 })();
@@ -71,7 +113,7 @@ function settle() { return new Promise(function(r) { setTimeout(r, 0); }); }
 
 func TestPhoneBassSliderTakesTheSpeakersStep(t *testing.T) {
 	a := strings.Index(indexHTML, "var bassTimer = null")
-	b := strings.Index(indexHTML, "function onBass(")
+	b := strings.Index(indexHTML, "// Tap a cut-off title to read all of it")
 	if a < 0 || b < a {
 		t.Fatal("cannot find the bass code in index.html")
 	}
@@ -83,7 +125,7 @@ func TestPhoneBassSliderTakesTheSpeakersStep(t *testing.T) {
 		t.Skip("node not installed")
 	}
 	f := filepath.Join(t.TempDir(), "bass.js")
-	if err := os.WriteFile(f, []byte(indexHTML[a:b]+bassHarness), 0o600); err != nil {
+	if err := os.WriteFile(f, []byte(guardSource(t)+indexHTML[a:b]+bassHarness), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := exec.Command(node, f).CombinedOutput(); err != nil || !strings.Contains(string(out), "done") {

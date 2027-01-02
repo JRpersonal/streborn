@@ -84,12 +84,12 @@ func TestBassWritesAreLoggedOncePerRun(t *testing.T) {
 
 	logs.Reset()
 	s.noteBassWrite(50, 50, io.ErrUnexpectedEOF)
-	s.noteBassWrite(75, 75, io.ErrUnexpectedEOF)
-	s.noteBassWrite(75, 75, nil)
+	s.noteBassWrite(70, 75, io.ErrUnexpectedEOF)
+	s.noteBassWrite(100, 100, nil) // taken: the line must not name it
 	s.bassLog.timer.Stop()
 	s.logBassWrites()
 	got = logs.String()
-	if strings.Count(got, "\n") != 1 || !strings.Contains(got, "level=WARN") || !strings.Contains(got, "writes=3 failed=2") {
+	if strings.Count(got, "\n") != 1 || !strings.Contains(got, "level=WARN") || !strings.Contains(got, "asked=70 sent=75 writes=3 failed=2") {
 		t.Errorf("a refused run logged %q", got)
 	}
 }
