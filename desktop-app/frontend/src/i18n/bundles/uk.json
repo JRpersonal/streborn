@@ -973,7 +973,7 @@
   "wifi.fair": "Сигнал Wi-Fi: достатній",
   "wifi.weak": "Сигнал Wi-Fi: слабкий",
   "wifi.wired": "Підключено мережевим кабелем",
-  "wifi.pairWeakest": "Показано слабший із двох динаміків",
+  "wifi.pairWeakest": "Показано слабшу з двох колонок",
   "settingsView.noSpeakerFoundTitle": "У мережі не знайдено жодної колонки.",
   "settingsView.noSpeakerFoundHelp": "Щоб змінювати налаштування колонки, на ній має бути встановлено ST Reborn. Спершу налаштуйте колонку.",
   "settingsView.stockBoxTitle": "STR ще не встановлено",

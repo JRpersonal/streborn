@@ -43,7 +43,7 @@ func TestPhoneRemoteStationRowWrapsButtonsInsteadOfSqueezingName(t *testing.T) {
 		t.Error(".station .sname must not use overflow-wrap:anywhere: it renders one letter per line")
 	}
 	group := stationCSSRule(t, ".station .sbtns")
-	for _, want := range []string{"display:flex", "margin-left:auto"} {
+	for _, want := range []string{"display:flex", "margin-inline-start:auto"} {
 		if !strings.Contains(group, want) {
 			t.Errorf(".station .sbtns lacks %q", want)
 		}
