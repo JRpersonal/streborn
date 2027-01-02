@@ -125,10 +125,24 @@ for (const lang of ['de', 'ar']) for (const layout of ['1', '0']) {
     test('has the same margins, paddings and borders', async ({ phone }) => {
       const { page } = phone;
       await page.addInitScript((v) => { try { localStorage.setItem('str.ui2Preview', v); localStorage.setItem('str.ui2LookSeen', '1'); } catch (e) { /* none */ } }, layout);
+      // Three other speakers; the new layout lists this one as well.
+      const rows = layout === '1' ? 4 : 3;
       const measure = async () => {
         await page.reload();
         await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
+        // The Wi-Fi symbols come with a later answer and change the speaker card.
+        await expect(page.locator('#dev')).toHaveClass(/has-wifi/);
+        await expect(page.locator('[data-wifi-of]')).toHaveCount(rows);
+        await expect(page.locator('[data-wifi-of] .wifi-sym')).toHaveCount(rows);
         return page.evaluate(() => {
+          // A key's reason for not playing, red and amber: the amber one is the
+          // only rule that sets the colour of a side by itself.
+          const key = document.querySelector('#presets .preset');
+          ['other', 'login'].forEach((kind) => {
+            const why = document.createElement('div');
+            why.id = `why-${kind}`; why.className = 'kbwhy'; why.dataset.kind = kind;
+            key.appendChild(why);
+          });
           // Every part counts, also one that is hidden now.
           const off = document.createElement('style');
           off.textContent = '#updNote, #appBetaNote { display:flex!important }';
@@ -149,6 +163,7 @@ for (const lang of ['de', 'ar']) for (const layout of ['1', '0']) {
       await page.addInitScript(noLineSides);
       const unknown = await measure();
       expect(Object.keys(known).length).toBeGreaterThan(200);
+      expect(known['#why-login']).not.toEqual(known['#why-other']);
       const differ = Object.keys(known).filter((k) => unknown[k] && unknown[k].join() !== known[k].join()).map((k) => `${k}: ${known[k]} -> ${unknown[k]}`);
       expect(differ).toEqual([]);
     });
