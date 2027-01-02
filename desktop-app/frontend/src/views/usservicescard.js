@@ -36,7 +36,7 @@ export function usServicesCardMarkup() {
         </summary>
         <div class="sp-card ms-body" id="usServicesCard" hidden>
           <div id="usServicesBody" class="muted small">${escapeHtml(t('common.loading'))}</div>
-          <div id="usServicesMsg"></div>
+          <div id="usServicesMsg" class="small" role="status"></div>
           <small class="muted small">${escapeHtml(t('usServices.passwordNote'))}</small>
         </div>
       </details>`;

@@ -49,7 +49,7 @@
 .keyshare-line.is-replace, .keyshare-line.is-warn { color: var(--c-warn-text, var(--c-warn-bg)); }
 .keyshare-line.is-skip, .keyshare-line.is-unknown { color: var(--c-muted); }
 .keyshare-line.is-error { color: var(--signal-red); }
-.keyshare-line.is-ok { color: inherit; }
+.keyshare-line.is-ok { color: var(--signal-green); }
 .keyshare-results { margin: 0; padding: 0; list-style: none; }
 /* The Share button in a key's head: the same size as rename and clear. */
 .preset .share { color: var(--c-faint); cursor: pointer; padding: 0 4px; line-height: 1; display: inline-flex; align-items: center; }

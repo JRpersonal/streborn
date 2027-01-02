@@ -24,7 +24,7 @@ export function renderBackupSection() {
         <button class="btn btn-mini" id="backupExportBtn">${escapeHtml(t('settingsView.backupExportBtn'))}</button>
         <button class="btn btn-mini" id="backupImportBtn">${escapeHtml(t('settingsView.backupImportBtn'))}</button>
       </div>
-      <div id="backupResult" class="muted small" style="margin-top:8px"></div>
+      <div id="backupResult" class="muted small" role="status" style="margin-top:8px"></div>
     </div>`;
 }
 
