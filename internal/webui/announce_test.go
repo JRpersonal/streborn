@@ -1,6 +1,7 @@
 package webui
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -47,6 +48,10 @@ type announceBox struct {
 	// phoneStartsAt is the PLAY press the phone reacts to, 0 for never;
 	// leavesAt is the press after which somebody switched the speaker away.
 	phoneStartsAt, leavesAt, playKeys int
+	// phoneBuffers is how long the speaker reports BUFFERING_STATE once the
+	// phone starts, before afterBuffer (PLAY_STATE when empty).
+	phoneBuffers time.Duration
+	afterBuffer  string
 
 	// startLag: a pushed stream shows up in now_playing only that many reads
 	// after its Play; until then the speaker still names the finished clip.
@@ -223,6 +228,14 @@ func (b *announceBox) playKey(context.Context) bool {
 		switch b.playKeys {
 		case b.phoneStartsAt:
 			b.np.PlayStatus = "PLAY_STATE"
+			if b.phoneBuffers > 0 {
+				b.np.PlayStatus = "BUFFERING_STATE"
+				time.AfterFunc(b.phoneBuffers, func() {
+					b.mu.Lock()
+					defer b.mu.Unlock()
+					b.np.PlayStatus = cmp.Or(b.afterBuffer, "PLAY_STATE")
+				})
+			}
 		case b.leavesAt:
 			b.np = nowPlayingSnapshot{Source: "AUX", PlayStatus: "PLAY_STATE"}
 		}
@@ -276,6 +289,7 @@ func fastAnnounceTiming() *announceTiming {
 		unknownWait: 50 * time.Millisecond,
 		wakeTimeout: 50 * time.Millisecond,
 		leaveWait:   50 * time.Millisecond,
+		bufferWait:  5 * time.Second,
 		verifyWait:  50 * time.Millisecond,
 	}
 }
@@ -724,6 +738,37 @@ func TestAnnounceAsksThePhoneAgain(t *testing.T) {
 		b := &announceBox{volume: 35, np: nowPlayingSnapshot{Source: bluetoothSource, PlayStatus: "PLAY_STATE"},
 			phoneStartsAt: c.startsAt, leavesAt: c.leavesAt}
 		s := newAnnounceServer(t, b)
+		s.boxSettingsFn = func(context.Context) (boxapi.Settings, error) {
+			return boxapi.Settings{Sources: []boxapi.Source{{Source: bluetoothSource}}}, nil
+		}
+		s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
+		if got := strings.Count(b.seen(), "playkey"); got != c.want {
+			t.Errorf("%s: %d PLAY presses, want %d (%s)", c.name, got, c.want, b.seen())
+		}
+	}
+}
+
+// A phone whose stream is starting gets no further PLAY press while the speaker
+// buffers (#2389). A start that falls back to a pause, or that never gets past
+// buffering, is asked again.
+func TestAnnounceLeavesAStartingPhoneAlone(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name        string
+		buffers     time.Duration
+		afterBuffer string
+		bufferWait  time.Duration
+		want        int
+	}{
+		{"buffers longer than one look", 250 * time.Millisecond, "", 5 * time.Second, 2},
+		{"falls back to a pause", 100 * time.Millisecond, "PAUSE_STATE", 5 * time.Second, bluetoothPlayPresses},
+		{"never gets past buffering", time.Hour, "", 200 * time.Millisecond, bluetoothPlayPresses},
+	}
+	for _, c := range cases {
+		b := &announceBox{volume: 35, np: nowPlayingSnapshot{Source: bluetoothSource, PlayStatus: "PLAY_STATE"},
+			phoneStartsAt: 2, phoneBuffers: c.buffers, afterBuffer: c.afterBuffer}
+		s := newAnnounceServer(t, b)
+		s.announceTiming.bufferWait = c.bufferWait
 		s.boxSettingsFn = func(context.Context) (boxapi.Settings, error) {
 			return boxapi.Settings{Sources: []boxapi.Source{{Source: bluetoothSource}}}, nil
 		}
