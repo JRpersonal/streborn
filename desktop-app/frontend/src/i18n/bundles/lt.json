@@ -500,6 +500,7 @@
   "status.openSong": "Atidaryti dainą Spotify",
   "status.openPodcast": "Atidaryti tinklalaidę Spotify",
   "status.stationLabel": "Stotis",
+  "status.viaService": "per „{{service}}“",
   "status.titleSwap": "Šioje stotyje atlikėjas ir pavadinimas sukeisti vietomis",
   "queue.trackOf": "{{n}} kūrinys iš {{total}}",
   "battery.label": "Baterija",

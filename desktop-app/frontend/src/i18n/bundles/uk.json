@@ -500,6 +500,7 @@
   "status.openSong": "Відкрити пісню у Spotify",
   "status.openPodcast": "Відкрити подкаст у Spotify",
   "status.stationLabel": "Станція",
+  "status.viaService": "через {{service}}",
   "status.titleSwap": "На цій станції виконавця й назву переплутано місцями",
   "queue.trackOf": "Трек {{n}} з {{total}}",
   "battery.label": "Батарея",

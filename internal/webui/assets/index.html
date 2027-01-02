@@ -7768,23 +7768,20 @@ async function refreshStatus() {
   // <itemName> holds the playlist. Only for SPOTIFY, never in general: on
   // radio <track> just repeats the station, which is the whole reason the song
   // has to come from the stream proxy (#593).
-  // The speaker's own Pandora client names the song the same way while
-  // <stationName> keeps the station ("Shuffle"), seen on a SoundTouch 10 on
-  // 27.0.6 (discussion #2374). A <track> that only repeats the station is no
-  // song there either. Pandora's album follows the song, as the Bose app
-  // shows it.
+  // The speaker's own Pandora client names the song the same way (pandoraSong).
   let song = '';
   // A Spotify song is the card's title, as a library song is, with the artist
   // under it and the playlist in the small line (discussion #2796).
   let sp = null;
-  if (upSrc === 'SPOTIFY' || upSrc === 'PANDORA') {
+  // So is a Pandora song, with the album after the artist and the station in
+  // the small line (#3067).
+  const pan = upSrc === 'PANDORA' ? pandoraSong(t, name) : null;
+  if (pan) song = [pan.by, pan.track].filter(Boolean).join(' \u00b7 ');
+  if (upSrc === 'SPOTIFY') {
     const bt = decodeEntities((t.match(/<track>([^<]*)<\/track>/) || [])[1] || '');
     const ba = decodeEntities((t.match(/<artist>([^<]*)<\/artist>/) || [])[1] || '');
-    const repeatsStation = upSrc === 'PANDORA' && bt.trim().toLowerCase() === name.trim().toLowerCase();
-    if (bt && upSrc === 'SPOTIFY') sp = { track: bt, artist: ba, context: spotifyURIFromContainer(nowLoc) };
-    if (bt && !repeatsStation) song = ba ? ba + ' \u00b7 ' + bt : bt;
-    const bal = upSrc === 'PANDORA' ? decodeEntities((t.match(/<album>([^<]*)<\/album>/) || [])[1] || '').trim() : '';
-    if (song && bal) song += ' \u00b7 ' + bal;
+    if (bt) sp = { track: bt, artist: ba, context: spotifyURIFromContainer(nowLoc) };
+    if (bt) song = ba ? ba + ' \u00b7 ' + bt : bt;
   }
   // A Spotify key played through STR's own engine is a UPnP stream to the
   // speaker, and the speaker's answer names only the playlist, so the second
@@ -7873,10 +7870,14 @@ async function refreshStatus() {
     ssPaintNow(null);
   }
   const boxArt = decodeEntities((t.match(/<art\b[^>]*>([^<]*)<\/art>/) || [])[1] || '').trim();
-  const title = sp ? sp.track : bigName;
-  const under = sp ? (playing ? sp.artist : T.paused) : stLine;
+  // A service's song is the title, its artist goes under it, and where it comes
+  // from in small below. Stopped, the station is the title again.
+  const svc = sp ? { track: sp.track, by: sp.artist, from: spotifyFrom(sp.context, name, sp.track) }
+    : (pan && loaded) ? { track: pan.track, by: pan.by, from: { list: pan.station, service: NATIVE_SERVICES.PANDORA } } : null;
+  const title = svc ? svc.track : bigName;
+  const under = svc ? (playing ? svc.by : T.paused) : pan ? (human[state] || T.stopped) : stLine;
   const station = loaded ? nowStationOf(upSrc, nowLoc, queue, bigName) : null;
-  setNow(title, under === title ? '' : under, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, title, station, t) : null, station, sp ? spotifyFrom(sp.context, name, sp.track) : null);
+  setNow(title, under === title ? '' : under, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, title, station, t) : null, station, svc ? svc.from : null);
   // Keep the Recently-played list current when the song or station changes from
   // ANY source (a hardware button, the desktop app, or an ICY song change), not
   // only after a play from this page (#761). The box records each play itself;
@@ -14485,6 +14486,23 @@ function spotifyFrom(context, boxName, track) {
   var card = context && recentCards.find(function (e) { return e && (e.cardKey === context || e.cardURL === context); });
   var list = String((key && key.name) || (card && card.cardName) || boxName || '').trim();
   return { list: list !== 'Spotify' && list !== track ? list : '', service: 'Spotify' };
+}
+// pandoraSong is the song the speaker's own Pandora client names in its
+// now-playing answer while <stationName> keeps the station, seen on a
+// SoundTouch 10 on 27.0.6 (discussion #2374), or null: no <track>, or one that
+// only repeats the station. by is "Artist · Album". station is '' for Shuffle,
+// which is a play mode and no station; it has a cover of its own. Same rule as
+// the desktop app's boxsong.js.
+function pandoraSong(xml, station) {
+  var pick = function (re) { return decodeEntities((String(xml || '').match(re) || [])[1] || '').trim(); };
+  var track = pick(/<track>([^<]*)<\/track>/), name = String(station || '').trim();
+  if (!track || track.toLowerCase() === name.toLowerCase()) return null;
+  var shuffle = /shuffle_art/i.test(pick(/<containerArt>([^<]*)<\/containerArt>/)) || pick(/<itemName>([^<]*)<\/itemName>/).toLowerCase() === 'shuffle';
+  return {
+    track: track,
+    by: [pick(/<artist>([^<]*)<\/artist>/), pick(/<album>([^<]*)<\/album>/)].filter(Boolean).join(' \u00b7 '),
+    station: shuffle ? '' : name
+  };
 }
 // noteSpotifyInfo keeps the account names a /spotify/info answer carries.
 // Merged, never replaced: an answer without the field must not wipe them.

@@ -3,8 +3,9 @@
 // song, the artist and the album in its now-playing answer (and the phone
 // remote showed them).
 import { describe, it, expect } from 'vitest';
-import { BOX_SONG_SOURCES, boxSongFromStatus, boxSongText, isPandoraShuffle } from './boxsong.js';
-import { beginLibraryNowPlaying } from './utils.js';
+import { readFileSync } from 'node:fs';
+import { BOX_SONG_SOURCES, boxSongFromStatus, boxSongParts, isPandoraShuffle } from './boxsong.js';
+import { beginLibraryNowPlaying, decodeXmlEntities } from './utils.js';
 import { srcOf } from './test/source.js';
 
 // shorty310's capture from the bundle on #2374, ids replaced.
@@ -78,19 +79,41 @@ describe('isPandoraShuffle', () => {
   });
 });
 
-describe('boxSongText', () => {
-  it('reads "Artist - Title", or the title alone', () => {
-    expect(boxSongText({ track: 'I Have A Savior (Live)', artist: 'CeCe Winans' })).toBe('CeCe Winans - I Have A Savior (Live)');
-    expect(boxSongText({ track: 'Untitled', artist: '' })).toBe('Untitled');
-    expect(boxSongText(null)).toBe('');
-    expect(boxSongText({ track: '' })).toBe('');
+describe('boxSongParts', () => {
+  it('puts the track first, artist and album together, then the station (#3067)', () => {
+    expect(boxSongParts(boxSongFromStatus(STATION, 'PANDORA'), 'Lang Lang Radio')).toEqual({
+      track: 'I Have A Savior (Live)', by: 'CeCe Winans · Believe For It (Deluxe Edition)', station: 'Lang Lang Radio',
+    });
   });
 
-  it('adds the album where the speaker names one, as the Bose app shows it', () => {
-    expect(boxSongText(boxSongFromStatus(PANDORA, 'PANDORA')))
-      .toBe('CeCe Winans - I Have A Savior (Live) · Believe For It (Deluxe Edition)');
-    expect(boxSongText({ track: 'Untitled', artist: '', album: 'B-Sides' })).toBe('Untitled · B-Sides');
-    expect(boxSongText({ track: 'Untitled', artist: 'A', album: '' })).toBe('A - Untitled');
+  it('names no station for Shuffle, which is a play mode (#2374)', () => {
+    expect(boxSongParts(boxSongFromStatus(PANDORA, 'PANDORA'), 'Shuffle').station).toBe('');
+  });
+
+  it('leaves out what the speaker does not name', () => {
+    expect(boxSongParts({ track: 'Untitled', artist: '', album: 'B-Sides' }, '')).toEqual({ track: 'Untitled', by: 'B-Sides', station: '' });
+    expect(boxSongParts({ track: 'Untitled', artist: 'A', album: '' })).toEqual({ track: 'Untitled', by: 'A', station: '' });
+    expect(boxSongParts(null, 'A Station')).toBe(null);
+    expect(boxSongParts({ track: '' }, 'A Station')).toBe(null);
+  });
+});
+
+// The phone page cannot import this module; its copy must say the same.
+describe("the phone page's pandoraSong", () => {
+  const page = readFileSync(new URL('../../../internal/webui/assets/index.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const at = page.indexOf('function pandoraSong(');
+  const pandoraSong = new Function('decodeEntities', `${page.slice(at, page.indexOf('\n}\n', at) + 2)}; return pandoraSong;`)(decodeXmlEntities);
+
+  it('reads every answer as the app does', () => {
+    const noCover = PANDORA.replace(/<containerArt>[^<]*<\/containerArt>/, '');
+    for (const [xml, station] of [
+      [PANDORA, 'Shuffle'], [noCover, 'Shuffle'], [STATION, 'Lang Lang Radio'],
+      [STATION.replace('CeCe Winans', 'Simon &amp; Garfunkel'), 'Lang Lang Radio'],
+      [STATION.replace(/<album>.*<\/album>/, ''), 'Lang Lang Radio'],
+      [STATION.replace(/<track>.*<\/track>/, ''), 'Lang Lang Radio'],
+      [STATION.replace(/<track>.*<\/track>/, '<track>lang lang radio</track>'), 'Lang Lang Radio'],
+    ]) expect(pandoraSong(xml, station), xml).toEqual(boxSongParts(boxSongFromStatus(xml, 'PANDORA'), station));
+    expect(pandoraSong(PANDORA, 'Shuffle').track).toBe('I Have A Savior (Live)');
   });
 });
 
@@ -103,14 +126,8 @@ describe('the now-playing line', () => {
     const bar = srcOf('renderNowPlayingBar');
     expect(bar).toContain('} else if (state.nowBoxSong && !optimistic) {');
     const branch = bar.slice(bar.indexOf('state.nowBoxSong && !optimistic'), bar.indexOf('proxiedRadioPlaying(loc) && state.nowTitle'));
-    expect(branch).toContain('boxSongText(state.nowBoxSong)');
-    expect(branch).toContain("t('status.stationLabel')");
-  });
-
-  it('names no station for Pandora\'s Shuffle, which is a play mode', () => {
-    const bar = srcOf('renderNowPlayingBar');
-    const branch = bar.slice(bar.indexOf('state.nowBoxSong && !optimistic'), bar.indexOf('proxiedRadioPlaying(loc) && state.nowTitle'));
-    expect(branch).toContain('(name && !state.nowBoxSong.shuffle) ?');
+    expect(branch).toContain('boxSongParts(state.nowBoxSong, name)');
+    expect(branch).toContain("t('status.viaService'");
   });
 
   it('starts the track clock over on a new song of the same station', () => {

@@ -457,3 +457,57 @@ test.describe('on a 320 px wide phone', () => {
     await shoot(page, 'saved-songs-switch-320');
   });
 });
+
+// The speaker's own Pandora reads like a Spotify song (discussion #3067): the
+// song is the title, the station and the service stand small under it.
+test.describe('Pandora', () => {
+  const STATION = 'Rachmaninoff: Rhapsody On A Theme Of Paganini Radio';
+  const TRACK = 'Suite Bergamasque, For Piano, L. 75';
+  const SONG = `<track>${TRACK}</track><artist>Claude Debussy</artist><album>Moura Lympany, Piano Favorites</album>`;
+  const answer = (song, { station = STATION, state = 'PLAY_STATE' } = {}) => ({ '/api/status': { body:
+    status('PANDORA', '100', `${song}<stationName>${station}</stationName>`, state, station) } });
+
+  test('the song is the title, its station and the service stand under it', async ({ phone }) => {
+    const { page } = phone;
+    await play(phone, answer(SONG));
+    if (SHOTS) {
+      for (const width of [320, 390, 800]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.screenshot({ path: `${SHOTS}/phone-${width}.png`, fullPage: true, animations: 'disabled' });
+      }
+    }
+    await expect(page.locator('#status .now')).toHaveText(TRACK);
+    await expect(page.locator('#status .st')).toHaveText(['Claude Debussy · Moura Lympany, Piano Favorites', STATION, 'via Pandora']);
+    await expect(page.locator('#status .st.src')).toHaveText('via Pandora');
+    await expect(page.locator('#ssNowBtn')).toBeVisible();
+
+    // Paused says so in the artist's line, as on Spotify.
+    await play(phone, answer(SONG, { state: 'PAUSE_STATE' }));
+    await expect(page.locator('#status .now')).toHaveText(TRACK);
+    await expect(page.locator('#status .st')).toHaveText(['Paused', STATION, 'via Pandora']);
+
+    // Stopped: the station is what the next press plays.
+    await play(phone, answer(SONG, { state: 'STOP_STATE' }));
+    await expect(page.locator('#status .now')).toHaveText(STATION);
+    await expect(page.locator('#status .st')).toHaveText(['Stopped']);
+  });
+
+  test('Shuffle names no station, and no song leaves the station as the title', async ({ phone }) => {
+    const { page } = phone;
+    await play(phone, answer(SONG, { station: 'Shuffle' }));
+    await expect(page.locator('#status .st')).toHaveText(['Claude Debussy · Moura Lympany, Piano Favorites', 'via Pandora']);
+    for (const none of ['', '<track></track>', `<track>${STATION}</track>`]) {
+      await play(phone, answer(none));
+      await expect(page.locator('#status .now')).toHaveText(STATION);
+      await expect(page.locator('#status .st')).toHaveText(['Playing']);
+    }
+  });
+
+  test('markup in a name stays text', async ({ phone }) => {
+    const { page } = phone;
+    await play(phone, answer('<track>&lt;img src=x&gt; &amp; Co</track><artist></artist><album></album>', { station: '&lt;b&gt;Bold&lt;/b&gt; Radio' }));
+    await expect(page.locator('#status .now')).toHaveText('<img src=x> & Co');
+    await expect(page.locator('#status .st')).toHaveText(['<b>Bold</b> Radio', 'via Pandora']);
+    await expect(page.locator('#status img, #status b')).toHaveCount(0);
+  });
+});

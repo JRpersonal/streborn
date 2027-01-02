@@ -500,6 +500,7 @@
   "status.openSong": "Otwórz utwór w Spotify",
   "status.openPodcast": "Otwórz podcast w Spotify",
   "status.stationLabel": "Stacja",
+  "status.viaService": "przez {{service}}",
   "status.titleSwap": "Na tej stacji wykonawca i tytuł są zamienione miejscami",
   "queue.trackOf": "Utwór {{n}} z {{total}}",
   "battery.label": "Bateria",
