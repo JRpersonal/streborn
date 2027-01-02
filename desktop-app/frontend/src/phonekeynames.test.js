@@ -16,17 +16,17 @@ const src = (name) => {
   const line = page.slice(at, page.indexOf('\n', at));
   return line.endsWith('}') ? line : page.slice(at, page.indexOf('\n}', at) + 2);
 };
-const say = new Function('T', 'escapeHtml', `${['fmt', 'keyOf', 'keyCapsHTML', 'keySR', 'keyNumHTML', 'fmtKey', 'keyHintHTML'].map(src).join('\n')}
-  return { fmtKey, keySR, keyNumHTML, keyHintHTML };`);
+const say = new Function('T', 'escapeHtml', `${['fmt', 'keyOf', 'keyCapsHTML', 'keySR', 'keyNumHTML', 'fmtKey', 'keyHintHTML', 'presetName'].map(src).join('\n')}
+  return { fmtKey, keySR, keyNumHTML, keyHintHTML, presetName };`);
 const page_ = (i) => {
   const T = {};
-  for (const k of ['keyTwEnd', 'keyTwIn', 'keyTwice', 'knKey', 'row2Empty']) T[k] = all(k)[i];
+  for (const k of ['keyTwEnd', 'keyTwIn', 'knKey', 'row2Empty', 'presetWord']) T[k] = all(k)[i];
   return say(T, (s) => s);
 };
 
 describe('the keys on the phone page', () => {
   it('have every text in every language', () => {
-    for (const k of ['keyTwEnd', 'keyTwIn', 'keyTwice', 'knKey', 'row2Empty', 'saved', 'mvSwapped', 'alarmKeyEmpty', 'alarmKeyEmptyFail', 'staleKeyTitle', 'xfConflict']) {
+    for (const k of ['keyTwEnd', 'keyTwIn', 'knKey', 'row2Empty', 'saved', 'mvSwapped', 'alarmKeyEmpty', 'alarmKeyEmptyFail', 'staleKeyTitle', 'xfConflict']) {
       expect(all(k), k).toHaveLength(LANGS.length);
     }
   });
@@ -34,8 +34,17 @@ describe('the keys on the phone page', () => {
   it('are one cap, and two for a key pressed twice', () => {
     const en = page_(0);
     expect(en.keyNumHTML(3)).toBe('<span class="kcaps" dir="ltr" role="img" aria-label="Key 3"><i>3</i></span>');
-    expect(en.keyNumHTML(9)).toBe('<span class="kcaps" dir="ltr" role="img" aria-label="Key 3, press twice"><i>3</i><i>3</i></span>');
-    expect(page_(1).keySR(7)).toBe('Taste 1, zweimal drücken');
+    expect(en.keyNumHTML(9)).toBe('<span class="kcaps" dir="ltr" role="img" aria-label="Key 3, twice"><i>3</i><i>3</i></span>');
+    expect(page_(1).keySR(7)).toBe('Taste 1, zweimal');
+  });
+
+  it('name a preset without a name by its own key', () => {
+    expect(page_(0).presetName(1)).toBe('Preset 1');
+    expect(page_(0).presetName(7)).toBe('Preset 1, twice');
+    expect(page_(1).presetName(12)).toBe('Voreinstellung 6, zweimal');
+    LANGS.forEach((lang, i) => expect(page_(i).presetName(7), lang).not.toBe(page_(i).presetName(1)));
+    // Both places that show a preset use it, no other one is left.
+    expect(page.match(/T\.presetWord/g)).toHaveLength(1);
   });
 
   it('read well at the end and inside a sentence', () => {
@@ -56,7 +65,7 @@ describe('the keys on the phone page', () => {
 
   it('are never called 11 to 66, 2x or 7 to 12', () => {
     expect(texts.length).toBeGreaterThan(1000);
-    const keyTexts = ['saved', 'mvSwapped', 'mvNote', 'mvBtn', 'mvKeep', 'mvDone', 'alarmKeyEmpty', 'alarmKeyEmptyFail', 'staleKeyTitle', 'xfConflict', 'knKey', 'keyTwice', 'row2Empty', 'row2Save'];
+    const keyTexts = ['saved', 'mvSwapped', 'mvNote', 'mvBtn', 'mvKeep', 'mvDone', 'alarmKeyEmpty', 'alarmKeyEmptyFail', 'staleKeyTitle', 'xfConflict', 'knKey', 'row2Empty', 'row2Save'];
     for (const [, key, text] of texts) {
       // rowTwiceTab is the switch itself: it says how to press, and names no key.
       if (key !== 'rowTwiceTab') expect(text, key).not.toMatch(/[12]\s?×|×\s?2/);

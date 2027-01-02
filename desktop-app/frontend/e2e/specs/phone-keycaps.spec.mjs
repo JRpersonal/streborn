@@ -103,13 +103,13 @@ test.describe('on every surface', () => {
     await expect(page.locator('.preset.renaming .num .kcaps i')).toHaveText(['2']);
     await page.locator('.renmove').first().click();
     await expect(page.locator('.mvgrid button[data-to="12"] .kcaps i')).toHaveText(['6', '6']);
-    await expect(page.locator('.mvgrid button[data-to="12"]')).toHaveAccessibleName(/^Key 6, press twice: /);
+    await expect(page.locator('.mvgrid button[data-to="12"]')).toHaveAccessibleName(/^Key 6, twice: /);
     if (SHOTS) await page.locator('.preset.renaming').screenshot({ path: `${SHOTS}/move.png` });
     await page.locator('.preset.renaming [data-back]').click();
     await page.locator('#alarmList [data-alarm-edit="0"]').click();
     await expect(page.locator('#alarmSlots button').first().locator('.kcaps i')).toHaveText(['1']);
     await page.locator('#alarmRowSw button[data-row="2"]').click();
-    await expect(page.locator('#alarmSlots button').last()).toHaveAccessibleName(/^Key 6, press twice/);
+    await expect(page.locator('#alarmSlots button').last()).toHaveAccessibleName(/^Key 6, twice/);
     if (SHOTS) await page.locator('#alarmSlots').locator('..').screenshot({ path: `${SHOTS}/alarm.png` });
     await page.locator('#tabBrowse').click();
     await page.locator('#q').fill('rock');
@@ -117,7 +117,7 @@ test.describe('on every surface', () => {
     await page.locator('#results .station').first().getByRole('button', { name: /^Save to key/ }).click();
     await expect(page.getByRole('button', { name: /^Key 1: / })).toBeVisible();
     await page.locator('#pickRowSw button[data-row="2"]').click();
-    await expect(page.getByRole('button', { name: /^Key 1, press twice: / })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Key 1, twice: / })).toBeVisible();
     if (SHOTS) await page.locator('#results').screenshot({ path: `${SHOTS}/find.png` });
   });
 

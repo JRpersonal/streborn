@@ -57,7 +57,7 @@ type HoldSaveError struct {
 
 func (e *HoldSaveError) Error() string {
 	if e.Code == "already-on-slot" {
-		return fmt.Sprintf("%q is already on key %d", e.OtherName, e.OtherSlot)
+		return fmt.Sprintf("%q is already on key %s", e.OtherName, presets.KeyName(e.OtherSlot))
 	}
 	if e.Message != "" {
 		return fmt.Sprintf("%s (%s)", e.Code, e.Message)

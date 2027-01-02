@@ -64,7 +64,7 @@ test.describe('row switch', () => {
     await expect(page.locator('#presets .preset').first().locator('.kcaps i')).toHaveText(['1', '1']);
     await expect(page.locator('#presets .preset[data-slot="9"]')).toContainText('Jazz Lounge');
     await expect(page.locator('#presets .preset[data-slot="10"]')).toHaveClass(/empty/);
-    await expect(page.getByRole('button', { name: /^Key 1, press twice Radio KEXP/ })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /^Key 1, twice Radio KEXP/ })).toHaveCount(1);
 
     await seg(page, 1).click();
     expect(await tileSlots(page)).toEqual([1, 2, 3, 4, 5, 6]);
@@ -315,7 +315,7 @@ test.describe('layout', () => {
 test('every language carries the row strings, translated and without dashes', async ({ phone }) => {
   const { page } = phone;
   await bootDone(page);
-  const KEYS = ['rowSw', 'rowOnce', 'rowTwice', 'keyTwice', 'row2Empty', 'row2Find', 'rowNew', 'rowPlays'];
+  const KEYS = ['rowSw', 'rowOnce', 'rowTwice', 'row2Empty', 'row2Find', 'rowNew', 'rowPlays'];
   const dicts = await page.evaluate(() => window.I18N2);
   const langs = Object.keys(dicts);
   expect(langs.length).toBe(21);
@@ -326,7 +326,6 @@ test('every language carries the row strings, translated and without dashes', as
       expect(v, `${lang}.${k} dash`).not.toMatch(/[–—]| - /);
       if (lang !== 'en' && k !== 'rowSw') expect(v, `${lang}.${k} untranslated`).not.toBe(dicts.en[k]);
     }
-    expect(dicts[lang].keyTwice, `${lang}.keyTwice placeholder`).toContain('{n}');
   }
 });
 

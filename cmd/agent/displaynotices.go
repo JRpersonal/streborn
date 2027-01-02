@@ -30,6 +30,7 @@ import (
 
 	"github.com/JRpersonal/streborn/internal/marge"
 	"github.com/JRpersonal/streborn/internal/oled"
+	"github.com/JRpersonal/streborn/internal/presets"
 )
 
 // showNotice is oled.Show; tests swap it.
@@ -94,7 +95,7 @@ type alreadyOnKeyError struct {
 }
 
 func (e *alreadyOnKeyError) Error() string {
-	return fmt.Sprintf("%v: %q is already on key %d", errNotKeepable, e.name, e.slot)
+	return fmt.Sprintf("%v: %q is already on key %s", errNotKeepable, e.name, presets.KeyName(e.slot))
 }
 
 func (e *alreadyOnKeyError) Unwrap() error { return errNotKeepable }

@@ -310,8 +310,43 @@ func TestTapHoldNothingBeforeTheTap(t *testing.T) {
 		t.Fatalf("saves %v plays %v, want none", rowTwo, plays)
 	}
 	r.wantNoRowOneWrite(t)
-	r.notices.only(t, oled.NoticeNotSaved, 1)
+	if n := r.notices.only(t, oled.NoticeNotSaved, 1); !n.Twice {
+		t.Fatalf("notice %+v, want the key drawn twice as while it was held", n)
+	}
 	r.wantLog(t, "tap+hold on key 1 -> nothing to save")
+}
+
+// Every refusal of a tap+hold draws the key twice, the two caps that stood
+// over SAVING a moment before.
+func TestTapHoldRefusalsDrawTheKeyTwice(t *testing.T) {
+	for name, tc := range map[string]struct {
+		before webui.PlayingSnapshot
+		err    error
+		line2  string
+	}{
+		"started since": {webui.PlayingSnapshot{Source: "UPNP", Code: tapSnapStartedSince}, nil, "Please try again"},
+		"refused":       {spotifyBefore, &webui.HoldSaveError{Code: "spotify-context-unknown"}, "Source not supported"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newTapHoldRig(t)
+			r.saveErr = tc.err
+			r.tap(1, 0, tc.before)
+			r.press("PRESET_1", boxlog.ProducerConsole, boxlog.OriginTrace, 300)
+			r.gesture(true, 1900)
+			if n := r.notices.only(t, oled.NoticeNotSaved, 1); !n.Twice || n.Line2 != tc.line2 {
+				t.Fatalf("notice %+v, want two caps and %q", n, tc.line2)
+			}
+		})
+	}
+}
+
+// The errors name a key as people read it, a second-row slot not by its number.
+func TestAlreadyOnKeyErrorsNameTheKey(t *testing.T) {
+	for _, err := range []error{&alreadyOnKeyError{slot: 9, name: "Jazz"}, &webui.HoldSaveError{Code: "already-on-slot", OtherSlot: 9, OtherName: "Jazz"}} {
+		if !strings.HasSuffix(err.Error(), `"Jazz" is already on key 3, twice`) {
+			t.Errorf("%T: %q", err, err)
+		}
+	}
 }
 
 // What played already sits on another key: refused like the app's save,

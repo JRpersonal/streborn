@@ -219,6 +219,11 @@ func NotSavedNow(key int) Notice {
 	return keyNotice(NoticeNotSaved, iconKeyX, key, "NOT SAVED", "Please try again", 3*time.Second, 2)
 }
 
+// NotSavedRowTwo and NotSavedNowRowTwo are the two for key held after a tap,
+// so what stays as it was is the key pressed twice, drawn as while it was held.
+func NotSavedRowTwo(key int) Notice    { return twice(NotSaved(key)) }
+func NotSavedNowRowTwo(key int) Notice { return twice(NotSavedNow(key)) }
+
 // EmptyKey: a hardware press on a key that holds nothing.
 func EmptyKey(key int) Notice {
 	return keyNotice(NoticeEmptyKey, iconKeyEmpty, key, "KEY "+strconv.Itoa(key), "Empty. Set in STR app", 2500*time.Millisecond, 1)
