@@ -114,8 +114,18 @@ export function holdClock(tp, now) {
 // next reading then puts it right.
 export function releaseClock(tp, now) {
   if (!tp.heldAt) return;
-  tp.at += Math.max(0, now - Math.max(tp.heldAt, tp.at));
+  // A record that lost its reading meanwhile has no place to run on from.
+  if (tp.at) tp.at += Math.max(0, now - Math.max(tp.heldAt, tp.at));
   tp.heldAt = 0;
+}
+
+// stopClock drops the reading, and with it a clock held on it: nothing plays,
+// or nobody knows what does.
+export function stopClock(tp) {
+  tp.at = 0;
+  tp.resetAt = 0;
+  tp.heldAt = 0;
+  tp.silent = false;
 }
 
 // hasClock says whether the record holds a reading of the current track, the

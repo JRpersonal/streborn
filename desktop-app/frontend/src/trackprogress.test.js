@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  applyPositionReading, hasClock, holdClock, releaseClock, resetProgress, shownSec, wantsFastPoll, FAST_POLL_WINDOW_MS,
+  applyPositionReading, hasClock, holdClock, releaseClock, resetProgress, shownSec, stopClock, wantsFastPoll, FAST_POLL_WINDOW_MS,
 } from './trackprogress.js';
 import { srcOf } from './test/source.js';
 
@@ -255,5 +255,31 @@ describe('the clock of a speaker that does not answer', () => {
     resetProgress(tp, 'loc|next', 9_000);
     applyPositionReading(tp, { positionSec: 1, durationSec: 200 }, 'loc|next', 10_000);
     expect(shownSec(tp, true, 12_000)).toBe(3);
+  });
+});
+
+describe('a clock whose reading is dropped while it is held (#1587)', () => {
+  const held = () => {
+    const tp = fresh();
+    applyPositionReading(tp, { positionSec: 100, durationSec: 232 }, 'loc|song', 10_000);
+    holdClock(tp, 20_000);
+    return tp;
+  };
+
+  it('does not come back as a time of day when the speaker answers', () => {
+    for (const drop of [stopClock, (tp) => { tp.at = 0; }]) {
+      const tp = held();
+      drop(tp);
+      releaseClock(tp, 1_798_900_000_000);
+      expect(hasClock(tp)).toBe(false);
+      expect(tp.heldAt).toBe(0);
+      applyPositionReading(tp, { positionSec: 130, durationSec: 232 }, 'loc|song', 1_798_900_001_000);
+      expect(shownSec(tp, true, 1_798_900_003_000)).toBe(132);
+    }
+  });
+
+  it('is dropped with the speaker it belongs to', () => {
+    expect(srcOf('resetNowPlaying')).toContain('stopClock(trackPos)');
+    expect(srcOf('pollTrackPosition')).toContain('stopClock(trackPos)');
   });
 });

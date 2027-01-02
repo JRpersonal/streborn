@@ -89,6 +89,8 @@ const heldNoticeWindow = 15 * time.Second
 type alreadyOnKeyError struct {
 	slot int
 	name string
+	// still says whether that key holds the item yet; nil counts as yes.
+	still func() bool
 }
 
 func (e *alreadyOnKeyError) Error() string {
@@ -97,8 +99,14 @@ func (e *alreadyOnKeyError) Error() string {
 
 func (e *alreadyOnKeyError) Unwrap() error { return errNotKeepable }
 
-// HeldOnKey names that key for the marge stub's refusal record.
-func (e *alreadyOnKeyError) HeldOnKey() int { return e.slot }
+// HeldOnKey names that key for the marge stub's refusal record, 0 once the key
+// holds something else.
+func (e *alreadyOnKeyError) HeldOnKey() int {
+	if e.still != nil && !e.still() {
+		return 0
+	}
+	return e.slot
+}
 
 // noticeHeldStore puts the outcome of the firmware's own store gesture on the
 // display. The boot-time sync and a retried PUT reach the keeper too, so

@@ -26,7 +26,7 @@ import {
   escapeHtml,
   getBoxLabel,
   holdDismissType,
-  holdRefusedText,
+  holdRefusedLines,
   showError,
   showToast,
   stormBannerBoxes,
@@ -35,7 +35,7 @@ import { renderBoxSelect } from '../views/boxpicker.js';
 import { weakWifiDropoutBoxes } from '../weakwifi.js';
 import { keepWifiCopies, paintWifiCopyNote } from '../wificopy.js';
 import { deps } from './deps.js';
-import { holdDismissed, warnDismissKey, warnDismissed } from './dismiss.js';
+import { dismissWarn, holdDismissed, warnDismissed, warnDismissedAt } from './dismiss.js';
 
 // checkWedgeBanner shows the pull-the-plug hint when any STR speaker reports a
 // state only a power cycle clears (needsPowerCycle): the wedged control
@@ -119,9 +119,7 @@ export function checkBoxIssueBanner() {
   // weak (weakwifi.js). Informational, so dismissible per speaker; the
   // dismissal holds for a day, because on a speaker with poor reception the
   // next dropout is never far away.
-  const weakWifi = weakWifiDropoutBoxes(boxes, (b) => {
-    try { return localStorage.getItem(warnDismissKey(b, 'weakwifi')); } catch { return 0; }
-  });
+  const weakWifi = weakWifiDropoutBoxes(boxes, (b) => warnDismissedAt(b, 'weakwifi'));
   // A fault of the speaker itself its agent is certain of (speakerfaults.js),
   // such as a Portable whose battery no longer answers: the speaker can stay
   // silent while everything on screen looks fine. Not dismissible; the
@@ -164,13 +162,7 @@ export function checkBoxIssueBanner() {
         : `${text}<br><small class="muted">${escapeHtml(line.reasons.join(' | '))}</small>`);
     }
   }
-  if (holdErr.length) {
-    const names = holdErr.map(b => getBoxLabel(b)).join(', ');
-    const b = holdErr[0];
-    msgs.push(escapeHtml(holdRefusedText({
-      name: names, source: b.holdRefusedSource, slot: b.holdRefusedSlot, onKey: b.holdRefusedOnKey,
-    })));
-  }
+  for (const line of holdRefusedLines(holdErr, getBoxLabel)) msgs.push(escapeHtml(line));
   if (staleKey.length) {
     const names = staleKey.map(b => getBoxLabel(b)).join(', ');
     msgs.push(escapeHtml(t('speaker.staleFolderKeyBanner', {
@@ -304,10 +296,10 @@ export function checkBoxIssueBanner() {
   };
   const d = $('boxIssueDismissBtn');
   if (d) d.onclick = () => {
-    const stamp = String(Date.now());
-    conflict.forEach(b => { try { localStorage.setItem(warnDismissKey(b, 'conflict'), stamp); } catch {} });
-    weakWifi.forEach(b => { try { localStorage.setItem(warnDismissKey(b, 'weakwifi'), stamp); } catch {} });
-    holdErr.forEach(b => { try { localStorage.setItem(warnDismissKey(b, holdDismissType(b.holdRefusedSlot, b.holdRefusedSource)), stamp); } catch {} });
+    const stamp = Date.now();
+    conflict.forEach(b => dismissWarn(b, 'conflict', stamp));
+    weakWifi.forEach(b => dismissWarn(b, 'weakwifi', stamp));
+    holdErr.forEach(b => dismissWarn(b, holdDismissType(b.holdRefusedSlot, b.holdRefusedSource), stamp));
     el.classList.add('hidden');
   };
   el.classList.remove('hidden');

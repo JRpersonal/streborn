@@ -1354,7 +1354,7 @@ type HeldRefusal struct {
 	Source string
 	Name   string
 	// OnKey is the key that already holds the item, when that is why it was
-	// refused; 0 for any other reason.
+	// refused and the key still holds it; 0 otherwise.
 	OnKey int
 }
 

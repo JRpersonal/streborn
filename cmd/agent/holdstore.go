@@ -222,7 +222,7 @@ func heldPresetCandidate(store *presets.Store, live heldLive, item marge.HeldIte
 			// One folder, one key (#1695), the station rule below for a
 			// folder: one that already sits on another key is refused.
 			if other, dup := folderOnOtherKey(store, q, item.Slot); dup {
-				return presets.Preset{}, false, &alreadyOnKeyError{slot: other.Slot, name: other.Name}
+				return presets.Preset{}, false, alreadyOnKey(store, other)
 			}
 			return q, true, nil
 		}
@@ -290,11 +290,8 @@ func heldPresetCandidate(store *presets.Store, live heldLive, item marge.HeldIte
 		if other.Slot == item.Slot {
 			continue
 		}
-		dup := (candidate.URI != "" && other.URI == candidate.URI) ||
-			(candidate.StreamURL != "" && other.StreamURL == candidate.StreamURL) ||
-			presets.SameFolder(candidate, other)
-		if dup {
-			return presets.Preset{}, false, &alreadyOnKeyError{slot: other.Slot, name: other.Name}
+		if sameKeyItem(candidate, other) {
+			return presets.Preset{}, false, alreadyOnKey(store, other)
 		}
 	}
 	if cur, have := store.Get(item.Slot); have && samePresetContent(cur, candidate) {
@@ -327,7 +324,7 @@ func heldNativeCandidate(store *presets.Store, item marge.HeldItem) (presets.Pre
 	}
 	for _, other := range store.All() {
 		if other.Slot != item.Slot && other.IsNative() && presets.SameNativeItem(other.Native, candidate.Native) {
-			return presets.Preset{}, false, &alreadyOnKeyError{slot: other.Slot, name: other.Name}
+			return presets.Preset{}, false, alreadyOnKey(store, other)
 		}
 	}
 	if cur, have := store.Get(item.Slot); have && cur.IsNative() && presets.SameNativeItem(cur.Native, candidate.Native) {
@@ -354,6 +351,23 @@ func folderOnOtherKey(store *presets.Store, q presets.Preset, slot int) (presets
 		}
 	}
 	return hit, found
+}
+
+// alreadyOnKey is the refusal of an item that sits on the key held.
+func alreadyOnKey(store *presets.Store, held presets.Preset) *alreadyOnKeyError {
+	return &alreadyOnKeyError{slot: held.Slot, name: held.Name, still: func() bool {
+		cur, have := store.Get(held.Slot)
+		return have && sameKeyItem(cur, held)
+	}}
+}
+
+// sameKeyItem reports whether two presets play the same thing, whatever their
+// name and picture: the "one item, one key" rule (#836).
+func sameKeyItem(a, b presets.Preset) bool {
+	return (a.URI != "" && a.URI == b.URI) ||
+		(a.StreamURL != "" && a.StreamURL == b.StreamURL) ||
+		(a.IsNative() && b.IsNative() && presets.SameNativeItem(a.Native, b.Native)) ||
+		presets.SameFolder(a, b)
 }
 
 // samePresetContent reports whether two presets describe the same station the

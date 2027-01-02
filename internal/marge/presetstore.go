@@ -403,7 +403,7 @@ func (s *Server) respondPresetStore(w http.ResponseWriter, r *http.Request) bool
 	}
 	// The slot holds what the box asked for now, so an earlier refusal on it
 	// is no longer the key's state.
-	s.clearOwnHeldRefusal(slot)
+	s.ClearHeldRefusal(slot)
 	s.logger.Info("marge preset store: answered the box's own preset store with the slot's preset element",
 		slog.String("comp", "marge"), slog.Int("slot", slot), slog.String("name", item.ItemName))
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
@@ -425,24 +425,26 @@ type HeldRefusal struct {
 	Source string
 	Name   string
 	// OnKey is the key that already holds the item, when that is why it was
-	// refused; 0 for any other reason.
+	// refused and the key still holds it; 0 otherwise.
 	OnKey int
 }
 
-// heldOnKey is the key a keeper's refusal names as already holding the item,
-// 0 when it refused for another reason.
-func heldOnKey(err error) int {
+// heldOnKey is how a keeper's refusal names the key that already holds the
+// item, nil when it refused for another reason. It is asked again with every
+// report: the key can be given something else meanwhile, at the speaker too.
+func heldOnKey(err error) func() int {
 	var on interface{ HeldOnKey() int }
 	if errors.As(err, &on) {
-		return on.HeldOnKey()
+		return on.HeldOnKey
 	}
-	return 0
+	return nil
 }
 
 // noteHeldRefusal records the most recent refusal for the agent to report.
-func (s *Server) noteHeldRefusal(slot int, source, name string, onKey int) {
+func (s *Server) noteHeldRefusal(slot int, source, name string, onKey func() int) {
 	s.mu.Lock()
-	s.lastHeldRefusal = HeldRefusal{At: time.Now(), Slot: slot, Source: source, Name: name, OnKey: onKey}
+	s.lastHeldRefusal = HeldRefusal{At: time.Now(), Slot: slot, Source: source, Name: name}
+	s.lastHeldOnKey = onKey
 	s.mu.Unlock()
 }
 
@@ -460,24 +462,11 @@ var ownSlotWriteFn = func(slot int) bool {
 
 // ClearHeldRefusal forgets the recorded refusal when it was for this slot:
 // the key has since been stored or deleted, so the refusal no longer
-// describes it. A refusal on another slot is kept, but not with "already on
-// this key" as its reason: this key may hold something else now.
+// describes it. A refusal on another slot is kept.
 func (s *Server) ClearHeldRefusal(slot int) {
 	if s == nil {
 		return
 	}
-	s.clearOwnHeldRefusal(slot)
-	s.mu.Lock()
-	if s.lastHeldRefusal.OnKey == slot {
-		s.lastHeldRefusal.OnKey = 0
-	}
-	s.mu.Unlock()
-}
-
-// clearOwnHeldRefusal is the part for the refused slot alone. The firmware's
-// own store uses it: its key sync stores every key again unchanged, which says
-// nothing new about the key a refusal names.
-func (s *Server) clearOwnHeldRefusal(slot int) {
 	s.mu.Lock()
 	if s.lastHeldRefusal.Slot == slot {
 		s.lastHeldRefusal = HeldRefusal{}
@@ -492,11 +481,16 @@ func (s *Server) LastHeldRefusal() (HeldRefusal, bool) {
 		return HeldRefusal{}, false
 	}
 	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if s.lastHeldRefusal.At.IsZero() {
+	r, onKey := s.lastHeldRefusal, s.lastHeldOnKey
+	s.mu.RUnlock()
+	if r.At.IsZero() {
 		return HeldRefusal{}, false
 	}
-	return s.lastHeldRefusal, true
+	// Outside the lock: it reads the agent's preset store.
+	if onKey != nil {
+		r.OnKey = onKey()
+	}
+	return r, true
 }
 
 // presetRefusalLogAllowed rate-limits the refusal WARN to one per slot and

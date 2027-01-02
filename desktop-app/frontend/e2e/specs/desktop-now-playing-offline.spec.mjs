@@ -107,6 +107,70 @@ for (const ui2 of [true, false]) {
       await shot(page, name);
     });
 
+    // The clock stands still, then something drops what plays: when the
+    // speaker answers again the time is what it says, at no moment the time
+    // of day or the song's end.
+    const held = async (page, mock) => {
+      await settle(page, 9_000);
+      await play(page, 'spotify playing');
+      await runFor(page, 33_000);
+      await silent(mock);
+      await listed(mock, []);
+      await runFor(page, 40_000);
+      return seconds(page);
+    };
+    const backFine = async (page, was) => {
+      const shown = [];
+      for (let i = 0; i < 60; i++) {
+        await runFor(page, 400);
+        if (await page.locator('#trackProgress').isVisible()) shown.push(await seconds(page));
+      }
+      expect(shown.length).toBeGreaterThan(0);
+      expect(Math.max(...shown)).toBeLessThan(was + 60);
+    };
+
+    test('back at a new address with the clock held', async ({ app, mock }) => {
+      const { page } = app;
+      const was = await held(page, mock);
+      await play(page, 'spotify playing');
+      await mock.set('TrackPosition', GONE);
+      const moved = [{ ...LR, host: '192.0.2.77' }, BR, ROSTER.kitchen];
+      for (const n of ['RefreshKnownBoxes', 'DiscoverBoxes']) await mock.set(n, { value: moved });
+      await look(page);
+      await runFor(page, 6_000);
+      // No reading yet: no time at all rather than a wrong one.
+      await expect(page.locator('#trackProgress')).toBeHidden();
+      await play(page, 'spotify playing');
+      await backFine(page, was);
+    });
+
+    test('a key pressed in vain with the clock held', async ({ app, mock }) => {
+      const { page } = app;
+      const was = await held(page, mock);
+      await mock.set('PlaySlot', GONE);
+      await page.locator('#presets .preset[data-slot="2"]').click();
+      await runFor(page, 6_000);
+      await play(page, 'spotify playing');
+      await backFine(page, was);
+    });
+
+    test('another speaker with the same song does not carry on from the held clock', async ({ app, mock }) => {
+      const { page } = app;
+      await held(page, mock);
+      await play(page, 'spotify playing');
+      // The question to the first one is still on its way.
+      await mock.set('TrackPosition', { byHost: {
+        [LR.host]: { value: { ...NOW['spotify playing'].TrackPosition, positionSec: 200 }, delayMs: 4_000 },
+        [BR.host]: { value: { ...NOW['spotify playing'].TrackPosition, positionSec: 3 } },
+      } });
+      await runFor(page, 5_200);
+      await page.evaluate((h) => {
+        const e = document.querySelector(`#ui2Speakers [data-host="${h}"], #boxSelect [data-host="${h}"]`);
+        (e.matches('button, .box-btn') ? e : e.querySelector('button')).click();
+      }, BR.host);
+      await backFine(page, 0);
+    });
+
     test('the list says it is back: the display returns at once', async ({ app, mock }) => {
       const { page } = app;
       await gone(page, mock);

@@ -38,6 +38,7 @@ import {
   seekKeyTargetSec,
   seekTargetSec,
   shownSec,
+  stopClock,
 } from '../../trackprogress.js';
 import {
   $,
@@ -281,6 +282,10 @@ export function resetNowPlaying() {
   // the one that "plays" here for good: on the line, and as the folder the
   // UI 2.0 player's "Show in Library" opened.
   state.queue = null;
+  // So does the reading: the next speaker may play the same song, and would
+  // carry on from this one's time (#1587).
+  stopClock(trackPos);
+  trackPos.key = '';
   renderQueueControls();
 }
 
@@ -845,12 +850,13 @@ export async function pollTrackPosition() {
   // and refreshStatus decides what a tick is allowed to cost (#845).
   if (trackPos.polling || !state.currentBox) return;
   const playing = isPlaying(state.nowPlayState);
-  if (!playing) { trackPos.at = 0; trackPos.resetAt = 0; renderTrackProgress(); return; }
+  if (!playing) { stopClock(trackPos); renderTrackProgress(); return; }
   trackPos.polling = true;
   // A reading that lands after the track changed describes the old track.
   // refreshStatus fires this poll before its own status read, so around a
   // track change that is the normal order, not a rare race (#845).
   const keyAtStart = trackPos.key;
+  const { host, port } = state.currentBox;
   try {
     // One object, read by field name. It used to be destructured as a pair,
     // which Wails cannot return: a bound method with two results keeps the
@@ -858,7 +864,9 @@ export async function pollTrackPosition() {
     // plain number and destructuring it threw on every single tick. The catch
     // below swallowed that, so the duration stayed 0, no bar was ever drawn,
     // and the elapsed clock was pure extrapolation rather than a reading.
-    const p = await TrackPosition(state.currentBox.host, state.currentBox.port);
+    const p = await TrackPosition(host, port);
+    // Another speaker was chosen meanwhile: it may play the very same track.
+    if (!state.currentBox || state.currentBox.host !== host) return;
     // A failed read, a stale one, or a momentary zero length keeps the last
     // reading; see trackprogress.js. Hiding the bar on any of those is what
     // made it blink out for a poll during playback (#845).

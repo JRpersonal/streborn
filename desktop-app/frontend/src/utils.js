@@ -746,6 +746,18 @@ export function holdRefusedText({ name, source, slot, onKey }) {
   return on ? `${text} ${t('preset.alreadyOnKey', { n: on })}` : text;
 }
 
+// holdRefusedLines: one sentence per key and reason, each with the speakers it
+// is true for.
+export function holdRefusedLines(boxes, label) {
+  const lines = new Map();
+  for (const b of boxes) {
+    const of = { source: b.holdRefusedSource, slot: b.holdRefusedSlot, onKey: b.holdRefusedOnKey };
+    const same = holdRefusedText({ ...of, name: '' });
+    lines.set(same, { ...of, names: [...(lines.get(same)?.names || []), label(b)] });
+  }
+  return [...lines.values()].map((l) => holdRefusedText({ ...l, name: l.names.join(', ') }));
+}
+
 // holdDismissType names one refused long press for its dismissal
 // (banners/dismiss.js): the same key refused for the same source again is the
 // message already read, another key or source is a new one.

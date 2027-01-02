@@ -98,6 +98,24 @@ test.describe('the classic banner', () => {
     await runFor(page, 62_000);
     await expect(banner).toBeHidden();
   });
+
+  test('two speakers each keep their own key and reason, and a dismissal outlives a new address', async ({ app, mock }) => {
+    const { page } = app;
+    const both = [{ ...LR, ...refused, holdRefusedSlot: '5', holdRefusedOnKey: '2' }, { ...BR, ...refused, holdRefusedOnKey: '1' }];
+    const list = async (value) => { for (const name of ['RefreshKnownBoxes', 'DiscoverBoxes']) await mock.set(name, { value }); await runFor(page, 62_000); };
+    await settle(page, 9_000);
+    await list(both);
+    const banner = page.locator('#boxIssueBanner');
+    await expect(banner).toContainText(ON_KEY);
+    await expect(banner).toContainText(`${en('speaker.holdRefusedBannerGeneric', { name: LR.friendlyName, slot: '5' })} ${en('preset.alreadyOnKey', { n: '2' })}`);
+    await page.locator('#boxIssueDismissBtn').click();
+    await list([both[0], { ...both[1], host: '192.0.2.77' }]);
+    await expect(banner).toBeHidden();
+    // Another key on one of them is a new message, about that one only.
+    await list([both[0], { ...both[1], holdRefusedSlot: '4' }]);
+    await expect(banner).toContainText(BR.friendlyName);
+    await expect(banner).not.toContainText(LR.friendlyName);
+  });
 });
 
 test.describe('the same key refused for another source', () => {

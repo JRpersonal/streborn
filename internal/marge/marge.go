@@ -69,6 +69,7 @@ type Server struct {
 	// preset form for, so the agent can tell the owner instead of leaving the
 	// key to snap back without a word.
 	lastHeldRefusal     HeldRefusal
+	lastHeldOnKey       func() int // nil: refused for another reason
 	presetRefusalLogged map[int]time.Time
 
 	// recentSeq numbers the recents records the firmware POSTs, so each answer

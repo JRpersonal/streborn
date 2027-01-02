@@ -13,7 +13,7 @@ import { state } from '../state.js';
 import { confirmWarn, getBoxLabel, showError, showToast } from '../utils.js';
 import { renderBoxSelect } from '../views/boxpicker.js';
 import { deps } from './deps.js';
-import { warnDismissKey } from './dismiss.js';
+import { dismissWarn } from './dismiss.js';
 import { checkBoxIssueBanner, noteRestartRequested, runCloudRestore } from './speaker.js';
 
 // runSpeakerAttention is what a button of a speaker's attention note does in
@@ -44,7 +44,7 @@ export async function runSpeakerAttention(host, act, btn, dismissKind) {
       break;
     }
     case 'dismiss':
-      try { localStorage.setItem(warnDismissKey(box, dismissKind), String(Date.now())); } catch {}
+      dismissWarn(box, dismissKind);
       checkBoxIssueBanner();
       break;
     case 'stormRestart':

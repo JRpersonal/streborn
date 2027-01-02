@@ -422,7 +422,7 @@ import { checkAppUpdate, initAppUpdate, renderAppUpdateCheckLink } from './appup
 // banners/deps.js). The Windows Firewall banner stays here: its state is
 // written by discoverBoxes and renderFooter.
 import { initBanners } from './banners/deps.js';
-import { warnDismissKey } from './banners/dismiss.js';
+import { dismissWarn } from './banners/dismiss.js';
 import { checkSshBanner } from './banners/ssh.js';
 import { checkBoxIssueBanner, checkWedgeBanner } from './banners/speaker.js';
 import { runSpeakerAttention } from './banners/attention.js';
@@ -1708,7 +1708,7 @@ if (gsb) gsb.onclick = async () => {
 const gsd = $('globalSecurityDismissBtn');
 if (gsd) gsd.onclick = () => {
   const box = state.currentBox || (state.boxes && state.boxes[0]);
-  if (box) { try { localStorage.setItem(warnDismissKey(box, 'ssh'), String(Date.now())); } catch {} }
+  if (box) dismissWarn(box, 'ssh');
   const gb = $('globalSecurityBanner');
   if (gb) gb.classList.add('hidden');
 };
