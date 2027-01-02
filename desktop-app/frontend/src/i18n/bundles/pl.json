@@ -2445,6 +2445,7 @@
   "spotify.accountRefusedFree": "Spotify nie odtwarza tego konta na (STR), bo to darmowe konto.",
   "spotify.accountRefusedFreeNamed": "Spotify nie odtwarza konta {{account}} na (STR), bo to darmowe konto.",
   "spotify.accountIdPrefix": "Konto {{id}}",
+  "spotify.accountNamed": "Konto: {{name}}",
   "spotify.blocked.idKey": "Konto {{id}} (przycisk {{key}})",
   "spotify.blocked.idKeys": "Konto {{id}} (przyciski {{keys}})",
   "spotify.blocked.idNoKey": "Konto {{id}} (nie używa go żaden przycisk tego głośnika)",

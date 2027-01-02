@@ -1947,11 +1947,16 @@ html.ui2 .ui2-shell:has(.ui2-spk-row.is-current .u-pill[data-kind="standby"]) .u
    columns: up to three words, the time, the link right after it (always whole:
    where it does not fit, shell2/bitratefit.js makes room, #1587), and the rest
    of the line empty. The
-   gaps are margins because an empty track would still keep its gap. */
+   gaps are margins because an empty track would still keep its gap.
+   The first column is never narrower than the bar's own start (its edge, and
+   the cover's place): a grid counts that only for what stands in the first
+   column, so where no word was on the line the time began inside its column,
+   behind the cover, and ran on under the link (#1587). */
 @supports (grid-template-columns: subgrid) {
   html.ui2 .ui2-now-row {
+    --ui2-now-inset: 3px;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, auto)) minmax(min-content, max-content) max-content minmax(0, 1fr);
+    grid-template-columns: minmax(var(--ui2-now-inset), auto) repeat(2, minmax(0, auto)) minmax(min-content, max-content) max-content minmax(0, 1fr);
     grid-template-rows: auto auto;
     align-items: center;
     gap: 0;
@@ -2028,10 +2033,12 @@ html.ui2 .ui2-player.is-fitting .track-progress.hidden .track-time:empty::before
 html.ui2 .ui2-player.is-fitting .track-time[data-room]::after { content: attr(data-room); display: block; height: 0; overflow: hidden; visibility: hidden; }
 html.ui2 .ui2-player.is-fitting:has(.ui2-go-source[data-view="box"][data-list=""]) .track-progress.hidden :is(.track-bar, .track-bar + .track-time) { display: none !important; }
 html.ui2 .ui2-player .status-bar:has(.now-cover:not(.hidden)) { padding-inline-start: 58px; min-height: 48px; }
+html.ui2 .ui2-now-row:has(.now-cover:not(.hidden)) { --ui2-now-inset: 61px; }
 /* In the smallest window the words need the room more. */
 @container ui2np (width < 320px) {
   html.ui2 .ui2-player .status-bar .now-cover { display: none; }
   html.ui2 .ui2-player .status-bar:has(.now-cover:not(.hidden)) { padding-inline-start: 0; }
+  html.ui2 .ui2-now-row:has(.now-cover:not(.hidden)) { --ui2-now-inset: 3px; }
 }
 @container ui2np (width < 380px) {
   html.ui2 .ui2-player .status-main > small.now-bitrate { display: none; }

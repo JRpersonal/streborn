@@ -2445,6 +2445,7 @@
   "spotify.accountRefusedFree": "لا يبثّ Spotify هذا الحساب على (STR) لأنه حساب مجاني.",
   "spotify.accountRefusedFreeNamed": "لا يبثّ Spotify الحساب {{account}} على (STR) لأنه حساب مجاني.",
   "spotify.accountIdPrefix": "الحساب {{id}}",
+  "spotify.accountNamed": "الحساب: {{name}}",
   "spotify.blocked.idKey": "الحساب {{id}} (الزر {{key}})",
   "spotify.blocked.idKeys": "الحساب {{id}} (الأزرار {{keys}})",
   "spotify.blocked.idNoKey": "الحساب {{id}} (لا يستخدمه أي زر في هذه السمّاعة)",

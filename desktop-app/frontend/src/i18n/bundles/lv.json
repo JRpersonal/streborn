@@ -2445,6 +2445,7 @@
   "spotify.accountRefusedFree": "Spotify neļauj atskaņot šo kontu caur (STR), jo tas ir bezmaksas konts.",
   "spotify.accountRefusedFreeNamed": "Spotify neļauj atskaņot kontu {{account}} caur (STR), jo tas ir bezmaksas konts.",
   "spotify.accountIdPrefix": "Konts {{id}}",
+  "spotify.accountNamed": "Konts: {{name}}",
   "spotify.blocked.idKey": "Konts {{id}} (taustiņš {{key}})",
   "spotify.blocked.idKeys": "Konts {{id}} (taustiņi {{keys}})",
   "spotify.blocked.idNoKey": "Konts {{id}} (to neizmanto neviens šī skaļruņa taustiņš)",

@@ -2445,6 +2445,7 @@
   "spotify.accountRefusedFree": "Spotify ei suoratoista tätä tiliä (STR)-kaiuttimeen, koska se on ilmainen tili.",
   "spotify.accountRefusedFreeNamed": "Spotify ei suoratoista tiliä {{account}} (STR)-kaiuttimeen, koska se on ilmainen tili.",
   "spotify.accountIdPrefix": "Tili {{id}}",
+  "spotify.accountNamed": "Tili: {{name}}",
   "spotify.blocked.idKey": "Tili {{id}} (painike {{key}})",
   "spotify.blocked.idKeys": "Tili {{id}} (painikkeet {{keys}})",
   "spotify.blocked.idNoKey": "Tili {{id}} (mikään tämän kaiuttimen painike ei käytä sitä)",

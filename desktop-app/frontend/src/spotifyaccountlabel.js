@@ -115,10 +115,11 @@ export function spotifyAccountIdPrefix(account) {
 // spotifyAccountLabel is what a place that labels a Spotify account prints:
 // the account's name (spotifyAccountName), otherwise "Account 316r7m…" for an
 // opaque id, '' for no account at all. tr is the translator (the app's t by
-// default).
-export function spotifyAccountLabel(account, names, tr = t) {
+// default). named says "Account: Alex" for a name too, for a place where
+// nothing else says that it is an account.
+export function spotifyAccountLabel(account, names, tr = t, { named = false } = {}) {
   const name = spotifyAccountName(account, names);
-  if (name) return name;
+  if (name) return named ? tr('spotify.accountNamed', { name }) : name;
   const id = spotifyAccountIdPrefix(account);
   return id ? tr('spotify.accountIdPrefix', { id }) : '';
 }

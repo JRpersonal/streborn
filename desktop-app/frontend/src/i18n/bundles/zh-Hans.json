@@ -2445,6 +2445,7 @@
   "spotify.accountRefusedFree": "Spotify 不允许这个账号在 (STR) 上播放，因为它是免费账号。",
   "spotify.accountRefusedFreeNamed": "Spotify 不允许账号 {{account}} 在 (STR) 上播放，因为它是免费账号。",
   "spotify.accountIdPrefix": "账号 {{id}}",
+  "spotify.accountNamed": "账号：{{name}}",
   "spotify.blocked.idKey": "账号 {{id}}（预设键 {{key}}）",
   "spotify.blocked.idKeys": "账号 {{id}}（预设键 {{keys}}）",
   "spotify.blocked.idNoKey": "账号 {{id}}（这台音箱上没有任何预设键使用）",
