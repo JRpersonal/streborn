@@ -2444,6 +2444,7 @@
   "spotify.accountRefusedFree": "Spotify neleidžia groti šios paskyros per (STR), nes tai nemokama paskyra.",
   "spotify.accountRefusedFreeNamed": "Spotify neleidžia groti paskyros {{account}} per (STR), nes tai nemokama paskyra.",
   "spotify.accountIdPrefix": "Paskyra {{id}}",
+  "spotify.accountNamed": "Paskyra: {{name}}",
   "spotify.blocked.idKey": "Paskyra {{id}} (mygtukas {{key}})",
   "spotify.blocked.idKeys": "Paskyra {{id}} (mygtukai {{keys}})",
   "spotify.blocked.idNoKey": "Paskyra {{id}} (jos nenaudoja nė vienas šio garsiakalbio mygtukas)",
