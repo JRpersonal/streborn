@@ -245,7 +245,7 @@ function removeServer() {
   saveBaseURL('');
   const input = $('siriusxmServerURL');
   if (input) input.value = '';
-  setSetupMessage(had ? t('musicServices.siriusxm.removed') : '');
+  setSetupMessage(had ? t('musicServices.siriusxm.removed') : '', 'ok');
   afterAddressChange();
 }
 

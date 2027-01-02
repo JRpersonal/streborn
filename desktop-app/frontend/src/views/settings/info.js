@@ -109,7 +109,7 @@ export function renderInfoSections(ctx) {
     <div data-ui2-sec="musicLib" class="settings-section" id="musicLibSection">
       <h3>${escapeHtml(t('settingsView.musicLibHeading'))}</h3>
       <div id="musicLibList" class="muted small">${escapeHtml(t('common.loading'))}</div>
-      <div id="musicLibMsg"></div>
+      <div id="musicLibMsg" class="small" role="status"></div>
       <small class="muted small">${escapeHtml(t('settingsView.musicLibHelp'))}</small>
     </div>
 

@@ -587,7 +587,7 @@ body {
 }
 .share-instance input[aria-invalid="true"] { border-color: var(--signal-red); }
 .share-instance-btns { display: flex; gap: 6px; flex-wrap: wrap; }
-.share-status { min-height: 1.2em; margin: 8px 0 0; font-size: 12px; color: var(--c-muted); }
+.share-status { min-height: 1.2em; margin: 8px 0 0; font-size: 12px; color: var(--signal-green); }
 .share-status:empty { margin: 0; min-height: 0; }
 .share-fallback label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .share-fallback input { width: 100%; max-width: 28rem; }
@@ -1549,7 +1549,7 @@ html.app-background.ui2 #view-library .lib2-track.is-now .lib2-icon::after { ani
 .ms-server .ms-server-msg { margin: 8px 0 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .ms-server .ms-server-msg:empty { display: none; }
 .ms-server .ms-server-msg[data-kind="error"] { color: var(--c-pill-alpha); }
-.ms-server .ms-server-msg[data-kind="ok"] { color: var(--c-text); font-weight: 600; }
+.ms-server .ms-server-msg[data-kind="ok"] { color: var(--signal-green); }
 
 /* ---------- Wishes tab (votable feature wishes) ---------- */
 .wishes {
@@ -2980,6 +2980,7 @@ img.logo-fit {
 .ua-status { margin-inline-start: auto; color: var(--c-muted); font-size: 12px; text-align: end; }
 .ua-bar { height: 6px; background: var(--c-surface-3); border-radius: 3px; margin-top: 6px; overflow: hidden; }
 .ua-bar-fill { height: 100%; width: 0; background: var(--brand); transition: width 0.2s linear; }
+.ua-row.ua-done .ua-status { color: var(--signal-green); }
 .ua-row.ua-done .ua-bar-fill { background: #3a9b6c; }
 .ua-row.ua-defer .ua-bar-fill { background: #c9933a; }
 .ua-row.ua-failed .ua-bar-fill { background: #c44; width: 100%; }

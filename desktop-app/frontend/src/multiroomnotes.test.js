@@ -227,7 +227,7 @@ describe('the one zone-note writer', () => {
     renderMultiroom(false);
     expect(state.zoneMsg).toBe('');
     // ...because the repaint has exactly one place to read the note from.
-    expect(multiroomJS).toMatch(/<div id="zoneResult">\$\{state\.zoneMsg \|\| ''\}<\/div>/);
+    expect(multiroomJS).toMatch(/<div id="zoneResult" class="small">\$\{state\.zoneMsg \|\| ''\}<\/div>/);
   });
 
   it('lets a newer note stand: an older flash timer never wipes it', () => {

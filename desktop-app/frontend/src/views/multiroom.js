@@ -772,7 +772,7 @@ export function renderMultiroom(fetchLive) {
          <button id="zoneUngroup" class="btn btn-mini"${dis}>${escapeHtml(t('multiroom.ungroupBtn'))}</button>
        </div>
        ${createWhy}
-       <div id="zoneResult">${state.zoneMsg || ''}</div>
+       <div id="zoneResult" class="small">${state.zoneMsg || ''}</div>
        <div id="zoneCurrent" class="muted small" style="margin-top:10px">${currentHtml}</div>
      </div>
 
@@ -794,7 +794,7 @@ export function renderMultiroom(fetchLive) {
          ${formingPair ? `<button id="stereoNameSave" class="btn btn-mini">${escapeHtml(t('multiroom.stereoNameSaveBtn'))}</button>` : ''}
          <button id="stereoDissolve" class="btn btn-mini"${pairDis}>${escapeHtml(t('multiroom.stereoDissolveBtn'))}</button>
        </div>
-       <div id="stereoResult">${state.stereoMsg || ''}</div>
+       <div id="stereoResult" class="small">${state.stereoMsg || ''}</div>
      </div>
      ${groupKeysHtml}`;
 
@@ -1182,7 +1182,7 @@ function renderGroupKeysSection(strBoxes) {
          <button id="gkSave" class="btn btn-mini"${canSave ? '' : ' disabled'}>${escapeHtml(t('multiroom.groupKeysSaveCurrent'))}</button>
        </div>
        <div class="muted small">${escapeHtml(t('multiroom.groupKeysSaveHelp'))}</div>
-       <div id="gkResult">${gk.msg || ''}</div>
+       <div id="gkResult" class="small">${gk.msg || ''}</div>
        <div class="muted small" style="margin-top:8px">${escapeHtml(t('multiroom.groupKeysHint'))}</div>
        <div class="muted small">${escapeHtml(t('multiroom.groupKeysDisplayNote'))}</div>
        <div class="zone-actions"><button id="gkKeyMap" class="btn btn-mini"${remote ? '' : ' disabled'}>${escapeHtml(t('multiroom.groupKeysOpenKeyMap'))}</button></div>

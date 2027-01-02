@@ -104,9 +104,13 @@ function chosenSongs() {
   return pick.length ? pick : saved.songs;
 }
 
-function showSsStatus(html) {
+// ok marks a confirmation (copied, removed), which is green; a hint or a
+// failure keeps the text colour.
+function showSsStatus(html, ok = false) {
   const el = $('ssStatus');
-  if (el) el.innerHTML = html;
+  if (!el) return;
+  el.innerHTML = html;
+  el.classList.toggle('is-ok', ok);
 }
 
 async function copyText(text) {
@@ -146,7 +150,7 @@ async function exportFile(kind) {
 function showUndo(song) {
   if (undoTimer) clearTimeout(undoTimer);
   showSsStatus(`${escapeHtml(t('savedSongs.removedToast', { song: songLabel(song) }))} `
-    + `<button type="button" class="u-btn u-btn--secondary btn btn-mini ss-undo" id="ssUndo">${escapeHtml(t('savedSongs.undo'))}</button>`);
+    + `<button type="button" class="u-btn u-btn--secondary btn btn-mini ss-undo" id="ssUndo">${escapeHtml(t('savedSongs.undo'))}</button>`, true);
   const btn = $('ssUndo');
   if (btn) btn.onclick = async () => {
     showSsStatus('');
@@ -164,7 +168,7 @@ async function onRowAction(act, song) {
   if (act === 'spotify') {
     BrowserOpenURL(spotifySearchURL(song));
   } else if (act === 'copy') {
-    if (await copyText(songLabel(song))) showSsStatus(escapeHtml(t('savedSongs.copied')));
+    if (await copyText(songLabel(song))) showSsStatus(escapeHtml(t('savedSongs.copied')), true);
   } else if (act === 'remove') {
     selected.delete(song.id);
     try {
@@ -222,11 +226,13 @@ function wire(root) {
 
 function paint() {
   if (!host || !host.isConnected) return;
-  const keepStatus = $('ssStatus') ? $('ssStatus').innerHTML : '';
+  const old = $('ssStatus');
+  const keepStatus = old ? old.innerHTML : '';
+  const keepOk = !!old && old.classList.contains('is-ok');
   const openHowto = !!host.querySelector('details.ss-howto[open]');
   host.innerHTML = savedViewHTML(saved);
   if (openHowto) { const d = host.querySelector('details.ss-howto'); if (d) d.open = true; }
-  if (keepStatus && $('ssStatus')) $('ssStatus').innerHTML = keepStatus;
+  if (keepStatus) showSsStatus(keepStatus, keepOk);
   wire(host);
 }
 
