@@ -121,6 +121,16 @@ function check(name, got, want) { if (String(got) !== String(want)) fails.push(n
   check('volume drag: live send on arm', sent2.join(','), '30');
 })();
 
+// 6. The bass is not the volume: a tap goes where it landed.
+(function() {
+  var el = fakeSlider(-100), sent = [];
+  scrollSafeSlider(el, function(v) { sent.push(v); }, null, { anyTap: true });
+  el.fire('pointerdown', { pointerType: 'touch', clientX: 300, clientY: 100 });
+  el.value = '50';
+  el.fire('pointerup');
+  check('bass tap: not capped', sent.join(','), '50');
+})();
+
 if (fails.length) { console.log(fails.join('\n')); process.exit(1); }
 console.log('ok');
 `

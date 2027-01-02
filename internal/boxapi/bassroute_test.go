@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -62,7 +63,7 @@ func newRecordingBox(t *testing.T, host string, routes map[string]string) (*Clie
 	if err != nil {
 		t.Fatalf("parse test server URL: %v", err)
 	}
-	t.Cleanup(func() { toneControlsHosts.Delete(host) })
+	t.Cleanup(func() { toneControlsHosts.Delete(host); toneBassSeen.Delete(host) })
 	return &Client{
 		Host: host,
 		HTTP: &http.Client{Timeout: 2 * time.Second, Transport: &rewriteTransport{to: u}},
@@ -104,7 +105,7 @@ func TestLoadSettingsToneControlsFallback(t *testing.T) {
 	// Client with the same host must route the same way: webui builds a new
 	// Client per request, so the verdict may not live on the instance.
 	c2 := &Client{Host: c.Host, HTTP: c.HTTP}
-	if err := c2.SetBass(context.Background(), 100); err != nil {
+	if _, err := c2.SetBass(context.Background(), 100); err != nil {
 		t.Fatalf("SetBass: %v", err)
 	}
 	if got := rec.lastBody("/audioproducttonecontrols"); got != `<audioproducttonecontrols><bass value="100" /></audioproducttonecontrols>` {
@@ -141,7 +142,7 @@ func TestLoadSettingsNoProbeWhenBassAvailable(t *testing.T) {
 	if n := rec.requested("/capabilities"); n != 0 {
 		t.Errorf("/capabilities probed %d times on a classic box, want 0", n)
 	}
-	if err := c.SetBass(context.Background(), -5); err != nil {
+	if _, err := c.SetBass(context.Background(), -5); err != nil {
 		t.Fatalf("SetBass: %v", err)
 	}
 	if got := rec.lastBody("/bass"); got != `<bass>-5</bass>` {
@@ -170,7 +171,7 @@ func TestLoadSettingsCapabilityAbsentKeepsClassicState(t *testing.T) {
 	if s.Bass != want {
 		t.Errorf("Bass = %+v, want %+v", s.Bass, want)
 	}
-	if err := c.SetBass(context.Background(), 0); err != nil {
+	if _, err := c.SetBass(context.Background(), 0); err != nil {
 		t.Fatalf("SetBass: %v", err)
 	}
 	if got := rec.lastBody("/bass"); got != `<bass>0</bass>` {
@@ -273,5 +274,51 @@ func TestGetBass(t *testing.T) {
 	c, _ = newRecordingBox(t, "getbass-dead-box", map[string]string{})
 	if _, err := c.GetBass(context.Background()); err == nil {
 		t.Error("a box that answers nothing gave no error")
+	}
+}
+
+// The tone controls take only levels on their step grid, so a level between
+// two steps (an old phone page, a backup from another speaker) is sent as the
+// nearest one. SoundTouch 300 support mail, 2027-01-02.
+func TestSetBassStaysOnTheToneControlGrid(t *testing.T) {
+	c, rec := newRecordingBox(t, "tone-grid-box", map[string]string{
+		"/bassCapabilities":         bassCapsNone,
+		"/capabilities":             capsWithTone,
+		"/audioproducttonecontrols": `<audioproducttonecontrols><bass value="0" minValue="-100" maxValue="100" step="25" /></audioproducttonecontrols>`,
+	})
+	if b, err := c.GetBass(context.Background()); err != nil || b.Step != 25 {
+		t.Fatalf("GetBass = %+v, %v; want step 25", b, err)
+	}
+	for _, tc := range []struct{ ask, want string }{
+		{"-37", "-25"}, {"-99", "-100"}, {"12", "0"}, {"13", "25"}, {"50", "50"}, {"100", "100"}, {"140", "100"}, {"-300", "-100"},
+	} {
+		v, _ := strconv.Atoi(tc.ask)
+		sent, err := c.SetBass(context.Background(), v)
+		if err != nil {
+			t.Fatalf("SetBass(%s): %v", tc.ask, err)
+		}
+		if strconv.Itoa(sent) != tc.want {
+			t.Errorf("SetBass(%s) says it sent %d, want %s", tc.ask, sent, tc.want)
+		}
+		want := `<audioproducttonecontrols><bass value="` + tc.want + `" /></audioproducttonecontrols>`
+		if got := rec.lastBody("/audioproducttonecontrols"); got != want {
+			t.Errorf("SetBass(%s) sent %q, want %q", tc.ask, got, want)
+		}
+	}
+}
+
+// A range that is not a whole number of steps ends on its last step, and an
+// unusable range leaves the level alone.
+func TestSnapToStep(t *testing.T) {
+	if got := snapToStep(10, Bass{Min: -10, Max: 10, Step: 8}); got != 6 {
+		t.Errorf("top of an uneven range = %d, want 6", got)
+	}
+	for ask, want := range map[int]int{3: 3, -4: -4, 90: 10, -90: -10} {
+		if got := snapToStep(ask, Bass{Min: -10, Max: 10, Step: 50}); got != want {
+			t.Errorf("step larger than the range: %d became %d, want %d", ask, got, want)
+		}
+	}
+	if got := snapToStep(7, Bass{}); got != 7 {
+		t.Errorf("no range = %d, want 7 unchanged", got)
 	}
 }
