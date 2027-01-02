@@ -220,6 +220,8 @@ type Server struct {
 	sleep sleepState
 	// bassKey runs the presses of a key bound to a bass step. See basskey.go.
 	bassKey bassKeyState
+	// bassLog gathers the slider's bass writes into one log line. See basslog.go.
+	bassLog bassLogState
 	// playModeKey runs the presses of a key bound to shuffle or repeat. See
 	// playmodekey.go.
 	playModeKey playModeKeyState

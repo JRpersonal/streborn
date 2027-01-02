@@ -846,6 +846,28 @@ func (c *Client) GetBass(ctx context.Context) (Bass, error) {
 // probe again.
 var toneControlsHosts sync.Map // host string -> bool
 
+// toneBassSeen keeps, per box host, the bass the tone controls last reported.
+// SetBass needs its range and step to stay on the grid, and a read that
+// differs from it is logged, so a bundle shows what the speaker made of a
+// write without an extra request.
+var toneBassSeen sync.Map // host string -> Bass
+
+// snapToStep moves v to the nearest level the speaker accepts: inside
+// b.Min..b.Max and a whole number of steps above b.Min. A step larger than
+// the whole range says nothing usable, so only the range counts then.
+func snapToStep(v int, b Bass) int {
+	if b.Max <= b.Min {
+		return v
+	}
+	step := max(1, b.Step)
+	v = max(b.Min, min(b.Max, v))
+	if step > b.Max-b.Min {
+		return v
+	}
+	n := (v - b.Min + step/2) / step
+	return b.Min + min(n, (b.Max-b.Min)/step)*step
+}
+
 // toneControlsBass reads the bass block of the capability-gated
 // /audioproducttonecontrols route (home-theater systems; the Lifestyle 650
 // mail of 2026-08-22 is the field case). ok is false when the box does not
@@ -909,11 +931,16 @@ func (c *Client) toneControlsBass(ctx context.Context) (Bass, bool) {
 	// This route has no bassDefault; 0 is its neutral point, so mapping the
 	// default to 0 keeps the app's relative slider (0 = default) honest and
 	// makes relative equal to absolute here.
-	return Bass{
+	out := Bass{
 		Target: tc.Bass.Value, Actual: tc.Bass.Value,
 		Min: tc.Bass.Min, Max: tc.Bass.Max,
 		Default: 0, Step: step, Avail: true,
-	}, true
+	}
+	if prev, had := toneBassSeen.Swap(c.Host, out); !had || prev.(Bass) != out {
+		c.logger().Info("tone controls: the speaker reports its bass",
+			"level", out.Actual, "min", out.Min, "max", out.Max, "step", tc.Bass.Step)
+	}
+	return out, true
 }
 
 // SetBass sets the bass value (range from bassCapabilities — typical
@@ -926,13 +953,27 @@ func (c *Client) toneControlsBass(ctx context.Context) (Bass, bool) {
 // this Client is constructed fresh for every webui request and must not
 // probe on the hot slider path; a cache miss means the classic route,
 // exactly today's behavior.
-func (c *Client) SetBass(ctx context.Context, b int) error {
+//
+// The documented contract of that route is that minValue, maxValue and step
+// restrict the POST value, so a level between two steps is moved to the
+// nearest one before it is sent. The phone page sent every level in between
+// until 2027-01 and a SoundTouch 300 owner found only the two ends working
+// (support mail); a page still open in a browser, and a level copied from
+// another speaker's backup, go through here too.
+//
+// It returns the level that was sent. Logging a write is the caller's job: a
+// dragged slider makes several per second.
+func (c *Client) SetBass(ctx context.Context, b int) (int, error) {
 	if verdict, ok := toneControlsHosts.Load(c.Host); ok && verdict.(bool) {
-		body := fmt.Sprintf(`<audioproducttonecontrols><bass value="%d" /></audioproducttonecontrols>`, b)
-		return c.postXML(ctx, "/audioproducttonecontrols", body)
+		level := b
+		if seen, ok := toneBassSeen.Load(c.Host); ok {
+			level = snapToStep(b, seen.(Bass))
+		}
+		body := fmt.Sprintf(`<audioproducttonecontrols><bass value="%d" /></audioproducttonecontrols>`, level)
+		return level, c.postXML(ctx, "/audioproducttonecontrols", body)
 	}
 	body := fmt.Sprintf(`<bass>%d</bass>`, b)
-	return c.postXML(ctx, "/bass", body)
+	return b, c.postXML(ctx, "/bass", body)
 }
 
 // AddWirelessProfile writes SSID/password into NetManager's OWN profile store,
