@@ -10,6 +10,7 @@
 import { t } from './i18n/index.js';
 import { escapeHtml, escapeAttr } from './utils.js';
 import { BrowserOpenURL } from './api.js';
+import { PAYPAL_QR_SVG } from './donateqr.js';
 
 // The one place the provider links live, keyed by the data-donate attribute
 // donateButtonsHTML writes.
@@ -46,6 +47,7 @@ export function donateButtonsHTML() {
     <button class="donate-btn donate-paypal" data-donate="paypal" type="button" title="PayPal">
       <span class="donate-btn-icon donate-paypal-mark">${PAYPAL_P_SVG}</span>
       <span class="donate-paypal-wordmark"><span class="pay">Pay</span><span class="pal">Pal</span></span>
+      ${PAYPAL_QR_SVG}
     </button>
     <button class="donate-btn donate-kofi" data-donate="kofi" type="button" title="Ko-fi">
       <span class="donate-btn-icon">${COFFEE_SVG}</span>

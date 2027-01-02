@@ -1,25 +1,15 @@
-// The small QR code of the PayPal link beside the PayPal button: most people
-// are logged in to PayPal on their phone, not on the computer STR runs on.
+// The mini QR code inside the PayPal button (donate.js): most people are logged
+// in to PayPal on their phone, not on the computer STR runs on. It is small on
+// purpose, the phone's camera zooms in on it.
 //
-// The link never changes, so the code is a fixed drawing: black modules on
-// white with the quiet zone of four modules the standard asks for, white in
-// every theme. desktop-app/donateqr_test.go proves that it encodes exactly
-// DONATE_URLS.paypal (donate.js) and prints the new path when that changes.
-import { t } from './i18n/index.js';
-import { escapeHtml, escapeAttr } from './utils.js';
+// The link never changes, so the code is a fixed drawing. In capitals and at the
+// lowest error correction the link fits the smallest QR code there is (21
+// modules), so each module is as large as the button allows. PayPal's dark blue
+// straight on the button's yellow, which is also the quiet zone around the code.
+// desktop-app/donateqr_test.go proves that it encodes DONATE_URLS.paypal
+// (donate.js) and prints the new path when that changes.
 import './donateqr.css';
 
-const PAYPAL_QR_SIZE = 33;
-const PAYPAL_QR_PATH = 'M4 4h7v1h-7zM12 4h1v1h-1zM14 4h3v1h-3zM18 4h1v1h-1zM20 4h1v1h-1zM22 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM14 5h3v1h-3zM20 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h2v1h-2zM16 6h4v1h-4zM22 6h1v1h-1zM24 6h3v1h-3zM28 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM13 7h4v1h-4zM20 7h1v1h-1zM22 7h1v1h-1zM24 7h3v1h-3zM28 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h2v1h-2zM17 8h2v1h-2zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h3v1h-3zM28 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM14 9h1v1h-1zM16 9h2v1h-2zM22 9h1v1h-1zM28 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h7v1h-7zM15 11h1v1h-1zM17 11h2v1h-2zM20 11h1v1h-1zM4 12h1v1h-1zM7 12h7v1h-7zM17 12h2v1h-2zM20 12h2v1h-2zM24 12h1v1h-1zM26 12h3v1h-3zM4 13h2v1h-2zM7 13h3v1h-3zM14 13h2v1h-2zM19 13h1v1h-1zM23 13h5v1h-5zM5 14h1v1h-1zM7 14h1v1h-1zM9 14h5v1h-5zM17 14h3v1h-3zM21 14h2v1h-2zM24 14h2v1h-2zM28 14h1v1h-1zM4 15h2v1h-2zM7 15h1v1h-1zM9 15h1v1h-1zM12 15h3v1h-3zM16 15h1v1h-1zM19 15h1v1h-1zM22 15h1v1h-1zM25 15h4v1h-4zM4 16h2v1h-2zM7 16h2v1h-2zM10 16h5v1h-5zM17 16h2v1h-2zM20 16h1v1h-1zM22 16h1v1h-1zM28 16h1v1h-1zM4 17h4v1h-4zM9 17h1v1h-1zM14 17h1v1h-1zM16 17h2v1h-2zM19 17h1v1h-1zM21 17h1v1h-1zM24 17h1v1h-1zM27 17h1v1h-1zM4 18h2v1h-2zM7 18h1v1h-1zM10 18h2v1h-2zM17 18h1v1h-1zM19 18h2v1h-2zM24 18h5v1h-5zM4 19h1v1h-1zM6 19h2v1h-2zM9 19h1v1h-1zM14 19h1v1h-1zM16 19h1v1h-1zM18 19h1v1h-1zM21 19h3v1h-3zM25 19h2v1h-2zM28 19h1v1h-1zM4 20h1v1h-1zM7 20h1v1h-1zM10 20h3v1h-3zM14 20h3v1h-3zM18 20h1v1h-1zM20 20h5v1h-5zM26 20h2v1h-2zM12 21h1v1h-1zM15 21h1v1h-1zM18 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM26 21h2v1h-2zM4 22h7v1h-7zM12 22h2v1h-2zM16 22h2v1h-2zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM28 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM12 23h1v1h-1zM15 23h1v1h-1zM17 23h1v1h-1zM19 23h2v1h-2zM24 23h1v1h-1zM28 23h1v1h-1zM4 24h1v1h-1zM6 24h3v1h-3zM10 24h1v1h-1zM12 24h5v1h-5zM19 24h6v1h-6zM27 24h2v1h-2zM4 25h1v1h-1zM6 25h3v1h-3zM10 25h1v1h-1zM12 25h1v1h-1zM16 25h2v1h-2zM19 25h4v1h-4zM27 25h2v1h-2zM4 26h1v1h-1zM6 26h3v1h-3zM10 26h1v1h-1zM15 26h2v1h-2zM18 26h2v1h-2zM24 26h5v1h-5zM4 27h1v1h-1zM10 27h1v1h-1zM13 27h2v1h-2zM16 27h1v1h-1zM18 27h1v1h-1zM21 27h4v1h-4zM26 27h3v1h-3zM4 28h7v1h-7zM12 28h2v1h-2zM16 28h2v1h-2zM20 28h3v1h-3zM25 28h1v1h-1zM28 28h1v1h-1z';
+const PAYPAL_QR_PATH = 'M0 0h7v1h-7zM12 0h1v1h-1zM14 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h2v1h-2zM12 1h1v1h-1zM14 1h1v1h-1zM20 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM14 2h1v1h-1zM16 2h3v1h-3zM20 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM14 3h1v1h-1zM16 3h3v1h-3zM20 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h1v1h-1zM14 4h1v1h-1zM16 4h3v1h-3zM20 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h2v1h-2zM12 5h1v1h-1zM14 5h1v1h-1zM20 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h7v1h-7zM10 7h1v1h-1zM12 7h1v1h-1zM0 8h5v1h-5zM6 8h8v1h-8zM15 8h1v1h-1zM17 8h1v1h-1zM19 8h1v1h-1zM2 9h4v1h-4zM7 9h2v1h-2zM15 9h1v1h-1zM20 9h1v1h-1zM0 10h1v1h-1zM2 10h2v1h-2zM6 10h1v1h-1zM11 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM20 10h1v1h-1zM2 11h2v1h-2zM7 11h3v1h-3zM13 11h1v1h-1zM16 11h4v1h-4zM0 12h5v1h-5zM6 12h2v1h-2zM10 12h3v1h-3zM14 12h1v1h-1zM16 12h1v1h-1zM8 13h1v1h-1zM10 13h4v1h-4zM15 13h6v1h-6zM0 14h7v1h-7zM8 14h3v1h-3zM12 14h3v1h-3zM17 14h2v1h-2zM20 14h1v1h-1zM0 15h1v1h-1zM6 15h1v1h-1zM13 15h1v1h-1zM15 15h1v1h-1zM17 15h2v1h-2zM0 16h1v1h-1zM2 16h3v1h-3zM6 16h1v1h-1zM8 16h2v1h-2zM13 16h1v1h-1zM18 16h3v1h-3zM0 17h1v1h-1zM2 17h3v1h-3zM6 17h1v1h-1zM8 17h3v1h-3zM13 17h2v1h-2zM17 17h2v1h-2zM0 18h1v1h-1zM2 18h3v1h-3zM6 18h1v1h-1zM8 18h1v1h-1zM12 18h3v1h-3zM16 18h1v1h-1zM0 19h1v1h-1zM6 19h1v1h-1zM8 19h1v1h-1zM10 19h1v1h-1zM12 19h1v1h-1zM14 19h1v1h-1zM18 19h1v1h-1zM20 19h1v1h-1zM0 20h7v1h-7zM8 20h1v1h-1zM11 20h1v1h-1zM13 20h2v1h-2zM16 20h2v1h-2z';
 
-// paypalQrHTML renders the code with its caption. hidden: the sidebar shows it
-// only where the speakers leave room (shell2/mount.js fitSupport).
-export function paypalQrHTML({ hidden = false } = {}) {
-  const caption = t('donate.scanWithPhone');
-  return `
-    <div class="donate-qr"${hidden ? ' hidden' : ''}>
-      <svg class="donate-qr-code" viewBox="0 0 ${PAYPAL_QR_SIZE} ${PAYPAL_QR_SIZE}" role="img" aria-label="${escapeAttr(`PayPal: ${caption}`)}" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${PAYPAL_QR_SIZE}v${PAYPAL_QR_SIZE}H0z"/><path fill="#000" d="${PAYPAL_QR_PATH}"/></svg>
-      <span class="donate-qr-text" aria-hidden="true"><b>PayPal</b> <span>${escapeHtml(caption)}</span></span>
-    </div>
-  `;
-}
+export const PAYPAL_QR_SVG = `<svg class="donate-qr" viewBox="0 0 21 21" aria-hidden="true"><path fill="#003087" shape-rendering="crispEdges" d="${PAYPAL_QR_PATH}"/></svg>`;

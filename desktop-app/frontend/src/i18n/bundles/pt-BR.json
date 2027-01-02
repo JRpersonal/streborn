@@ -996,7 +996,6 @@
   "footer.saveLogsHint": "Junta o log do app + o estado de cada caixa de som em um zip que você pode anexar a uma issue no GitHub. IPs e IDs de dispositivo são anonimizados.",
   "footer.saveLogsDone": "{{size}} KB salvos em {{path}}",
   "footer.donateSlogan": "Curtiu o app? Eu ficaria feliz com um cafezinho.",
-  "donate.scanWithPhone": "Escaneie com o celular",
   "donateCup.cup": "Xícara de café",
   "footer.fine": "Projeto independente de código aberto, feito com carinho na Alemanha. Financiado por contribuições voluntárias, Apache-2.0.",
   "footer.shareLead": "E se você gosta mesmo do STR: compartilhe nas redes sociais!",

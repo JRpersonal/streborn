@@ -996,7 +996,6 @@
   "footer.saveLogsHint": "把软件日志和每台音箱的状态打包成一个 zip 文件，可以附在 GitHub issue 里。IP 和设备 ID 会被匿名化。",
   "footer.saveLogsDone": "已将 {{size}} KB 保存到 {{path}}",
   "footer.donateSlogan": "喜欢这个软件吗？请我喝杯咖啡吧，我会很感激。",
-  "donate.scanWithPhone": "用手机扫码",
   "donateCup.cup": "咖啡杯",
   "footer.fine": "独立开源项目，在德国用心制作。靠大家的自愿支持维持，Apache-2.0。",
   "footer.shareLead": "如果你真的喜欢 STR：就在社交媒体上分享它吧！",

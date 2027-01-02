@@ -996,7 +996,6 @@
   "footer.saveLogsHint": "Samlar appens logg och varje högtalares status i en zip-fil som du kan bifoga i ett GitHub-ärende. IP-adresser och enhets-ID:n anonymiseras.",
   "footer.saveLogsDone": "Sparade {{size}} KB till {{path}}",
   "footer.donateSlogan": "Gillar du appen? Jag blir glad för en kaffe.",
-  "donate.scanWithPhone": "Skanna med telefonen",
   "donateCup.cup": "Kaffekopp",
   "footer.fine": "Oberoende projekt med öppen källkod, gjort med kärlek i Tyskland. Finansieras med frivilligt stöd, Apache-2.0.",
   "footer.shareLead": "Och om du verkligen gillar STR: dela det i sociala medier!",
