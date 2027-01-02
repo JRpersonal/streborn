@@ -309,6 +309,7 @@ import {
   renderShellSpeakers,
   syncShellPlayer,
   mirrorShellBadges,
+  openSpeakerUpdate,
 } from './shell2/mount.js';
 import { runningSpeakers } from './libraryrescan.js';
 import { playerOnScreen } from './statusrefreshscope.js';
@@ -471,6 +472,7 @@ initSpotifyView({
 initSettingsView({ switchView, updateFilterIndicators, discoverBoxes, dropSpeakerEntry, renderBoxSelect, localizeLanguageName, doBoxUpdate, updateAllBoxes, boxNeedsUpdate, loadPresets, getRoomNames, speakerPicked: speakerPickedInTab, favStationsJSON, mergeFavStations });
 initLibraryView({ showSlotPicker, effectivePlayTarget, speakerPicked: speakerPickedInTab, renderNowPlayingBar, refreshStatus, presetMoveOffer });
 initSetupView({
+  boxNeedsUpdate, openSpeakerUpdate: (box) => (shell2Mounted() ? openSpeakerUpdate(box.host) : openSpeakerSettings(box)),
   switchView, discoverBoxes, doBoxUpdate, getRoomNames, celebrateProvision: inviteWorldMapAfterProvision, speakerPicked: speakerPickedInTab,
   // The speaker list reads the same holds (speakertile.js); repaint it when a
   // speaker enters or leaves one.

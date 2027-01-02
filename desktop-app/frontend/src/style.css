@@ -3653,6 +3653,10 @@ html.a11y-light .setup-ap-push-warn span { color: #3b3317; }
    with this one instead of adding to it, and an empty line still leaves the
    gap under the text above. */
 .setup-await-status { margin-bottom: 12px; }
+/* A hint of the wait, no failure: plain text in short paragraphs (#2734). */
+.setup-await-hint p { margin: 0 0 8px; line-height: 1.45; }
+.setup-await-hint p:last-child { margin-bottom: 0; }
+.setup-await-hint a { color: inherit; text-decoration: underline; }
 .setup-ok-actions { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .setup-ok-actions .muted { max-width: 38rem; }
 .setup-help { margin-top: 12px; max-width: 40rem; font-size: 0.92em; }

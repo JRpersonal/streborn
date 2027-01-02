@@ -17,6 +17,10 @@ export let deps = {
   switchView: () => {},
   discoverBoxes: async () => {},
   doBoxUpdate: async () => {},
+  // boxNeedsUpdate(box): this app has an update for the speaker.
+  // openSpeakerUpdate(box): go to where that update waits; starts nothing.
+  boxNeedsUpdate: () => false,
+  openSpeakerUpdate: () => {},
   getRoomNames: () => [],
   // celebrateProvision(box): fire the community world-map pin invite right after a
   // box is successfully provisioned with STR (the most reliable "alive again"
