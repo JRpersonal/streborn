@@ -117,6 +117,35 @@ test.describe('Deezer card', () => {
   });
 });
 
+test.describe('Deezer card, the household list fails once', () => {
+  const LOST = { body: { speakers: [{ self: true, name: 'Kitchen', state: 'not-set-up', kept: true }] } };
+  test.use({ phoneOverrides: { [DZ]: deezer(), [HOME]: LOST } });
+  test('a folded card stays folded, and a new problem still opens it', async ({ phone }) => {
+    const { page, handler } = phone;
+    await openMore(page);
+    const state = page.locator('#dzState');
+    await expect(state).toBeVisible();
+    await page.locator('#dzDetails > summary').click();
+    await expect(state).toBeHidden();
+    // Each read of the card is awaited with the household answer behind it.
+    const read = async (over) => {
+      handler.options.overrides = { ...handler.options.overrides, ...over };
+      const home = page.waitForResponse((r) => r.url().includes(HOME));
+      await page.evaluate(() => window.loadDeezerCard());
+      await (await home).finished();
+      await page.evaluate(() => window.dzLoadHome());
+    };
+    await read({ [HOME]: { status: 502, body: { error: 'down' } } });
+    await expect(state).toBeHidden();
+    await read({ [HOME]: LOST });
+    await expect(state).toBeHidden();
+    await read({ [HOME]: { body: { speakers: [{ self: true, name: 'Kitchen', state: 'not-set-up' }] } } });
+    await expect(state).toBeHidden();
+    await read({ [HOME]: LOST });
+    await expect(state).toBeVisible();
+  });
+});
+
 test.describe('the Spotify engine is missing', () => {
   // On screen between the page's header and the tab bar.
   const seen = (page, id) => page.locator(id).evaluate((el) => {
@@ -145,6 +174,58 @@ test.describe('the Spotify engine is missing', () => {
     });
   });
 
+  test.describe('the button, six speakers', () => {
+    test.use({ viewport: { width: 360, height: 844 }, phoneLayout: 'unset', phoneOverrides: {
+      [SU]: engineGone(), '/api/presets': SPOTIFY_KEY,
+      '/api/agent/version': { body: { ...PHONE.VERSION, goLibrespot: 'missing' } },
+    } });
+    test('progress and failure stand in its place, and a failure brings it back', async ({ phone }) => {
+      const { page, handler } = phone;
+      const answer = (o) => { handler.options.overrides = { ...handler.options.overrides, [SU]: engineGone(o) }; };
+      const shot = (n) => (process.env.SHOOT_DIR ? page.screenshot({ path: `${process.env.SHOOT_DIR}/engine-${n}-360.png` }) : null);
+      const note = page.locator('#suEngineNote');
+      const button = page.locator('#btnSuEngine');
+      await page.locator('#noEngineGo').click();
+      await expect(page.locator('#suFleetList li')).toHaveCount(6);
+      await expect(button).toBeVisible();
+      answer({ state: 'engine' });
+      await button.click();
+      await expect(note).toHaveText(await page.evaluate(() => window.T.suEngine));
+      await expect(note).toHaveClass('msg busy');
+      await expect(button).toBeHidden();
+      await expect(page.locator('#suMsg')).toHaveText('');
+      expect(await seen(page, '#suEngineNote')).toBe(true);
+      await shot('progress');
+      answer({ state: 'failed', error: 'no space' });
+      await expect(note).toHaveText(await page.evaluate(() => `${window.T.suFail.replace('{e}', 'no space')} ${window.T.suEngineMissing}`));
+      await expect(note).toHaveClass('msg bad');
+      await expect(button).toBeVisible();
+      await expect(button).toBeEnabled();
+      await expect(page.locator('#suMsg')).toHaveText('');
+      expect(await seen(page, '#suEngineNote')).toBe(true);
+      expect(await seen(page, '#btnSuEngine')).toBe(true);
+      await shot('failure');
+      answer({ state: 'idle', engine: 'present' });
+      await button.click();
+      await expect(note).toBeHidden();
+      await expect(button).toBeHidden();
+    });
+  });
+
+  test.describe('the engine as the last step of an update', () => {
+    test.use({ phoneOverrides: { [SU]: engineGone({ latest: 'v1.28.1', available: true, fleet: undefined }) } });
+    test('is told with the other lines of that update', async ({ phone }) => {
+      const { page, handler } = phone;
+      await openMore(page);
+      await expect(page.locator('#btnSu')).toBeEnabled();
+      page.on('dialog', (d) => d.accept());
+      handler.options.overrides = { ...handler.options.overrides, [SU]: engineGone({ state: 'engine', current: 'v1.28.1', latest: 'v1.28.1', fleet: undefined }) };
+      await page.locator('#btnSu').click();
+      await expect(page.locator('#suMsg')).toHaveText(await page.evaluate(() => window.T.suEngine));
+      await expect(page.locator('#suEngineNote')).toBeHidden();
+    });
+  });
+
   test.describe('with an update waiting', () => {
     test.use({ phoneOverrides: { [SU]: engineGone({ latest: 'v1.28.1', available: true, state: 'failed', error: 'no space', fleet: undefined }) } });
     test('the notice names the update, and a failed try keeps its own line', async ({ phone }) => {
@@ -159,11 +240,11 @@ test.describe('the Spotify engine is missing', () => {
 
   test.describe('while it is being fetched', () => {
     test.use({ phoneOverrides: { [SU]: engineGone({ state: 'engine' }) } });
-    test('the progress line stands alone', async ({ phone }) => {
+    test('the progress line stands at the top, alone', async ({ phone }) => {
       const { page } = phone;
       await openMore(page);
-      await expect(page.locator('#suMsg')).toHaveText(await page.evaluate(() => window.T.suEngine));
-      await expect(page.locator('#suEngineNote')).toBeHidden();
+      await expect(page.locator('#suEngineNote')).toHaveText(await page.evaluate(() => window.T.suEngine));
+      await expect(page.locator('#suMsg')).toHaveText('');
     });
   });
 });

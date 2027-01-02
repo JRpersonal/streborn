@@ -2177,8 +2177,8 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div class="sum" id="suStatus"></div>
 <!-- A missing Spotify engine and the button that brings it back, above the
      speaker list: below it they were off a phone's screen (#2796). -->
-<div class="msg bad" id="suEngineNote" hidden></div>
-<button class="btn" id="btnSuEngine" style="width:100%;margin:8px 0;display:none"><span id="lblSuEngineBtn">Install the Spotify engine</span></button>
+<div class="msg bad" id="suEngineNote" style="margin-bottom:8px;white-space:pre-line" hidden></div>
+<button class="btn" id="btnSuEngine" style="width:100%;margin-bottom:8px;display:none"><span id="lblSuEngineBtn">Install the Spotify engine</span></button>
 <a class="sunotes" id="suNotes" target="_blank" rel="noopener" hidden></a>
 <div id="suFleet" style="display:none">
 <ul class="sufleet" id="suFleetList"></ul>
@@ -13227,8 +13227,8 @@ async function dzLoadHome() {
   if (mine !== dzHomeGen) return;
   var rows = r.ok && r.data && Array.isArray(r.data.speakers) ? r.data.speakers : [];
   var self = rows.filter(function(x){ return x && x.self === true; })[0];
-  dzSelf = self || null;
-  dzFoldPaint();
+  // A failed answer says nothing about the login: what was known stays.
+  if (r.ok && r.data && Array.isArray(r.data.speakers)) { dzSelf = self || null; dzFoldPaint(); }
   if (!(rows.length > 1 || (self && (self.kept === true || self.canUseOlder === true || self.previous > 0)))) { el.innerHTML = ''; return; }
   var copyable = rows.filter(function(x){ return x && x.self !== true && x.canCopy === true && x.id; });
   // A speaker without any Deezer login says nothing; with none anywhere the
@@ -13389,6 +13389,9 @@ function renderDeezerLink(q, link) {
   var st = null, checked = false, target = '', polling = false, lostSince = 0, lastHeard = 0;
   /* "Update all speakers" is the default whenever other STR speakers are
      known; onlyThis is the owner's choice to update just this one. */
+  /* engOwn: the owner pressed "Install the Spotify engine"; an update or a
+     run started after it takes the word back. */
+  var engOwn = false;
   var onlyThis = false, fleetPolling = false, planning = false, probing = false;
   /* planFresh: the plan on the card was made after the last run; a run
      makes it stale until the More tab plans again. */
@@ -13840,7 +13843,7 @@ function renderDeezerLink(q, link) {
     // whole card is hidden by CSS; also stand the engine button and note down.
     if (isPiSpeakerPage()) { engNote = ''; if (be) be.style.display = 'none'; }
     var en = document.getElementById('suEngineNote');
-    if (en) { en.hidden = busy || !engNote; en.textContent = engNote; }
+    if (en) { en.className = 'msg bad'; en.hidden = busy || !engNote; en.textContent = engNote; }
     if (stBusy && lostSince) {
       /* The last answer is old: say that, not its percentage. A restart
          only when the speaker said so or the download was through. */
@@ -13893,6 +13896,17 @@ function renderDeezerLink(q, link) {
     else if (upd && !fleet() && suGroupNoteDue()) show(T.suGrpNote);
     else if (!onlyThis && planFresh && fleet() && st.fleet.mode === 'plan' && suGroupNoteDue(planRows())) show(T.suGrpAllNote);
     else show('');
+    /* Fetching the engine on its own, and its failure, are told at the top of
+       the card, where the button was: the line under the speaker list can be
+       off the screen (#2796). As the last step of an update it stays with
+       that update's other lines. */
+    if (en && (engOwn || (!target && !runShown() && !fleetRunning() && !otherPhone())) &&
+        (st.state === 'engine' || (st.state === 'failed' && engNote && !upd))) {
+      var said = document.getElementById('suMsg');
+      en.className = said.className; en.hidden = false;
+      en.textContent = said.textContent + (st.state === 'failed' ? '\n' + engNote : '');
+      show('');
+    }
     renderFleet();
     if (st.engine && window.noEngineIs) window.noEngineIs(st.engine === 'missing' && !busy);
   }
@@ -14350,7 +14364,7 @@ function renderDeezerLink(q, link) {
     run = { v: 1, token: token, mode: 'running', startedAt: Date.now(), idx: 0,
             rows: rows.map(function(r){ return { name: r.name, ip: r.ip, port: r.port, self: r.self, version: r.version,
                   state: r.state, reason: r.reason, target: r.target, via: r.via, phase: '', pct: 0, step: '' }; }) };
-    saveRun(); planFresh = false;
+    saveRun(); planFresh = false; engOwn = false;
     drive();
   });
   /* "Only this speaker" is the moment the owner decides, so the group note
@@ -14361,7 +14375,7 @@ function renderDeezerLink(q, link) {
     if (isPiSpeakerPage()) return;
     if (!st || !st.available) { dropFinishedRun(); await check(); return; }
     if (!window.confirm(fill(T.suConfirm, st.latest))) return;
-    target = st.latest;
+    target = st.latest; engOwn = false;
     dropFinishedRun();
     show(fill(T.suDl, '0'), false, true);
     var r = await api(SU, 'POST', { action: 'install' });
@@ -14371,6 +14385,7 @@ function renderDeezerLink(q, link) {
   });
   if (be) be.addEventListener('click', async function(){
     press(be);
+    engOwn = true;
     if (isPiSpeakerPage()) return;
     var r = await api(SU, 'POST', { action: 'engine' });
     if (r && typeof r === 'object') heardFrom(r);
