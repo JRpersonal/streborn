@@ -528,6 +528,7 @@
   "status.openSong": "Avaa kappale Spotifyssa",
   "status.openPodcast": "Avaa podcast Spotifyssa",
   "status.stationLabel": "Asema",
+  "status.viaService": "palvelusta {{service}}",
   "status.titleSwap": "Esittäjä ja kappaleen nimi ovat tällä asemalla väärin päin",
   "queue.trackOf": "Kappale {{n}}/{{total}}",
   "battery.label": "Akku",

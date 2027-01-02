@@ -233,8 +233,13 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
    name. overflow-wrap breaks a name with no spaces, which line-clamp alone
    would let run out sideways. */
 .clamp2, .nowcard .now.clamp2 { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
-/* A name on one line, cut with "…" (the music servers under More). */
+/* A name on one line, cut with "…" (a music server not added yet). */
 .cut1 { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* The name of an added music server on the Speakers tab opens its folders on
+   the Find tab (#3064). A tap opens here, so a long name wraps, never cut. */
+button.mlib-open { flex:1; min-width:0; min-height:44px; display:flex; align-items:center; gap:8px; margin:0; padding:4px 0; border:0; background:none; font:inherit; color:inherit; text-align:start; cursor:pointer; touch-action:manipulation; }
+.mlib-open span { min-width:0; overflow-wrap:anywhere; }
+.mlib-open .go { flex:none; color:var(--muted); font-size:20px; line-height:1; }
 /* A cut-off title a tap opened to its full length (#1811, titlePress below). */
 .clamp2.title-open, .nowcard .now.clamp2.title-open { -webkit-line-clamp:unset; line-clamp:unset; overflow:visible; }
 .cut1.title-open { overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:anywhere; }
@@ -1919,7 +1924,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div id="pandoraResults"></div>
 <div class="msg" id="pandoraMsg" hidden></div>
 </div>
-<div class="card" id="browseCard" hidden>
+<div class="card" id="browseCard" role="group" aria-labelledby="lblBrowseHead" tabindex="-1" hidden>
 <div class="label sec" id="lblBrowseHead" hidden></div>
 <div class="row" id="browseSrv"></div>
 <div class="msg" id="browseNoSrvMsg" hidden></div>
@@ -4548,9 +4553,18 @@ async function loadMusicLib() {
     var row = document.createElement('div');
     row.className = 'row';
     row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px';
-    var name = document.createElement('div');
-    name.className = 'cut1';
-    name.textContent = s.friendlyName || s.modelName || s.id;
+    var label = s.friendlyName || s.modelName || s.id;
+    var name = document.createElement(s.enabled ? 'button' : 'div');
+    if (s.enabled) {
+      name.type = 'button';
+      name.className = 'mlib-open';
+      name.innerHTML = '<span>' + escapeHtml(label) + '</span><span class="go" aria-hidden="true">\u203a</span>';
+      name.setAttribute('aria-label', T.brHead + ': ' + label);
+      name.addEventListener('click', function(){ openLibServer(s.id, label); });
+    } else {
+      name.className = 'cut1';
+      name.textContent = label;
+    }
     var b = document.createElement('button');
     b.className = 'btn';
     b.type = 'button';
@@ -4561,6 +4575,57 @@ async function loadMusicLib() {
     row.appendChild(b);
     list.appendChild(row);
   });
+}
+
+// libServerBtn finds a server's button in the Find tab's library card. The ids
+// are compared like the agent does (udnKey): without "uuid:", in any case.
+function libServerBtn(id) {
+  var key = function(u){ return String(u || '').trim().replace(/^uuid:/, '').toUpperCase(); };
+  return Array.prototype.filter.call(document.getElementById('browseSrv').children, function(b){
+    return b.udn && key(b.udn) === key(id);
+  })[0];
+}
+// openLibServer goes from a server's name on the Speakers tab to its folders on
+// the Find tab (#3064). A server the Find tab does not list still ends at the
+// library card, which says what there is.
+async function openLibServer(id, name) {
+  var panel = document.getElementById('panelBrowse'), card = document.getElementById('browseCard');
+  var b = libServerBtn(id);
+  // The header stays on top of the page, so the card stops below it.
+  var show = function(){
+    card.style.scrollMarginTop = (document.querySelector('header').offsetHeight + 8) + 'px';
+    card.scrollIntoView({ block: 'start' });
+  };
+  showTab('Browse');
+  settle(panel);
+  show();
+  card.focus({ preventScroll: true });
+  if (!b) {
+    browseClose();
+    var token = brToken;
+    await loadBrowseServers().catch(function(){});
+    // Another folder was opened or closed meanwhile, or the tab was left.
+    if (token !== brToken || panel.hidden) return;
+    // A card that was hidden until now could not take the focus above.
+    if (document.activeElement === document.body) card.focus({ preventScroll: true });
+    b = libServerBtn(id);
+    if (!b) {
+      // Removed elsewhere since this page read it: the Speakers card is old.
+      if (document.getElementById('browseSrv').children.length) browseMsgSet(fmt(T.brSrvOff, { name: name }));
+      loadMusicLib();
+      show();
+      return;
+    }
+  }
+  brStack = [{ udn: b.udn, id: '0', title: b.textContent }];
+  var opened = browseOpen(0);
+  // The list is empty now and the page shorter: y is where it stands until the
+  // folders are in. They make it longer, so the card comes up then, unless the
+  // user has scrolled or left meanwhile.
+  show();
+  var y = window.scrollY;
+  await opened;
+  if (!panel.hidden && window.scrollY === y) show();
 }
 
 async function toggleMusicLib(s, btn) {
@@ -7768,23 +7833,20 @@ async function refreshStatus() {
   // <itemName> holds the playlist. Only for SPOTIFY, never in general: on
   // radio <track> just repeats the station, which is the whole reason the song
   // has to come from the stream proxy (#593).
-  // The speaker's own Pandora client names the song the same way while
-  // <stationName> keeps the station ("Shuffle"), seen on a SoundTouch 10 on
-  // 27.0.6 (discussion #2374). A <track> that only repeats the station is no
-  // song there either. Pandora's album follows the song, as the Bose app
-  // shows it.
+  // The speaker's own Pandora client names the song the same way (pandoraSong).
   let song = '';
   // A Spotify song is the card's title, as a library song is, with the artist
   // under it and the playlist in the small line (discussion #2796).
   let sp = null;
-  if (upSrc === 'SPOTIFY' || upSrc === 'PANDORA') {
+  // So is a Pandora song, with the album after the artist and the station in
+  // the small line (#3067).
+  const pan = upSrc === 'PANDORA' ? pandoraSong(t, name) : null;
+  if (pan) song = [pan.by, pan.track].filter(Boolean).join(' \u00b7 ');
+  if (upSrc === 'SPOTIFY') {
     const bt = decodeEntities((t.match(/<track>([^<]*)<\/track>/) || [])[1] || '');
     const ba = decodeEntities((t.match(/<artist>([^<]*)<\/artist>/) || [])[1] || '');
-    const repeatsStation = upSrc === 'PANDORA' && bt.trim().toLowerCase() === name.trim().toLowerCase();
-    if (bt && upSrc === 'SPOTIFY') sp = { track: bt, artist: ba, context: spotifyURIFromContainer(nowLoc) };
-    if (bt && !repeatsStation) song = ba ? ba + ' \u00b7 ' + bt : bt;
-    const bal = upSrc === 'PANDORA' ? decodeEntities((t.match(/<album>([^<]*)<\/album>/) || [])[1] || '').trim() : '';
-    if (song && bal) song += ' \u00b7 ' + bal;
+    if (bt) sp = { track: bt, artist: ba, context: spotifyURIFromContainer(nowLoc) };
+    if (bt) song = ba ? ba + ' \u00b7 ' + bt : bt;
   }
   // A Spotify key played through STR's own engine is a UPnP stream to the
   // speaker, and the speaker's answer names only the playlist, so the second
@@ -7873,10 +7935,14 @@ async function refreshStatus() {
     ssPaintNow(null);
   }
   const boxArt = decodeEntities((t.match(/<art\b[^>]*>([^<]*)<\/art>/) || [])[1] || '').trim();
-  const title = sp ? sp.track : bigName;
-  const under = sp ? (playing ? sp.artist : T.paused) : stLine;
+  // A service's song is the title, its artist goes under it, and where it comes
+  // from in small below. Stopped, the station is the title again.
+  const svc = sp ? { track: sp.track, by: sp.artist, from: spotifyFrom(sp.context, name, sp.track) }
+    : (pan && loaded) ? { track: pan.track, by: pan.by, from: { list: pan.station, service: NATIVE_SERVICES.PANDORA } } : null;
+  const title = svc ? svc.track : bigName;
+  const under = svc ? (playing ? svc.by : T.paused) : pan ? (human[state] || T.stopped) : stLine;
   const station = loaded ? nowStationOf(upSrc, nowLoc, queue, bigName) : null;
-  setNow(title, under === title ? '' : under, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, title, station, t) : null, station, sp ? spotifyFrom(sp.context, name, sp.track) : null);
+  setNow(title, under === title ? '' : under, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, title, station, t) : null, station, svc ? svc.from : null);
   // Keep the Recently-played list current when the song or station changes from
   // ANY source (a hardware button, the desktop app, or an ICY song change), not
   // only after a play from this page (#761). The box records each play itself;
@@ -14486,6 +14552,23 @@ function spotifyFrom(context, boxName, track) {
   var list = String((key && key.name) || (card && card.cardName) || boxName || '').trim();
   return { list: list !== 'Spotify' && list !== track ? list : '', service: 'Spotify' };
 }
+// pandoraSong is the song the speaker's own Pandora client names in its
+// now-playing answer while <stationName> keeps the station, seen on a
+// SoundTouch 10 on 27.0.6 (discussion #2374), or null: no <track>, or one that
+// only repeats the station. by is "Artist · Album". station is '' for Shuffle,
+// which is a play mode and no station; it has a cover of its own. Same rule as
+// the desktop app's boxsong.js.
+function pandoraSong(xml, station) {
+  var pick = function (re) { return decodeEntities((String(xml || '').match(re) || [])[1] || '').trim(); };
+  var track = pick(/<track>([^<]*)<\/track>/), name = String(station || '').trim();
+  if (!track || track.toLowerCase() === name.toLowerCase()) return null;
+  var shuffle = /shuffle_art/i.test(pick(/<containerArt>([^<]*)<\/containerArt>/)) || pick(/<itemName>([^<]*)<\/itemName>/).toLowerCase() === 'shuffle';
+  return {
+    track: track,
+    by: [pick(/<artist>([^<]*)<\/artist>/), pick(/<album>([^<]*)<\/album>/)].filter(Boolean).join(' \u00b7 '),
+    station: shuffle ? '' : name
+  };
+}
 // noteSpotifyInfo keeps the account names a /spotify/info answer carries.
 // Merged, never replaced: an answer without the field must not wipe them.
 function noteSpotifyInfo(info) {
@@ -15504,6 +15587,7 @@ async function loadBrowseServers() {
     var b = document.createElement('button');
     b.className = 'btn'; b.type = 'button';
     b.textContent = name;
+    b.udn = s.udn;
     b.addEventListener('click', function(){
       brStack = [{ udn: s.udn, id: '0', title: name }];
       browseOpen(0);
@@ -15786,17 +15870,22 @@ async function playBrowseTrack(it, btn) {
   if (res.ok) { forgetStationPlay(); showListen(); setNow(T.starting + ' ' + (it.title || ''), T.pleaseWait); setTimeout(refreshStatus, 1500); setTimeout(refreshStatus, 3500); setTimeout(loadRecent, 4000); }
   else if (!res.handled) { browseMsgSet(libPlayRefusal(res) || T.cantStart); }
 }
+// browseClose leaves the open server; an answer still on its way is dropped.
+function browseClose() {
+  brToken++;
+  brStack = [];
+  document.getElementById('browseNav').hidden = true;
+  document.getElementById('browseSortRow').hidden = true;
+  document.getElementById('browseList').innerHTML = '';
+  document.getElementById('btnBrowseMore').hidden = true;
+  browseMsgSet('');
+}
 (function wireBrowseBack(){
   var b = document.getElementById('btnBrowseBack');
   if (!b) return;
   b.addEventListener('click', function(){
     if (brStack.length <= 1) {
-      brStack = [];
-      document.getElementById('browseNav').hidden = true;
-      document.getElementById('browseSortRow').hidden = true;
-      document.getElementById('browseList').innerHTML = '';
-      document.getElementById('btnBrowseMore').hidden = true;
-      browseMsgSet('');
+      browseClose();
       return;
     }
     brStack.pop();

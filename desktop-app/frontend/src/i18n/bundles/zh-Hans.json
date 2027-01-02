@@ -528,6 +528,7 @@
   "status.openSong": "在 Spotify 中打开歌曲",
   "status.openPodcast": "在 Spotify 中打开播客",
   "status.stationLabel": "电台",
+  "status.viaService": "来自 {{service}}",
   "status.titleSwap": "这个电台的艺人和标题顺序颠倒了",
   "queue.trackOf": "第 {{n}} 首，共 {{total}} 首",
   "battery.label": "电池",

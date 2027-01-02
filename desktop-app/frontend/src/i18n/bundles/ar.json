@@ -500,6 +500,7 @@
   "status.openSong": "فتح الأغنية في Spotify",
   "status.openPodcast": "فتح البودكاست في Spotify",
   "status.stationLabel": "المحطة",
+  "status.viaService": "عبر {{service}}",
   "status.titleSwap": "الفنان والعنوان معكوسان في هذه المحطة",
   "queue.trackOf": "المقطع {{n}} من {{total}}",
   "battery.label": "البطارية",

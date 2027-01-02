@@ -528,6 +528,7 @@
   "status.openSong": "Song in Spotify öffnen",
   "status.openPodcast": "Podcast in Spotify öffnen",
   "status.stationLabel": "Radiosender",
+  "status.viaService": "über {{service}}",
   "status.titleSwap": "Interpret und Titel sind bei diesem Sender vertauscht",
   "queue.trackOf": "Titel {{n}} von {{total}}",
   "battery.label": "Akku",
