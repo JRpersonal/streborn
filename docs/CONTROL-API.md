@@ -408,7 +408,7 @@ alone.
 
 | Method | Path | Body | Notes |
 | ------ | ---- | ---- | ----- |
-| `GET`    | `/api/box/zone` | - | The live zone, plus `remembered` when none is live, `permanent` when the saved group is the durable kind, and `setAside` (`{"master","name","members":[...]}`) while a temporary group holds a permanent one aside. `permanentWithGuests` is true while the permanent group plays complete with speakers added for now; `permanent` stays absent then, because the group on record is not the permanent one. `permanentToggle: true` says the agent has the next endpoint. |
+| `GET`    | `/api/box/zone` | - | The live zone, plus `remembered` when none is live, `permanent` when the saved group is the durable kind, and `setAside` (`{"master","name","members":[...]}`) while a temporary group holds a permanent one aside. `permanentWithGuests` is true while the permanent group plays with speakers added for now and nobody was taken out of it (a member that was away when they were added still counts); `permanent` stays absent then, because the group on record is not the permanent one. `permanentToggle: true` says the agent has the next endpoint. |
 | `POST`   | `/api/box/zone/permanent` | `{"permanent":true\|false,"undo":true}` | The lock on the group that plays, sent to its main speaker. See [The lock](#the-lock). |
 | `POST`   | `/api/box/zone` | the whole group | Forms or REPLACES the group. Send the full member list every time. |
 | `DELETE` | `/api/box/zone` | - | Takes the live group apart. The saved group survives; add `?forget=1` to delete that too. |
@@ -432,7 +432,7 @@ page it is the lock beside "Group" and "Fixed group".
 - `false` leaves the group playing and saved as an ordinary one, and drops a
   permanent group that was set aside.
 - `"undo":true` (optional) asks for what was saved before the last change of the
-  lock, with `permanent` as it was then. When the playing or the saved group
+  lock, whatever it was then; `permanent` in the answer says what it is now. When the playing or the saved group
   changed since, or the agent restarted, it is ignored.
 
 It answers 200 with `{"ok":true,"permanent":bool,"members":[{"ip","deviceID",

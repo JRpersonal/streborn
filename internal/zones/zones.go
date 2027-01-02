@@ -58,6 +58,11 @@ type Zone struct {
 	// its master starts music, standby members are woken and the zone is
 	// re-asserted. Off by default; the user chooses it when forming the group.
 	Permanent bool `json:"permanent,omitempty"`
+	// Away is only on a temporary group that was formed by adding a guest to
+	// the permanent one (see GuestsOn): the members of the permanent group that
+	// were not playing at that moment. They belong to the group all the same. A
+	// member somebody took out is not among them.
+	Away []Member `json:"away,omitempty"`
 }
 
 // Mirror reports whether this zone uses the per-agent mirror path.
@@ -199,7 +204,7 @@ func (s *Store) Set(z Zone) error {
 // and how many hints changed. The master's own hint is left alone: the master
 // is the box running this code. A member fresh does not know keeps its hint.
 func ApplyIPs(z Zone, fresh map[string]string) (Zone, int) {
-	if len(fresh) == 0 || len(z.Slaves) == 0 {
+	if len(fresh) == 0 || len(z.Slaves)+len(z.Away) == 0 {
 		return z, 0
 	}
 	byID := make(map[string]string, len(fresh))
@@ -209,12 +214,14 @@ func ApplyIPs(z Zone, fresh map[string]string) (Zone, int) {
 		}
 	}
 	out := z
-	out.Slaves = append([]Member(nil), z.Slaves...)
+	out.Slaves, out.Away = slices.Clone(z.Slaves), slices.Clone(z.Away)
 	n := 0
-	for i, m := range out.Slaves {
-		if ip, ok := byID[strings.ToUpper(m.DeviceID)]; ok && ip != m.IP {
-			out.Slaves[i].IP = ip
-			n++
+	for _, list := range [][]Member{out.Slaves, out.Away} {
+		for i, m := range list {
+			if ip, ok := byID[strings.ToUpper(m.DeviceID)]; ok && ip != m.IP {
+				list[i].IP = ip
+				n++
+			}
 		}
 	}
 	return out, n
@@ -327,7 +334,9 @@ func (s *Store) MakePermanent(live Zone) (bool, error) {
 		if covers(cur.Slaves, live.Slaves) {
 			z = *cur
 		}
+		z.Away = cur.Away
 	}
+	z = z.withAway()
 	z.Permanent = true
 	return true, s.replaceLocked(&z, nil)
 }
@@ -341,9 +350,48 @@ func (s *Store) MakeTemporary() (bool, error) {
 	if s.zone == nil || (!s.zone.Permanent && s.standing == nil) {
 		return false, nil
 	}
-	z := *s.zone
+	z := s.zone.withAway()
 	z.Permanent = false
 	return true, s.replaceLocked(&z, nil)
+}
+
+// withAway is z with the members that were away among the others.
+func (z Zone) withAway() Zone {
+	out := z
+	out.Slaves, out.Away = slices.Clone(z.Slaves), nil
+	for _, m := range z.Away {
+		if !covers(out.Slaves, []Member{m}) {
+			out.Slaves = append(out.Slaves, m)
+		}
+	}
+	return out
+}
+
+// GuestsOn is called before the temporary group z is stored, with the group
+// that played until now. When z adds guests to the permanent group, it returns
+// z with Away filled: a member z lacks was away when it did not play before and
+// the group stored until now still counted it in. One that did play was taken
+// out on purpose, and then the group is no longer the permanent one.
+func (s *Store) GuestsOn(z Zone, played []Member) Zone {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	cur, fixed := s.zone, s.standing
+	if cur != nil && cur.Permanent {
+		fixed = cur
+	}
+	if z.Permanent || z.Stereo || cur == nil || fixed == nil || len(played) == 0 || !strings.EqualFold(fixed.Master, z.Master) {
+		return z
+	}
+	if !slices.ContainsFunc(fixed.Slaves, func(m Member) bool { return covers(z.Slaves, []Member{m}) }) {
+		return z // another group, not the permanent one with guests
+	}
+	for _, m := range fixed.Slaves {
+		one := []Member{m}
+		if !covers(z.Slaves, one) && !covers(played, one) && (covers(cur.Slaves, one) || covers(cur.Away, one)) {
+			z.Away = append(z.Away, m)
+		}
+	}
+	return z
 }
 
 // RestoreIf puts the records of sn back, but only while the store still holds
@@ -358,13 +406,13 @@ func (s *Store) RestoreIf(want, sn Snapshot) (bool, error) {
 }
 
 // PermanentWithGuests reports whether the current group is a temporary one
-// that holds every member of the permanent group set aside under it: the
-// permanent group plays, with guests.
+// that holds every member of the permanent group set aside under it, but for
+// those that were away (Zone.Away): the permanent group plays, with guests.
 func (s *Store) PermanentWithGuests() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.zone != nil && s.standing != nil && !s.zone.Permanent && !s.zone.Stereo && !s.standing.Stereo &&
-		strings.EqualFold(s.zone.Master, s.standing.Master) && covers(s.zone.Slaves, s.standing.Slaves)
+		strings.EqualFold(s.zone.Master, s.standing.Master) && covers(s.zone.withAway().Slaves, s.standing.Slaves)
 }
 
 // covers reports whether every one of want is among have, by deviceID or by

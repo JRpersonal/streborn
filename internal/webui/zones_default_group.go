@@ -459,7 +459,7 @@ func (s *Server) formDefaultGroupOnPlay(z zones.Zone) {
 	if live, err := s.rejoinLiveZone(ctx, s.boxHost); err == nil && zoneCarries(live, z.Master, joiners) {
 		return
 	}
-	if s.defaultGroupSwitchedOff(started) || s.defaultGroupOvertaken(ctx, true, started) {
+	if s.defaultGroupSwitchedOff(started) || s.defaultGroupOvertaken(ctx, true, started) || s.defaultGroupOpened(z.Master) {
 		// No group was formed, so the next play must not run into the cooldown.
 		s.defaultFormMu.Lock()
 		s.lastDefaultFormAt = time.Time{}
@@ -473,6 +473,20 @@ func (s *Server) formDefaultGroupOnPlay(z zones.Zone) {
 	}
 	s.logger.Info("default group: re-formed on play", "members", len(joiners))
 	s.holdDefaultGroupOnce(master, joiners)
+}
+
+// defaultGroupOpened is the last look at the record before a /setZone nobody
+// asked for by name: waking the members takes up to 20 s, and meanwhile somebody
+// may have opened the lock on the group of master, or formed another one.
+func (s *Server) defaultGroupOpened(master string) bool {
+	if s.zones == nil {
+		return false
+	}
+	if z, ok := s.zones.Get(); ok && z.Permanent && strings.EqualFold(z.Master, master) {
+		return false
+	}
+	s.logger.Info("default group: it is no longer the permanent group, not forming it")
+	return true
 }
 
 // holdDefaultGroupOnce checks once, shortly after a re-form, that the zone still
@@ -500,6 +514,9 @@ func (s *Server) holdDefaultGroupOnce(master boxapi.ZoneMember, joiners []boxapi
 	}
 	if s.clipOnIdleSpeaker() {
 		return // what plays is a clip, the play that formed the group is over
+	}
+	if s.defaultGroupOpened(master.DeviceID) {
+		return
 	}
 	s.logger.Warn("default group: the zone fell apart right after forming, forming it once more",
 		"liveMaster", live.Master, "liveMembers", len(live.Members), "members", len(joiners))
@@ -720,7 +737,7 @@ func (s *Server) rejoinMissingMembers(ctx context.Context, z zones.Zone) bool {
 	}
 	master := boxapi.ZoneMember{DeviceID: z.Master, IP: z.MasterIP}
 	joiners = s.pairUnitJoiners(ctx, master, joiners)
-	if s.defaultGroupSwitchedOff(started) || s.defaultGroupOvertaken(ctx, true, started) {
+	if s.defaultGroupSwitchedOff(started) || s.defaultGroupOvertaken(ctx, true, started) || s.defaultGroupOpened(z.Master) {
 		s.putWokenMembersBack(woken)
 		return false
 	}
@@ -859,7 +876,7 @@ func (s *Server) reformAfterMemberReboot(ctx context.Context, z zones.Zone) bool
 		// next play re-forms it as before.
 		return false
 	}
-	if s.defaultGroupSwitchedOff(started) || s.defaultGroupOvertaken(ctx, false, started) {
+	if s.defaultGroupSwitchedOff(started) || s.defaultGroupOvertaken(ctx, false, started) || s.defaultGroupOpened(z.Master) {
 		s.putWokenMembersBack(woken)
 		return false
 	}

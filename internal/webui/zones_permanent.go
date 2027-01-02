@@ -20,8 +20,9 @@ import (
 type zonePermanentReq struct {
 	Permanent *bool `json:"permanent"`
 	// Undo asks for the records as they were before the last toggle (a member
-	// that is away, guests, a group set aside). Permanent is then the state
-	// before that toggle. When anything changed since, it is a plain toggle.
+	// that is away, guests, a group set aside), whatever the lock was then: a
+	// page that was behind may have drawn it the other way round. When anything
+	// changed since, it is a plain toggle.
 	Undo bool `json:"undo"`
 }
 
@@ -37,8 +38,8 @@ type zonePermanentAnswer struct {
 // zonePermanentUndo is the last toggle, in memory only.
 type zonePermanentUndo struct {
 	before, after zones.Snapshot
-	was           bool   // the lock before the toggle
-	live          string // liveZoneKey at the toggle
+	live          string          // liveZoneKey at the toggle
+	autostart     map[string]bool // the saved groups' automatic start it changed, as it was
 }
 
 func (s *Server) handleZonePermanent(w http.ResponseWriter, r *http.Request) {
@@ -100,10 +101,10 @@ func (s *Server) setGroupPermanent(ctx context.Context, localIP string, want, un
 		return fail("stereo-pair", "")
 	}
 
-	was := s.groupLockClosed()
 	before, liveKey := s.zones.Snapshot(), liveZoneKey(group)
 	changed, undone := false, false
-	if u := s.zonePermanentUndo; undo && u != nil && u.was == want && u.live == liveKey {
+	u := s.zonePermanentUndo
+	if undo && u != nil && u.live == liveKey {
 		undone, err = s.zones.RestoreIf(u.after, u.before)
 		changed = undone
 	}
@@ -118,12 +119,6 @@ func (s *Server) setGroupPermanent(ctx context.Context, localIP string, want, un
 		s.logger.Warn("zone: could not save the group's lock", "permanent", want, "err", err)
 		return fail("save-failed", err.Error())
 	}
-	switch {
-	case undone:
-		s.zonePermanentUndo = nil
-	case changed:
-		s.zonePermanentUndo = &zonePermanentUndo{before: before, after: s.zones.Snapshot(), was: was, live: liveKey}
-	}
 	saved, _ := s.zones.Get()
 	closed := s.groupLockClosed()
 	if closed && !saved.Permanent {
@@ -133,11 +128,20 @@ func (s *Server) setGroupPermanent(ctx context.Context, localIP string, want, un
 		// The firmware just confirmed this group, so no earlier doubt about its
 		// record may be spent on it (boxInZone).
 		s.forgetZoneDocDoubt()
-		name := ""
-		if closed {
-			name = saved.Name
+		leader := groupkeys.Member{DeviceID: self, IP: saved.MasterIP}
+		if undone {
+			s.zonePermanentUndo = nil
+			err = s.groupKeys.PutAutostartBack(leader, u.autostart)
+		} else {
+			name := ""
+			if closed {
+				name = saved.Name
+			}
+			next := &zonePermanentUndo{before: before, after: s.zones.Snapshot(), live: liveKey}
+			next.autostart, err = s.groupKeys.NoteFixedGroup(leader, name)
+			s.zonePermanentUndo = next
 		}
-		if err := s.groupKeys.NoteFixedGroup(groupkeys.Member{DeviceID: self, IP: saved.MasterIP}, name); err != nil {
+		if err != nil {
 			s.logger.Warn("zone: could not bring the saved groups in line with the lock", "err", err)
 		}
 	}

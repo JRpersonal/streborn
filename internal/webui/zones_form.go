@@ -550,6 +550,13 @@ func (s *Server) zoneFormPersist(run *zoneFormRun) {
 					"newMembers", len(z.Slaves), "newName", z.Name)
 			}
 		}
+		if run.prevLiveErr == nil && strings.EqualFold(run.prevLive.Master, z.Master) {
+			played := make([]zones.Member, 0, len(run.prevLive.Members))
+			for _, m := range run.prevLive.Members {
+				played = append(played, zones.Member{DeviceID: m.DeviceID, IP: m.IP})
+			}
+			z = s.zones.GuestsOn(z, played)
+		}
 		if err := s.zones.Set(z); err != nil {
 			s.logger.Warn("zone: persist failed", "err", err)
 		}

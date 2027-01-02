@@ -588,25 +588,44 @@ func (s *Store) SetAutostart(ctx context.Context, name string, on bool) error {
 // the group the main speaker now keeps as its permanent one: the one called
 // name has it, its other saved groups do not. An empty name means none of them.
 // Called when somebody opens or closes the lock on the playing group, so the
-// next key press does not undo that. Writes only when a group changes.
-func (s *Store) NoteFixedGroup(master Member, name string) error {
-	if s == nil {
-		return nil
-	}
+// next key press does not undo that. Writes only when a group changes. Returns
+// what it changed, as it was before, for PutAutostartBack.
+func (s *Store) NoteFixedGroup(master Member, name string) (map[string]bool, error) {
 	name = strings.TrimSpace(name)
-	doc := s.Get()
-	changed := false
+	return s.setAutostarts(master, func(t Template) bool {
+		return name != "" && strings.EqualFold(strings.TrimSpace(t.Name), name)
+	})
+}
+
+// PutAutostartBack takes back what NoteFixedGroup changed. A group that is gone
+// or belongs to another speaker by now is left alone.
+func (s *Store) PutAutostartBack(master Member, was map[string]bool) error {
+	_, err := s.setAutostarts(master, func(t Template) bool {
+		if on, ok := was[t.Name]; ok {
+			return on
+		}
+		return t.Permanent
+	})
+	return err
+}
+
+// setAutostarts gives every saved group of master the automatic start want
+// says, and returns the groups that had it otherwise.
+func (s *Store) setAutostarts(master Member, want func(Template) bool) (map[string]bool, error) {
+	if s == nil {
+		return nil, nil
+	}
+	doc, was := s.Get(), map[string]bool{}
 	for i := range doc.Templates {
 		t := &doc.Templates[i]
-		on := name != "" && strings.EqualFold(strings.TrimSpace(t.Name), name)
-		if sameSpeaker(t.Master, master) && t.Permanent != on {
-			t.Permanent, changed = on, true
+		if on := want(*t); sameSpeaker(t.Master, master) && t.Permanent != on {
+			was[t.Name], t.Permanent = t.Permanent, on
 		}
 	}
-	if !changed {
-		return nil
+	if len(was) == 0 {
+		return nil, nil
 	}
-	return s.Set(doc)
+	return was, s.Set(doc)
 }
 
 // Live lists the saved groups that play together right now. Every main speaker

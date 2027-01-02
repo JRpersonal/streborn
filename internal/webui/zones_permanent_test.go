@@ -255,6 +255,7 @@ func TestGroupLockUndo(t *testing.T) {
 		{name: "guests stay guests", live: "ABG", docs: []zones.Zone{lockDoc(true, "AB"), lockDoc(false, "ABG")}, undo: true, want: "ABG over AB*", permanent: true},
 		{name: "opened and closed takes the guest in", live: "ABG", docs: []zones.Zone{lockDoc(true, "AB"), lockDoc(false, "ABG")}, want: "ABG*", permanent: true},
 		{name: "the fixed group another one replaced", live: "C", docs: []zones.Zone{lockDoc(true, "AB"), lockDoc(false, "C")}, tap: true, undo: true, want: "C over AB*"},
+		{name: "a page that still drew the lock closed", live: "A", docs: []zones.Zone{lockDoc(true, "AB"), lockDoc(false, "A")}, undo: true, want: "A over AB*"},
 		{name: "the stored group changed since", live: "C", docs: []zones.Zone{lockDoc(true, "AB"), lockDoc(false, "C")}, tap: true, undo: true,
 			changed: func(s *Server, _ *boxapi.Zone) { _ = s.zones.Set(lockDoc(true, "CG")) }, want: "CG"},
 		{name: "the playing group changed since", live: "ABG", docs: []zones.Zone{lockDoc(true, "AB"), lockDoc(false, "ABG")}, undo: true,
@@ -394,5 +395,132 @@ func TestGroupLockMovesTheAutomaticStart(t *testing.T) {
 	postLock(t, s, `{"permanent":true}`)
 	if got := auto(); got != "Downstairs;Other house;" {
 		t.Errorf("after closing, these start by themselves: %q", got)
+	}
+
+	// Undo brings back what started by itself, not what the lock would pick:
+	// here the fixed group has no saved group of its name.
+	z := lockDoc(true, "AB")
+	z.Name = ""
+	_ = s.zones.Set(z)
+	doc := gk.Get()
+	doc.Templates[0].Permanent, doc.Templates[1].Permanent = false, true
+	_ = gk.Set(doc)
+	postLock(t, s, `{"permanent":false}`)
+	if got := auto(); got != "Other house;" {
+		t.Errorf("after opening, these start by themselves: %q", got)
+	}
+	postLock(t, s, `{"permanent":true,"undo":true}`)
+	if got := auto(); got != "Dinner;Other house;" {
+		t.Errorf("after the undo, these start by themselves: %q", got)
+	}
+}
+
+// A guest added while a fixed member is away leaves the group the fixed one;
+// a member taken out does not. steps are forms: who played before, who is asked
+// for.
+func TestGroupLockGuestWhileAMemberIsAway(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		steps  [][2]string
+		closed bool
+		opened string // the record once the lock was opened, or closed if it was open
+	}{
+		{"away, then a guest", [][2]string{{"A", "AG"}}, true, "AGB"},
+		{"away, two guests", [][2]string{{"A", "AG"}, {"AG", "AGC"}}, true, "AGCB"},
+		{"away, guest leaves", [][2]string{{"A", "AG"}, {"AG", "A"}}, true, "AB"},
+		{"away, then back", [][2]string{{"A", "AG"}, {"AG", "AGB"}}, true, "AGB"},
+		{"taken out, then a guest", [][2]string{{"AB", "A"}, {"A", "AG"}}, false, "AG*"},
+		{"taken out after it came back", [][2]string{{"A", "AG"}, {"AG", "AGB"}, {"AGB", "AG"}, {"AG", "AGC"}}, false, "AGC*"},
+		{"another group", [][2]string{{"C", "CG"}}, false, "CG*"},
+		{"nothing played", [][2]string{{"", "AG"}}, false, "AG*"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var live boxapi.Zone
+			s, _ := lockServer(t, &live, lockDoc(true, "AB"))
+			for _, st := range tc.steps {
+				run := &zoneFormRun{mode: "native", master: boxapi.ZoneMember{DeviceID: lockLeader, IP: "192.0.2.10"},
+					prevLive: lockLive(lockLeader, st[0]), slaves: lockLive(lockLeader, st[1]).Members}
+				s.zoneFormPersist(run)
+				live = lockLive(lockLeader, st[1])
+			}
+			if got := s.zones.PermanentWithGuests(); got != tc.closed {
+				t.Fatalf("lock closed %v, want %v", got, tc.closed)
+			}
+			b, _ := json.Marshal(map[string]bool{"permanent": !tc.closed})
+			postLock(t, s, string(b))
+			if st := lockState(s); st != tc.opened {
+				t.Errorf("stored %q, want %q", st, tc.opened)
+			}
+			if tc.closed {
+				postLock(t, s, `{"permanent":true}`)
+				if st := lockState(s); st != tc.opened+"*" {
+					t.Errorf("closed again: stored %q, want %q", st, tc.opened+"*")
+				}
+			}
+		})
+	}
+}
+
+// The lock is opened while the permanent group is being formed: the round ends
+// without touching the firmware.
+func TestGroupLockOpenedWhileTheGroupForms(t *testing.T) {
+	t.Parallel()
+	z := lockDoc(true, "AB")
+	for _, tc := range []struct {
+		name string
+		live string
+		run  func(*Server)
+	}{
+		{"on play", "", func(s *Server) { s.formDefaultGroupOnPlay(z) }},
+		{"taking a member back", "A", func(s *Server) { s.rejoinMissingMembers(context.Background(), z) }},
+		{"after a member restarted", "", func(s *Server) {
+			s.zoneDissolvedAt = time.Now()
+			s.reformAfterMemberReboot(context.Background(), z)
+		}},
+		{"once more after it fell apart", "", func(s *Server) {
+			_, _ = s.zones.MakeTemporary()
+			s.holdDefaultGroupOnce(boxapi.ZoneMember{DeviceID: lockLeader}, lockLive(lockLeader, "AB").Members)
+		}},
+	} {
+		for _, open := range []bool{true, false} {
+			if !open && tc.name == "once more after it fell apart" {
+				continue // the hold tests have it
+			}
+			s := newRejoinServer()
+			st, err := zones.Load(filepath.Join(t.TempDir(), "zones.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.zones = st
+			_ = st.Set(z)
+			sets := 0
+			s.rejoinReadNowPlayingFn = func(_ context.Context, ip string) nowPlayingSnapshot {
+				if ip == s.boxHost {
+					return nowPlayingSnapshot{Source: "UPNP", PlayStatus: "PLAY_STATE"}
+				}
+				if open {
+					_, _ = st.MakeTemporary() // the tap, while the members are asked
+				}
+				return nowPlayingSnapshot{Source: "INVALID_SOURCE"}
+			}
+			s.rejoinReadZoneMasterFn = func(context.Context, string) string { return "" }
+			s.rejoinSelfDeviceIDFn = func(context.Context) string { return lockLeader }
+			s.rejoinReadAgentUptimeFn = func(context.Context, string) int { return 30 }
+			s.rejoinLiveZoneFn = func(context.Context, string) (boxapi.Zone, error) {
+				if sets > 0 {
+					return lockLive(lockLeader, "AB"), nil
+				}
+				if tc.live == "" {
+					return boxapi.Zone{}, nil
+				}
+				return lockLive(lockLeader, tc.live), nil
+			}
+			s.rejoinSetZoneFn = func(context.Context, string, boxapi.ZoneMember, []boxapi.ZoneMember) error { sets++; return nil }
+			tc.run(s)
+			if (sets == 0) != open {
+				t.Errorf("%s, opened %v: %d setZone", tc.name, open, sets)
+			}
+		}
 	}
 }

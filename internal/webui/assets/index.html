@@ -848,6 +848,7 @@ button.btn.glockbtn[aria-pressed="true"] { border-color:var(--ctl-edge); color:v
 .keepsum > .off { visibility:hidden; }
 /* What the tap did, above the tab bar, with the way back. */
 .locknote { position:fixed; left:12px; right:12px; bottom:84px; z-index:71; max-width:560px; margin:0 auto; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px 12px; background:var(--card2); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:10px; box-shadow:0 4px 18px rgba(0,0,0,.35); font-size:14px; line-height:1.35; }
+.glockbtn[disabled] { opacity:.55; }
 .locknote span { flex:1 1 150px; min-width:0; overflow-wrap:anywhere; unicode-bidi:plaintext; }
 .locknote button.btn { flex:0 0 auto; margin-inline-start:auto; color:var(--accent); font-weight:600; padding:8px 12px; }
 .gmain .gmark { width:calc(1em + 3px); height:calc(1em + 3px); }
@@ -1962,7 +1963,8 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div class="label" id="lblGroup">Group</div>
 <div class="sum" id="groupSum"></div>
 <div class="sum keepsum" id="groupKeep" hidden></div>
-<div class="locknote" id="lockNote" role="status" aria-live="polite" hidden></div>
+<div class="locknote" id="lockNote" hidden></div>
+<div class="vh" id="lockSaid" role="status"></div>
 <div class="msg" id="groupNote" hidden></div>
 <div class="msg" id="groupConsoleNote" hidden></div>
 <div id="members"></div>
@@ -2734,29 +2736,29 @@ var I18NKS = {
 };
 // The lock on a playing group (/api/box/zone/permanent), one locale per line;
 // pickDict merges it like the others and every locale carries every key. But for
-// lockHint they are the app's sentences (ui2.side.lock.*).
+// lockHint and lockGuests they are the app's sentences (ui2.side.lock.*).
 var I18NGL = {
-  en:{lockKeep:"Group: make it a fixed group that forms by itself",lockFree:"Fixed group: let it play on, but no longer form by itself",lockOn:"From now on {{members}} play along whenever {{main}} plays.",lockOnOne:"From now on {{members}} plays along whenever {{main}} plays.",lockOff:"The group plays on, but no longer forms by itself.",lockHint:"Tap the lock and it forms by itself as soon as {{master}} plays."},
-  de:{lockKeep:"Gruppe: zur festen Gruppe machen, die sich von selbst bildet",lockFree:"Feste Gruppe: weiterspielen lassen, aber nicht mehr von selbst bilden",lockOn:"Ab jetzt spielen {{members}} immer mit, sobald {{main}} spielt.",lockOnOne:"Ab jetzt spielt {{members}} immer mit, sobald {{main}} spielt.",lockOff:"Die Gruppe spielt weiter, bildet sich aber nicht mehr von selbst.",lockHint:"Tippe auf das Schloss, dann bildet sich die Gruppe von selbst, sobald {{master}} spielt."},
-  nl:{lockKeep:"Groep: maak er een vaste groep van die zich vanzelf vormt",lockFree:"Vaste groep: laat hem doorspelen, maar niet meer vanzelf vormen",lockOn:"Vanaf nu spelen {{members}} altijd mee zodra {{main}} speelt.",lockOnOne:"Vanaf nu speelt {{members}} altijd mee zodra {{main}} speelt.",lockOff:"De groep speelt door, maar vormt zich niet meer vanzelf.",lockHint:"Tik op het slot, dan vormt hij zich vanzelf zodra {{master}} speelt."},
-  fr:{lockKeep:"Groupe : en faire un groupe fixe qui se forme tout seul",lockFree:"Groupe fixe : le laisser jouer, mais ne plus le former tout seul",lockOn:"Désormais, {{members}} jouent aussi dès que {{main}} joue.",lockOnOne:"Désormais, {{members}} joue aussi dès que {{main}} joue.",lockOff:"Le groupe continue de jouer, mais ne se formera plus tout seul.",lockHint:"Touche le cadenas et il se formera tout seul dès que {{master}} joue."},
-  es:{lockKeep:"Grupo: convertirlo en un grupo fijo que se forma solo",lockFree:"Grupo fijo: que siga sonando, pero que ya no se forme solo",lockOn:"A partir de ahora, {{members}} suenan siempre que suena {{main}}.",lockOnOne:"A partir de ahora, {{members}} suena siempre que suena {{main}}.",lockOff:"El grupo sigue sonando, pero ya no se formará solo.",lockHint:"Toca el candado y se formará solo en cuanto suene {{master}}."},
-  cs:{lockKeep:"Skupina: udělat z ní trvalou skupinu, která se vytvoří sama",lockFree:"Trvalá skupina: nechat hrát dál, ale už ji sama nevytvářet",lockOn:"Od teď hrají {{members}} spolu pokaždé, když hraje {{main}}.",lockOnOne:"Od teď hraje {{members}} spolu pokaždé, když hraje {{main}}.",lockOff:"Skupina hraje dál, ale sama se už nevytvoří.",lockHint:"Klepněte na zámek a vytvoří se sama, jakmile začne hrát {{master}}."},
-  pl:{lockKeep:"Grupa: zmień w stałą grupę, która tworzy się sama",lockFree:"Stała grupa: niech gra dalej, ale już nie tworzy się sama",lockOn:"Od teraz {{members}} grają razem zawsze, gdy gra {{main}}.",lockOnOne:"Od teraz {{members}} gra razem zawsze, gdy gra {{main}}.",lockOff:"Grupa gra dalej, ale nie będzie się już tworzyć sama.",lockHint:"Dotknij kłódki, a utworzy się sama, gdy tylko zagra {{master}}."},
-  tr:{lockKeep:"Grup: kendiliğinden oluşan sabit bir grup yap",lockFree:"Sabit grup: çalmaya devam etsin, ama artık kendiliğinden oluşmasın",lockOn:"Bundan sonra {{main}} her çaldığında {{members}} de birlikte çalar.",lockOnOne:"Bundan sonra {{main}} her çaldığında {{members}} de birlikte çalar.",lockOff:"Grup çalmaya devam ediyor, ama artık kendiliğinden oluşmayacak.",lockHint:"Kilide dokun, {{master}} çalar çalmaz kendiliğinden kurulsun."},
-  ar:{lockKeep:"مجموعة: اجعلها مجموعة ثابتة تتشكّل تلقائيًا",lockFree:"مجموعة ثابتة: دعها تواصل التشغيل دون أن تتشكّل تلقائيًا بعد الآن",lockOn:"من الآن فصاعدًا تشارك {{members}} في التشغيل كلما شغّلت {{main}}.",lockOnOne:"من الآن فصاعدًا تشارك {{members}} في التشغيل كلما شغّلت {{main}}.",lockOff:"تواصل المجموعة التشغيل، لكنها لن تتشكّل تلقائيًا بعد الآن.",lockHint:"المس القفل لتتكوّن تلقائيًا بمجرد أن يبدأ {{master}} التشغيل."},
-  ja:{lockKeep:"グループ：自動で組まれる固定グループにする",lockFree:"固定グループ：再生は続け、今後は自動で組まないようにする",lockOn:"これからは {{main}} が再生すると、{{members}} も一緒に再生します。",lockOnOne:"これからは {{main}} が再生すると、{{members}} も一緒に再生します。",lockOff:"グループの再生は続きますが、今後は自動では組まれません。",lockHint:"鍵をタップすると、{{master}} の再生が始まったときに自動でグループになります。"},
-  lt:{lockKeep:"Grupė: paversti nuolatine grupe, kuri susidaro pati",lockFree:"Nuolatinė grupė: tegul groja toliau, bet pati nebesusidaro",lockOn:"Nuo šiol {{members}} gros kartu, kai tik gros {{main}}.",lockOnOne:"Nuo šiol {{members}} gros kartu, kai tik gros {{main}}.",lockOff:"Grupė groja toliau, bet pati nebesusidarys.",lockHint:"Paliesk spyną ir ji susidarys pati, kai tik gros {{master}}."},
-  lv:{lockKeep:"Grupa: padarīt par pastāvīgu grupu, kas izveidojas pati",lockFree:"Pastāvīga grupa: lai spēlē tālāk, bet vairs neveidojas pati",lockOn:"Turpmāk {{members}} spēlēs līdzi, kad vien spēlēs {{main}}.",lockOnOne:"Turpmāk {{members}} spēlēs līdzi, kad vien spēlēs {{main}}.",lockOff:"Grupa spēlē tālāk, bet pati vairs neveidosies.",lockHint:"Pieskaries slēdzenei, un tā izveidosies pati, tiklīdz atskaņos {{master}}."},
-  uk:{lockKeep:"Група: зробити сталою групою, що утворюється сама",lockFree:"Стала група: нехай грає далі, але більше не утворюється сама",lockOn:"Відтепер {{members}} грають разом щоразу, коли грає {{main}}.",lockOnOne:"Відтепер {{members}} грає разом щоразу, коли грає {{main}}.",lockOff:"Група грає далі, але більше не утворюватиметься сама.",lockHint:"Торкнися замка, і вона утворюватиметься сама, щойно заграє {{master}}."},
-  zh:{lockKeep:"分组：设为会自动组建的固定分组",lockFree:"固定分组：继续播放，但不再自动组建",lockOn:"从现在起，只要 {{main}} 播放，{{members}} 就会一起播放。",lockOnOne:"从现在起，只要 {{main}} 播放，{{members}} 就会一起播放。",lockOff:"分组会继续播放，但不再自动组建。",lockHint:"点一下锁，{{master}} 一开始播放就会自动组成分组。"},
-  pt:{lockKeep:"Grupo: transformar em um grupo fixo que se forma sozinho",lockFree:"Grupo fixo: deixar tocando, mas não formar mais sozinho",lockOn:"A partir de agora, {{members}} tocam junto sempre que {{main}} tocar.",lockOnOne:"A partir de agora, {{members}} toca junto sempre que {{main}} tocar.",lockOff:"O grupo continua tocando, mas não se forma mais sozinho.",lockHint:"Toque no cadeado e ele se forma sozinho assim que {{master}} tocar."},
-  sv:{lockKeep:"Grupp: gör den till en fast grupp som bildas av sig själv",lockFree:"Fast grupp: låt den spela vidare, men inte längre bildas av sig själv",lockOn:"Från och med nu spelar {{members}} alltid med när {{main}} spelar.",lockOnOne:"Från och med nu spelar {{members}} alltid med när {{main}} spelar.",lockOff:"Gruppen spelar vidare, men bildas inte längre av sig själv.",lockHint:"Tryck på låset så bildas den av sig själv så snart {{master}} spelar."},
-  da:{lockKeep:"Gruppe: gør den til en fast gruppe, der dannes af sig selv",lockFree:"Fast gruppe: lad den spille videre, men ikke længere dannes af sig selv",lockOn:"Fra nu af spiller {{members}} altid med, når {{main}} spiller.",lockOnOne:"Fra nu af spiller {{members}} altid med, når {{main}} spiller.",lockOff:"Gruppen spiller videre, men dannes ikke længere af sig selv.",lockHint:"Tryk på låsen, så dannes den af sig selv, så snart {{master}} spiller."},
-  nb:{lockKeep:"Gruppe: gjør den til en fast gruppe som dannes av seg selv",lockFree:"Fast gruppe: la den spille videre, men ikke lenger dannes av seg selv",lockOn:"Fra nå av spiller {{members}} alltid med når {{main}} spiller.",lockOnOne:"Fra nå av spiller {{members}} alltid med når {{main}} spiller.",lockOff:"Gruppen spiller videre, men dannes ikke lenger av seg selv.",lockHint:"Trykk på låsen, så dannes den av seg selv så snart {{master}} spiller."},
-  fi:{lockKeep:"Ryhmä: tee siitä kiinteä ryhmä, joka muodostuu itsestään",lockFree:"Kiinteä ryhmä: anna soiton jatkua, mutta älä muodosta ryhmää enää itsestään",lockOn:"Tästä lähtien {{members}} soittavat mukana aina, kun {{main}} soi.",lockOnOne:"Tästä lähtien {{members}} soittaa mukana aina, kun {{main}} soi.",lockOff:"Ryhmä soittaa edelleen, mutta ei enää muodostu itsestään.",lockHint:"Napauta lukkoa, niin se muodostuu itsestään heti, kun {{master}} soi."},
-  it:{lockKeep:"Gruppo: trasformalo in un gruppo fisso che si forma da solo",lockFree:"Gruppo fisso: lascialo suonare, ma senza più formarsi da solo",lockOn:"D’ora in poi {{members}} suonano insieme ogni volta che suona {{main}}.",lockOnOne:"D’ora in poi {{members}} suona insieme ogni volta che suona {{main}}.",lockOff:"Il gruppo continua a suonare, ma non si formerà più da solo.",lockHint:"Tocca il lucchetto e si formerà da solo appena {{master}} suona."},
-  'zh-Hant':{lockKeep:"群組：設為會自動組成的固定群組",lockFree:"固定群組：繼續播放，但不再自動組成",lockOn:"從現在起，只要 {{main}} 播放，{{members}} 就會一起播放。",lockOnOne:"從現在起，只要 {{main}} 播放，{{members}} 就會一起播放。",lockOff:"群組會繼續播放，但不再自動組成。",lockHint:"點一下鎖，{{master}} 一開始播放就會自動組成群組。"},
+  en:{lockGuests:"It forms by itself as soon as {{master}} plays. Speakers added for now are not part of it.",lockKeep:"Group: make it a fixed group that forms by itself",lockFree:"Fixed group: let it play on, but no longer form by itself",lockOn:"From now on {{members}} play along whenever {{main}} plays.",lockOnOne:"From now on {{members}} plays along whenever {{main}} plays.",lockOff:"The group plays on, but no longer forms by itself.",lockHint:"Tap the lock and it forms by itself as soon as {{master}} plays."},
+  de:{lockGuests:"Sie bildet sich von selbst, sobald {{master}} spielt. Nur für jetzt hinzugefügte Lautsprecher gehören nicht dazu.",lockKeep:"Gruppe: zur festen Gruppe machen, die sich von selbst bildet",lockFree:"Feste Gruppe: weiterspielen lassen, aber nicht mehr von selbst bilden",lockOn:"Ab jetzt spielen {{members}} immer mit, sobald {{main}} spielt.",lockOnOne:"Ab jetzt spielt {{members}} immer mit, sobald {{main}} spielt.",lockOff:"Die Gruppe spielt weiter, bildet sich aber nicht mehr von selbst.",lockHint:"Tippe auf das Schloss, dann bildet sich die Gruppe von selbst, sobald {{master}} spielt."},
+  nl:{lockGuests:"Hij vormt zich vanzelf zodra {{master}} speelt. Speakers die alleen voor nu zijn toegevoegd, horen er niet bij.",lockKeep:"Groep: maak er een vaste groep van die zich vanzelf vormt",lockFree:"Vaste groep: laat hem doorspelen, maar niet meer vanzelf vormen",lockOn:"Vanaf nu spelen {{members}} altijd mee zodra {{main}} speelt.",lockOnOne:"Vanaf nu speelt {{members}} altijd mee zodra {{main}} speelt.",lockOff:"De groep speelt door, maar vormt zich niet meer vanzelf.",lockHint:"Tik op het slot, dan vormt hij zich vanzelf zodra {{master}} speelt."},
+  fr:{lockGuests:"Il se forme tout seul dès que {{master}} joue. Les enceintes ajoutées pour l’instant n’en font pas partie.",lockKeep:"Groupe : en faire un groupe fixe qui se forme tout seul",lockFree:"Groupe fixe : le laisser jouer, mais ne plus le former tout seul",lockOn:"Désormais, {{members}} jouent aussi dès que {{main}} joue.",lockOnOne:"Désormais, {{members}} joue aussi dès que {{main}} joue.",lockOff:"Le groupe continue de jouer, mais ne se formera plus tout seul.",lockHint:"Touche le cadenas et il se formera tout seul dès que {{master}} joue."},
+  es:{lockGuests:"Se forma solo en cuanto suena {{master}}. Los altavoces añadidos solo por ahora no forman parte de él.",lockKeep:"Grupo: convertirlo en un grupo fijo que se forma solo",lockFree:"Grupo fijo: que siga sonando, pero que ya no se forme solo",lockOn:"A partir de ahora, {{members}} suenan siempre que suena {{main}}.",lockOnOne:"A partir de ahora, {{members}} suena siempre que suena {{main}}.",lockOff:"El grupo sigue sonando, pero ya no se formará solo.",lockHint:"Toca el candado y se formará solo en cuanto suene {{master}}."},
+  cs:{lockGuests:"Vytvoří se sama, jakmile začne hrát {{master}}. Reproduktory přidané jen teď do ní nepatří.",lockKeep:"Skupina: udělat z ní trvalou skupinu, která se vytvoří sama",lockFree:"Trvalá skupina: nechat hrát dál, ale už ji sama nevytvářet",lockOn:"Od teď hrají {{members}} spolu pokaždé, když hraje {{main}}.",lockOnOne:"Od teď hraje {{members}} spolu pokaždé, když hraje {{main}}.",lockOff:"Skupina hraje dál, ale sama se už nevytvoří.",lockHint:"Klepněte na zámek a vytvoří se sama, jakmile začne hrát {{master}}."},
+  pl:{lockGuests:"Tworzy się sama, gdy tylko zagra {{master}}. Głośniki dodane tylko na teraz do niej nie należą.",lockKeep:"Grupa: zmień w stałą grupę, która tworzy się sama",lockFree:"Stała grupa: niech gra dalej, ale już nie tworzy się sama",lockOn:"Od teraz {{members}} grają razem zawsze, gdy gra {{main}}.",lockOnOne:"Od teraz {{members}} gra razem zawsze, gdy gra {{main}}.",lockOff:"Grupa gra dalej, ale nie będzie się już tworzyć sama.",lockHint:"Dotknij kłódki, a utworzy się sama, gdy tylko zagra {{master}}."},
+  tr:{lockGuests:"{{master}} çalar çalmaz kendiliğinden kurulur. Yalnızca şimdilik eklenen hoparlörler ona dahil değildir.",lockKeep:"Grup: kendiliğinden oluşan sabit bir grup yap",lockFree:"Sabit grup: çalmaya devam etsin, ama artık kendiliğinden oluşmasın",lockOn:"Bundan sonra {{main}} her çaldığında {{members}} de birlikte çalar.",lockOnOne:"Bundan sonra {{main}} her çaldığında {{members}} de birlikte çalar.",lockOff:"Grup çalmaya devam ediyor, ama artık kendiliğinden oluşmayacak.",lockHint:"Kilide dokun, {{master}} çalar çalmaz kendiliğinden kurulsun."},
+  ar:{lockGuests:"تتكوّن تلقائيًا بمجرد أن يبدأ {{master}} التشغيل. السمّاعات المضافة مؤقتًا ليست جزءًا منها.",lockKeep:"مجموعة: اجعلها مجموعة ثابتة تتشكّل تلقائيًا",lockFree:"مجموعة ثابتة: دعها تواصل التشغيل دون أن تتشكّل تلقائيًا بعد الآن",lockOn:"من الآن فصاعدًا تشارك {{members}} في التشغيل كلما شغّلت {{main}}.",lockOnOne:"من الآن فصاعدًا تشارك {{members}} في التشغيل كلما شغّلت {{main}}.",lockOff:"تواصل المجموعة التشغيل، لكنها لن تتشكّل تلقائيًا بعد الآن.",lockHint:"المس القفل لتتكوّن تلقائيًا بمجرد أن يبدأ {{master}} التشغيل."},
+  ja:{lockGuests:"{{master}} の再生が始まると自動でグループになります。今だけ追加したスピーカーは含まれません。",lockKeep:"グループ：自動で組まれる固定グループにする",lockFree:"固定グループ：再生は続け、今後は自動で組まないようにする",lockOn:"これからは {{main}} が再生すると、{{members}} も一緒に再生します。",lockOnOne:"これからは {{main}} が再生すると、{{members}} も一緒に再生します。",lockOff:"グループの再生は続きますが、今後は自動では組まれません。",lockHint:"鍵をタップすると、{{master}} の再生が始まったときに自動でグループになります。"},
+  lt:{lockGuests:"Ji susidaro pati, kai tik groja {{master}}. Tik dabar pridėti garsiakalbiai jai nepriklauso.",lockKeep:"Grupė: paversti nuolatine grupe, kuri susidaro pati",lockFree:"Nuolatinė grupė: tegul groja toliau, bet pati nebesusidaro",lockOn:"Nuo šiol {{members}} gros kartu, kai tik gros {{main}}.",lockOnOne:"Nuo šiol {{members}} gros kartu, kai tik gros {{main}}.",lockOff:"Grupė groja toliau, bet pati nebesusidarys.",lockHint:"Paliesk spyną ir ji susidarys pati, kai tik gros {{master}}."},
+  lv:{lockGuests:"Tā izveidojas pati, tiklīdz atskaņo {{master}}. Tikai uz šo brīdi pievienotie skaļruņi tajā neietilpst.",lockKeep:"Grupa: padarīt par pastāvīgu grupu, kas izveidojas pati",lockFree:"Pastāvīga grupa: lai spēlē tālāk, bet vairs neveidojas pati",lockOn:"Turpmāk {{members}} spēlēs līdzi, kad vien spēlēs {{main}}.",lockOnOne:"Turpmāk {{members}} spēlēs līdzi, kad vien spēlēs {{main}}.",lockOff:"Grupa spēlē tālāk, bet pati vairs neveidosies.",lockHint:"Pieskaries slēdzenei, un tā izveidosies pati, tiklīdz atskaņos {{master}}."},
+  uk:{lockGuests:"Вона утворюється сама, щойно заграє {{master}}. Динаміки, додані лише зараз, до неї не належать.",lockKeep:"Група: зробити сталою групою, що утворюється сама",lockFree:"Стала група: нехай грає далі, але більше не утворюється сама",lockOn:"Відтепер {{members}} грають разом щоразу, коли грає {{main}}.",lockOnOne:"Відтепер {{members}} грає разом щоразу, коли грає {{main}}.",lockOff:"Група грає далі, але більше не утворюватиметься сама.",lockHint:"Торкнися замка, і вона утворюватиметься сама, щойно заграє {{master}}."},
+  zh:{lockGuests:"{{master}} 一开始播放就会自动组成。只是临时加入的音箱不属于它。",lockKeep:"分组：设为会自动组建的固定分组",lockFree:"固定分组：继续播放，但不再自动组建",lockOn:"从现在起，只要 {{main}} 播放，{{members}} 就会一起播放。",lockOnOne:"从现在起，只要 {{main}} 播放，{{members}} 就会一起播放。",lockOff:"分组会继续播放，但不再自动组建。",lockHint:"点一下锁，{{master}} 一开始播放就会自动组成分组。"},
+  pt:{lockGuests:"Ele se forma sozinho assim que {{master}} toca. As caixas de som adicionadas só por agora não fazem parte dele.",lockKeep:"Grupo: transformar em um grupo fixo que se forma sozinho",lockFree:"Grupo fixo: deixar tocando, mas não formar mais sozinho",lockOn:"A partir de agora, {{members}} tocam junto sempre que {{main}} tocar.",lockOnOne:"A partir de agora, {{members}} toca junto sempre que {{main}} tocar.",lockOff:"O grupo continua tocando, mas não se forma mais sozinho.",lockHint:"Toque no cadeado e ele se forma sozinho assim que {{master}} tocar."},
+  sv:{lockGuests:"Den bildas av sig själv så snart {{master}} spelar. Högtalare som bara lagts till för stunden ingår inte.",lockKeep:"Grupp: gör den till en fast grupp som bildas av sig själv",lockFree:"Fast grupp: låt den spela vidare, men inte längre bildas av sig själv",lockOn:"Från och med nu spelar {{members}} alltid med när {{main}} spelar.",lockOnOne:"Från och med nu spelar {{members}} alltid med när {{main}} spelar.",lockOff:"Gruppen spelar vidare, men bildas inte längre av sig själv.",lockHint:"Tryck på låset så bildas den av sig själv så snart {{master}} spelar."},
+  da:{lockGuests:"Den dannes af sig selv, så snart {{master}} spiller. Højttalere, der kun er tilføjet for nu, hører ikke med.",lockKeep:"Gruppe: gør den til en fast gruppe, der dannes af sig selv",lockFree:"Fast gruppe: lad den spille videre, men ikke længere dannes af sig selv",lockOn:"Fra nu af spiller {{members}} altid med, når {{main}} spiller.",lockOnOne:"Fra nu af spiller {{members}} altid med, når {{main}} spiller.",lockOff:"Gruppen spiller videre, men dannes ikke længere af sig selv.",lockHint:"Tryk på låsen, så dannes den af sig selv, så snart {{master}} spiller."},
+  nb:{lockGuests:"Den dannes av seg selv så snart {{master}} spiller. Høyttalere som bare er lagt til for nå, hører ikke med.",lockKeep:"Gruppe: gjør den til en fast gruppe som dannes av seg selv",lockFree:"Fast gruppe: la den spille videre, men ikke lenger dannes av seg selv",lockOn:"Fra nå av spiller {{members}} alltid med når {{main}} spiller.",lockOnOne:"Fra nå av spiller {{members}} alltid med når {{main}} spiller.",lockOff:"Gruppen spiller videre, men dannes ikke lenger av seg selv.",lockHint:"Trykk på låsen, så dannes den av seg selv så snart {{master}} spiller."},
+  fi:{lockGuests:"Se muodostuu itsestään heti, kun {{master}} soi. Vain hetkeksi lisätyt kaiuttimet eivät kuulu siihen.",lockKeep:"Ryhmä: tee siitä kiinteä ryhmä, joka muodostuu itsestään",lockFree:"Kiinteä ryhmä: anna soiton jatkua, mutta älä muodosta ryhmää enää itsestään",lockOn:"Tästä lähtien {{members}} soittavat mukana aina, kun {{main}} soi.",lockOnOne:"Tästä lähtien {{members}} soittaa mukana aina, kun {{main}} soi.",lockOff:"Ryhmä soittaa edelleen, mutta ei enää muodostu itsestään.",lockHint:"Napauta lukkoa, niin se muodostuu itsestään heti, kun {{master}} soi."},
+  it:{lockGuests:"Si forma da solo appena {{master}} suona. Gli altoparlanti aggiunti solo per ora non ne fanno parte.",lockKeep:"Gruppo: trasformalo in un gruppo fisso che si forma da solo",lockFree:"Gruppo fisso: lascialo suonare, ma senza più formarsi da solo",lockOn:"D’ora in poi {{members}} suonano insieme ogni volta che suona {{main}}.",lockOnOne:"D’ora in poi {{members}} suona insieme ogni volta che suona {{main}}.",lockOff:"Il gruppo continua a suonare, ma non si formerà più da solo.",lockHint:"Tocca il lucchetto e si formerà da solo appena {{master}} suona."},
+  'zh-Hant':{lockGuests:"{{master}} 一開始播放就會自動組成。只是暫時加入的喇叭不屬於它。",lockKeep:"群組：設為會自動組成的固定群組",lockFree:"固定群組：繼續播放，但不再自動組成",lockOn:"從現在起，只要 {{main}} 播放，{{members}} 就會一起播放。",lockOnOne:"從現在起，只要 {{main}} 播放，{{members}} 就會一起播放。",lockOff:"群組會繼續播放，但不再自動組成。",lockHint:"點一下鎖，{{master}} 一開始播放就會自動組成群組。"},
 };
 // The stereo pair card on the Speakers tab (#2796), one locale per line;
 // pickDict merges it like the others and every locale carries every key.
@@ -8105,12 +8107,14 @@ function zoneHasMember(p) {
 // group of twelve legitimately takes eighteen seconds to form. A phone is more
 // exposed to this than a desktop: it is a touch target with no cursor to show
 // pending work.
-var groupBusy = {};
+var groupBusy = {}, groupOps = 0; // groupOps counts until the page has read the result
 var groupChain = Promise.resolve();
 
 function queueGroupOp(key, fn, btn) {
   if (groupBusy[key]) return groupChain;
   groupBusy[key] = true;
+  groupOps++;
+  lockHold();
   // Mark the button NOW, not when the operation reaches the front of the
   // queue. Adding two speakers one after the other put the second request in
   // the queue and left its button looking untouched, so the second tap gave no
@@ -8127,7 +8131,7 @@ function queueGroupOp(key, fn, btn) {
     // next paint draws every row, and its buttons, again.
     ui2PeersSig = null;
     return loadZone().catch(function(){});
-  }).then(function(){ return loadPeers().catch(function(){}); });
+  }).then(function(){ groupOps--; lockHold(); return loadPeers().catch(function(){}); });
   return groupChain;
 }
 
@@ -9316,7 +9320,15 @@ function lockButton(el, shut) {
   b.setAttribute('aria-pressed', shut ? 'true' : 'false');
   b.setAttribute('aria-label', does);
   b.title = does;
+  lockHold();
   return b;
+}
+// While a speaker is being added or taken out the lock on the page is about the
+// group before that change, so it takes no tap until the page has read again.
+function lockHeld() { return groupOps > 0 || !!savedGroupBusy; }
+function lockHold() {
+  var b = document.querySelector('#lblGroup .glockbtn');
+  if (b) b.disabled = lockHeld();
 }
 function paintLockLine(toggle, shut) {
   var el = document.getElementById('groupKeep');
@@ -9325,7 +9337,11 @@ function paintLockLine(toggle, shut) {
   if (!toggle) return;
   var who = { master: zone.masterName || lastBoxName || '' };
   var line = function(text, on){ return '<span' + (on ? '' : ' class="off" aria-hidden="true"') + '>' + escapeHtml(fmt(text, who)) + '</span>'; };
-  el.innerHTML = line(T.lockHint, !shut) + line(T.permGrpSum, shut);
+  el.innerHTML = line(T.lockHint, !shut) + line(T.permGrpSum, shut && !zone.guests) + line(T.lockGuests, shut && zone.guests);
+}
+// lockShut: a fixed group that plays with guests on top is still the fixed one.
+function lockShut(z) {
+  return !z.stereo && !!(z.permanent || z.permanentWithGuests);
 }
 function lockSay(text, back) {
   var el = document.getElementById('lockNote');
@@ -9333,6 +9349,9 @@ function lockSay(text, back) {
   clearTimeout(lockNoteTimer);
   el.innerHTML = text ? '<span>' + escapeHtml(text) + '</span>' : '';
   el.hidden = !text;
+  // Read out from a place that is always there: a screen reader misses what
+  // appears together with its box.
+  document.getElementById('lockSaid').textContent = text;
   if (!text) return;
   // The room main keeps free for the tab bar, which grows with the text size.
   var room = parseInt(document.querySelector('main').style.paddingBottom, 10);
@@ -9341,6 +9360,8 @@ function lockSay(text, back) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'btn'; b.textContent = T.ssUndo;
     b.addEventListener('click', function(){
+      if (lockHeld()) return;
+      settle(document.getElementById('panelSpeakers')); // the note goes, and a group button is under it
       var lock = document.querySelector('#lblGroup .glockbtn');
       if (lock) lock.focus({ preventScroll: true });
       lockSet(back, true);
@@ -9355,7 +9376,7 @@ function lockSay(text, back) {
 // music plays on. The speaker finishes a group change that runs first, so the
 // answer may take as long as a form.
 async function lockSet(shut, undo) {
-  if (lockWant !== null) return;
+  if (lockWant !== null || lockHeld()) return;
   lockWant = shut;
   lockSay('');
   var head = document.getElementById('lblGroup');
@@ -9363,18 +9384,30 @@ async function lockSet(shut, undo) {
   var body = { permanent: shut };
   if (undo) body.undo = true;
   var r = await apiDetail('/api/box/zone/permanent', 'POST', body, 50000);
-  var ok = !!(r.ok && r.data && r.data.ok === true);
+  var ok = !!(r.ok && r.data && r.data.ok === true), now = ok ? r.data.permanent === true : !shut, who = ok ? r.data.members : null;
+  var said = T.sgFail;
+  if (!ok) {
+    // The speaker may have saved it and only the answer got lost.
+    var z = await api('/api/box/zone/volume');
+    if (!z || typeof z !== 'object') said = T.dzStUnknown; // nobody knows, so no "try again"
+    else if (z.grouped && z.permanentToggle === true) {
+      now = lockShut(z);
+      ok = now === shut;
+      who = (z.members || []).filter(function(m){ return !m.isMaster; });
+    }
+  }
   lockWant = null;
   zoneSeq++; // a read that started before the change would draw the old lock
-  groupHead(head, '', ok ? r.data.permanent === true : !shut, zone.grouped && zone.master && !zone.stereo);
-  if (!ok) lockSay(T.sgFail);
+  groupHead(head, '', now, zone.grouped && zone.master && !zone.stereo);
+  settle(head); // the second half of a double tap would turn it back
+  if (!ok) lockSay(said);
   else if (!undo) {
-    var names = (r.data.members || []).map(function(m){ return m.name || m.ip; }).filter(Boolean);
-    var who = names.join(', ');
-    try { who = new Intl.ListFormat(document.documentElement.lang || undefined, { type: 'conjunction' }).format(names); } catch (e) { /* an older phone: commas */ }
-    lockSay(shut ? fmt(names.length === 1 ? T.lockOnOne : T.lockOn, { main: zone.masterName || lastBoxName || '', members: who }) : T.lockOff, !shut);
+    var names = (who || []).map(function(m){ return m.name || m.ip; }).filter(Boolean), list = names.join(', ');
+    try { list = new Intl.ListFormat(document.documentElement.lang || undefined, { type: 'conjunction' }).format(names); } catch (e) { /* an older phone: commas */ }
+    lockSay(shut ? fmt(names.length === 1 ? T.lockOnOne : T.lockOn, { main: zone.masterName || lastBoxName || '', members: list }) : T.lockOff, !shut);
   }
-  return loadZone().catch(function(){});
+  // The automatic start of the saved groups follows the lock.
+  return Promise.all([loadZone(), loadSavedGroups()].map(function(p){ return p.catch(function(){}); }));
 }
 function mainMark() {
   return '<span class="gmain" role="img" aria-label="' + escapeHtml(T.mainSpk) + '" title="' + escapeHtml(T.mainSpk) + '">' + CROWN_ICON + '</span>';
@@ -9708,8 +9741,8 @@ async function loadZone() {
   var sum = document.getElementById('groupSum');
   if (sum) sum.textContent = zone.stereo ? (zone.pairName || T.pairSum) : fmt(T.grpSum, { n: zone.members.length });
   var lbl = document.getElementById('lblGroup');
-  // A fixed group that plays with guests on top is still the fixed group.
-  var fixed = !zone.stereo && !!(z.permanent || z.permanentWithGuests);
+  var fixed = lockShut(z);
+  zone.guests = fixed && !z.permanent;
   groupHead(lbl, zone.stereo ? T.scPair : fixed ? T.permGrp : T.grp, fixed, zone.master && !zone.stereo && z.permanentToggle === true);
   // What the lock means is said under the members' count (paintLockLine), and
   // it NAMES the main speaker: "play here" on a follower's page read as if a
@@ -15858,12 +15891,13 @@ async function savedGroupDelete(g) {
   savedGroupBusy = g.name;
   savedGroupsSay('');
   renderSavedGroups();
-  var ok = true;
-  if (g.permanent) {
+  // Asked now: the lock on the playing group may have changed it since.
+  var d = await api('/api/groupkeys'), ok = !!d && Array.isArray(d.templates);
+  if (ok && d.templates.some(function(t){ return t.name === g.name && t.permanent; })) {
     var off = await api('/api/groupkeys/autostart', 'POST', { name: g.name, on: false });
     ok = !!off && off.ok === true;
   }
-  var d = ok ? await api('/api/groupkeys') : null;
+  d = ok ? await api('/api/groupkeys') : null;
   if (d && Array.isArray(d.templates)) {
     var keys = {};
     Object.keys(d.bindings || {}).forEach(function(k){ if (d.bindings[k] !== g.name) keys[k] = d.bindings[k]; });

@@ -28,6 +28,7 @@ const src = [
   lift('function suGroupChanged('),
   lift('function groupNoteDue('),
   lift('function zonePollDue('),
+  lift('function lockShut('),
   lift('async function loadZone('),
 ].join('\n');
 

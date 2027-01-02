@@ -18,7 +18,7 @@ async function speaker(page, state = {}, lang = 'en') {
     name, ip: i ? PHONE.PEERS[i - 1].ip : '127.0.0.1', deviceID: i ? PHONE.PEERS[i - 1].deviceID : 'DEV-0', isSelf: i === (state.follower ? 1 : 0), isMaster: i === 0, volume: 24 + i * 4, muted: false,
   }));
   const s = { toggle: true, lock: {}, answer: null, posts: [], hold: null, ...state };
-  await page.route('**/api/box/zone/volume', (route) => route.fulfill({ json: {
+  await page.route('**/api/box/zone/volume', (route) => s.silent ? route.abort() : route.fulfill({ json: {
     grouped: true, stereo: !!s.stereo, average: 28, loudest: 32, members: s.stereo ? members.slice(0, 2) : members,
     ...(s.toggle ? { permanentToggle: true } : {}), ...s.lock,
   } }));
@@ -28,6 +28,7 @@ async function speaker(page, state = {}, lang = 'en') {
     if (s.hold) await s.hold;
     if (s.answer) return route.fulfill(s.answer);
     s.lock = body.permanent ? { permanent: true } : {};
+    if (s.lost) return route.abort();
     return route.fulfill({ json: { ok: true, permanent: body.permanent, members: members.slice(1).map(({ name, ip, deviceID }) => ({ name, ip, deviceID })) } });
   });
   await page.evaluate(() => window.loadZone());
@@ -81,6 +82,115 @@ test('Undo asks for what was saved before, and is gone afterwards', async ({ pho
   await expect(lock(page)).toBeFocused();
   await expect(page.locator('#lockNote')).toBeHidden();
   expect(s.posts).toEqual([{ permanent: false }, { permanent: true, undo: true }]);
+});
+
+// A finger taps twice on one spot.
+async function doubleTap(page, locator) {
+  const b = await locator.boundingBox();
+  for (let i = 0; i < 2; i++) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+}
+
+test('a double tap on Undo does not reach the button under the note', async ({ phone }) => {
+  const { page } = phone;
+  const sent = [];
+  await page.route('**/api/box/zone', (route) => { sent.push(route.request().method()); return route.fulfill({ json: { ok: true } }); });
+  const s = await speaker(page);
+  await lock(page).tap();
+  const undo = page.locator('#lockNote button');
+  await expect(undo).toBeVisible();
+  await page.evaluate(() => {
+    document.body.style.paddingBottom = '900px';
+    const y = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.top + r.height / 2; };
+    window.scrollBy(0, y('#btnUngroup') - y('#lockNote button'));
+  });
+  await doubleTap(page, undo);
+  await expect(lock(page)).toHaveText('Group');
+  expect(s.posts).toHaveLength(2);
+  expect(sent).toEqual([]);
+});
+
+test('a double tap on the lock turns it once', async ({ phone }) => {
+  const { page } = phone;
+  const s = await speaker(page);
+  const b = await lock(page).boundingBox();
+  const tap = () => page.touchscreen.tap(b.x + 20, b.y + b.height / 2);
+  await tap();
+  await expect(page.locator('#lockNote')).toBeVisible();
+  await tap();
+  await expect(lock(page)).toHaveAttribute('aria-pressed', 'true');
+  expect(s.posts).toHaveLength(1);
+});
+
+test('a lost answer: the page looks what the speaker saved', async ({ phone }) => {
+  const { page } = phone;
+  const s = await speaker(page, { lost: true });
+  await lock(page).tap();
+  await expect(page.locator('#lockNote')).toContainText('From now on Kitchen and Bathroom play along whenever Living Room plays.');
+  await expect(lock(page)).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#lockNote button').tap();
+  await expect(lock(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#lockNote')).toBeHidden();
+  s.silent = true;
+  await lock(page).tap();
+  await expect(page.locator('#lockNote')).toHaveText('The speaker did not answer.');
+});
+
+test('no tap on the lock while a speaker leaves the group', async ({ phone }) => {
+  const { page } = phone;
+  const s = await speaker(page, { lock: { permanent: true } });
+  let go;
+  const left = new Promise((r) => { go = r; });
+  await page.route('**/api/box/zone', async (route) => { await left; s.lock = {}; return route.fulfill({ json: { ok: true } }); });
+  await page.locator('#members .leavebtn').first().tap();
+  await expect(lock(page)).toBeDisabled();
+  await page.evaluate(() => window.loadZone()); // a poll does not free it
+  await expect(lock(page)).toBeDisabled();
+  await page.evaluate(() => window.lockSet(false));
+  expect(s.posts).toEqual([]);
+  go();
+  await expect(lock(page)).toBeEnabled();
+  await expect(lock(page)).toHaveText('Group');
+});
+
+test('the saved groups show the automatic start the lock changed', async ({ phone }) => {
+  const { page, handler } = phone;
+  const group = (permanent) => ({ templates: [{ name: 'Evening', master: { name: 'Living Room' }, members: [{ name: 'Kitchen' }], permanent }], live: [] });
+  handler.options.savedGroups = group(true);
+  await speaker(page, { lock: { permanent: true } });
+  await page.evaluate(() => window.loadSavedGroups());
+  const auto = page.locator('#savedGroupsCard [data-sg-auto]');
+  await expect(auto).toBeChecked();
+  handler.options.savedGroups = group(false); // what the speaker does with it
+  await lock(page).tap();
+  await expect(auto).not.toBeChecked();
+
+  // Switched on again elsewhere: deleting takes it back first all the same.
+  handler.options.savedGroups = group(true);
+  const off = page.waitForRequest((r) => r.url().endsWith('/api/groupkeys/autostart'));
+  await page.locator('#savedGroupsCard [data-sg-del]').tap();
+  await page.locator('#savedGroupsCard [data-sg-delyes]').tap();
+  expect((await off).postDataJSON()).toEqual({ name: 'Evening', on: false });
+  await expect(page.locator('#savedGroupsCard')).toBeHidden();
+});
+
+test('with guests the line does not promise that everybody plays along', async ({ phone }) => {
+  const { page } = phone;
+  await speaker(page, { lock: { permanentWithGuests: true } });
+  await expect(page.locator('#groupKeep span:not(.off)')).toHaveText('It forms by itself as soon as Living Room plays. Speakers added for now are not part of it.');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/guests.png` });
+});
+
+test('a screen reader hears the note from a place that is always there', async ({ phone }) => {
+  const { page } = phone;
+  await speaker(page);
+  const said = page.locator('#groupCard').locator('#lockSaid[role="status"]');
+  await expect(said).toHaveText('');
+  await expect(page.locator('#lockNote')).not.toHaveAttribute('role');
+  await expect(page.locator('#lockNote')).not.toHaveAttribute('aria-live');
+  await said.evaluate((e) => { e.dataset.same = '1'; });
+  await lock(page).tap();
+  await expect(said).toHaveText('From now on Kitchen and Bathroom play along whenever Living Room plays.');
+  await expect(said).toHaveAttribute('data-same', '1');
 });
 
 for (const [what, answer] of [
