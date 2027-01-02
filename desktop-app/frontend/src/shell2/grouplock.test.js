@@ -3,7 +3,7 @@ import {
   changedText, createGroupLock, failText, LOCK_NOTE_MS, LOCK_REPRESS_MS, lockHTML, lockModel, lockNoteHTML, lockNoteModel, nameList,
 } from './grouplock.js';
 import { sidebarHTML, sidebarModel, sidebarSignature } from './speakers.js';
-import { applyOptimisticZone, fetchZoneLive, holdPermanent, isFixedGroup, resetZoneLivePoll } from '../groups.js';
+import { applyOptimisticZone, fetchZoneLive, fixedGroupRoles, holdPermanent, isFixedGroup, resetZoneLivePoll } from '../groups.js';
 import { LOCK_ICON, LOCK_OPEN_ICON } from '../glyphs.js';
 import { state } from '../state.js';
 import { setLocale, t } from '../i18n/index.js';
@@ -123,7 +123,7 @@ describe('a press', () => {
       hold: (b, fixed) => { held.push(['hold', fixed]); return { done: (v) => held.push(['done', v]), failed: () => held.push(['failed']) }; },
       boxFor: (h) => [M, A].find((b) => b.host === h) || null,
       nameOf: (b) => b.friendlyName,
-      memberNames: (b, ms) => (ms || []).map((m) => m.name),
+      memberNames: (b, ms) => (ms || [{ name: 'Kitchen' }]).map((m) => m.name),
       repaint: () => {}, say: (x) => said.push(x), refresh: () => { refreshed += 1; }, lingers: () => lingers,
     });
   });
@@ -211,6 +211,46 @@ describe('a press', () => {
     expect(lock.note()).toBeNull();
   });
 
+  it('turns "did not answer" into the success once the speaker shows that it did it', async () => {
+    const shut = (fixed, busy = false) => ({ host: M.host, port: M.port, fixed, busy });
+    const p = lock.press(M.host, true);
+    answer.no(new Error('timeout'));
+    await p;
+    expect(lock.confirm(shut(false))).toBe(false);
+    expect(lock.confirm(null)).toBe(false);
+    expect(lock.confirm(shut(true, true))).toBe(false);
+    expect(lock.confirm({ ...shut(true), host: A.host })).toBe(false);
+    expect(lock.note()).toMatchObject({ tone: 'error' });
+    expect(lock.confirm(shut(true))).toBe(true);
+    expect(lock.note()).toMatchObject({ host: M.host, port: M.port, tone: 'ok', fixed: true, text: changedText(true, 'Living Room', ['Kitchen']) });
+    expect(said).toEqual([lock.note().text]);
+    expect(lock.confirm(shut(true))).toBe(false);
+    // An Undo that did work is said, without another Undo.
+    const q = lock.press(M.host, false, { undo: true });
+    answer.no(new Error('timeout'));
+    await q;
+    expect(lock.confirm(shut(false))).toBe(true);
+    expect(lock.note()).toBeNull();
+    expect(said).toHaveLength(2);
+    // A refusal is an answer: it stays what it is.
+    at += 10_000;
+    const r = lock.press(M.host, true);
+    answer.ok({ ok: false, code: 'save-failed' });
+    await r;
+    expect(lock.confirm(shut(true))).toBe(false);
+  });
+
+  it('knows the second click of a double one on Undo', async () => {
+    const p = lock.press(M.host, true);
+    answer.ok({ ok: true, permanent: true });
+    await p;
+    expect(lock.undoClick()).toBe(false);
+    lock.press(M.host, false, { undo: true });
+    expect(lock.undoClick()).toBe(true);
+    at += LOCK_REPRESS_MS;
+    expect(lock.undoClick()).toBe(false);
+  });
+
   it('does nothing for a speaker that left the list', async () => {
     await lock.press('192.0.2.99', true);
     expect(sent).toEqual([]);
@@ -248,6 +288,12 @@ describe('the zone rounds during a press', () => {
     expect(fixed()).toBe(false);
   });
 
+  it('a round right after the answer counts within the same millisecond', async () => {
+    holdPermanent(M, true).done(true);
+    await round();
+    expect(fixed()).toBe(false);
+  });
+
   it('a speaker that misses the round after the answer keeps what it answered', async () => {
     holdPermanent(M, true).done(true);
     vi.advanceTimersByTime(50);
@@ -266,10 +312,48 @@ describe('the zone rounds during a press', () => {
   it('a speaker added with "+" leaves the lock in place', () => {
     const next = [A, B].map((b) => ({ deviceID: b.deviceID, ip: b.host }));
     const own = (z) => applyOptimisticZone({ [M.deviceID]: z }, M, next)[M.deviceID];
-    expect(own(zone({ permanent: true }))).toMatchObject({ permanentToggle: true, permanent: true });
+    expect(own(zone({ permanent: true }))).toMatchObject({ permanentToggle: true, permanentWithGuests: true });
+    expect(own(zone({ permanent: true })).permanent).toBeUndefined();
     expect(isFixedGroup(own(zone({ permanentWithGuests: true })))).toBe(true);
     expect(isFixedGroup(own(zone()))).toBe(false);
     // A stored fixed group at rest is not the group now put together.
     expect(isFixedGroup(own({ permanent: true, permanentToggle: true, remembered: [{ ip: A.host }] }))).toBe(false);
+  });
+
+  describe('a speaker taken out with "-"', () => {
+    const f = (b) => ({ deviceID: b.deviceID, ip: b.host });
+    const all = [M, A, B].map(f);
+    const edit = (z, ...next) => applyOptimisticZone({ [M.deviceID]: z }, M, next.map(f))[M.deviceID];
+
+    it('opens the lock of a fixed group at once, and "+" closes it again', () => {
+      const out = edit(zone({ permanent: true, members: all }), A);
+      expect(isFixedGroup(out)).toBe(false);
+      expect(out.permanentToggle).toBe(true);
+      expect(isFixedGroup(edit(out, A, B))).toBe(true);
+      // One that is saved but did not join is not there either.
+      expect(isFixedGroup(edit(zone({ permanent: true, notJoined: [f(B)] }), A))).toBe(false);
+    });
+
+    it('with guests on top, only a saved one opens it', () => {
+      const z = zone({ permanentWithGuests: true, members: all, setAside: { master: M.deviceID, members: [f(A)] } });
+      expect(isFixedGroup(edit(z, A))).toBe(true);
+      expect(isFixedGroup(edit(z, B))).toBe(false);
+      // Who is saved is not known: no closed lock on a guess.
+      expect(isFixedGroup(edit(zone({ permanentWithGuests: true, members: all }), A))).toBe(false);
+    });
+
+    it('a group just let go does not close again on "+"', () => {
+      state.zoneLive[M.deviceID] = zone({ permanentWithGuests: true, setAside: { members: [f(A)] } });
+      holdPermanent(M, false);
+      expect(isFixedGroup(edit(state.zoneLive[M.deviceID], A, B))).toBe(false);
+    });
+  });
+
+  it('with guests on top only the main speaker has a role, with the saved names', () => {
+    const roles = (extra) => fixedGroupRoles({ [M.deviceID]: zone({ permanentWithGuests: true, members: [M, A, B].map((b) => ({ deviceID: b.deviceID, ip: b.host })), ...extra }) }, [M, A, B]);
+    expect([...roles({ setAside: { members: [{ ip: A.host }] } })]).toEqual([[M.host, { role: 'main', members: ['Kitchen'] }]]);
+    expect([...roles({})]).toEqual([[M.host, { role: 'main', members: [] }]]);
+    const row = model({ permanentWithGuests: true }).pinned[0];
+    expect(row.groupMain).toBe(t('ui2.speakers.groups.pillFixed'));
   });
 });

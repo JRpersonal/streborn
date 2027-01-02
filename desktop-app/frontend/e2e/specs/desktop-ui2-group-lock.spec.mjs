@@ -115,6 +115,94 @@ test.describe('a group for now', () => {
   });
 });
 
+// The note leaves with Undo and the rows below move up under the pointer.
+for (const at of [0.1, 0.5, 0.9]) {
+  test.describe(`Undo at ${at}`, () => {
+    test.use({ ui2: true, fakeClock: true, scenario: scenarioOf({}) });
+    test('9. a double click on Undo presses nothing else', async ({ app, mock }) => {
+      const { page } = app;
+      await settle(page, 10_000);
+      await lock(page).click();
+      await runFor(page, 1_000);
+      const r = await undo(page).boundingBox();
+      await mock.resetCalls();
+      await undo(page).dblclick({ position: { x: r.width * at, y: r.height / 2 } });
+      await expect(note(page)).toHaveCount(0);
+      await isOpen(page);
+      await runFor(page, 3_000);
+      expect(await sent(mock)).toEqual([[LR.host, LR.port, false, true]]);
+      await expect(pinned(page).locator('.ui2-spk-row')).toHaveCount(3);
+      // The speaker you control is still the same one.
+      await expect(page.locator('#ui2SpkLists .ui2-spk-pick[aria-current="true"]')).toHaveAttribute('data-host', LR.host);
+      await untouched(mock);
+      // The list takes presses again.
+      await lock(page).click();
+      await isShut(page);
+    });
+  });
+}
+
+test.describe('a low window', () => {
+  test.use({ ui2: true, fakeClock: true, scenario: scenarioOf({}) });
+  test('10. the note comes into view once, with its Undo', async ({ app }) => {
+    const { page } = app;
+    await page.setViewportSize({ width: 1000, height: 536 });
+    await settle(page, 10_000);
+    await lock(page).click();
+    await expect(undo(page)).toBeAttached();
+    const seen = () => undo(page).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.top + 1, r.bottom - 1].every((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+    });
+    expect(await seen()).toBe(true);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/low-window-note.png` });
+    // Scrolled away by the user, it stays away.
+    await note(page).evaluate((el) => { for (let p = el.parentElement; p; p = p.parentElement) p.scrollTop = 0; });
+    expect(await seen()).toBe(false);
+    await runFor(page, 6_000);
+    await expect(undo(page)).toBeAttached();
+    expect(await seen()).toBe(false);
+  });
+});
+
+test.describe('the answer got lost', () => {
+  test.use({ ui2: true, fakeClock: true, scenario: scenarioOf({}, { bindings: { SetGroupPermanent: { error: 'timed out', delayMs: 2_000 } } }) });
+  test('11. a speaker that did save it gets the success note', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 10_000);
+    await lock(page).click();
+    await page.evaluate((h) => { window.__strMock.state.zones[h].permanent = true; }, LR.host);
+    await runFor(page, 3_000);
+    await isShut(page);
+    await expect(note(page)).toContainText(en('ui2.side.lock.nowFixed', { members: `${BR.friendlyName} and ${DR.friendlyName}`, main: LR.friendlyName }));
+    await expect(note(page)).not.toHaveAttribute('role', 'alert');
+    await expect(undo(page)).toBeVisible();
+  });
+});
+
+test.describe('a name being typed on the Groups page', () => {
+  const base = scenarioOf({}, { bindings: { SetGroupPermanent: { value: { ok: true, permanent: true }, delayMs: 2_000 } } });
+  test.use({ ui2: true, fakeClock: true, scenario: { ...base, boxes: [...base.boxes, 'terraceRight'] } });
+  test('12. is left alone when the speaker answers', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 10_000);
+    await page.locator('#ui2Tabs .ui2-nav-item[data-view="speakers"]').click();
+    await page.locator('#ui2SpkSubnav .spa-sub[data-route="groups"]').click();
+    const name = page.locator('#stereoName');
+    await expect(name).toBeAttached();
+    await lock(page).click();
+    await name.evaluate((el) => { for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; });
+    await name.fill('Patio');
+    await name.evaluate((el) => { el.setSelectionRange(3, 3); window.__field = el; });
+    await runFor(page, 3_000);
+    await expect(lock(page)).not.toHaveAttribute('aria-busy', 'true');
+    expect(await page.evaluate(() => {
+      const el = document.activeElement;
+      return [el === window.__field, el.id, el.selectionStart, el.value];
+    })).toEqual([true, 'stereoName', 3, 'Patio']);
+  });
+});
+
 test.describe('a slow speaker', () => {
   test.use({ ui2: true, fakeClock: true, scenario: scenarioOf({}, { bindings: { SetGroupPermanent: { value: { ok: true, permanent: true }, delayMs: 8_000 } } }) });
 

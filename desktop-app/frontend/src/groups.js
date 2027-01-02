@@ -209,9 +209,11 @@ export function mergeZoneLive(prev, boxes, results, now = Date.now()) {
 // nextMembers means the zone was dissolved.
 //
 // What the main speaker said about the group beside its members stays on its
-// entry: that it can change a fixed group (permanentToggle), and that the group
-// it already leads is one (a speaker added to it plays along as a guest).
-// Without them the sidebar's lock left and came back on every "+".
+// entry: that it can change a fixed group (permanentToggle), and which speakers
+// its fixed group holds. Whether the group is still that one follows from them
+// the way the speaker itself decides it (fixedAfterEdit). Without the first the
+// sidebar's lock left and came back on every "+"; with the second carried over
+// blindly it stayed closed after a "-", and a tap then dropped the fixed group.
 export function applyOptimisticZone(zoneLive, masterBox, nextMembers) {
   const zl = { ...(zoneLive || {}) };
   const masterUp = ((masterBox && masterBox.deviceID) || '').toUpperCase();
@@ -231,9 +233,30 @@ export function applyOptimisticZone(zoneLive, masterBox, nextMembers) {
   zl[masterBox.deviceID] = {
     ...entry,
     ...(was.permanentToggle ? { permanentToggle: true } : {}),
-    ...(isFixedGroup(was) && (was.members || []).length ? { permanent: true } : {}),
+    ...fixedAfterEdit(was, masterBox, members),
   };
   return zl;
+}
+
+// fixedAfterEdit is what the main speaker will say about its fixed group once
+// the group holds these followers: still fixed while every saved follower is
+// among them (with guests when there are more), else a group for now with the
+// fixed one set aside. The saved followers are the live ones of a fixed group
+// plus those that did not join, or the ones the speaker names as set aside.
+function fixedAfterEdit(was, masterBox, next) {
+  const same = (a, b) => (!!a.deviceID && !!b.deviceID && up(a.deviceID) === up(b.deviceID)) || (!!a.ip && a.ip === b.ip);
+  const lead = { deviceID: masterBox.deviceID, ip: masterBox.host };
+  const live = (was.members || []).filter((m) => m && !same(m, lead));
+  const own = !!was.permanent && live.length > 0;
+  const saved = own ? [...live, ...(was.notJoined || [])] : ((was.setAside && was.setAside.members) || []);
+  if (!saved.length) {
+    // Guests, but not which of them: only more speakers leave it as it is.
+    return was.permanentWithGuests && live.every((m) => next.some((n) => same(m, n))) ? { permanentWithGuests: true } : {};
+  }
+  const setAside = own ? { master: masterBox.deviceID, members: saved } : was.setAside;
+  if (!saved.every((m) => next.some((n) => same(m, n)))) return { setAside };
+  if (own && next.every((n) => saved.some((m) => same(m, n)))) return { permanent: true };
+  return { permanentWithGuests: true, setAside };
 }
 
 // isFixedGroup reports whether a speaker's zone answer is about a fixed group:
@@ -250,13 +273,17 @@ export function isFixedGroup(zone) {
 // round that is already under way then still brings the old state: until a
 // round that STARTED after the speaker's answer has read the main speaker, the
 // pressed state is laid over what the rounds say, so the lock never flickers.
-const _heldPermanent = new Map(); // main speaker's deviceID -> { permanent, settledAt }
+// Before and after are counted in rounds: the clock has one value for an answer
+// and a round within the same millisecond, and can be set back.
+const _heldPermanent = new Map(); // main speaker's deviceID -> { permanent, settledAt, settledRound }
+let _roundSeq = 0; // the number of the round started last
 
 function withZoneFlags(zoneLive, id, flags) {
   const e = (zoneLive || {})[id];
   return e ? { ...zoneLive, [id]: { ...e, ...flags } } : zoneLive;
 }
-const fixedFlags = (permanent) => ({ permanent, permanentWithGuests: false });
+// A toggle replaces or drops the saved group, so none is set aside any more.
+const fixedFlags = (permanent) => ({ permanent, permanentWithGuests: false, setAside: null });
 
 // holdPermanent shows the group led by box as fixed or not from now on.
 //   done(permanent)  the speaker did it: held until a later round says so too
@@ -265,8 +292,8 @@ const fixedFlags = (permanent) => ({ permanent, permanentWithGuests: false });
 export function holdPermanent(box, permanent) {
   const id = box.deviceID;
   const e = (state.zoneLive || {})[id] || {};
-  const was = { permanent: !!e.permanent, permanentWithGuests: !!e.permanentWithGuests };
-  const hold = { permanent, settledAt: 0 };
+  const was = { permanent: !!e.permanent, permanentWithGuests: !!e.permanentWithGuests, setAside: e.setAside || null };
+  const hold = { permanent, settledAt: 0, settledRound: 0 };
   const put = (flags) => { state.zoneLive = withZoneFlags(state.zoneLive, id, flags); notifyZoneLive(); };
   _heldPermanent.set(id, hold);
   put(fixedFlags(permanent));
@@ -275,6 +302,7 @@ export function holdPermanent(box, permanent) {
       if (_heldPermanent.get(id) !== hold) return;
       hold.permanent = v;
       hold.settledAt = Date.now();
+      hold.settledRound = _roundSeq;
       put(fixedFlags(v));
     },
     failed() {
@@ -286,12 +314,12 @@ export function holdPermanent(box, permanent) {
 }
 
 // keepHeldPermanent lays the held states over a round's result and lets go of
-// the ones this round has confirmed or overruled. answered: the deviceIDs that
-// answered it.
-function keepHeldPermanent(map, startedAt, answered) {
+// the ones this round has confirmed or overruled. round: its number; answered:
+// the deviceIDs that answered it.
+function keepHeldPermanent(map, round, answered) {
   let out = map;
   for (const [id, h] of [..._heldPermanent]) {
-    if (h.settledAt && ((answered.has(id) && startedAt > h.settledAt) || Date.now() - h.settledAt > ZONE_CARRY_MS)) {
+    if (h.settledAt && ((answered.has(id) && round > h.settledRound) || Date.now() - h.settledAt > ZONE_CARRY_MS)) {
       _heldPermanent.delete(id);
       continue;
     }
@@ -405,11 +433,12 @@ export async function fetchZoneLive(boxes, { maxAgeMs = 0, minBoxes = 1 } = {}, 
   if (maxAgeMs > 0 && Date.now() - _fetchedAt < maxAgeMs) return false;
   _fetchedAt = Date.now();
   const startedAt = _fetchedAt;
+  const round = ++_roundSeq;
   _inFlight = (async () => {
     try {
       const results = await Promise.allSettled(strBoxes.map(b => fetchZone(b.host, b.port)));
       const answered = strBoxes.filter((b, i) => results[i] && results[i].status === 'fulfilled' && results[i].value);
-      state.zoneLive = keepHeldPermanent(mergeZoneLive(state.zoneLive, strBoxes, results), startedAt, new Set(answered.map(b => b.deviceID)));
+      state.zoneLive = keepHeldPermanent(mergeZoneLive(state.zoneLive, strBoxes, results), round, new Set(answered.map(b => b.deviceID)));
       _lastRound = { startedAt, answered: new Set(answered.map(b => b.host)) };
       notifyZoneLive();
     } catch { /* keep previous entries */ }
@@ -920,7 +949,10 @@ export function storedPermanentGroupsOf(zoneLive, boxes) {
 // speaker, { role: 'member', main: name } on each member. Live and stored
 // groups alike: the main speaker's zone answer carries `permanent`, with its
 // live members while the group plays and the remembered ones while it does
-// not (storedPermanentGroupsOf above reads the same answer). Shared by Speakers >
+// not (storedPermanentGroupsOf above reads the same answer). With guests on top
+// (permanentWithGuests) only the main speaker has a place, with the names of the
+// saved members the speaker lists as set aside: a live member may be a guest,
+// which does not play along the next time. Shared by Speakers >
 // All speakers (shell2/speakers/list.js) and the sidebar's star on a main
 // speaker (shell2/speakers.js, #2357).
 export function fixedGroupRoles(zoneLive, boxes, label = (b) => b.friendlyName || b.name || b.host) {
@@ -931,7 +963,8 @@ export function fixedGroupRoles(zoneLive, boxes, label = (b) => b.friendlyName |
   for (const b of list) {
     if (b.kind === 'stock' || boxIsPi(b) || !b.deviceID || !b.host) continue;
     const e = zoneLive && zoneLive[b.deviceID];
-    if (!e || !e.permanent) continue;
+    if (!isFixedGroup(e)) continue;
+    const guests = !e.permanent;
     // While the group plays, a follower's answer carries the leader's full
     // member list too, and `permanent` from its own store: a follower that
     // kept a copy of the group's document (#342) would read as a second main
@@ -940,12 +973,13 @@ export function fixedGroupRoles(zoneLive, boxes, label = (b) => b.friendlyName |
       const lead = masterBoxForKey(e.master, zoneLive, list);
       if (lead && lead.host !== b.host) continue;
     }
-    const raw = (e.members || []).length ? e.members : (e.remembered || []);
+    const raw = guests ? ((e.setAside && e.setAside.members) || []) : (e.members || []).length ? e.members : (e.remembered || []);
     const members = raw.map((m) => ({ box: boxOf(m), name: m.name || '', ip: m.ip || '' }))
       .filter((m) => !(m.box ? m.box.host === b.host : m.ip === b.host));
-    if (!members.length) continue;
+    if (!members.length && !guests) continue;
     const mainName = label(b) || b.host;
     out.set(b.host, { role: 'main', members: members.map((m) => (m.box && label(m.box)) || m.name || m.ip) });
+    if (guests) continue;
     for (const m of members) {
       const h = (m.box && m.box.host) || m.ip;
       if (h && !out.has(h)) out.set(h, { role: 'member', main: mainName });

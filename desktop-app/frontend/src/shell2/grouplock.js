@@ -20,7 +20,8 @@ import { escapeAttr, escapeHtml } from '../utils.js';
 // How long a note stays; longer while the pointer or the keyboard is on it.
 export const LOCK_NOTE_MS = 12000;
 // A second press this soon after the first is the other half of a double
-// click: it would open the lock the first one just closed.
+// click: it would open the lock the first one just closed. After Undo, whose
+// note leaves with the press, it lands on whatever row moved up under it.
 export const LOCK_REPRESS_MS = 600;
 
 // lockModel is the lock of the pinned group, or null for the plain mark.
@@ -102,12 +103,16 @@ export function failText(code, name) {
 //   nameOf(box)               its name
 //   memberNames(box, members) the names of the saved followers of an answer
 //   repaint(), say(text), refresh(), lingers()
+// It returns press, busy, note(), and for the list around it:
+//   undoClick()    true while a click is the second half of a double one on Undo
+//   confirm(lock)  after every read of the speaker: a press without an answer
+//                  that did work says so; true when the note changed
 export function createGroupLock(io) {
   const busy = new Set();
   const now = io.now || (() => Date.now());
   const later = io.later || setTimeout;
   let note = null;
-  let last = { host: '', at: 0 };
+  let last = { host: '', at: 0, undo: false };
 
   function show(next) {
     note = next;
@@ -124,9 +129,10 @@ export function createGroupLock(io) {
     const box = io.boxFor(host);
     if (!box || busy.has(host)) return;
     if (!undo && last.host === host && now() - last.at < LOCK_REPRESS_MS) return;
-    last = { host, at: now() };
+    last = { host, at: now(), undo };
     busy.add(host);
     note = null;
+    const before = io.memberNames(box, null);
     const held = io.hold(box, fixed);
     io.repaint();
     let res = null;
@@ -146,11 +152,24 @@ export function createGroupLock(io) {
       io.say(text);
     } else {
       held.failed();
-      show({ host, port: box.port, tone: 'error', text: failText(code, io.nameOf(box)) });
+      // Without an answer the speaker may have done it all the same.
+      const open = code ? null : { fixed, undo, text: changedText(fixed, io.nameOf(box), before) };
+      show({ host, port: box.port, tone: 'error', text: failText(code, io.nameOf(box)), open });
     }
     io.repaint();
     io.refresh();
   }
 
-  return { press, busy, note: () => note };
+  function confirm(lock) {
+    const open = note && note.open;
+    if (!open || !lock || lock.host !== note.host || lock.busy || lock.fixed !== open.fixed) return false;
+    if (open.undo) note = null;
+    else show({ host: note.host, port: note.port, tone: 'ok', fixed: open.fixed, text: open.text });
+    io.say(open.text);
+    return true;
+  }
+
+  const undoClick = () => last.undo && now() - last.at < LOCK_REPRESS_MS;
+
+  return { press, busy, note: () => note, confirm, undoClick };
 }

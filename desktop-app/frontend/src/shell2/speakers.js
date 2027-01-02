@@ -440,9 +440,11 @@ export function rowNameTitle(row) {
 
 // groupMainWords names what the crown on a fixed group's main speaker means,
 // with the members it plays to: its tooltip and part of the row's accessible
-// name (the same words as Speakers > All speakers).
+// name (the same words as Speakers > All speakers). Without names (guests on top,
+// and the speaker did not say who is saved) only that it is a fixed group.
 export function groupMainWords(members) {
-  return t('ui2.speakers.list.groupMain', { names: (members || []).filter(Boolean).join(', ') });
+  const names = (members || []).filter(Boolean).join(', ');
+  return names ? t('ui2.speakers.list.groupMain', { names }) : t('ui2.speakers.groups.pillFixed');
 }
 
 // rowState is everything a row shows as words: the pill, every chip, and the

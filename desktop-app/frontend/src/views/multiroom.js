@@ -1019,12 +1019,17 @@ export function renderMultiroom(fetchLive) {
 async function refreshZoneLive() {
   const ran = await fetchZoneLive(state.boxes, { maxAgeMs: 0, minBoxes: 1 });
   if (!ran) return;
-  // Do not repaint while the user is typing the pair name. The repaint rebuilds
-  // the input, which drops focus mid-word and swallows the keystrokes, so the
-  // box beeps and nothing lands in the field (#775). The live poll waits a
-  // cycle; the value is already mirrored into state.stereoName by its oninput,
-  // so nothing is lost, and the next poll after they click away still picks up
-  // any change made elsewhere.
+  repaintMultiroomIdle();
+}
+
+// repaintMultiroomIdle repaints this view for news the user did not ask for
+// here: the live poll, or the sidebar's lock. Not while a name is being typed:
+// the repaint rebuilds the input, which drops focus mid-word and swallows the
+// keystrokes, so the box beeps and nothing lands in the field (#775). It waits
+// for the next poll; the value is already mirrored into state.stereoName by its
+// oninput, so nothing is lost, and the poll after they click away still picks
+// up any change made elsewhere.
+export function repaintMultiroomIdle() {
   const active = document.activeElement;
   if (active && (active.id === 'stereoName' || active.id === 'gkName')) return;
   renderMultiroom(false);

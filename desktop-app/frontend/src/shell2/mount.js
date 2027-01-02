@@ -100,6 +100,9 @@ const lastTransportPress = new Map();
 const ROW_BUTTONS = '.ui2-spk-pick, .ui2-spk-tp, .ui2-spk-upd, .ui2-spk-act';
 // The sidebar's last model: the rows' names for the lock's note.
 let lastSidebar = null;
+// The lock's note that was last brought into view: once per note, so the list
+// stays where the user scrolls it afterwards.
+let shownLockNote = null;
 // The lock of the group that plays (grouplock.js).
 const groupLock = createGroupLock({
   send: (host, port, fixed, undo) => SetGroupPermanent(host, port, fixed, undo),
@@ -975,6 +978,11 @@ function wireSpeakerList(root) {
     focusRow(host);
   };
   root.addEventListener('click', (e) => {
+    if (!groupLock.undoClick()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+  root.addEventListener('click', (e) => {
     const join = e.target.closest('.ui2-spk-join-btn');
     if (join) {
       closeJoin(join.dataset.host, join.dataset.join === 'add');
@@ -1537,6 +1545,11 @@ function paintSpeakers(force) {
     ctx.transportPending = waiting();
     full = sidebarModel(state.boxes, ctx);
   }
+  // A lock press without an answer that did work after all: the note says so.
+  if (groupLock.confirm(full.lock)) {
+    ctx.lockNote = groupLock.note();
+    full = sidebarModel(state.boxes, ctx);
+  }
   // A review whose row no longer asks for one (the speaker stopped, joined,
   // went offline, left the list) closes by itself; "+" then acts at once.
   if (joinReviewHost && ![...full.pinned, ...full.others].some((r) => r.host === joinReviewHost && r.reviewOpen)) {
@@ -1602,6 +1615,12 @@ function paintSpeakers(force) {
       const again = (keepJoin && sel(`.ui2-spk-join-btn[data-join="${keepJoin}"]`))
         || (keepCls && sel(keepCls)) || sel('.ui2-spk-pick');
       if (again) again.focus();
+    }
+    // The note of the lock stands below it, in a low window under the edge.
+    const lockNote = model.lockNote ? lists.querySelector('.ui2-spk-locknote') : null;
+    if (lockNote && shownLockNote !== model.lockNote) {
+      shownLockNote = model.lockNote;
+      lockNote.scrollIntoView({ block: 'nearest' });
     }
   }
   const text = byId('ui2LevelsText');
