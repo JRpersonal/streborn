@@ -25,7 +25,8 @@ import {
   confirmWarn,
   escapeHtml,
   getBoxLabel,
-  holdRefusedBannerKey,
+  holdDismissType,
+  holdRefusedLines,
   showError,
   showToast,
   stormBannerBoxes,
@@ -34,7 +35,7 @@ import { renderBoxSelect } from '../views/boxpicker.js';
 import { weakWifiDropoutBoxes } from '../weakwifi.js';
 import { keepWifiCopies, paintWifiCopyNote } from '../wificopy.js';
 import { deps } from './deps.js';
-import { warnDismissKey, warnDismissed } from './dismiss.js';
+import { dismissWarn, holdDismissed, warnDismissed, warnDismissedAt } from './dismiss.js';
 
 // checkWedgeBanner shows the pull-the-plug hint when any STR speaker reports a
 // state only a power cycle clears (needsPowerCycle): the wedged control
@@ -102,8 +103,9 @@ export function checkBoxIssueBanner() {
   const keyErr = boxes.filter(b => b && b.groupKeyError);
   // A long press the speaker made and STR could not keep. Same shape as the
   // key error: it happened, it was refused, and nothing visible said so, so
-  // the key appeared to snap back to the old station on its own.
-  const holdErr = boxes.filter(b => b && b.holdRefusedSource);
+  // the key appeared to snap back to the old station on its own. It is over
+  // and nothing is left to do, so once read it can be dismissed (#1587).
+  const holdErr = boxes.filter(b => b && b.holdRefusedSource && !holdDismissed(b));
   // A folder key whose saved file addresses the media server no longer has
   // (a USB stick swapped on a router's media server: the server answers,
   // every old path is 404). The agent names the key until it is saved again,
@@ -117,9 +119,7 @@ export function checkBoxIssueBanner() {
   // weak (weakwifi.js). Informational, so dismissible per speaker; the
   // dismissal holds for a day, because on a speaker with poor reception the
   // next dropout is never far away.
-  const weakWifi = weakWifiDropoutBoxes(boxes, (b) => {
-    try { return localStorage.getItem(warnDismissKey(b, 'weakwifi')); } catch { return 0; }
-  });
+  const weakWifi = weakWifiDropoutBoxes(boxes, (b) => warnDismissedAt(b, 'weakwifi'));
   // A fault of the speaker itself its agent is certain of (speakerfaults.js),
   // such as a Portable whose battery no longer answers: the speaker can stay
   // silent while everything on screen looks fine. Not dismissible; the
@@ -162,12 +162,7 @@ export function checkBoxIssueBanner() {
         : `${text}<br><small class="muted">${escapeHtml(line.reasons.join(' | '))}</small>`);
     }
   }
-  if (holdErr.length) {
-    const names = holdErr.map(b => getBoxLabel(b)).join(', ');
-    msgs.push(escapeHtml(t(holdRefusedBannerKey(holdErr[0].holdRefusedSource), {
-      name: names, slot: keyNumText(holdErr[0].holdRefusedSlot, '?'),
-    })));
-  }
+  for (const line of holdRefusedLines(holdErr, getBoxLabel)) msgs.push(escapeHtml(line));
   if (staleKey.length) {
     const names = staleKey.map(b => getBoxLabel(b)).join(', ');
     msgs.push(escapeHtml(t('speaker.staleFolderKeyBanner', {
@@ -225,7 +220,7 @@ export function checkBoxIssueBanner() {
     ${cloudBtn}
     ${stormBtn}
     ${conflictBtn}
-    ${(conflict.length || weakWifi.length) ? `<button class="btn btn-secondary btn-mini" id="boxIssueDismissBtn">${escapeHtml(t('speaker.issueDismiss'))}</button>` : ''}`;
+    ${(conflict.length || weakWifi.length || holdErr.length) ? `<button class="btn btn-secondary btn-mini" id="boxIssueDismissBtn">${escapeHtml(t('speaker.issueDismiss'))}</button>` : ''}`;
   const sb = $('boxIssueStormBtn');
   if (sb) sb.onclick = async () => {
     const box = storm[0];
@@ -301,9 +296,10 @@ export function checkBoxIssueBanner() {
   };
   const d = $('boxIssueDismissBtn');
   if (d) d.onclick = () => {
-    const stamp = String(Date.now());
-    conflict.forEach(b => { try { localStorage.setItem(warnDismissKey(b, 'conflict'), stamp); } catch {} });
-    weakWifi.forEach(b => { try { localStorage.setItem(warnDismissKey(b, 'weakwifi'), stamp); } catch {} });
+    const stamp = Date.now();
+    conflict.forEach(b => dismissWarn(b, 'conflict', stamp));
+    weakWifi.forEach(b => dismissWarn(b, 'weakwifi', stamp));
+    holdErr.forEach(b => dismissWarn(b, holdDismissType(b.holdRefusedSlot, b.holdRefusedSource), stamp));
     el.classList.add('hidden');
   };
   el.classList.remove('hidden');

@@ -306,6 +306,9 @@ const TRANSIENT_BOX_FIELDS = ['storm1036', 'storm1036SinceSec', 'recallRefusal',
   'speakerNameUnsafe', 'weakWifiDropout', 'weakWifiDropoutAgeSec',
   // A fault of the speaker itself (speakerfaults.js): the agent's live reading.
   'speakerFaults',
+  // A refused key press: the speaker reports it for an hour, this cache would
+  // show it again at every start until the first refresh.
+  'holdRefusedSource', 'holdRefusedSlot', 'holdRefusedOnKey', 'groupKeyError', 'groupKeyErrorKind',
   // The Wi-Fi symbol's reading (wifisignal.js): a moment, re-read by the app.
   'wifiSignal', 'wifiLink'];
 

@@ -394,3 +394,38 @@ func TestHeldStoreHandledElsewhereIsNotARefusal(t *testing.T) {
 		t.Fatalf("a store handled on row 2 was recorded as a refused long press: %+v", r)
 	}
 }
+
+type onKeyErr struct{ key *int }
+
+func (e onKeyErr) Error() string  { return "already on a key" }
+func (e onKeyErr) HeldOnKey() int { return *e.key }
+
+// A refusal names the key that already holds the station (#1587), through the
+// keeper's wrapping, for as long as the key holds it. The refusal stays after.
+func TestHeldRefusalNamesTheKeyThatHoldsTheItem(t *testing.T) {
+	noOwnWrites(t)
+	key := 1
+	s := newKeeperServer(t, func(item HeldItem) error {
+		switch item.Slot {
+		case 3:
+			return fmt.Errorf("keeper: %w", onKeyErr{key: &key})
+		case 4:
+			return io.ErrUnexpectedEOF
+		}
+		return nil
+	})
+	want := func(slot, onKey int) {
+		t.Helper()
+		if r, ok := s.LastHeldRefusal(); !ok || r.Slot != slot || r.OnKey != onKey {
+			t.Fatalf("refusal = %+v ok=%v, want slot %d on key %d", r, ok, slot, onKey)
+		}
+	}
+	putHeld(t, s, 3)
+	putHeld(t, s, 1) // the firmware's key sync
+	want(3, 1)
+	key = 0
+	want(3, 0)
+	key = 1
+	putHeld(t, s, 4) // refused for another reason: no key of the one before
+	want(4, 0)
+}

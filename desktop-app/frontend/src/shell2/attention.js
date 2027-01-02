@@ -24,7 +24,7 @@
 // parts. No DOM at import.
 
 import { t } from '../i18n/index.js';
-import { escapeAttr, escapeHtml, holdRefusedBannerKey } from '../utils.js';
+import { escapeAttr, escapeHtml, holdDismissType, holdRefusedText } from '../utils.js';
 import { state } from '../state.js';
 import { labelOf } from '../boxes.js';
 import { groupKeyErrorBanners } from '../groupkeys.js';
@@ -71,7 +71,10 @@ export function speakerIssuesFrom(parts = {}, label = labelOf) {
     if (line) add(b, { kind: 'keyErr', key: line.key, reason: line.reason || '' });
   }
   for (const b of parts.holdErr || []) {
-    add(b, { kind: 'holdErr', key: holdRefusedBannerKey(b.holdRefusedSource), slot: b.holdRefusedSlot || '?' });
+    add(b, {
+      kind: 'holdErr', source: b.holdRefusedSource, slot: b.holdRefusedSlot || '?', onKey: b.holdRefusedOnKey || '',
+      dismiss: holdDismissType(b.holdRefusedSlot, b.holdRefusedSource),
+    });
   }
   for (const b of parts.staleKey || []) add(b, { kind: 'staleKey', slot: b.staleFolderKeySlot || '' });
   for (const b of parts.weakWifi || []) add(b, { kind: 'weakWifi' });
@@ -111,7 +114,7 @@ export function itemText(item) {
       text: t(item.key, { name, reason: item.reason }),
       detail: item.key === 'speaker.groupKeyErrorBanner' ? '' : item.reason,
     };
-    case 'holdErr': return { text: t(item.key, { name, slot: keyNumText(item.slot, '?') }) };
+    case 'holdErr': return { text: holdRefusedText(item) };
     case 'staleKey': return { text: t('speaker.staleFolderKeyBanner', { name, slot: keyNumText(item.slot) }) };
     case 'weakWifi': return { text: t('speaker.weakWifiDropoutBanner', { name }) };
     case 'badName': return { title: t('speaker.badNameBanner', { name }), text: t('speaker.badNameHint') };
@@ -121,7 +124,8 @@ export function itemText(item) {
 
 // itemActions: the buttons the classic banner offers for this kind, as
 // [{ act, label, primary }]. dismiss covers the kinds the classic banner lets
-// you dismiss per speaker (warnDismiss:<id>:conflict and :weakwifi).
+// you dismiss per speaker (warnDismiss:<id>:conflict, :weakwifi and the
+// refused long press, holdDismissType).
 export function itemActions(item) {
   switch (item.kind) {
     case 'conflict': return [
@@ -135,6 +139,7 @@ export function itemActions(item) {
     case 'storm': return restarts.isPending(item.host)
       ? [{ act: 'stormRestart', label: t('speaker.restartingBtn'), primary: true, disabled: true }]
       : [{ act: 'stormRestart', label: t('speaker.stormRestartBtn'), primary: true }];
+    case 'holdErr': return [{ act: 'dismiss', label: t('speaker.issueDismiss'), dismiss: item.dismiss }];
     case 'weakWifi': return [{ act: 'dismiss', label: t('speaker.issueDismiss'), dismiss: 'weakwifi' }];
     case 'badName': return [{ act: 'badNameFix', label: t('speaker.badNameFixBtn'), primary: true }];
     default: return [];
@@ -148,11 +153,21 @@ export function attentionChip(items) {
   return { kind: blocking ? 'danger' : 'warn', label: t('ui2.attention.chip') };
 }
 
+// attentionWhy: the items' words as plain text, one line each, the same
+// sentences the note and the card show: the tooltip of the sidebar chip
+// (#1587: the chip alone did not say what was wrong).
+export function attentionWhy(items) {
+  return (items || []).map((i) => {
+    const tx = itemText(i);
+    return [tx.title, tx.text].filter(Boolean).join(' ');
+  }).filter(Boolean).join('\n');
+}
+
 // speakerAttention is what the mount deps hand the sidebar: the items of one
-// speaker and its chip.
+// speaker, its chip and why it is there.
 export function speakerAttention(host, issues = state.speakerIssues) {
   const items = attentionItems(host, issues);
-  return { items, chip: attentionChip(items) };
+  return { items, chip: attentionChip(items), why: attentionWhy(items) };
 }
 
 function itemHTML(item, cls) {

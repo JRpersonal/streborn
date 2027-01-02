@@ -97,7 +97,7 @@ func TestMergeWithSelfIsIdentity(t *testing.T) {
 		Model: "SoundTouch 10", Version: "v1", Build: "b", AgentBinarySha256: "s1", AgentRunningSha256: "s2", PresetRows: "2", PiSpeaker: true,
 		Offline: true, OfflineSinceSec: 1, Unreachable: true, STRNotRunning: false, STRSilent: true, OTAPending: true, BoxHealth: "ok",
 		Internet: "ok", InternetReason: "r", ArcadeAt: "1", ConflictingMod: "c", ForeignCloudURL: "f",
-		GroupKeyError: "g", GroupKeyErrorKind: "other", WeakWifiDropout: "POOR_SIGNAL", WeakWifiDropoutAgeSec: 4, AgentWifiSignal: "GOOD_SIGNAL", HoldRefusedSource: "SPOTIFY", HoldRefusedSlot: "3", StaleFolderKeySlot: "1", Storm1036: true, Storm1036SinceSec: 2,
+		GroupKeyError: "g", GroupKeyErrorKind: "other", WeakWifiDropout: "POOR_SIGNAL", WeakWifiDropoutAgeSec: 4, AgentWifiSignal: "GOOD_SIGNAL", HoldRefusedSource: "SPOTIFY", HoldRefusedSlot: "3", HoldRefusedOnKey: "1", StaleFolderKeySlot: "1", Storm1036: true, Storm1036SinceSec: 2,
 		RecallRefusal: true, RecallRefusalSinceSec: 3, WLANCredsMissing: true, LANAddrs: "a,b", WiredAddrs: "a", SerialNumber: "sn", Kind: "str", PortVerified: true}
 	if got := mergeBoxInfo(full, full); !reflect.DeepEqual(got, full) {
 		t.Errorf("mergeBoxInfo(x, x) != x:\n got %+v\nwant %+v", got, full)
@@ -188,6 +188,7 @@ func TestMergeBoxInfoFieldPins(t *testing.T) {
 		{"WeakWifiDropout", str(BoxInfo{}), str(BoxInfo{WeakWifiDropout: "MARGINAL_SIGNAL"}), "MARGINAL_SIGNAL", "a live reading stands"},
 		{"HoldRefusedSource", str(BoxInfo{HoldRefusedSource: "SPOTIFY"}), str(BoxInfo{}), "", "not carried"},
 		{"HoldRefusedSlot", str(BoxInfo{HoldRefusedSlot: "3"}), str(BoxInfo{}), "", "not carried"},
+		{"HoldRefusedOnKey", str(BoxInfo{HoldRefusedOnKey: "1"}), str(BoxInfo{}), "", "not carried"},
 		{"StaleFolderKeySlot", str(BoxInfo{StaleFolderKeySlot: "1"}), str(BoxInfo{}), "", "not carried"},
 		{"StaleFolderKeySlot", str(BoxInfo{}), str(BoxInfo{StaleFolderKeySlot: "1"}), "1", "a live reading stands"},
 		{"Storm1036", str(BoxInfo{Storm1036: true, Storm1036SinceSec: 30}), str(BoxInfo{}), false, "not carried"},
@@ -301,6 +302,8 @@ func TestMergeSameKindFieldPins(t *testing.T) {
 		{"HoldRefusedSource", m(BoxInfo{HoldRefusedSource: "SPOTIFY", HoldRefusedSlot: "3"}), v(BoxInfo{}), "", "the live reading clears it"},
 		{"HoldRefusedSlot", m(BoxInfo{HoldRefusedSource: "SPOTIFY", HoldRefusedSlot: "3"}), v(BoxInfo{}), "", "slot too"},
 		{"HoldRefusedSlot", m(BoxInfo{}), m(BoxInfo{HoldRefusedSource: "SPOTIFY", HoldRefusedSlot: "3"}), "3", "no probe: the slot follows the source"},
+		{"HoldRefusedOnKey", m(BoxInfo{}), v(BoxInfo{HoldRefusedSource: "SPOTIFY", HoldRefusedOnKey: "1"}), "1", "with its reason"},
+		{"HoldRefusedOnKey", m(BoxInfo{HoldRefusedSource: "SPOTIFY", HoldRefusedOnKey: "1"}), v(BoxInfo{HoldRefusedSource: "SPOTIFY"}), "", "refused for another reason now"},
 		{"StaleFolderKeySlot", m(BoxInfo{}), v(BoxInfo{StaleFolderKeySlot: "1"}), "1", "the probe's reading"},
 		{"StaleFolderKeySlot", m(BoxInfo{StaleFolderKeySlot: "1"}), v(BoxInfo{}), "", "the key saved again clears it"},
 		{"StaleFolderKeySlot", m(BoxInfo{}), m(BoxInfo{StaleFolderKeySlot: "1"}), "1", "no probe: whichever has one"},

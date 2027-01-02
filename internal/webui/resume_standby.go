@@ -1346,9 +1346,21 @@ func (s *Server) SetStorm1036Fn(fn func() (bool, int, time.Time)) {
 	s.storm1036Fn = fn
 }
 
+// HeldRefusal is the last hold-to-store gesture STR could not keep, as the
+// marge stub records it (marge.HeldRefusal, the same fields).
+type HeldRefusal struct {
+	At     time.Time
+	Slot   int
+	Source string
+	Name   string
+	// OnKey is the key that already holds the item, when that is why it was
+	// refused and the key still holds it; 0 otherwise.
+	OnKey int
+}
+
 // SetHeldRefusalFn wires the marge stub's record of the last hold-to-store
 // gesture STR could not keep, so the version envelope can report it.
-func (s *Server) SetHeldRefusalFn(fn func() (time.Time, int, string, string, bool)) {
+func (s *Server) SetHeldRefusalFn(fn func() (HeldRefusal, bool)) {
 	s.heldRefusalFn = fn
 }
 

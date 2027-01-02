@@ -667,6 +667,23 @@ describe('sidebar states (phase 5)', () => {
     expect((sidebarHTML(loud).match(/data-chip="attention"/g) || []).length).toBe(1);
   });
 
+  // The chip said neither what was wrong nor where to read it (#1587).
+  it('lays a button over the chip that carries the reason, and only where there is one', () => {
+    const chip = { kind: 'warn', label: 'Needs attention' };
+    const why = 'Kitchen: key "3" could not be kept.';
+    const m = model({ attention: (h) => (h === I1.host ? { items: [{}], chip, why } : { items: [], chip: null, why: '' }) });
+    const html = sidebarHTML(m);
+    const btns = html.match(/<button type="button" class="ui2-spk-why"[^>]*>/g);
+    expect(btns).toHaveLength(1);
+    expect(btns[0]).toContain(`data-host="${I1.host}"`);
+    expect(btns[0]).toContain('title="Kitchen: key &quot;3&quot; could not be kept."');
+    expect(btns[0]).toMatch(/aria-label="[^"]*, Needs attention"/);
+    // Another reason behind the same chip is another list.
+    const other = model({ attention: (h) => (h === I1.host ? { items: [{}], chip, why: 'Something else' } : null) });
+    expect(sidebarSignature(other)).not.toBe(sidebarSignature(m));
+    expect(sidebarHTML(model({ attention: (h) => h === I1.host }))).not.toContain('ui2-spk-why');
+  });
+
   it('puts an offline pick note into the row model, the signature and the row', () => {
     const notes = new Map([[O.host, { tone: 'busy', text: 'Garage is not reachable. Searching again...', host: O.host }]]);
     const plain = model();

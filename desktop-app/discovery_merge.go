@@ -302,6 +302,7 @@ var boxFieldPolicy = []fieldPolicy{
 	{"SpeakerFaults", keepBase, verifiedReading},
 	{"HoldRefusedSource", keepBase, verifiedReading},
 	{"HoldRefusedSlot", keepBase, follows("HoldRefusedSource")},
+	{"HoldRefusedOnKey", keepBase, follows("HoldRefusedSource")},
 	{"StaleFolderKeySlot", keepBase, verifiedReading},
 	{"SpeakerNameUnsafe", keepBase, verifiedReading},
 	{"Storm1036", keepBase, verifiedReading},

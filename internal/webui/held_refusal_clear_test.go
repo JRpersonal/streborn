@@ -13,15 +13,16 @@ import (
 type fakeHeldRefusal struct {
 	mu   sync.Mutex
 	slot int // 0 = none
+	on   int
 }
 
-func (f *fakeHeldRefusal) last() (time.Time, int, string, string, bool) {
+func (f *fakeHeldRefusal) last() (HeldRefusal, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.slot == 0 {
-		return time.Time{}, 0, "", "", false
+		return HeldRefusal{}, false
 	}
-	return time.Now().Add(-time.Minute), f.slot, "LOCAL_INTERNET_RADIO", "1LIVE", true
+	return HeldRefusal{At: time.Now().Add(-time.Minute), Slot: f.slot, Source: "LOCAL_INTERNET_RADIO", Name: "1LIVE", OnKey: f.on}, true
 }
 
 func (f *fakeHeldRefusal) clear(slot int) {
@@ -81,5 +82,18 @@ func TestHeldRefusalClearedBySaveOrDeleteOnThatSlot(t *testing.T) {
 	}
 	if got, ok := agentStatus(t, s)["holdRefusedSlot"]; ok {
 		t.Fatalf("refusal still reported after key 6 was deleted (holdRefusedSlot = %q)", got)
+	}
+}
+
+// The app says "already on key 1" only when that is the reason (#1587).
+func TestHeldRefusalNamesTheKeyThatHoldsTheStation(t *testing.T) {
+	s := &Server{}
+	s.SetHeldRefusalFn((&fakeHeldRefusal{slot: 3, on: 8}).last)
+	if got := agentStatus(t, s)["holdRefusedOnKey"]; got != "8" {
+		t.Fatalf("holdRefusedOnKey = %q, want 8", got)
+	}
+	s.SetHeldRefusalFn((&fakeHeldRefusal{slot: 3}).last)
+	if got, ok := agentStatus(t, s)["holdRefusedOnKey"]; ok {
+		t.Fatalf("holdRefusedOnKey = %q for another reason, want none", got)
 	}
 }

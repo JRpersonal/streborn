@@ -54,10 +54,11 @@ const has = (o, k) => !!o && !!k && Object.prototype.hasOwnProperty.call(o, k);
 //        notes       Map or object host -> { tone, text, action, label,
 //                    master, port }: what happened to a row (an offline pick,
 //                    a group edit that failed), shown under its name
-//        attention   (host) => '' | true | 'words' | { items, chip }: a
+//        attention   (host) => '' | true | 'words' | { items, chip, why }: a
 //                    worded chip from the speaker package
 //                    (deps.speakerAttention, shell2/attention.js returns
-//                    { items, chip }, chip null when nothing is wrong); none
+//                    { items, chip, why }, chip null when nothing is wrong;
+//                    why, the reason, makes the chip a button); none
 //                    without it
 //        connectOpen the empty state's Connect by address block is open
 //        boxPaused   { deviceID: bool } from the every-speaker poll: a paused
@@ -189,16 +190,17 @@ export function sidebarModel(boxes, ctx = {}) {
     const it = has(items, b.deviceID) ? items[b.deviceID] : null;
     return it && typeof it === 'object' ? it : none;
   };
+  // attentionOf: { label, why } of the speaker's chip, null without one.
   const attentionOf = (host) => {
-    if (typeof ctx.attention !== 'function' || !host) return '';
+    if (typeof ctx.attention !== 'function' || !host) return null;
     let a = '';
     try { a = ctx.attention(host); } catch (_) { a = ''; }
-    if (!a) return '';
-    if (typeof a === 'string') return a;
-    // shell2/attention.js speakerAttention: { items, chip }, chip null when
-    // the speaker has nothing to say. Only a chip makes a chip.
-    if (typeof a === 'object') return a.chip ? (a.chip.label || t('ui2.state.needsAttention')) : '';
-    return t('ui2.state.needsAttention');
+    if (!a) return null;
+    if (typeof a === 'string') return { label: a, why: '' };
+    // shell2/attention.js speakerAttention: { items, chip, why }, chip null
+    // when the speaker has nothing to say. Only a chip makes a chip.
+    if (typeof a === 'object') return a.chip ? { label: a.chip.label || t('ui2.state.needsAttention'), why: a.why || '' } : null;
+    return { label: t('ui2.state.needsAttention'), why: '' };
   };
 
   const decorate = (r) => {
@@ -297,8 +299,13 @@ export function sidebarModel(boxes, ctx = {}) {
         host: note.host || r.host,
       };
     }
-    const attention = r.hosts.map(attentionOf).find(Boolean) || '';
-    if (attention) row.attention = attention;
+    // Either half of a stereo pair may need something, or both.
+    const attention = r.hosts.map(attentionOf).filter(Boolean);
+    if (attention.length) {
+      row.attention = attention[0].label;
+      const why = attention.map((a) => a.why).filter(Boolean).join('\n');
+      if (why) row.attentionWhy = why;
+    }
     // "Update" is a button that updates this speaker (discussion #1587).
     // While any update runs, or one pressed here is still starting (its
     // checks and questions come first), it takes no press.
@@ -566,7 +573,7 @@ export function updateLabel(row) {
 // updateButtonHTML is the button behind a row's "Update" chip. The chip
 // stays where it was, on the state line inside the pick button, and keeps
 // its look; a button cannot sit inside another button, so this one is the
-// pick's sibling, laid exactly over the chip (mount.js alignRowUpdate
+// pick's sibling, laid exactly over the chip (mount.js alignRowChips
 // measures it after every paint and resize), and draws nothing of its own
 // but the hover and the focus ring (shell2.css). A press on it updates the
 // speaker; a press anywhere else on the row still chooses it. Its tooltip is
@@ -582,6 +589,19 @@ function updateButtonHTML(row, tab) {
     + (tip ? ` title="${escapeAttr(tip)}"` : '')
     + (row.updateBusy ? ' aria-disabled="true"' : '')
     + '></button>';
+}
+
+// attentionButtonHTML is the button behind a row's "Needs attention" chip,
+// laid over it like the "Update" one (discussion #1587: the chip said neither
+// what was wrong nor where to read it). Its tooltip is the reason, for the
+// mouse, the keyboard (focustip.js) and, as its description, a screen reader.
+// A press opens the speaker's card in Speakers, where the same words stand
+// with their buttons, so a finger gets there too.
+function attentionButtonHTML(row, tab) {
+  if (!row.attention || !row.attentionWhy) return '';
+  return `<button type="button" class="ui2-spk-why" data-host="${escapeAttr(row.host)}" tabindex="${tab}"`
+    + ` aria-label="${escapeAttr(t('ui2.side.rowLabel', { name: row.name, state: row.attention }))}"`
+    + ` title="${escapeAttr(row.attentionWhy)}"></button>`;
 }
 
 // rowPlays is the one read of "this row plays" the sidebar draws from: the
@@ -616,6 +636,7 @@ function rowHTML(row, tabHost) {
   if (row.transport) cls.push('has-tp', row.transportPending ? 'tp-pending' : '');
   const upd = updateButtonHTML(row, tab);
   if (upd) cls.push('has-upd');
+  const why = attentionButtonHTML(row, tab);
   const liCls = cls.filter(Boolean).join(' ');
   const wifi = wifiMarkHTML(row);
   const pick = `<button type="button" class="ui2-spk-pick" data-host="${escapeAttr(row.host)}" data-port="${escapeAttr(row.port)}" tabindex="${tab}"`
@@ -674,7 +695,7 @@ function rowHTML(row, tabHost) {
       + ` aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}"${row.pending ? ' aria-busy="true" aria-disabled="true"' : ''}${expand}>`
       + `${glyph}</button>`;
   }
-  return `<li class="${liCls}">${pick}${tp}${upd}${act}${reviews && row.reviewOpen ? joinHTML(row) : ''}${noteHTML(row)}</li>`;
+  return `<li class="${liCls}">${pick}${tp}${upd}${why}${act}${reviews && row.reviewOpen ? joinHTML(row) : ''}${noteHTML(row)}</li>`;
 }
 
 // joinId is the id of a row's join review, from its host (an address or a
