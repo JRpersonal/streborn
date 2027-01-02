@@ -2240,6 +2240,7 @@
   "ui2.side.speakers": "Højttalere",
   "ui2.side.controlling": "Du styrer",
   "ui2.side.together": "Spiller sammen",
+  "ui2.side.mainSpeaker": "Hovedhøjttaler",
   "ui2.side.group": "Grupperet",
   "ui2.side.others": "Andre højttalere",
   "ui2.side.rowLabel": "{{name}}, {{state}}",

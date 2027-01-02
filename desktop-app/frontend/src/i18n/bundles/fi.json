@@ -2240,6 +2240,7 @@
   "ui2.side.speakers": "Kaiuttimet",
   "ui2.side.controlling": "Ohjaat",
   "ui2.side.together": "Soivat yhdessä",
+  "ui2.side.mainSpeaker": "Pääkaiutin",
   "ui2.side.group": "Ryhmässä",
   "ui2.side.others": "Muut kaiuttimet",
   "ui2.side.rowLabel": "{{name}}, {{state}}",

@@ -2240,6 +2240,7 @@
   "ui2.side.speakers": "Caixas de som",
   "ui2.side.controlling": "Você controla",
   "ui2.side.together": "Tocando juntas",
+  "ui2.side.mainSpeaker": "Caixa de som principal",
   "ui2.side.group": "Agrupadas",
   "ui2.side.others": "Outras caixas de som",
   "ui2.side.rowLabel": "{{name}}, {{state}}",

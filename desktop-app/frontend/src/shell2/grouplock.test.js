@@ -354,6 +354,6 @@ describe('the zone rounds during a press', () => {
     expect([...roles({ setAside: { members: [{ ip: A.host }] } })]).toEqual([[M.host, { role: 'main', members: ['Kitchen'] }]]);
     expect([...roles({})]).toEqual([[M.host, { role: 'main', members: [] }]]);
     const row = model({ permanentWithGuests: true }).pinned[0];
-    expect(row.groupMain).toBe(t('ui2.speakers.groups.pillFixed'));
+    expect(row.groupMain).toBe('Main speaker');
   });
 });

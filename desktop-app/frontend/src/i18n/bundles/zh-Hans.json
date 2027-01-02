@@ -2240,6 +2240,7 @@
   "ui2.side.speakers": "音箱",
   "ui2.side.controlling": "你正在控制",
   "ui2.side.together": "一起播放",
+  "ui2.side.mainSpeaker": "主音箱",
   "ui2.side.group": "已分组",
   "ui2.side.others": "其他音箱",
   "ui2.side.rowLabel": "{{name}}，{{state}}",

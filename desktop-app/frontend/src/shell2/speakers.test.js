@@ -411,9 +411,9 @@ describe('sidebar speaker markup', () => {
     // main speaker's star (#2357), which the signature must not be the only
     // carrier of the flag for.
     const noStar = (rows) => rows.map(({ groupMain: _star, ...r }) => r);
-    expect(fixed.pinned[0].groupMain).toBeTruthy();
-    expect(JSON.stringify(noStar(fixed.pinned))).toBe(JSON.stringify(temp.pinned));
-    expect(sidebarSignature({ ...fixed, pinned: noStar(fixed.pinned) })).not.toBe(sidebarSignature(temp));
+    expect(fixed.pinned[0].groupMain).not.toBe(temp.pinned[0].groupMain);
+    expect(JSON.stringify(noStar(fixed.pinned))).toBe(JSON.stringify(noStar(temp.pinned)));
+    expect(sidebarSignature({ ...fixed, pinned: temp.pinned })).not.toBe(sidebarSignature(temp));
     expect(fixed.headingKey).toBe(temp.headingKey);
     expect(sidebarSignature(fixed)).not.toBe(sidebarSignature(temp));
     expect(sidebarHTML(fixed)).toContain(`<li class="ui2-spk-fixed">${LOCK_ICON} ${en['ui2.speakers.groups.pillFixed']}</li>`);
@@ -428,7 +428,7 @@ describe('sidebar speaker markup', () => {
 
   it('includes the state in every row name', () => {
     const m = model();
-    expect(speakerRowLabel(byHost(m, M))).toBe(`Living room, ${en['ui2.pill.playing']}`);
+    expect(speakerRowLabel(byHost(m, M))).toBe(`Living room, ${en['ui2.pill.playing']}, ${en['ui2.side.mainSpeaker']}`);
     expect(speakerRowLabel(byHost(m, I1))).toBe('Office');
   });
 
@@ -472,9 +472,9 @@ describe('playing rows and the group as one (discussion #2296)', () => {
   it('keeps "Playing" in the accessible name of every row, inside the group too', () => {
     const m = model();
     const html = sidebarHTML(m);
-    expect(speakerRowLabel(byHost(m, M))).toBe(`Living room, ${PLAYING_WORD}`);
+    expect(speakerRowLabel(byHost(m, M))).toBe(`Living room, ${PLAYING_WORD}, ${en['ui2.side.mainSpeaker']}`);
     expect(speakerRowLabel(byHost(m, F))).toBe(`Kitchen, ${PLAYING_WORD}`);
-    expect(pickOf(html, M)).toContain(`aria-label="Living room, ${PLAYING_WORD}"`);
+    expect(pickOf(html, M)).toContain(`aria-label="Living room, ${PLAYING_WORD}, ${en['ui2.side.mainSpeaker']}"`);
     expect(pickOf(html, F)).toContain(`aria-label="Kitchen, ${PLAYING_WORD}"`);
   });
 

@@ -156,9 +156,15 @@ export function sidebarModel(boxes, ctx = {}) {
   // the group plays and while it is idle (#2357): a fixed group forms when its
   // main speaker plays, and with nothing playing yet the list did not say
   // which speaker that is. The same zone answers the list already reads
-  // (groups.js fixedGroupRoles, also behind Speakers > All speakers).
+  // (groups.js fixedGroupRoles, also behind Speakers > All speakers). In the
+  // frame of the pinned group its live leader wears it whatever the group is,
+  // as on the phone page.
   const roles = fixedGroupRoles(zl, list, (b) => labelVia(ctx.label, b));
-  const groupMainOf = (r) => {
+  const groupMainOf = (r, leads) => {
+    const fixed = fixedMainOf(r);
+    return fixed || (leads && anchorCount > 0 ? t('ui2.side.mainSpeaker') : '');
+  };
+  const fixedMainOf = (r) => {
     if (r.kind !== 'str' || r.inPair) return '';
     const role = roles.get(r.host);
     return role && role.role === 'main' ? groupMainWords(role.members) : '';
@@ -246,7 +252,7 @@ export function sidebarModel(boxes, ctx = {}) {
       pending: !!edit,
       master: action && master ? master.host : '',
     };
-    const groupMain = groupMainOf(r);
+    const groupMain = groupMainOf(r, isMaster);
     if (groupMain) row.groupMain = groupMain;
     // Where the running edit takes the speaker. Before the speakers answered,
     // the row's own "+" or "-" says it; once they did, the row has already
@@ -441,14 +447,14 @@ export function rowNameTitle(row) {
 // groupMainWords names what the crown on a fixed group's main speaker means,
 // with the members it plays to: its tooltip and part of the row's accessible
 // name (the same words as Speakers > All speakers). Without names (guests on top,
-// and the speaker did not say who is saved) only that it is a fixed group.
+// and the speaker did not say who is saved) only that it leads.
 export function groupMainWords(members) {
   const names = (members || []).filter(Boolean).join(', ');
-  return names ? t('ui2.speakers.list.groupMain', { names }) : t('ui2.speakers.groups.pillFixed');
+  return names ? t('ui2.speakers.list.groupMain', { names }) : t('ui2.side.mainSpeaker');
 }
 
 // rowState is everything a row shows as words: the pill, every chip, and the
-// star of a fixed group's main speaker.
+// crown of a main speaker.
 function rowState(row) {
   return [pillLabel(row.pill), ...(row.chips || []).map((c) => (CHIP_LABEL_KEYS[c] ? t(CHIP_LABEL_KEYS[c]) : '')), row.attention || '', row.groupMain || '']
     .filter(Boolean).join(', ');
@@ -509,7 +515,7 @@ function playingMarkHTML() {
 }
 
 // groupMainMarkHTML is the crown after the name of a fixed group's main
-// speaker, the same crown the Multi-Room page puts on a group's main speaker.
+// speaker, and of the speaker that leads the group in the frame: the same crown the Multi-Room page puts on a group's main speaker.
 // The words are its name and its tooltip, which a tap shows too (data-tap-tip,
 // focustip.js); the pick button's accessible name says them as well (rowState).
 // The tap still chooses the speaker: the crown is no button of its own.

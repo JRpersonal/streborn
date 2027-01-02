@@ -2240,6 +2240,7 @@
   "ui2.side.speakers": "Altoparlanti",
   "ui2.side.controlling": "Stai controllando",
   "ui2.side.together": "In riproduzione insieme",
+  "ui2.side.mainSpeaker": "Altoparlante principale",
   "ui2.side.group": "In gruppo",
   "ui2.side.others": "Altri altoparlanti",
   "ui2.side.rowLabel": "{{name}}, {{state}}",

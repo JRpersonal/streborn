@@ -2240,6 +2240,7 @@
   "ui2.side.speakers": "Reproduktory",
   "ui2.side.controlling": "Ovládáte",
   "ui2.side.together": "Hrají společně",
+  "ui2.side.mainSpeaker": "Hlavní reproduktor",
   "ui2.side.group": "Ve skupině",
   "ui2.side.others": "Ostatní reproduktory",
   "ui2.side.rowLabel": "{{name}}, {{state}}",
