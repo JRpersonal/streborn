@@ -2444,6 +2444,7 @@
   "spotify.accountRefusedFree": "Spotify sperrt dieses Konto für (STR), weil es ein kostenloses Konto ist.",
   "spotify.accountRefusedFreeNamed": "Spotify sperrt das Konto {{account}} für (STR), weil es ein kostenloses Konto ist.",
   "spotify.accountIdPrefix": "Konto {{id}}",
+  "spotify.accountNamed": "Konto: {{name}}",
   "spotify.blocked.idKey": "Konto {{id}} (Taste {{key}})",
   "spotify.blocked.idKeys": "Konto {{id}} (Tasten {{keys}})",
   "spotify.blocked.idNoKey": "Konto {{id}} (keine Taste dieses Lautsprechers nutzt es)",

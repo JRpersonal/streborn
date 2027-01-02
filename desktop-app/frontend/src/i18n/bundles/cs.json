@@ -2444,6 +2444,7 @@
   "spotify.accountRefusedFree": "Spotify na položce (STR) tento účet nepřehraje, protože je bezplatný.",
   "spotify.accountRefusedFreeNamed": "Spotify na položce (STR) účet {{account}} nepřehraje, protože je bezplatný.",
   "spotify.accountIdPrefix": "Účet {{id}}",
+  "spotify.accountNamed": "Účet: {{name}}",
   "spotify.blocked.idKey": "Účet {{id}} (předvolba {{key}})",
   "spotify.blocked.idKeys": "Účet {{id}} (předvolby {{keys}})",
   "spotify.blocked.idNoKey": "Účet {{id}} (na tomto reproduktoru ho nepoužívá žádná předvolba)",
