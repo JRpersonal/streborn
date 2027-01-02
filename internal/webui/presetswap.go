@@ -46,8 +46,6 @@ func (s *Server) handlePresetSwap(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	oled.Show(oled.SavedFromApp(req.To))
-	s.clearHeldRefusal(req.From)
-	s.clearHeldRefusal(req.To)
 	writeJSON(w, http.StatusOK, map[string]int{"from": req.From, "to": req.To})
 }
 

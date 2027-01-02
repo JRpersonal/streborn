@@ -30,7 +30,8 @@ import (
 // HoldSaved is what a hold on a preset key stored.
 type HoldSaved struct {
 	Slot int
-	// Kind is spotify, queue or library.
+	// Kind is spotify, queue or library, and for a station the speaker plays
+	// by itself stream or native.
 	Kind string
 	Name string
 	// Unchanged is true when the key already held exactly this, so nothing
@@ -200,6 +201,9 @@ func (s *Server) holdSwapKeys(ctx context.Context, slot, other int, kind string)
 		"slot", slot, "now", item.Name, "otherSlot", other, "otherNow", oldName,
 		"type", item.Type, "from", swapFrom)
 	s.noteKeyMoved(other, slot, hadOld)
+	// A hold of either key that STR had refused is settled by this.
+	s.clearHeldRefusal(slot)
+	s.clearHeldRefusal(other)
 	if !hadOld {
 		// Same as the move: the tombstone keeps a trailing presetsUpdated
 		// from resurfacing the emptied key as a foreign entry.

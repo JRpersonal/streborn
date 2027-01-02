@@ -168,6 +168,10 @@ type holdPress struct {
 	// line and was refused as the hold of the tap at downByTap (keyDownBy).
 	downBy    time.Time
 	downByTap time.Time
+	// decided: confirmAndSave is through with the press; native: the hold was
+	// good and the speaker plays a source of its own; dupTaken: its refused
+	// duplicate store was taken up (holdswap.go).
+	decided, native, dupTaken bool
 	// stamp is the ring's own time on the press line (boxlog.KeyEvent.Stamp).
 	stamp string
 }
@@ -222,6 +226,9 @@ type holdSaver struct {
 	// overtakenBy names the stop or switch-off that came after t
 	// (presetWsHandler.overtakenBy), "" for none. nil: never.
 	overtakenBy func(t time.Time) string
+	// swapHeld swaps a held key with the one its station sits on
+	// (webui.Server.SwapHeldKeys, holdswap.go). nil: such a hold stays refused.
+	swapHeld swapHeldFunc
 
 	mu sync.Mutex
 	// tap is the newest selection frame a person caused (tapholdsave.go).
@@ -256,6 +263,9 @@ type holdSaver struct {
 	// hold gesture that reached the marge keeper (NoteFirmwareStore).
 	fwStoreSlot int
 	fwStoreAt   time.Time
+	// dup is the newest refused store no hold has claimed yet, swapped the
+	// newest one that became a swap (holdswap.go).
+	dup, swapped heldSwap
 }
 
 func newHoldSaver(logger *slog.Logger, save holdSaveFunc) *holdSaver {
@@ -783,6 +793,9 @@ func (h *holdSaver) confirmAndSave(p holdPress, holdAt time.Time) {
 	if !veto.IsZero() && !veto.Before(from) {
 		h.logger.Info("hold-to-save: not saving, the speaker activated a key or read the press as a tap",
 			"slot", p.slot, "vetoAfterPressMs", veto.Sub(p.at).Milliseconds())
+		if h.duplicateStays(p) {
+			return
+		}
 		h.endHeldScreen(p.slot, "not saving")
 		return
 	}
@@ -799,6 +812,24 @@ func (h *holdSaver) confirmAndSave(p holdPress, holdAt time.Time) {
 	ctx, cancel := context.WithTimeout(context.Background(), holdSaveBudget)
 	defer cancel()
 	saved, err := h.save(ctx, p.slot)
+	switch {
+	case errors.Is(err, webui.ErrHoldNotUPnP):
+		// The speaker stores it itself, unless it sits on another key.
+		if d, ok := h.takeDuplicate(p, true); ok {
+			saved, err = h.swapDuplicate(ctx, p, d)
+		}
+	case err != nil:
+		if h.duplicateStays(p) {
+			h.logger.Warn("hold-to-save: the save failed", "slot", p.slot, "err", err)
+			return
+		}
+	}
+	h.reportSave(p, holdAt, saved, err)
+}
+
+// reportSave puts the outcome of a confirmed hold into the log and on the
+// display.
+func (h *holdSaver) reportSave(p holdPress, holdAt time.Time, saved webui.HoldSaved, err error) {
 	var refusal *webui.HoldSaveError
 	switch {
 	case errors.Is(err, webui.ErrHoldNotUPnP):

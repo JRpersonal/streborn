@@ -30,6 +30,7 @@ import (
 
 	"github.com/JRpersonal/streborn/internal/marge"
 	"github.com/JRpersonal/streborn/internal/oled"
+	"github.com/JRpersonal/streborn/internal/presets"
 )
 
 // showNotice is oled.Show; tests swap it.
@@ -91,6 +92,10 @@ type alreadyOnKeyError struct {
 	name string
 	// still says whether that key holds the item yet; nil counts as yes.
 	still func() bool
+	// swap: a hold of the key may bring held, the preset on that key, over
+	// (holdswap.go).
+	swap bool
+	held presets.Preset
 }
 
 func (e *alreadyOnKeyError) Error() string {
@@ -121,9 +126,13 @@ func noticeHeldStore(item marge.HeldItem, name string, err error) {
 	}
 	var dup *alreadyOnKeyError
 	switch {
+	case err == nil && hs.swapAnnounced(item.Slot, name):
+		// the speaker sends STR's own write of the swapped key back
 	case err == nil:
 		// a re-hold of what the key already holds is confirmed too
 		showNotice(oled.SavedByKey(item.Slot, name))
+	case errors.Is(err, errHeldAlreadyHere) && !hs.swapHandled(item, hs.now()):
+		showNotice(oled.SavedByKey(item.Slot, item.ItemName))
 	case errors.As(err, &dup):
 		showNotice(oled.AlreadyOnKey(dup.slot))
 	case errors.Is(err, errNotKeepable) && !strings.EqualFold(strings.TrimSpace(item.Source), "UPNP"):

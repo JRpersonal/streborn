@@ -637,16 +637,30 @@ func (s *Store) SwapSlots(a, b int) error {
 	}
 	s.mu.Lock()
 	out := make([]Preset, 0, len(s.data))
+	was := map[int]Preset{}
 	for _, existing := range s.data {
-		switch existing.Slot {
+		from := existing.Slot
+		switch from {
 		case a:
 			existing.Slot = b
 		case b:
 			existing.Slot = a
 		}
+		if existing.Slot != from {
+			was[from] = existing
+		}
 		out = append(out, existing)
 	}
 	s.data = out
+	if len(was) == 1 {
+		// One key was empty, so this is a move: see MovedFrom.
+		if s.moved == nil {
+			s.moved = map[int]Preset{}
+		}
+		for from, p := range was {
+			s.moved[from] = p
+		}
+	}
 	s.mu.Unlock()
 	return s.Save()
 }
