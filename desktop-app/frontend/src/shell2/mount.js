@@ -926,6 +926,32 @@ function openSpeakerCard(host) {
   }, 0);
 }
 
+// openSpeakerUpdate opens a speaker's page where its update waits, and starts
+// nothing: the speaker you control stays, as with a row's "Update". The card
+// takes the keyboard once the speaker has answered, not its button, so a held
+// Enter cannot start the update.
+function openSpeakerUpdate(host) {
+  const page = byId('view-settings');
+  const before = page && page.querySelector('.update-banner');
+  if (!openSpeakers('speaker', { host, tab: 'overview', keepCurrent: true }) || !page) return;
+  const from = document.activeElement;
+  const show = () => {
+    const card = page.querySelector('.update-banner');
+    if (!card || card === before) return false;
+    // The user went on meanwhile: the page does not pull them back.
+    const at = document.activeElement;
+    if (state.view !== 'settings' || (at && at !== from && at !== document.body)) return true;
+    card.tabIndex = -1;
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: 'nearest' });
+    return true;
+  };
+  if (show()) return;
+  const seen = new MutationObserver(() => { if (show()) seen.disconnect(); });
+  seen.observe(page, { subtree: true, childList: true });
+  setTimeout(() => seen.disconnect(), 15000);
+}
+
 // startRowUpdate runs the update a row's "Update" button stands for
 // (discussion #1587): the classic single-speaker path (update/single.js
 // doBoxUpdate, with its checks, its questions and its progress), the same one
@@ -1008,7 +1034,13 @@ function wireSpeakerList(root) {
     }
     const lock = e.target.closest('.ui2-spk-lock');
     if (lock) {
-      if (lock.getAttribute('aria-disabled') !== 'true') groupLock.press(lock.dataset.host, lock.getAttribute('aria-pressed') !== 'true');
+      if (lock.hasAttribute('data-needs-update')) groupLock.explain(lock.dataset.host);
+      else if (lock.getAttribute('aria-disabled') !== 'true') groupLock.press(lock.dataset.host, lock.getAttribute('aria-pressed') !== 'true');
+      return;
+    }
+    const lockUpd = e.target.closest('.ui2-spk-lockupd');
+    if (lockUpd) {
+      openSpeakerUpdate(lockUpd.dataset.host);
       return;
     }
     const undo = e.target.closest('.ui2-spk-lockundo');
@@ -1607,6 +1639,7 @@ function paintSpeakers(force) {
     else if (inList && active.classList.contains('ui2-spk-why')) keepCls = '.ui2-spk-why';
     else if (inList && active.classList.contains('ui2-spk-lock')) keepCls = '.ui2-spk-lock';
     else if (inList && active.classList.contains('ui2-spk-lockundo')) keepCls = '.ui2-spk-lockundo';
+    else if (inList && active.classList.contains('ui2-spk-lockupd')) keepCls = '.ui2-spk-lockupd';
     const keepJoin = inList && active.classList.contains('ui2-spk-join-btn') ? active.dataset.join : '';
     if (keepJoin) keepCls = '.ui2-spk-act';
     // A new search starts the list at its top; a poll keeps where it was.

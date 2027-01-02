@@ -288,9 +288,9 @@ html.ui2 #view-library .lib2-note {
 html.ui2 #view-library .lib2-note { margin: var(--u-space-2) 0; }
 html.ui2 #view-library .lib2-search-scope { margin: 0; }
 html.ui2 #view-library .library-server-dark-note { color: var(--u-warn); }
+html.ui2 #view-library .lib2-msg { font-size: var(--u-fs-sm); }
 html.ui2 #view-library .lib2-msg .setup-warn,
 html.ui2 #view-library .lib2-inline-error { color: var(--u-danger); }
-html.ui2 #view-library .lib2-msg .setup-ok { color: var(--u-ok); }
 html.ui2 #view-library .lib2-msg .muted { color: var(--u-muted); }
 html.ui2 #view-library .library-ums-note summary,
 html.ui2 #view-library .lib2-manual summary {
