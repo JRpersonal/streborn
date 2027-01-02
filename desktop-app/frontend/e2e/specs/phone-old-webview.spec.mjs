@@ -100,3 +100,57 @@ test('a current browser gets none of it', async ({ phone }) => {
   await expect(phone.page.locator('html')).not.toHaveClass(/old-|no-flex-gap/);
   expect(await phone.page.locator('head style').count()).toBe(1);
 });
+
+// Chromium before 69 has no margin-inline-start either. What the page writes
+// for it has to end in the same margins, paddings and borders as the sheet
+// itself: the imitation drops every rule such an engine cannot read, so a copy
+// that is missing shows as well as one that wins over a later rule.
+function noLineSides() {
+  const supports = CSS.supports.bind(CSS);
+  CSS.supports = (p, v) => !/^margin-inline-start$/.test(p) && supports(p, v);
+  document.addEventListener('DOMContentLoaded', () => {
+    const sheet = [...document.querySelectorAll('style')].find((s) => s.textContent.includes('html.old-css.ui2'));
+    const cut = sheet.textContent.replace(/(^|[;{\s])(margin|padding|border)-inline(-start|-end)?(-color)?\s*:[^;}]*/g, '$1');
+    if (cut === sheet.textContent) throw new Error('nothing to drop');
+    sheet.textContent = cut;
+  });
+}
+
+for (const lang of ['de', 'ar']) for (const layout of ['1', '0']) {
+  test.describe(`an engine without the sides of a line, ${lang}, ${layout === '1' ? 'new' : 'classic'} layout`, () => {
+    test.use({ phoneLang: lang, phoneGrouped: true, phoneOverrides: {
+      '/api/agent/self-update': { body: { state: 'idle', current: 'v1.28.0', latest: 'v1.28.1', available: true } },
+      '/api/mobile-beta': { body: { state: 'open', ios: 'https://example.com/ios', android: 'https://example.com/android' } },
+    } });
+    test('has the same margins, paddings and borders', async ({ phone }) => {
+      const { page } = phone;
+      await page.addInitScript((v) => { try { localStorage.setItem('str.ui2Preview', v); localStorage.setItem('str.ui2LookSeen', '1'); } catch (e) { /* none */ } }, layout);
+      const measure = async () => {
+        await page.reload();
+        await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
+        return page.evaluate(() => {
+          // Every part counts, also one that is hidden now.
+          const off = document.createElement('style');
+          off.textContent = '#updNote, #appBetaNote { display:flex!important }';
+          document.head.appendChild(off);
+          const out = {};
+          const sides = ['Left', 'Right'];
+          [...document.querySelectorAll('body *:not(script)')].forEach((e) => {
+            const c = getComputedStyle(e), own = [];
+            sides.forEach((s) => own.push(c[`margin${s}`], c[`padding${s}`], c[`border${s}Width`], c[`border${s}Color`]));
+            const name = e.id ? `#${e.id}` : `${e.parentElement.id || e.parentElement.className}>${e.tagName}.${e.className}`;
+            (out[name] ||= new Set()).add(own.join(' '));
+          });
+          return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v].sort()]));
+        });
+      };
+      await page.addInitScript(oldEngine);
+      const known = await measure();
+      await page.addInitScript(noLineSides);
+      const unknown = await measure();
+      expect(Object.keys(known).length).toBeGreaterThan(200);
+      const differ = Object.keys(known).filter((k) => unknown[k] && unknown[k].join() !== known[k].join()).map((k) => `${k}: ${known[k]} -> ${unknown[k]}`);
+      expect(differ).toEqual([]);
+    });
+  });
+}

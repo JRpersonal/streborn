@@ -31,7 +31,7 @@ const faults = (page) => page.evaluate((share) => {
     ...[...document.querySelectorAll('#presetRowSw .seg')].filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => `cut: ${s.textContent}`),
     ...(lines > 1 ? ['the heading breaks'] : []),
     ...(room + 1 < word * share ? [`the heading shows ${Math.round(100 * room / word)} %`] : []),
-    ...(box.left + room > tools.left + 1 ? ['the heading runs under the switch'] : []),
+    ...((page.dir === 'rtl' ? box.right - room < tools.right - 1 : box.left + room > tools.left + 1) ? ['the heading runs under the switch'] : []),
     ...(tools.left < 0 || tools.right > page.clientWidth || page.scrollWidth > page.clientWidth ? ['wider than the page'] : []),
   ];
 }, SHARE);

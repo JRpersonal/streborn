@@ -12,7 +12,7 @@
 //   E2E_SKIP_BUILD=1 ...   reuses dist-<PORT> from an earlier run
 //   E2E_WEBKIT=1 ...       adds the webkit-smoke project (smoke, tab row and
 //                          favourites reorder specs in the macOS app's engine)
-//                          and phone-webkit (the on-screen keyboard)
+//                          and phone-webkit (on-screen keyboard, Arabic)
 
 import { defineConfig, devices } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
@@ -77,7 +77,7 @@ export default defineConfig({
     ...(process.env.E2E_WEBKIT
       ? [{ name: 'webkit-smoke', use: { ...devices['Desktop Safari'], viewport: { width: 1240, height: 740 } }, testMatch: /[\\/]desktop-(smoke|favorites-reorder|ui2-menu-row)\.spec\.mjs$/ },
         // The iPhone's engine, for the page that runs inside the phone app too.
-        { name: 'phone-webkit', use: { browserName: 'webkit', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: PHONE.USER_AGENT }, testMatch: /[\\/]phone-(keyboard-room|key-actions-button)\.spec\.mjs$/ }]
+        { name: 'phone-webkit', use: { browserName: 'webkit', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: PHONE.USER_AGENT }, testMatch: /[\\/]phone-(keyboard-room|key-actions-button|arabic)\.spec\.mjs$/ }]
       : []),
   ],
 });
